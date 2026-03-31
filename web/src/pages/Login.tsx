@@ -1,13 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuthStore } from '../store/authStore'
-
-function utf8ToBase64(str: string): string {
-  return btoa(
-    new TextEncoder().encode(str).reduce(
-      (acc, byte) => acc + String.fromCharCode(byte), ''
-    )
-  )
-}
+import { utf8ToBase64 } from '../utils/encoding'
 
 export function Login() {
   const login = useAuthStore(s => s.login)

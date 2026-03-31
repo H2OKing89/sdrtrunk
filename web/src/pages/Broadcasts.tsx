@@ -1,0 +1,267 @@
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { broadcastsApi, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
+
+export function Broadcasts() {
+  const queryClient = useQueryClient()
+  const [showCreate, setShowCreate] = useState(false)
+  const [editing, setEditing] = useState<BroadcastConfigDTO | null>(null)
+
+  const { data: configs = [], isLoading, error } = useQuery({
+    queryKey: ['broadcasts'],
+    queryFn: broadcastsApi.getAll,
+    refetchInterval: 30_000,
+  })
+
+  const createMutation = useMutation({
+    mutationFn: (req: BroadcastRequest) => broadcastsApi.create(req),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['broadcasts'] })
+      setShowCreate(false)
+    },
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, req }: { id: string; req: Partial<BroadcastRequest> }) =>
+      broadcastsApi.update(id, req),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['broadcasts'] })
+      setEditing(null)
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => broadcastsApi.delete(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['broadcasts'] }),
+  })
+
+  if (isLoading) return <p className="text-gray-400">Loading…</p>
+  if (error) return <p className="text-red-400">Failed to load broadcast configurations</p>
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-bold text-white">Broadcast Configurations</h1>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-400">{configs.length} configs</span>
+          <button
+            onClick={() => { setShowCreate(v => !v); setEditing(null) }}
+            className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded"
+          >
+            {showCreate ? 'Cancel' : '+ New Config'}
+          </button>
+        </div>
+      </div>
+
+      {showCreate && (
+        <BroadcastForm
+          onSave={req => createMutation.mutate(req)}
+          isPending={createMutation.isPending}
+          saveError={createMutation.isError}
+          onCancel={() => setShowCreate(false)}
+        />
+      )}
+
+      {editing && (
+        <BroadcastForm
+          initial={editing}
+          onSave={req => updateMutation.mutate({ id: editing.id, req })}
+          isPending={updateMutation.isPending}
+          saveError={updateMutation.isError}
+          onCancel={() => setEditing(null)}
+        />
+      )}
+
+      {configs.length === 0 ? (
+        <p className="text-gray-500 text-sm">No broadcast configurations defined.</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-xs text-gray-500 uppercase border-b border-gray-800">
+              <th className="text-left pb-2 pr-4">Name</th>
+              <th className="text-left pb-2 pr-4">Type</th>
+              <th className="text-left pb-2 pr-4">Host</th>
+              <th className="text-left pb-2 pr-4">Port</th>
+              <th className="text-left pb-2 pr-4">Enabled</th>
+              <th className="pb-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-800">
+            {configs.map(c => (
+              <tr key={c.id} className="text-gray-300">
+                <td className="py-2 pr-4">{c.name}</td>
+                <td className="py-2 pr-4">
+                  <span className="text-xs bg-gray-800 rounded px-1.5 py-0.5 text-blue-300">
+                    {c.type}
+                  </span>
+                </td>
+                <td className="py-2 pr-4 font-mono text-xs">{c.host || '—'}</td>
+                <td className="py-2 pr-4 font-mono text-xs">{c.port || '—'}</td>
+                <td className="py-2 pr-4">
+                  <span
+                    className={`text-xs font-medium ${c.enabled ? 'text-green-400' : 'text-gray-600'}`}
+                  >
+                    {c.enabled ? 'Yes' : 'No'}
+                  </span>
+                </td>
+                <td className="py-2">
+                  <div className="flex justify-end gap-2">
+                    <button
+                      onClick={() => { setEditing(c); setShowCreate(false) }}
+                      className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (window.confirm(`Delete broadcast config "${c.name}"?`)) {
+                          deleteMutation.mutate(c.id)
+                        }
+                      }}
+                      className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
+function BroadcastForm({
+  initial,
+  onSave,
+  isPending,
+  saveError,
+  onCancel,
+}: {
+  initial?: BroadcastConfigDTO
+  onSave: (req: Partial<BroadcastConfigDTO>) => void
+  isPending: boolean
+  saveError: boolean
+  onCancel: () => void
+}) {
+  const { data: types = [] } = useQuery({
+    queryKey: ['broadcast-types'],
+    queryFn: broadcastsApi.getTypes,
+    staleTime: Infinity,
+  })
+
+  const [form, setForm] = useState<Partial<BroadcastConfigDTO>>({
+    name: initial?.name ?? '',
+    type: initial?.type ?? '',
+    host: initial?.host ?? '',
+    port: initial?.port ?? 0,
+    enabled: initial?.enabled ?? true,
+  })
+
+  const set = (field: keyof BroadcastConfigDTO, value: unknown) =>
+    setForm(f => ({ ...f, [field]: value }))
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!form.name?.trim()) return
+    if (!initial && !form.type?.trim()) return
+    onSave(form)
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-3"
+    >
+      <h2 className="text-white font-semibold text-sm">
+        {initial ? 'Edit Broadcast Config' : 'New Broadcast Config'}
+      </h2>
+      {saveError && <p className="text-red-400 text-sm">Save failed — check values and try again.</p>}
+
+      <Field label="Name *">
+        <input
+          required
+          value={form.name ?? ''}
+          onChange={e => set('name', e.target.value)}
+          className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+        />
+      </Field>
+
+      {!initial ? (
+        <Field label="Type *">
+          <select
+            required
+            value={form.type ?? ''}
+            onChange={e => set('type', e.target.value)}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          >
+            <option value="">— select —</option>
+            {types.map(t => (
+              <option key={t} value={t}>{t}</option>
+            ))}
+          </select>
+        </Field>
+      ) : (
+        <Field label="Type">
+          <span className="text-sm text-gray-400">{initial.type}</span>
+        </Field>
+      )}
+
+      <Field label="Host">
+        <input
+          value={form.host ?? ''}
+          onChange={e => set('host', e.target.value)}
+          className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+        />
+      </Field>
+
+      <Field label="Port">
+        <input
+          type="number"
+          min={0}
+          max={65535}
+          value={form.port ?? 0}
+          onChange={e => set('port', Number(e.target.value))}
+          className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+        />
+      </Field>
+
+      <Field label="Enabled">
+        <input
+          type="checkbox"
+          checked={form.enabled ?? true}
+          onChange={e => set('enabled', e.target.checked)}
+          className="rounded"
+        />
+      </Field>
+
+      <div className="flex gap-2 pt-1">
+        <button
+          type="submit"
+          disabled={isPending}
+          className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded disabled:opacity-50"
+        >
+          {isPending ? 'Saving…' : 'Save'}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-4 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="block text-xs text-gray-400 mb-1">{label}</label>
+      {children}
+    </div>
+  )
+}

@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.controller;
 
+import io.github.dsheirer.source.SourceException;
 import io.github.dsheirer.web.dto.TunerDTO;
 import io.github.dsheirer.web.service.TunerService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +29,8 @@ import java.util.NoSuchElementException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,6 +43,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class TunerController
 {
     private final TunerService mTunerService;
+
+    /** Typed request body for the set-frequency endpoint. */
+    private record FrequencyRequest(Long frequencyHz) {}
+
+    /** Typed request body for the set-enabled endpoint. */
+    private record EnabledRequest(Boolean enabled) {}
 
     public TunerController(TunerService tunerService)
     {
@@ -58,6 +67,43 @@ public class TunerController
     public ResponseEntity<TunerDTO> getTuner(@PathVariable String id)
     {
         return mTunerService.getTuner(id)
+                .map(ResponseEntity::ok)
+                .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + id));
+    }
+
+    @PutMapping("/{id}/frequency")
+    @Operation(summary = "Retune to the specified frequency (Hz)")
+    public ResponseEntity<TunerDTO> setFrequency(@PathVariable String id,
+                                                  @RequestBody FrequencyRequest request)
+    {
+        Long frequencyHz = request.frequencyHz();
+        if(frequencyHz == null || frequencyHz <= 0)
+        {
+            throw new IllegalArgumentException("frequencyHz must be a positive integer");
+        }
+        try
+        {
+            return mTunerService.setFrequency(id, frequencyHz)
+                    .map(ResponseEntity::ok)
+                    .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + id));
+        }
+        catch(SourceException e)
+        {
+            throw new IllegalArgumentException("Frequency rejected: " + e.getMessage());
+        }
+    }
+
+    @PutMapping("/{id}/enabled")
+    @Operation(summary = "Enable or disable a tuner")
+    public ResponseEntity<TunerDTO> setEnabled(@PathVariable String id,
+                                                @RequestBody EnabledRequest request)
+    {
+        Boolean enabled = request.enabled();
+        if(enabled == null)
+        {
+            throw new IllegalArgumentException("enabled field is required");
+        }
+        return mTunerService.setEnabled(id, enabled)
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + id));
     }

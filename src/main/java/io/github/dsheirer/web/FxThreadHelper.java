@@ -20,6 +20,7 @@ package io.github.dsheirer.web;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Platform;
 
 /**
@@ -55,6 +56,7 @@ public class FxThreadHelper
         }
 
         CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Throwable> taskError = new AtomicReference<>();
         try
         {
             Platform.runLater(() ->
@@ -62,6 +64,10 @@ public class FxThreadHelper
                 try
                 {
                     task.run();
+                }
+                catch(Throwable t)
+                {
+                    taskError.set(t);
                 }
                 finally
                 {
@@ -87,6 +93,20 @@ public class FxThreadHelper
         {
             Thread.currentThread().interrupt();
             throw new RuntimeException("Interrupted while waiting for FX thread dispatch", e);
+        }
+
+        Throwable error = taskError.get();
+        if(error != null)
+        {
+            if(error instanceof RuntimeException re)
+            {
+                throw re;
+            }
+            if(error instanceof Error err)
+            {
+                throw err;
+            }
+            throw new RuntimeException(error);
         }
     }
 }

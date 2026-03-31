@@ -24,6 +24,7 @@ import io.github.dsheirer.web.dto.AliasRequestDTO;
 import io.github.dsheirer.web.service.AliasService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
@@ -79,7 +80,7 @@ public class AliasController
 
     @PostMapping
     @Operation(summary = "Create a new alias")
-    public ResponseEntity<AliasDTO> createAlias(@RequestBody AliasRequestDTO req)
+    public ResponseEntity<AliasDTO> createAlias(@Valid @RequestBody AliasRequestDTO req)
     {
         AliasDTO created = mAliasService.createAlias(req);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);

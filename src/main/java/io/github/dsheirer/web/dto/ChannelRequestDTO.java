@@ -18,11 +18,14 @@
  */
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * Request body for channel create and update operations.
  */
 public class ChannelRequestDTO
 {
+    @NotBlank
     private String name;
     private String system;
     private String site;

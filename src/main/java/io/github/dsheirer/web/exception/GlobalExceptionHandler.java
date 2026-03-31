@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.net.URI;
 import java.util.NoSuchElementException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Maps exceptions to {@link ProblemDetail} (RFC 9457) responses so that the generated TypeScript
@@ -42,6 +43,14 @@ public class GlobalExceptionHandler
 
     @ExceptionHandler(NoSuchElementException.class)
     public ProblemDetail handleNotFound(NoSuchElementException ex)
+    {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setType(URI.create("urn:sdrtrunk:error:not-found"));
+        return pd;
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ProblemDetail handleNoResource(NoResourceFoundException ex)
     {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         pd.setType(URI.create("urn:sdrtrunk:error:not-found"));
@@ -75,7 +84,12 @@ public class GlobalExceptionHandler
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleGeneric(Exception ex)
     {
-        // Let Spring Security filters handle their own exceptions
+        // Defensive rethrow: @ExceptionHandler methods for AccessDeniedException and
+        // AuthenticationException are registered above and will normally intercept those
+        // exceptions before this handler runs.  These instanceof checks guard against the
+        // rare case where a non-@ExceptionHandler path (e.g. a proxy or AOP advice) wraps
+        // a security exception inside a generic Exception and routes here instead.  By
+        // rethrowing we ensure Spring Security’s own filter chain handles them correctly.
         if(ex instanceof AccessDeniedException ade)
         {
             throw ade;

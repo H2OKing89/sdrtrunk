@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.service;
 
+import io.github.dsheirer.source.SourceException;
 import io.github.dsheirer.source.tuner.manager.DiscoveredTuner;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.dto.TunerDTO;
@@ -55,6 +56,57 @@ public class TunerService
                 .filter(dt -> dt.hasTuner() && uniqueId.equals(dt.getTuner().getUniqueID()))
                 .findFirst()
                 .map(this::toDTO);
+    }
+
+    // ── Mutations ─────────────────────────────────────────────────────────────
+
+    /**
+     * Retunes the specified tuner to the given frequency in Hz.
+     *
+     * @param uniqueId   tuner unique ID
+     * @param frequencyHz target frequency in Hz
+     * @return updated DTO, or empty if tuner not found
+     * @throws SourceException if the underlying controller rejects the frequency
+     */
+    public Optional<TunerDTO> setFrequency(String uniqueId, long frequencyHz) throws SourceException
+    {
+        Optional<DiscoveredTuner> match = findDiscoveredTuner(uniqueId);
+        if(match.isEmpty())
+        {
+            return Optional.empty();
+        }
+        DiscoveredTuner dt = match.get();
+        dt.getTuner().getTunerController().setFrequency(frequencyHz);
+        return Optional.of(toDTO(dt));
+    }
+
+    /**
+     * Enables or disables the specified tuner.
+     *
+     * @param uniqueId tuner unique ID
+     * @param enabled  target enabled state
+     * @return updated DTO, or empty if tuner not found
+     */
+    public Optional<TunerDTO> setEnabled(String uniqueId, boolean enabled)
+    {
+        Optional<DiscoveredTuner> match = findDiscoveredTuner(uniqueId);
+        if(match.isEmpty())
+        {
+            return Optional.empty();
+        }
+        DiscoveredTuner dt = match.get();
+        dt.setEnabled(enabled);
+        return Optional.of(toDTO(dt));
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private Optional<DiscoveredTuner> findDiscoveredTuner(String uniqueId)
+    {
+        return mTunerManager.getDiscoveredTunerModel().getAvailableTuners()
+                .stream()
+                .filter(dt -> dt.hasTuner() && uniqueId.equals(dt.getTuner().getUniqueID()))
+                .findFirst();
     }
 
     // ── Mapping ───────────────────────────────────────────────────────────────

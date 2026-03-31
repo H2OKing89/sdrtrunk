@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Service facade over {@link io.github.dsheirer.controller.channel.ChannelModel} and
@@ -44,6 +46,7 @@ import java.util.stream.Collectors;
  */
 public class ChannelService
 {
+    private static final Logger mLog = LoggerFactory.getLogger(ChannelService.class);
     private final PlaylistManager mPlaylistManager;
     private final ChannelProcessingManager mChannelProcessingManager;
 
@@ -125,10 +128,12 @@ public class ChannelService
             return Optional.empty();
         }
         Channel channel = match.get();
-        FxThreadHelper.runOnFxThread(() -> applyRequest(channel, req));
-        // Notify listeners (including PlaylistManager) that the config changed so the playlist is saved.
-        mPlaylistManager.getChannelModel().receive(
-                new ChannelEvent(channel, ChannelEvent.Event.NOTIFICATION_CONFIGURATION_CHANGE));
+        FxThreadHelper.runOnFxThread(() -> {
+            applyRequest(channel, req);
+            // Notify listeners (including PlaylistManager) that the config changed so the playlist is saved.
+            mPlaylistManager.getChannelModel().receive(
+                    new ChannelEvent(channel, ChannelEvent.Event.NOTIFICATION_CONFIGURATION_CHANGE));
+        });
         return Optional.of(toDTO(channel));
     }
 
@@ -155,7 +160,8 @@ public class ChannelService
             }
             catch(ChannelException e)
             {
-                // Best-effort stop before deletion; proceed regardless.
+                mLog.debug("Failed to stop channel '{}' before deletion; proceeding anyway",
+                        channel.getName(), e);
             }
         }
 
@@ -239,9 +245,16 @@ public class ChannelService
         }
         if(req.getFrequencyHz() != null)
         {
-            SourceConfigTuner src = new SourceConfigTuner();
-            src.setFrequency(req.getFrequencyHz());
-            channel.setSourceConfiguration(src);
+            if(channel.getSourceConfiguration() instanceof SourceConfigTuner existing)
+            {
+                existing.setFrequency(req.getFrequencyHz());
+            }
+            else
+            {
+                SourceConfigTuner src = new SourceConfigTuner();
+                src.setFrequency(req.getFrequencyHz());
+                channel.setSourceConfiguration(src);
+            }
         }
     }
 

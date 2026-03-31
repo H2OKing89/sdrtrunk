@@ -146,7 +146,11 @@ public class WebServerManager
         props.setProperty("springdoc.api-docs.path", "/api/v1/openapi.json");
         props.setProperty("springdoc.swagger-ui.path", "/api/v1/swagger-ui");
         // CORS allowed origins (injected into WebConfiguration and WebSocketConfiguration via @Value)
-        props.setProperty("web.cors.allowed-origins", prefs.getCorsAllowedOrigins());
+        // Normalise CORS origins: trim whitespace around each entry before persisting
+        String normalisedOrigins = java.util.Arrays.stream(prefs.getCorsAllowedOrigins().split(","))
+                .map(String::trim)
+                .collect(java.util.stream.Collectors.joining(","));
+        props.setProperty("web.cors.allowed-origins", normalisedOrigins);
         return props;
     }
 

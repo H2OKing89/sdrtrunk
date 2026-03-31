@@ -29,6 +29,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Service facade over {@link io.github.dsheirer.alias.AliasModel}.
@@ -39,6 +41,7 @@ import java.util.stream.Collectors;
  */
 public class AliasService
 {
+    private static final Logger mLog = LoggerFactory.getLogger(AliasService.class);
     private final PlaylistManager mPlaylistManager;
 
     public AliasService(PlaylistManager playlistManager)
@@ -164,9 +167,12 @@ public class AliasService
                         : req.getColorHex();
                 alias.setColor((int) Long.parseLong(hex, 16));
             }
-            catch(NumberFormatException ignored)
+            catch(NumberFormatException e)
             {
-                // Invalid colour — leave existing value
+                mLog.warn("Invalid colorHex value '{}' for alias '{}' — ignoring colour change",
+                        req.getColorHex(), alias.getName(), e);
+                throw new IllegalArgumentException("Invalid colorHex: '" + req.getColorHex() +
+                        "' — expected 6 or 8 hex digits, optionally prefixed with '#'");
             }
         }
     }

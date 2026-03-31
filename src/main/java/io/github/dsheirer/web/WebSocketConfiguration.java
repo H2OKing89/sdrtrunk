@@ -43,7 +43,10 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     public void registerStompEndpoints(StompEndpointRegistry registry)
     {
         registry.addEndpoint("/ws/stomp")
-                .setAllowedOriginPatterns(mCorsAllowedOrigins.split(","))
+                .setAllowedOriginPatterns(
+                        java.util.Arrays.stream(mCorsAllowedOrigins.split(","))
+                                .map(String::trim)
+                                .toArray(String[]::new))
                 .withSockJS();
     }
 

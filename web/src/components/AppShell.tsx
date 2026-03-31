@@ -7,6 +7,8 @@ const navItems = [
   { to: '/channels', label: 'Channels' },
   { to: '/tuners', label: 'Tuners' },
   { to: '/aliases', label: 'Aliases' },
+  { to: '/channel-maps', label: 'Channel Maps' },
+  { to: '/broadcasts', label: 'Broadcasts' },
   { to: '/diagnostics', label: 'Diagnostics' },
 ]
 

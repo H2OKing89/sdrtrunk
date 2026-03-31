@@ -25,8 +25,11 @@ import io.github.dsheirer.web.dto.ChannelRequestDTO;
 import io.github.dsheirer.web.service.ChannelService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -53,6 +56,31 @@ public class ChannelController
         mChannelService = channelService;
     }
 
+    /** Error body returned with 409 Conflict responses. */
+    private record ErrorDTO(String message) {}
+
+    @FunctionalInterface
+    private interface ChannelOperation
+    {
+        Optional<ChannelDTO> execute() throws ChannelException;
+    }
+
+    private ResponseEntity<?> handleChannelOperation(String uuid, ChannelOperation operation)
+    {
+        try
+        {
+            return operation.execute()
+                    .map(dto -> (ResponseEntity<?>) ResponseEntity.ok(dto))
+                    .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
+        }
+        catch(ChannelException e)
+        {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .header("X-Error", e.getMessage())
+                    .body(new ErrorDTO(e.getMessage()));
+        }
+    }
+
     // ── Reads ─────────────────────────────────────────────────────────────────
 
     @GetMapping
@@ -77,12 +105,19 @@ public class ChannelController
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("Channel not found: " + id));
     }
-
+    @GetMapping("/uuid/{uuid}")
+    @Operation(summary = "Get a single channel by UUID")
+    public ResponseEntity<ChannelDTO> getChannelByUuid(@PathVariable String uuid)
+    {
+        return mChannelService.getChannelByUuid(uuid)
+                .map(ResponseEntity::ok)
+                .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
+    }
     // ── Writes ────────────────────────────────────────────────────────────────
 
     @PostMapping
     @Operation(summary = "Create a new channel")
-    public ResponseEntity<ChannelDTO> createChannel(@RequestBody ChannelRequestDTO req)
+    public ResponseEntity<ChannelDTO> createChannel(@Valid @RequestBody ChannelRequestDTO req)
     {
         ChannelDTO created = mChannelService.createChannel(req);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
@@ -111,37 +146,15 @@ public class ChannelController
 
     @PostMapping("/{uuid}/start")
     @Operation(summary = "Start processing a channel")
-    public ResponseEntity<ChannelDTO> startChannel(@PathVariable String uuid)
+    public ResponseEntity<?> startChannel(@PathVariable String uuid)
     {
-        try
-        {
-            return mChannelService.startChannel(uuid)
-                    .map(ResponseEntity::ok)
-                    .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
-        }
-        catch(ChannelException e)
-        {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .header("X-Error", e.getMessage())
-                    .build();
-        }
+        return handleChannelOperation(uuid, () -> mChannelService.startChannel(uuid));
     }
 
     @PostMapping("/{uuid}/stop")
     @Operation(summary = "Stop processing a channel")
-    public ResponseEntity<ChannelDTO> stopChannel(@PathVariable String uuid)
+    public ResponseEntity<?> stopChannel(@PathVariable String uuid)
     {
-        try
-        {
-            return mChannelService.stopChannel(uuid)
-                    .map(ResponseEntity::ok)
-                    .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
-        }
-        catch(ChannelException e)
-        {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .header("X-Error", e.getMessage())
-                    .build();
-        }
+        return handleChannelOperation(uuid, () -> mChannelService.stopChannel(uuid));
     }
 }

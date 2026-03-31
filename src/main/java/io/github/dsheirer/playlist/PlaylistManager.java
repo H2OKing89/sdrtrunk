@@ -319,11 +319,9 @@ public class PlaylistManager implements Listener<ChannelEvent>
             return false;
         }
 
-        ObjectMapper objectMapper = XML_MAPPER;
-
         try(InputStream in = Files.newInputStream(path))
         {
-            PlaylistV2 playlist = objectMapper.readValue(in, PlaylistV2.class);
+            PlaylistV2 playlist = XML_MAPPER.readValue(in, PlaylistV2.class);
 
             //If jackson can successfully deserialize the file, then it's a good V2 playlist
             return true;
@@ -347,8 +345,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
 
         try(OutputStream out = Files.newOutputStream(path))
         {
-            ObjectMapper objectMapper = XML_MAPPER;
-            objectMapper.writeValue(out, playlist);
+            XML_MAPPER.writeValue(out, playlist);
             out.flush();
         }
         catch(IOException ioe)
@@ -481,10 +478,9 @@ public class PlaylistManager implements Listener<ChannelEvent>
                         playlistPreference.getPlaylist().toString() + "]", e);
                 }
             }
-            ObjectMapper objectMapper = XML_MAPPER;
             try(java.io.OutputStream out = Files.newOutputStream(playlistPreference.getPlaylist()))
             {
-                objectMapper.writeValue(out, playlist);
+                XML_MAPPER.writeValue(out, playlist);
                 out.flush();
             }
             catch(Exception e)
@@ -586,8 +582,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
 
         try(OutputStream out = Files.newOutputStream(playlistPreference.getPlaylist()))
         {
-            ObjectMapper objectMapper = XML_MAPPER;
-            objectMapper.writeValue(out, playlist);
+            XML_MAPPER.writeValue(out, playlist);
             out.flush();
 
             //Remove the playlist lock file to indicate that we successfully saved the file
@@ -645,11 +640,9 @@ public class PlaylistManager implements Listener<ChannelEvent>
         {
             mLog.info("Loading playlist [" + files.getPlaylist().toString() + "]");
 
-            ObjectMapper objectMapper = XML_MAPPER;
-
             try(InputStream in = Files.newInputStream(files.getPlaylist()))
             {
-                playlist = objectMapper.readValue(in, PlaylistV2.class);
+                playlist = XML_MAPPER.readValue(in, PlaylistV2.class);
 
                 if(PlaylistUpdater.update(playlist))
                 {
@@ -665,11 +658,9 @@ public class PlaylistManager implements Listener<ChannelEvent>
         {
             mLog.info("Loading legacy playlist [" + files.getLegacyPlaylist().toString() + "]");
 
-            ObjectMapper objectMapper = XML_MAPPER;
-
             try(InputStream in = Files.newInputStream(files.getLegacyPlaylist()))
             {
-                playlist = objectMapper.readValue(in, PlaylistV2.class);
+                playlist = XML_MAPPER.readValue(in, PlaylistV2.class);
 
                 //Perform any updates that may be needed for the playist.
                 if(PlaylistUpdater.update(playlist))

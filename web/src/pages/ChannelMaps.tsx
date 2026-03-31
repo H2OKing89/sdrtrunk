@@ -1,0 +1,279 @@
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { channelMapsApi, type ChannelMapDTO, type ChannelMapRangeDTO, type ChannelMapRequest } from '../api/client'
+
+export function ChannelMaps() {
+  const queryClient = useQueryClient()
+  const [showCreate, setShowCreate] = useState(false)
+  const [editing, setEditing] = useState<ChannelMapDTO | null>(null)
+
+  const { data: maps = [], isLoading, error } = useQuery({
+    queryKey: ['channel-maps'],
+    queryFn: channelMapsApi.getAll,
+    refetchInterval: 30_000,
+  })
+
+  const createMutation = useMutation({
+    mutationFn: (req: ChannelMapRequest) => channelMapsApi.create(req),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
+      setShowCreate(false)
+    },
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, req }: { id: string; req: ChannelMapRequest }) =>
+      channelMapsApi.update(id, req),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
+      setEditing(null)
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => channelMapsApi.delete(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channel-maps'] }),
+  })
+
+  if (isLoading) return <p className="text-gray-400">Loading…</p>
+  if (error) return <p className="text-red-400">Failed to load channel maps</p>
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-bold text-white">Channel Maps</h1>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-400">{maps.length} maps</span>
+          <button
+            onClick={() => { setShowCreate(v => !v); setEditing(null) }}
+            className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded"
+          >
+            {showCreate ? 'Cancel' : '+ New Map'}
+          </button>
+        </div>
+      </div>
+
+      {showCreate && (
+        <ChannelMapForm
+          onSave={req => createMutation.mutate(req)}
+          isPending={createMutation.isPending}
+          saveError={createMutation.isError}
+          onCancel={() => setShowCreate(false)}
+        />
+      )}
+
+      {editing && (
+        <ChannelMapForm
+          initial={editing}
+          onSave={req => updateMutation.mutate({ id: editing.id, req })}
+          isPending={updateMutation.isPending}
+          saveError={updateMutation.isError}
+          onCancel={() => setEditing(null)}
+        />
+      )}
+
+      {maps.length === 0 ? (
+        <p className="text-gray-500 text-sm">No channel maps configured.</p>
+      ) : (
+        <div className="space-y-3">
+          {maps.map(m => (
+            <ChannelMapCard
+              key={m.id}
+              map={m}
+              onEdit={() => { setEditing(m); setShowCreate(false) }}
+              onDelete={() => {
+                if (window.confirm(`Delete channel map "${m.name}"?`)) {
+                  deleteMutation.mutate(m.id)
+                }
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ChannelMapCard({
+  map,
+  onEdit,
+  onDelete,
+}: {
+  map: ChannelMapDTO
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  return (
+    <div className="rounded-lg border border-gray-800 bg-gray-900 p-4">
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="font-medium text-white">{map.name}</h2>
+        <div className="flex gap-2">
+          <button
+            onClick={onEdit}
+            className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded"
+          >
+            Edit
+          </button>
+          <button
+            onClick={onDelete}
+            className="px-3 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded"
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+      {(map.ranges?.length ?? 0) > 0 ? (
+        <table className="w-full text-xs text-gray-400">
+          <thead>
+            <tr className="text-gray-500 uppercase">
+              <th className="text-left pb-1">First</th>
+              <th className="text-left pb-1">Last</th>
+              <th className="text-left pb-1">Base (MHz)</th>
+              <th className="text-left pb-1">Step (Hz)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-800">
+            {(map.ranges ?? []).map((r, i) => (
+              <tr key={i}>
+                <td className="py-1">{r.first}</td>
+                <td className="py-1">{r.last}</td>
+                <td className="py-1">{(r.baseFrequencyHz / 1_000_000).toFixed(4)}</td>
+                <td className="py-1">{r.stepSizeHz}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="text-xs text-gray-600">No ranges defined</p>
+      )}
+    </div>
+  )
+}
+
+function ChannelMapForm({
+  initial,
+  onSave,
+  isPending,
+  saveError,
+  onCancel,
+}: {
+  initial?: ChannelMapDTO
+  onSave: (req: ChannelMapRequest) => void
+  isPending: boolean
+  saveError: boolean
+  onCancel: () => void
+}) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [ranges, setRanges] = useState<ChannelMapRangeDTO[]>(
+    initial?.ranges ?? []
+  )
+
+  const addRange = () =>
+    setRanges(rs => [
+      ...rs,
+      { first: 1, last: 100, baseFrequencyHz: 450_000_000, stepSizeHz: 12_500 },
+    ])
+
+  const updateRange = (i: number, field: keyof ChannelMapRangeDTO, value: number) =>
+    setRanges(rs => rs.map((r, idx) => (idx === i ? { ...r, [field]: value } : r)))
+
+  const removeRange = (i: number) =>
+    setRanges(rs => rs.filter((_, idx) => idx !== i))
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!name.trim()) return
+    onSave({ name: name.trim(), ranges })
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-4"
+    >
+      <h2 className="text-white font-semibold text-sm">
+        {initial ? 'Edit Channel Map' : 'New Channel Map'}
+      </h2>
+      {saveError && <p className="text-red-400 text-sm">Save failed — check values and try again.</p>}
+      <div>
+        <label className="block text-xs text-gray-400 mb-1">Name *</label>
+        <input
+          required
+          value={name}
+          onChange={e => setName(e.target.value)}
+          className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+        />
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs text-gray-400">Ranges</span>
+          <button
+            type="button"
+            onClick={addRange}
+            className="text-xs text-blue-400 hover:text-blue-300"
+          >
+            + Add Range
+          </button>
+        </div>
+        {ranges.map((r, i) => (
+          <div key={i} className="grid grid-cols-5 gap-2 mb-2 items-center">
+            <RangeField label="First" value={r.first} onChange={v => updateRange(i, 'first', v)} />
+            <RangeField label="Last" value={r.last} onChange={v => updateRange(i, 'last', v)} />
+            <RangeField label="Base (Hz)" value={r.baseFrequencyHz} onChange={v => updateRange(i, 'baseFrequencyHz', v)} />
+            <RangeField label="Step (Hz)" value={r.stepSizeHz} onChange={v => updateRange(i, 'stepSizeHz', v)} />
+            <button
+              type="button"
+              onClick={() => removeRange(i)}
+              className="self-end pb-0.5 text-xs text-red-400 hover:text-red-300"
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+        {ranges.length === 0 && (
+          <p className="text-xs text-gray-600">No ranges — click "+ Add Range" to add one.</p>
+        )}
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={isPending}
+          className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded disabled:opacity-50"
+        >
+          {isPending ? 'Saving…' : 'Save'}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-4 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function RangeField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: number
+  onChange: (v: number) => void
+}) {
+  return (
+    <div>
+      <label className="block text-xs text-gray-500 mb-1">{label}</label>
+      <input
+        type="number"
+        value={value}
+        onChange={e => onChange(Number(e.target.value))}
+        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-xs"
+      />
+    </div>
+  )
+}

@@ -23,12 +23,15 @@ import io.github.dsheirer.preference.Preference;
 import io.github.dsheirer.preference.PreferenceType;
 import io.github.dsheirer.sample.Listener;
 import java.util.prefs.Preferences;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * User preferences for the embedded web / REST API server.
  */
 public class WebServerPreference extends Preference
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(WebServerPreference.class);
     private static final String PREF_ENABLED = "web.server.enabled";
     private static final String PREF_PORT = "web.server.port";
     private static final String PREF_BIND_ADDRESS = "web.server.bind.address";
@@ -95,7 +98,8 @@ public class WebServerPreference extends Preference
             }
             catch(NumberFormatException e)
             {
-                // Invalid override — fall back to stored preference
+                LOGGER.warn("Invalid sdrtrunk.web.port override: '{}' — falling back to stored preference",
+                        sysProp, e);
             }
         }
 

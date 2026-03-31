@@ -18,15 +18,21 @@
  */
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+
 /**
  * Request body for alias create and update operations.
  */
 public class AliasRequestDTO
 {
+    @NotBlank
     private String name;
     private String aliasListName;
     private String group;
-    /** Color as a 6- or 8-digit hex string, e.g. "#FF0000" or "FF0000". */
+    /** Color as a 6- or 8-digit hex string, e.g. "#FF0000", "FF0000", or "#FF0000FF". */
+    @Pattern(regexp = "^#?[A-Fa-f0-9]{6}([A-Fa-f0-9]{2})?$",
+             message = "colorHex must be a 6- or 8-digit hex string, optionally prefixed with '#'")
     private String colorHex;
 
     // ── Getters / Setters ─────────────────────────────────────────────────────

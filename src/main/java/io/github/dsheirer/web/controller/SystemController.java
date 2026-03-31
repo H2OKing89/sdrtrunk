@@ -28,6 +28,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -66,5 +67,29 @@ public class SystemController
     public ResponseEntity<SystemInfoDTO> getInfo()
     {
         return ResponseEntity.ok(mSystemService.getInfo());
+    }
+
+    @PostMapping("/playlist/save")
+    @Operation(summary = "Trigger an immediate playlist save to disk")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "No Content"),
+        @ApiResponse(responseCode = "500", description = "Internal Server Error")
+    })
+    public ResponseEntity<Void> savePlaylist()
+    {
+        mSystemService.savePlaylist();
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/playlist/reload")
+    @Operation(summary = "Reload the full playlist from disk (stops active channel processing)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "No Content"),
+        @ApiResponse(responseCode = "500", description = "Internal Server Error")
+    })
+    public ResponseEntity<Void> reloadPlaylist()
+    {
+        mSystemService.reloadPlaylist();
+        return ResponseEntity.noContent().build();
     }
 }

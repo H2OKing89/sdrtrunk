@@ -26,6 +26,7 @@ import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.dto.SystemInfoDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Service facade for system-level information.  Aggregates data from {@link ResourceMonitor},
@@ -38,6 +39,7 @@ public class SystemService
     private final ResourceMonitor mResourceMonitor;
     private final PlaylistManager mPlaylistManager;
     private final TunerManager mTunerManager;
+    private final ReentrantLock mReloadLock = new ReentrantLock();
 
     public SystemService(ResourceMonitor resourceMonitor,
                          PlaylistManager playlistManager,
@@ -75,5 +77,32 @@ public class SystemService
         String jvm = System.getProperty("java.version");
         String jvmVendor = System.getProperty("java.vendor");
         return new SystemInfoDTO(version, os, jvm, jvmVendor, START_TIME_MS);
+    }
+
+    /** Schedules a playlist save to disk (debounced, fires within ~2 seconds). */
+    public void savePlaylist()
+    {
+        mPlaylistManager.schedulePlaylistSave();
+    }
+
+    /**
+     * Reloads the full playlist from disk.  Clears all in-memory models and re-initialises
+     * them from the saved JSON/XML file.  This is a disruptive operation — any active
+     * channel processing is stopped by the underlying infrastructure.
+     *
+     * <p>Concurrent invocations are serialized by an internal lock so multiple REST requests
+     * cannot call {@code init()} simultaneously.
+     */
+    public void reloadPlaylist()
+    {
+        mReloadLock.lock();
+        try
+        {
+            mPlaylistManager.init();
+        }
+        finally
+        {
+            mReloadLock.unlock();
+        }
     }
 }

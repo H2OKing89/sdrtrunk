@@ -1,12 +1,5 @@
 import { create } from 'zustand'
-
-function toBase64(str: string): string {
-  return btoa(
-    new TextEncoder().encode(str).reduce(
-      (acc, byte) => acc + String.fromCharCode(byte), ''
-    )
-  )
-}
+import { utf8ToBase64 } from '../utils/encoding'
 
 interface AuthState {
   isAuthenticated: boolean
@@ -23,7 +16,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   credentials: null,
 
   login: (username, password) => {
-    const credentials = toBase64(`${username}:${password}`)
+    const credentials = utf8ToBase64(`${username}:${password}`)
     set({ isAuthenticated: true, username, credentials })
   },
 

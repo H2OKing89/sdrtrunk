@@ -282,6 +282,12 @@ processResources {
         from(layout.buildDirectory.dir('generated/frontend')) {
             into 'static'
         }
+    } else if (new File("$webDir/dist").exists()) {
+        // npm not found in the Gradle daemon's PATH, but a pre-built dist/ already exists
+        // (e.g. built via nvm-managed node or a separate CI step).  Include it directly.
+        from("$webDir/dist") {
+            into 'static'
+        }
     }
 }
 

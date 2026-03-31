@@ -1,0 +1,70 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.dto;
+
+import java.util.List;
+
+/**
+ * REST representation of a {@link io.github.dsheirer.controller.channel.map.ChannelMap}.
+ */
+public class ChannelMapDTO
+{
+    private String id;
+    private String name;
+    private List<RangeDTO> ranges;
+
+    public ChannelMapDTO() {}
+
+    public ChannelMapDTO(String id, String name, List<RangeDTO> ranges)
+    {
+        this.id = id;
+        this.name = name;
+        this.ranges = ranges;
+    }
+
+    public String getId() { return id; }
+    public String getName() { return name; }
+    public List<RangeDTO> getRanges() { return ranges; }
+
+    // ── Nested range ──────────────────────────────────────────────────────────
+
+    public static class RangeDTO
+    {
+        private int first;
+        private int last;
+        private long baseFrequencyHz;
+        private long stepSizeHz;
+
+        public RangeDTO() {}
+
+        public RangeDTO(int first, int last, long baseFrequencyHz, long stepSizeHz)
+        {
+            this.first = first;
+            this.last = last;
+            this.baseFrequencyHz = baseFrequencyHz;
+            this.stepSizeHz = stepSizeHz;
+        }
+
+        public int getFirst() { return first; }
+        public int getLast() { return last; }
+        public long getBaseFrequencyHz() { return baseFrequencyHz; }
+        public long getStepSizeHz() { return stepSizeHz; }
+    }
+}

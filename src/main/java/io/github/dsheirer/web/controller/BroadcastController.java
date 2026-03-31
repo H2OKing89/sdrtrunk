@@ -1,0 +1,108 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.controller;
+
+import io.github.dsheirer.web.dto.BroadcastConfigDTO;
+import io.github.dsheirer.web.service.BroadcastService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import java.util.NoSuchElementException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * REST controller for broadcast configuration CRUD and streaming control.
+ */
+@RestController
+@RequestMapping("/api/v1/broadcasts")
+@Tag(name = "Broadcasts", description = "Broadcast stream configuration management")
+public class BroadcastController
+{
+    private final BroadcastService mBroadcastService;
+
+    public BroadcastController(BroadcastService broadcastService)
+    {
+        mBroadcastService = broadcastService;
+    }
+
+    @GetMapping
+    @Operation(summary = "List all broadcast configurations")
+    public ResponseEntity<List<BroadcastConfigDTO>> getAllBroadcastConfigs()
+    {
+        return ResponseEntity.ok(mBroadcastService.getAllBroadcastConfigs());
+    }
+
+    @GetMapping("/types")
+    @Operation(summary = "List supported broadcast server types")
+    public ResponseEntity<List<String>> getBroadcastTypes()
+    {
+        return ResponseEntity.ok(mBroadcastService.getBroadcastServerTypes());
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get a single broadcast configuration by UUID")
+    public ResponseEntity<BroadcastConfigDTO> getBroadcastConfig(@PathVariable String id)
+    {
+        return mBroadcastService.getBroadcastConfig(id)
+                .map(ResponseEntity::ok)
+                .orElseThrow(() -> new NoSuchElementException("Broadcast config not found: " + id));
+    }
+
+    @PostMapping
+    @Operation(summary = "Create a new broadcast configuration")
+    public ResponseEntity<BroadcastConfigDTO> createBroadcastConfig(@RequestBody BroadcastConfigDTO req)
+    {
+        if(req.getType() == null || req.getType().isBlank())
+        {
+            throw new IllegalArgumentException("type is required");
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(mBroadcastService.createBroadcastConfig(req));
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Update broadcast configuration name, host, port, and/or enabled state")
+    public ResponseEntity<BroadcastConfigDTO> updateBroadcastConfig(@PathVariable String id,
+                                                                     @RequestBody BroadcastConfigDTO req)
+    {
+        return mBroadcastService.updateBroadcastConfig(id, req)
+                .map(ResponseEntity::ok)
+                .orElseThrow(() -> new NoSuchElementException("Broadcast config not found: " + id));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Delete a broadcast configuration (stops active stream if running)")
+    public ResponseEntity<Void> deleteBroadcastConfig(@PathVariable String id)
+    {
+        if(!mBroadcastService.deleteBroadcastConfig(id))
+        {
+            throw new NoSuchElementException("Broadcast config not found: " + id);
+        }
+        return ResponseEntity.noContent().build();
+    }
+}

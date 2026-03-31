@@ -23,10 +23,14 @@ import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.controller.AliasController;
+import io.github.dsheirer.web.controller.BroadcastController;
 import io.github.dsheirer.web.controller.ChannelController;
+import io.github.dsheirer.web.controller.ChannelMapController;
 import io.github.dsheirer.web.controller.SystemController;
 import io.github.dsheirer.web.controller.TunerController;
 import io.github.dsheirer.web.service.AliasService;
+import io.github.dsheirer.web.service.BroadcastService;
+import io.github.dsheirer.web.service.ChannelMapService;
 import io.github.dsheirer.web.service.ChannelService;
 import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
@@ -78,6 +82,18 @@ public class WebConfiguration implements WebMvcConfigurer
         return new AliasService(playlistManager);
     }
 
+    @Bean
+    public ChannelMapService channelMapService(PlaylistManager playlistManager)
+    {
+        return new ChannelMapService(playlistManager);
+    }
+
+    @Bean
+    public BroadcastService broadcastService(PlaylistManager playlistManager)
+    {
+        return new BroadcastService(playlistManager);
+    }
+
     // ── REST controllers ──────────────────────────────────────────────────────
 
     @Bean
@@ -104,6 +120,18 @@ public class WebConfiguration implements WebMvcConfigurer
         return new AliasController(aliasService);
     }
 
+    @Bean
+    public ChannelMapController channelMapController(ChannelMapService channelMapService)
+    {
+        return new ChannelMapController(channelMapService);
+    }
+
+    @Bean
+    public BroadcastController broadcastController(BroadcastService broadcastService)
+    {
+        return new BroadcastController(broadcastService);
+    }
+
     // ── Exception handler ─────────────────────────────────────────────────────
 
     @Bean
@@ -117,8 +145,11 @@ public class WebConfiguration implements WebMvcConfigurer
     @Override
     public void addCorsMappings(CorsRegistry registry)
     {
+        String[] origins = java.util.Arrays.stream(mCorsAllowedOrigins.split(","))
+                .map(String::trim)
+                .toArray(String[]::new);
         registry.addMapping("/api/**")
-                .allowedOriginPatterns(mCorsAllowedOrigins.split(","))
+                .allowedOriginPatterns(origins)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .allowCredentials(true);
@@ -154,9 +185,9 @@ public class WebConfiguration implements WebMvcConfigurer
     public void addViewControllers(ViewControllerRegistry registry)
     {
         registry.addViewController("/").setViewName("forward:/index.html");
-        // Regex: not api/assets/ws/swagger-ui AND no file extension (excludes *.js, *.css, etc.)
+        // Regex: not api/assets/ws/swagger-ui AND no file extension (max 12 chars, excludes *.js, *.css, etc.)
         final String noApiNoFile =
-                "^(?!api$|assets$|ws$|swagger-ui$)(?!.*\\.[a-zA-Z0-9]{1,6}$).+";
+                "^(?!api$|assets$|ws$|swagger-ui$)(?!.*\\.[a-zA-Z0-9]{1,12}$).+";
         registry.addViewController("/{path:" + noApiNoFile + "}")
                 .setViewName("forward:/index.html");
         registry.addViewController("/{path:" + noApiNoFile + "}/**")

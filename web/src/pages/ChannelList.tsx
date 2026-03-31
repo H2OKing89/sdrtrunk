@@ -1,11 +1,25 @@
-import { useQuery } from '@tanstack/react-query'
-import { channelsApi, type ChannelDTO } from '../api/client'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { channelsApi, type ChannelDTO, type ChannelRequest } from '../api/client'
 
 export function ChannelList() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [showCreate, setShowCreate] = useState(false)
+
   const { data: channels = [], isLoading, error } = useQuery({
     queryKey: ['channels'],
     queryFn: channelsApi.getAll,
     refetchInterval: 10_000,
+  })
+
+  const createMutation = useMutation({
+    mutationFn: (req: ChannelRequest) => channelsApi.create(req),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['channels'] })
+      setShowCreate(false)
+    },
   })
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
@@ -15,8 +29,24 @@ export function ChannelList() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-white">Channels</h1>
-        <span className="text-sm text-gray-400">{channels.length} total</span>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-400">{channels.length} total</span>
+          <button
+            onClick={() => setShowCreate(v => !v)}
+            className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded"
+          >
+            {showCreate ? 'Cancel' : '+ New Channel'}
+          </button>
+        </div>
       </div>
+
+      {showCreate && (
+        <CreateChannelForm
+          onCreate={req => createMutation.mutate(req)}
+          isPending={createMutation.isPending}
+          error={createMutation.isError}
+        />
+      )}
 
       <div className="overflow-x-auto rounded-lg border border-gray-800">
         <table className="w-full text-sm">
@@ -31,7 +61,9 @@ export function ChannelList() {
           </thead>
           <tbody className="divide-y divide-gray-800">
             {channels.map(ch => (
-              <ChannelRow key={ch.id} channel={ch} />
+              <ChannelRow key={ch.uuid ?? ch.id} channel={ch} onClick={() => {
+                if (ch.uuid) navigate(`/channels/${ch.uuid}`)
+              }} />
             ))}
             {channels.length === 0 && (
               <tr>
@@ -47,7 +79,7 @@ export function ChannelList() {
   )
 }
 
-function ChannelRow({ channel: ch }: { channel: ChannelDTO }) {
+function ChannelRow({ channel: ch, onClick }: { channel: ChannelDTO; onClick: () => void }) {
   const freqMhz = ch.frequencyList.length > 0
     ? (ch.frequencyList[0] / 1_000_000).toFixed(4) + ' MHz'
     : '—'
@@ -55,7 +87,10 @@ function ChannelRow({ channel: ch }: { channel: ChannelDTO }) {
   const systemSite = [ch.system, ch.site].filter(Boolean).join(' / ') || '—'
 
   return (
-    <tr className="bg-gray-950 hover:bg-gray-900 transition-colors">
+    <tr
+      className="bg-gray-950 hover:bg-gray-900 transition-colors cursor-pointer"
+      onClick={onClick}
+    >
       <td className="px-4 py-3 text-white font-medium">{ch.name}</td>
       <td className="px-4 py-3 text-gray-400">{systemSite}</td>
       <td className="px-4 py-3 text-gray-400">{ch.decoderType ?? '—'}</td>
@@ -71,5 +106,90 @@ function ChannelRow({ channel: ch }: { channel: ChannelDTO }) {
         )}
       </td>
     </tr>
+  )
+}
+
+function CreateChannelForm({
+  onCreate,
+  isPending,
+  error,
+}: {
+  onCreate: (req: ChannelRequest) => void
+  isPending: boolean
+  error: boolean
+}) {
+  const [form, setForm] = useState<ChannelRequest>({
+    name: '',
+    system: '',
+    site: '',
+    aliasListName: '',
+    frequencyHz: undefined,
+  })
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!form.name?.trim()) return
+    onCreate(form)
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-3"
+    >
+      <h2 className="text-white font-semibold text-sm">New Channel</h2>
+      {error && <p className="text-red-400 text-sm">Failed to create channel.</p>}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs text-gray-400 mb-1">Name *</label>
+          <input
+            required
+            value={form.name ?? ''}
+            onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+        </div>
+        <div>
+          <label className="block text-xs text-gray-400 mb-1">Frequency (Hz)</label>
+          <input
+            type="number"
+            value={form.frequencyHz ?? ''}
+            onChange={e => setForm(f => ({ ...f, frequencyHz: e.target.value === '' ? undefined : Number(e.target.value) }))}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+        </div>
+        <div>
+          <label className="block text-xs text-gray-400 mb-1">System</label>
+          <input
+            value={form.system ?? ''}
+            onChange={e => setForm(f => ({ ...f, system: e.target.value }))}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+        </div>
+        <div>
+          <label className="block text-xs text-gray-400 mb-1">Site</label>
+          <input
+            value={form.site ?? ''}
+            onChange={e => setForm(f => ({ ...f, site: e.target.value }))}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+        </div>
+        <div>
+          <label className="block text-xs text-gray-400 mb-1">Alias List</label>
+          <input
+            value={form.aliasListName ?? ''}
+            onChange={e => setForm(f => ({ ...f, aliasListName: e.target.value }))}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+        </div>
+      </div>
+      <button
+        type="submit"
+        disabled={isPending}
+        className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded disabled:opacity-50"
+      >
+        {isPending ? 'Creating…' : 'Create Channel'}
+      </button>
+    </form>
   )
 }

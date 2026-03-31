@@ -86,6 +86,7 @@ export const channelsApi = {
   getAll: () => apiClient.get<ChannelDTO[]>('/channels').then(r => r.data),
   getActive: () => apiClient.get<ChannelDTO[]>('/channels/active').then(r => r.data),
   getById: (id: number) => apiClient.get<ChannelDTO>(`/channels/${id}`).then(r => r.data),
+  getByUuid: (uuid: string) => apiClient.get<ChannelDTO>(`/channels/uuid/${uuid}`).then(r => r.data),
   create: (req: ChannelRequest) =>
     apiClient.post<ChannelDTO>('/channels', req).then(r => r.data),
   update: (uuid: string, req: ChannelRequest) =>
@@ -98,6 +99,61 @@ export const channelsApi = {
 export const tunersApi = {
   getAll: () => apiClient.get<TunerDTO[]>('/tuners').then(r => r.data),
   getById: (id: string) => apiClient.get<TunerDTO>(`/tuners/${id}`).then(r => r.data),
+  setFrequency: (id: string, frequencyHz: number) =>
+    apiClient.put<TunerDTO>(`/tuners/${id}/frequency`, { frequencyHz }).then(r => r.data),
+  setEnabled: (id: string, enabled: boolean) =>
+    apiClient.put<TunerDTO>(`/tuners/${id}/enabled`, { enabled }).then(r => r.data),
+}
+
+// ── Channel Maps ──────────────────────────────────────────────────────────────
+
+export interface ChannelMapRangeDTO {
+  first: number
+  last: number
+  baseFrequencyHz: number
+  stepSizeHz: number
+}
+
+export interface ChannelMapDTO {
+  id: string
+  name: string
+  ranges: ChannelMapRangeDTO[]
+}
+
+export type ChannelMapRequest = Omit<ChannelMapDTO, 'id'>
+
+export const channelMapsApi = {
+  getAll: () => apiClient.get<ChannelMapDTO[]>('/channel-maps').then(r => r.data),
+  getById: (id: string) => apiClient.get<ChannelMapDTO>(`/channel-maps/${id}`).then(r => r.data),
+  create: (req: ChannelMapRequest) =>
+    apiClient.post<ChannelMapDTO>('/channel-maps', req).then(r => r.data),
+  update: (id: string, req: ChannelMapRequest) =>
+    apiClient.put<ChannelMapDTO>(`/channel-maps/${id}`, req).then(r => r.data),
+  delete: (id: string) => apiClient.delete(`/channel-maps/${id}`),
+}
+
+// ── Broadcasts ────────────────────────────────────────────────────────────────
+
+export interface BroadcastConfigDTO {
+  id: string
+  name: string
+  type: string
+  host: string
+  port: number
+  enabled: boolean
+}
+
+export type BroadcastRequest = Omit<BroadcastConfigDTO, 'id'>
+
+export const broadcastsApi = {
+  getAll: () => apiClient.get<BroadcastConfigDTO[]>('/broadcasts').then(r => r.data),
+  getTypes: () => apiClient.get<string[]>('/broadcasts/types').then(r => r.data),
+  getById: (id: string) => apiClient.get<BroadcastConfigDTO>(`/broadcasts/${id}`).then(r => r.data),
+  create: (req: BroadcastRequest) =>
+    apiClient.post<BroadcastConfigDTO>('/broadcasts', req).then(r => r.data),
+  update: (id: string, req: Partial<BroadcastRequest>) =>
+    apiClient.put<BroadcastConfigDTO>(`/broadcasts/${id}`, req).then(r => r.data),
+  delete: (id: string) => apiClient.delete(`/broadcasts/${id}`),
 }
 
 export interface AliasDTO {
