@@ -1,0 +1,147 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.controller;
+
+import io.github.dsheirer.controller.channel.ChannelException;
+import io.github.dsheirer.web.dto.ChannelDTO;
+import io.github.dsheirer.web.dto.ChannelRequestDTO;
+import io.github.dsheirer.web.service.ChannelService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import java.util.NoSuchElementException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * REST controller for channel management.
+ */
+@RestController
+@RequestMapping("/api/v1/channels")
+@Tag(name = "Channels", description = "Channel management and monitoring")
+public class ChannelController
+{
+    private final ChannelService mChannelService;
+
+    public ChannelController(ChannelService channelService)
+    {
+        mChannelService = channelService;
+    }
+
+    // ── Reads ─────────────────────────────────────────────────────────────────
+
+    @GetMapping
+    @Operation(summary = "List all channels")
+    public ResponseEntity<List<ChannelDTO>> getAllChannels()
+    {
+        return ResponseEntity.ok(mChannelService.getAllChannels());
+    }
+
+    @GetMapping("/active")
+    @Operation(summary = "List actively processing channels")
+    public ResponseEntity<List<ChannelDTO>> getActiveChannels()
+    {
+        return ResponseEntity.ok(mChannelService.getActiveChannels());
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get a single channel by its integer ID")
+    public ResponseEntity<ChannelDTO> getChannel(@PathVariable int id)
+    {
+        return mChannelService.getChannel(id)
+                .map(ResponseEntity::ok)
+                .orElseThrow(() -> new NoSuchElementException("Channel not found: " + id));
+    }
+
+    // ── Writes ────────────────────────────────────────────────────────────────
+
+    @PostMapping
+    @Operation(summary = "Create a new channel")
+    public ResponseEntity<ChannelDTO> createChannel(@RequestBody ChannelRequestDTO req)
+    {
+        ChannelDTO created = mChannelService.createChannel(req);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PutMapping("/{uuid}")
+    @Operation(summary = "Update an existing channel by UUID")
+    public ResponseEntity<ChannelDTO> updateChannel(@PathVariable String uuid,
+                                                     @RequestBody ChannelRequestDTO req)
+    {
+        return mChannelService.updateChannel(uuid, req)
+                .map(ResponseEntity::ok)
+                .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
+    }
+
+    @DeleteMapping("/{uuid}")
+    @Operation(summary = "Delete a channel by UUID")
+    public ResponseEntity<Void> deleteChannel(@PathVariable String uuid)
+    {
+        if(!mChannelService.deleteChannel(uuid))
+        {
+            throw new NoSuchElementException("Channel not found: " + uuid);
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{uuid}/start")
+    @Operation(summary = "Start processing a channel")
+    public ResponseEntity<ChannelDTO> startChannel(@PathVariable String uuid)
+    {
+        try
+        {
+            return mChannelService.startChannel(uuid)
+                    .map(ResponseEntity::ok)
+                    .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
+        }
+        catch(ChannelException e)
+        {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .header("X-Error", e.getMessage())
+                    .build();
+        }
+    }
+
+    @PostMapping("/{uuid}/stop")
+    @Operation(summary = "Stop processing a channel")
+    public ResponseEntity<ChannelDTO> stopChannel(@PathVariable String uuid)
+    {
+        try
+        {
+            return mChannelService.stopChannel(uuid)
+                    .map(ResponseEntity::ok)
+                    .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
+        }
+        catch(ChannelException e)
+        {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .header("X-Error", e.getMessage())
+                    .build();
+        }
+    }
+}

@@ -25,6 +25,15 @@ hs_err_pid*
 .gradle
 /build/
 
+### React / Vite frontend
+web/node_modules/
+web/dist/
+web/.env.local
+web/.env.*.local
+
+### Local dev scripts
+manage.sh
+
 # Ignore Gradle GUI config
 gradle-app.setting
 

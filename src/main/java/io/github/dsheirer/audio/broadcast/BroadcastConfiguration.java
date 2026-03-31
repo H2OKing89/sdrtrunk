@@ -62,6 +62,7 @@ public abstract class BroadcastConfiguration
     private static int UNIQUE_ID = 0;
 
     private BroadcastFormat mBroadcastFormat = BroadcastFormat.MP3;
+    private String mUuid;
     protected StringProperty mName = new SimpleStringProperty();
     protected StringProperty mHost = new SimpleStringProperty();
     protected IntegerProperty mPort = new SimpleIntegerProperty(80);
@@ -172,6 +173,20 @@ public abstract class BroadcastConfiguration
     private void setBroadcastServerType(BroadcastServerType type)
     {
         //Do nothing
+    }
+
+    /**
+     * Stable UUID for REST API identity.  Auto-assigned on first load if absent.
+     */
+    @JacksonXmlProperty(isAttribute = true, localName = "uuid")
+    public String getUuid()
+    {
+        return mUuid;
+    }
+
+    public void setUuid(String uuid)
+    {
+        mUuid = uuid;
     }
 
     /**

@@ -74,6 +74,7 @@ public class Alias
     private ObservableList<AliasID> mAliasIDs = FXCollections.observableArrayList();
     private ObservableList<AliasAction> mAliasActions = FXCollections.observableArrayList();
     private ObjectProperty<StreamAsTalkgroup> mStreamTalkgroupAlias = new SimpleObjectProperty<>();
+    private String mUuid;
 
     /**
      * Constructs an instance and sets the specified name.
@@ -224,6 +225,20 @@ public class Alias
     /**
      * Alias name
      */
+    /**
+     * Stable UUID for REST API identity.  Auto-assigned on first load if absent.
+     */
+    @JacksonXmlProperty(isAttribute = true, localName = "uuid")
+    public String getUuid()
+    {
+        return mUuid;
+    }
+
+    public void setUuid(String uuid)
+    {
+        mUuid = uuid;
+    }
+
     @JacksonXmlProperty(isAttribute = true, localName = "name")
     public String getName()
     {

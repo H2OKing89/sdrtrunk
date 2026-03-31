@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { systemApi } from '../api/client'
+
+const MAX_HISTORY = 60 // keep last 60 samples (~5 min at 5-second intervals)
+
+interface Sample {
+  t: number
+  cpu: number
+  heapPct: number
+  threads: number
+}
+
+export function Diagnostics() {
+  const [history, setHistory] = useState<Sample[]>([])
+
+  const { data: status, isLoading, error } = useQuery({
+    queryKey: ['system', 'status'],
+    queryFn: systemApi.getStatus,
+    refetchInterval: 5_000,
+  })
+
+  const { data: info } = useQuery({
+    queryKey: ['system', 'info'],
+    queryFn: systemApi.getInfo,
+    staleTime: Infinity,
+  })
+
+  // append new sample whenever status updates
+  useEffect(() => {
+    if (!status) return
+    const sample: Sample = {
+      t: Date.now(),
+      cpu: status.cpuPercent,
+      heapPct: status.heapTotalMb > 0 ? (status.heapUsedMb / status.heapTotalMb) * 100 : 0,
+      threads: status.threadCount,
+    }
+    setHistory(prev => [...prev.slice(-(MAX_HISTORY - 1)), sample])
+  }, [status])
+
+  if (isLoading) return <p className="text-gray-400">Loading…</p>
+  if (error) return <p className="text-red-400">Failed to load system status</p>
+
+  const uptimeHours = status ? Math.floor(status.uptimeSeconds / 3600) : 0
+  const uptimeMins  = status ? Math.floor((status.uptimeSeconds % 3600) / 60) : 0
+  const uptimeSecs  = status ? Math.floor(status.uptimeSeconds % 60) : 0
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-xl font-bold text-white">Diagnostics</h1>
+
+      {/* current snapshot */}
+      {status && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          <ValueCard label="CPU" value={`${status.cpuPercent.toFixed(1)}%`} accent="text-yellow-400" />
+          <ValueCard label="Heap Used" value={`${status.heapUsedMb} MB`} />
+          <ValueCard label="Heap Total" value={`${status.heapTotalMb} MB`} />
+          <ValueCard label="Threads" value={status.threadCount} />
+          <ValueCard label="Active Channels" value={status.activeChannels} accent="text-green-400" />
+          <ValueCard label="Active Tuners" value={status.activeTuners} accent="text-blue-400" />
+          <ValueCard label="Uptime" value={`${uptimeHours}h ${uptimeMins}m ${uptimeSecs}s`} />
+        </div>
+      )}
+
+      {/* rolling CPU chart */}
+      <div className="bg-gray-900 rounded-lg border border-gray-800 p-4">
+        <p className="text-xs text-gray-500 uppercase tracking-wide mb-3">CPU % (last {MAX_HISTORY} samples)</p>
+        <Sparkline values={history.map(s => s.cpu)} max={100} color="#facc15" />
+      </div>
+
+      {/* rolling heap chart */}
+      <div className="bg-gray-900 rounded-lg border border-gray-800 p-4">
+        <p className="text-xs text-gray-500 uppercase tracking-wide mb-3">Heap usage % (last {MAX_HISTORY} samples)</p>
+        <Sparkline values={history.map(s => s.heapPct)} max={100} color="#60a5fa" />
+      </div>
+
+      {/* system info */}
+      {info && (
+        <div className="bg-gray-900 rounded-lg p-4 border border-gray-800 text-sm text-gray-400 space-y-1">
+          <div><span className="text-gray-300 font-medium">Version:</span> {info.version}</div>
+          <div><span className="text-gray-300 font-medium">JVM:</span> {info.jvm} ({info.jvmVendor})</div>
+          <div><span className="text-gray-300 font-medium">OS:</span> {info.os}</div>
+          <div>
+            <span className="text-gray-300 font-medium">Started:</span>{' '}
+            {new Date(info.startTimeEpochMs).toLocaleString()}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ValueCard({ label, value, accent = 'text-white' }: {
+  label: string
+  value: string | number
+  accent?: string
+}) {
+  return (
+    <div className="bg-gray-900 rounded-lg p-4 border border-gray-800">
+      <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">{label}</div>
+      <div className={`text-2xl font-bold ${accent}`}>{value}</div>
+    </div>
+  )
+}
+
+/** Simple SVG sparkline for an array of 0-max values */
+function Sparkline({ values, max, color }: { values: number[]; max: number; color: string }) {
+  const width = 600
+  const height = 60
+  const count = values.length
+
+  if (count < 2) {
+    return <div className="h-16 flex items-center justify-center text-gray-600 text-sm">Collecting data…</div>
+  }
+
+  const step = width / (MAX_HISTORY - 1)
+  // Pad left with empty steps so the line grows from right as samples arrive
+  const offset = MAX_HISTORY - count
+
+  const pts = values
+    .map((v, i) => {
+      const x = (offset + i) * step
+      const y = height - (v / max) * height
+      return `${x},${y}`
+    })
+    .join(' ')
+
+  const latestVal = values[values.length - 1]
+
+  return (
+    <div className="relative">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full" preserveAspectRatio="none" style={{ height: 64 }}>
+        {/* Grid lines at 25%, 50%, 75% */}
+        {[25, 50, 75].map(pct => (
+          <line
+            key={pct}
+            x1={0} y1={height - (pct / 100) * height}
+            x2={width} y2={height - (pct / 100) * height}
+            stroke="#1f2937" strokeWidth={1}
+          />
+        ))}
+        <polyline points={pts} fill="none" stroke={color} strokeWidth={1.5} />
+      </svg>
+      <div className="absolute right-0 top-0 text-xs font-mono" style={{ color }}>
+        {latestVal.toFixed(1)}%
+      </div>
+    </div>
+  )
+}

@@ -50,6 +50,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -65,6 +66,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
     private final static Logger mLog = LoggerFactory.getLogger(PlaylistManager.class);
 
     public static final int PLAYLIST_CURRENT_VERSION = 4;
+    private static final XmlMapper XML_MAPPER = createXmlMapper();
 
     private AliasModel mAliasModel;
     private ChannelMapModel mChannelMapModel = new ChannelMapModel();
@@ -263,6 +265,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
     public void init()
     {
         PlaylistV2 playlist = load();
+        backfillUuids(playlist);
         transferPlaylistToModels(playlist);
     }
 
@@ -292,6 +295,19 @@ public class PlaylistManager implements Listener<ChannelEvent>
     }
 
     /**
+     * Creates a configured XmlMapper for reading and writing playlists.
+     */
+    private static XmlMapper createXmlMapper()
+    {
+        JacksonXmlModule xmlModule = new JacksonXmlModule();
+        xmlModule.setDefaultUseWrapper(false);
+        XmlMapper mapper = new XmlMapper(xmlModule);
+        mapper.enable(SerializationFeature.INDENT_OUTPUT);
+        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        return mapper;
+    }
+
+    /**
      * Checks the path argument to determine if it is a valid V2 playlist file by loading and deserializer the file.
      * @param path to check
      * @return true if the path is a valid playist.
@@ -303,10 +319,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
             return false;
         }
 
-        JacksonXmlModule xmlModule = new JacksonXmlModule();
-        xmlModule.setDefaultUseWrapper(false);
-        ObjectMapper objectMapper = new XmlMapper(xmlModule)
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        ObjectMapper objectMapper = XML_MAPPER;
 
         try(InputStream in = Files.newInputStream(path))
         {
@@ -334,10 +347,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
 
         try(OutputStream out = Files.newOutputStream(path))
         {
-            JacksonXmlModule xmlModule = new JacksonXmlModule();
-            xmlModule.setDefaultUseWrapper(false);
-            ObjectMapper objectMapper = new XmlMapper(xmlModule);
-            objectMapper.enable(SerializationFeature.INDENT_OUTPUT);
+            ObjectMapper objectMapper = XML_MAPPER;
             objectMapper.writeValue(out, playlist);
             out.flush();
         }
@@ -386,6 +396,101 @@ public class PlaylistManager implements Listener<ChannelEvent>
         if(mPlaylistSavePending.getAndSet(false))
         {
             save();
+        }
+    }
+
+    /**
+     * Ensures every persisted entity has a stable UUID for REST API identity.
+     * Any entity missing a UUID is assigned one now.  If at least one UUID was
+     * backfilled the playlist is saved immediately so the IDs survive a crash
+     * before the next normal user-triggered save.
+     */
+    private void backfillUuids(PlaylistV2 playlist)
+    {
+        if(playlist == null)
+        {
+            return;
+        }
+
+        boolean dirty = false;
+
+        if(playlist.getChannels() != null)
+        {
+            for(io.github.dsheirer.controller.channel.Channel channel : playlist.getChannels())
+            {
+                if(channel.getUuid() == null || channel.getUuid().isEmpty())
+                {
+                    channel.setUuid(UUID.randomUUID().toString());
+                    dirty = true;
+                }
+            }
+        }
+
+        if(playlist.getAliases() != null)
+        {
+            for(io.github.dsheirer.alias.Alias alias : playlist.getAliases())
+            {
+                if(alias.getUuid() == null || alias.getUuid().isEmpty())
+                {
+                    alias.setUuid(UUID.randomUUID().toString());
+                    dirty = true;
+                }
+            }
+        }
+
+        if(playlist.getBroadcastConfigurations() != null)
+        {
+            for(io.github.dsheirer.audio.broadcast.BroadcastConfiguration bc : playlist.getBroadcastConfigurations())
+            {
+                if(bc.getUuid() == null || bc.getUuid().isEmpty())
+                {
+                    bc.setUuid(UUID.randomUUID().toString());
+                    dirty = true;
+                }
+            }
+        }
+
+        if(playlist.getChannelMaps() != null)
+        {
+            for(io.github.dsheirer.controller.channel.map.ChannelMap map : playlist.getChannelMaps())
+            {
+                if(map.getUuid() == null || map.getUuid().isEmpty())
+                {
+                    map.setUuid(UUID.randomUUID().toString());
+                    dirty = true;
+                }
+            }
+        }
+
+        if(dirty)
+        {
+            mLog.info("PlaylistManager - backfilled missing UUIDs; saving playlist now");
+            // Write synchronously before models are populated so the IDs are
+            // durable even if the JVM exits immediately after startup.
+            PlaylistPreference playlistPreference = mUserPreferences.getPlaylistPreference();
+            if(Files.exists(playlistPreference.getPlaylist()))
+            {
+                try
+                {
+                    Files.copy(playlistPreference.getPlaylist(), playlistPreference.getPlaylistBackup(),
+                        StandardCopyOption.REPLACE_EXISTING);
+                }
+                catch(Exception e)
+                {
+                    mLog.error("Error creating backup before UUID backfill save [" +
+                        playlistPreference.getPlaylist().toString() + "]", e);
+                }
+            }
+            ObjectMapper objectMapper = XML_MAPPER;
+            try(java.io.OutputStream out = Files.newOutputStream(playlistPreference.getPlaylist()))
+            {
+                objectMapper.writeValue(out, playlist);
+                out.flush();
+            }
+            catch(Exception e)
+            {
+                mLog.error("Error saving playlist after UUID backfill", e);
+            }
         }
     }
 
@@ -481,10 +586,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
 
         try(OutputStream out = Files.newOutputStream(playlistPreference.getPlaylist()))
         {
-            JacksonXmlModule xmlModule = new JacksonXmlModule();
-            xmlModule.setDefaultUseWrapper(false);
-            ObjectMapper objectMapper = new XmlMapper(xmlModule);
-            objectMapper.enable(SerializationFeature.INDENT_OUTPUT);
+            ObjectMapper objectMapper = XML_MAPPER;
             objectMapper.writeValue(out, playlist);
             out.flush();
 
@@ -543,10 +645,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
         {
             mLog.info("Loading playlist [" + files.getPlaylist().toString() + "]");
 
-            JacksonXmlModule xmlModule = new JacksonXmlModule();
-            xmlModule.setDefaultUseWrapper(false);
-            ObjectMapper objectMapper = new XmlMapper(xmlModule)
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+            ObjectMapper objectMapper = XML_MAPPER;
 
             try(InputStream in = Files.newInputStream(files.getPlaylist()))
             {
@@ -566,10 +665,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
         {
             mLog.info("Loading legacy playlist [" + files.getLegacyPlaylist().toString() + "]");
 
-            JacksonXmlModule xmlModule = new JacksonXmlModule();
-            xmlModule.setDefaultUseWrapper(false);
-            ObjectMapper objectMapper = new XmlMapper(xmlModule)
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+            ObjectMapper objectMapper = XML_MAPPER;
 
             try(InputStream in = Files.newInputStream(files.getLegacyPlaylist()))
             {

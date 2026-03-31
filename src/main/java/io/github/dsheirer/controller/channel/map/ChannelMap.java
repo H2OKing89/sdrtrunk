@@ -39,6 +39,7 @@ public class ChannelMap
 {
     private StringProperty mName = new SimpleStringProperty();
     private BooleanProperty mValidProperty = new SimpleBooleanProperty();
+    private String mUuid;
     private ObservableList<ChannelRange> mRanges = FXCollections.observableArrayList(ChannelRange.extractor());
 
     public ChannelMap()
@@ -100,6 +101,20 @@ public class ChannelMap
     public void setRanges(List<ChannelRange> ranges)
     {
         mRanges.setAll(ranges);
+    }
+
+    /**
+     * Stable UUID for REST API identity.  Auto-assigned on first load if absent.
+     */
+    @JacksonXmlProperty(isAttribute = true, localName = "uuid")
+    public String getUuid()
+    {
+        return mUuid;
+    }
+
+    public void setUuid(String uuid)
+    {
+        mUuid = uuid;
     }
 
     @JacksonXmlProperty(isAttribute = true, localName = "name")

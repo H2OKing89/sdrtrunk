@@ -63,6 +63,7 @@ import io.github.dsheirer.spectrum.SpectralDisplayPanel;
 import io.github.dsheirer.util.ThreadPool;
 import io.github.dsheirer.util.TimeStamp;
 import io.github.dsheirer.vector.calibrate.CalibrationManager;
+import io.github.dsheirer.web.WebServerManager;
 import java.awt.AWTException;
 import java.awt.Desktop;
 import java.awt.Dimension;
@@ -140,6 +141,7 @@ public class SDRTrunk implements Listener<TunerEvent>
     private ApplicationLog mApplicationLog;
     private ResourceMonitor mResourceMonitor;
     private JFXPanel mResourceStatusPanel;
+    private WebServerManager mWebServerManager;
 
     private String mTitle;
 
@@ -250,6 +252,17 @@ public class SDRTrunk implements Listener<TunerEvent>
         mTunerManager.getDiscoveredTunerModel().addListener(this);
 
         mPlaylistManager.init();
+
+        mWebServerManager = new WebServerManager(mPlaylistManager, mTunerManager, mUserPreferences, mResourceMonitor);
+        try
+        {
+            mWebServerManager.start();
+        }
+        catch(Exception e)
+        {
+            mLog.warn("WebServerManager failed to start — sdrtrunk will continue without the web server: {}",
+                    e.getMessage(), e);
+        }
 
         if(GraphicsEnvironment.isHeadless())
         {
@@ -639,6 +652,10 @@ public class SDRTrunk implements Listener<TunerEvent>
     {
         mLog.info("Application shutdown started ...");
         mDiagnosticMonitor.stop();
+        if(mWebServerManager != null)
+        {
+            mWebServerManager.stop();
+        }
         mUserPreferences.getSwingPreference().setLocation(WINDOW_FRAME_IDENTIFIER, mMainGui.getLocation());
         mUserPreferences.getSwingPreference().setDimension(WINDOW_FRAME_IDENTIFIER, mMainGui.getSize());
         mUserPreferences.getSwingPreference().setMaximized(WINDOW_FRAME_IDENTIFIER,

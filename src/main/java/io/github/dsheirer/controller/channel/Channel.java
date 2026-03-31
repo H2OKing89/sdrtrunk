@@ -91,6 +91,7 @@ public class Channel extends Configuration implements Listener<SourceEvent>
 
     private int mChannelID;
     private int mChannelFrequencyCorrection = 0;
+    private String mUuid;
 
     /**
      * Channel represents a complete set of configurations needed to setup and
@@ -419,6 +420,20 @@ public class Channel extends Configuration implements Listener<SourceEvent>
     public boolean hasSite()
     {
         return mSite != null && mSite.get() != null;
+    }
+
+    /**
+     * Stable UUID for REST API identity.  Auto-assigned on first load if absent.
+     */
+    @JacksonXmlProperty(isAttribute = true, localName = "uuid")
+    public String getUuid()
+    {
+        return mUuid;
+    }
+
+    public void setUuid(String uuid)
+    {
+        mUuid = uuid;
     }
 
     /**

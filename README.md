@@ -49,3 +49,8 @@ committed to the code base, so it's not really 'nightly' as much as it is 'curre
 * **Operating System:** Windows (~~32 or~~ 64-bit), Linux (~~32 or~~ 64-bit) or Mac (64-bit, 12.x or higher)
 * **CPU:** 4-core
 * **RAM:** 8GB or more (preferred).  Depending on usage, 4GB may be sufficient.
+
+## Web Console Bind Address
+The embedded web console binds to localhost (`127.0.0.1`) by default.
+
+To allow LAN access, change the `web.server.bind.address` preference to a specific interface address or to `0.0.0.0`.

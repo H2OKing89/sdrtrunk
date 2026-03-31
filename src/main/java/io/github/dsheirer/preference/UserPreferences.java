@@ -36,6 +36,7 @@ import io.github.dsheirer.preference.record.RecordPreference;
 import io.github.dsheirer.preference.source.ChannelMultiFrequencyPreference;
 import io.github.dsheirer.preference.source.TunerPreference;
 import io.github.dsheirer.preference.swing.SwingPreference;
+import io.github.dsheirer.preference.web.WebServerPreference;
 import io.github.dsheirer.sample.Listener;
 
 /**
@@ -71,6 +72,7 @@ public class UserPreferences implements Listener<PreferenceType>
     private TunerPreference mTunerPreference;
     private VectorCalibrationPreference mVectorCalibrationPreference;
 
+    private WebServerPreference mWebServerPreference;
     private SwingPreference mSwingPreference = new SwingPreference();
     private JavaFxPreferences mJavaFxPreferences = new JavaFxPreferences();
 
@@ -198,6 +200,14 @@ public class UserPreferences implements Listener<PreferenceType>
 
 
     /**
+     * Web server / REST API preferences
+     */
+    public WebServerPreference getWebServerPreference()
+    {
+        return mWebServerPreference;
+    }
+
+    /**
      * Swing window location/size user preferences
      */
     public SwingPreference getSwingPreference()
@@ -232,6 +242,7 @@ public class UserPreferences implements Listener<PreferenceType>
         mTalkgroupFormatPreference = new TalkgroupFormatPreference(this::receive);
         mTunerPreference = new TunerPreference(this::receive);
         mVectorCalibrationPreference = new VectorCalibrationPreference(this::receive);
+        mWebServerPreference = new WebServerPreference(this::receive);
     }
 
     /**

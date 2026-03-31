@@ -1,0 +1,281 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.preference.web;
+
+import io.github.dsheirer.preference.Preference;
+import io.github.dsheirer.preference.PreferenceType;
+import io.github.dsheirer.sample.Listener;
+import java.util.prefs.Preferences;
+
+/**
+ * User preferences for the embedded web / REST API server.
+ */
+public class WebServerPreference extends Preference
+{
+    private static final String PREF_ENABLED = "web.server.enabled";
+    private static final String PREF_PORT = "web.server.port";
+    private static final String PREF_BIND_ADDRESS = "web.server.bind.address";
+    private static final String PREF_AUTH_ENABLED = "web.server.auth.enabled";
+    private static final String PREF_USERNAME = "web.server.username";
+    private static final String PREF_PASSWORD_HASH = "web.server.password.hash";
+    private static final String PREF_HTTPS_ENABLED = "web.server.https.enabled";
+    private static final String PREF_KEYSTORE_PATH = "web.server.keystore.path";
+    private static final String PREF_FX_DISPATCH_TIMEOUT_MS = "web.server.fx.dispatch.timeout.ms";
+    private static final String PREF_MUTATION_RATE_LIMIT_RPS = "web.server.mutation.rate.limit.rps";
+    private static final String PREF_EVENT_BATCH_MS = "web.server.event.batch.ms";
+
+    private static final String PREF_CORS_ALLOWED_ORIGINS = "web.server.cors.allowed.origins";
+    private static final String DEFAULT_CORS_ALLOWED_ORIGINS =
+            "http://localhost:5173,http://127.0.0.1:5173";
+
+    private static final int DEFAULT_PORT = 8080;
+    private static final String DEFAULT_BIND_ADDRESS = "127.0.0.1";
+    private static final String DEFAULT_USERNAME = "admin";
+    private static final long DEFAULT_FX_DISPATCH_TIMEOUT_MS = 2000L;
+    private static final int DEFAULT_MUTATION_RATE_LIMIT_RPS = 10;
+    private static final int DEFAULT_EVENT_BATCH_MS = 100;
+
+    private final Preferences mPreferences = Preferences.userNodeForPackage(WebServerPreference.class);
+
+    public WebServerPreference(Listener<PreferenceType> updateListener)
+    {
+        super(updateListener);
+    }
+
+    @Override
+    public PreferenceType getPreferenceType()
+    {
+        return PreferenceType.WEB_SERVER;
+    }
+
+    /** Whether the web server is enabled. Defaults to false in GUI mode.
+     *  Can be force-enabled for development via {@code -Dsdrtrunk.web.enabled=true}. */
+    public boolean isEnabled()
+    {
+        String sysProp = System.getProperty("sdrtrunk.web.enabled");
+        if(sysProp != null)
+        {
+            return Boolean.parseBoolean(sysProp);
+        }
+        return mPreferences.getBoolean(PREF_ENABLED, false);
+    }
+
+    public void setEnabled(boolean enabled)
+    {
+        mPreferences.putBoolean(PREF_ENABLED, enabled);
+        notifyPreferenceUpdated();
+    }
+
+    /** TCP port the server binds to. Default: 8080. */
+    public int getPort()
+    {
+        String sysProp = System.getProperty("sdrtrunk.web.port");
+        if(sysProp != null)
+        {
+            try
+            {
+                return Integer.parseInt(sysProp);
+            }
+            catch(NumberFormatException e)
+            {
+                // Invalid override — fall back to stored preference
+            }
+        }
+
+        return mPreferences.getInt(PREF_PORT, DEFAULT_PORT);
+    }
+
+    public void setPort(int port)
+    {
+        if(port < 0 || port > 65535)
+        {
+            throw new IllegalArgumentException("port must be between 0 and 65535, got: " + port);
+        }
+        mPreferences.putInt(PREF_PORT, port);
+        notifyPreferenceUpdated();
+    }
+
+    /** Network interface to bind. Default: "127.0.0.1" (localhost-only). */
+    public String getBindAddress()
+    {
+        return mPreferences.get(PREF_BIND_ADDRESS, DEFAULT_BIND_ADDRESS);
+    }
+
+    public void setBindAddress(String bindAddress)
+    {
+        mPreferences.put(PREF_BIND_ADDRESS, bindAddress);
+        notifyPreferenceUpdated();
+    }
+
+    /** Whether HTTP Basic authentication is required. Default: true. */
+    public boolean isAuthEnabled()
+    {
+        String sysProp = System.getProperty("sdrtrunk.web.auth.enabled");
+        if(sysProp != null)
+        {
+            return Boolean.parseBoolean(sysProp);
+        }
+
+        return mPreferences.getBoolean(PREF_AUTH_ENABLED, true);
+    }
+
+    public void setAuthEnabled(boolean authEnabled)
+    {
+        mPreferences.putBoolean(PREF_AUTH_ENABLED, authEnabled);
+        notifyPreferenceUpdated();
+    }
+
+    /** Admin username. Default: "admin". */
+    public String getUsername()
+    {
+        String envVar = System.getenv("SDRTRUNK_WEB_USERNAME");
+        if(envVar != null && !envVar.isBlank())
+        {
+            return envVar;
+        }
+
+        return mPreferences.get(PREF_USERNAME, DEFAULT_USERNAME);
+    }
+
+    public void setUsername(String username)
+    {
+        if(username == null || username.isBlank())
+        {
+            throw new IllegalArgumentException("username must not be null or blank");
+        }
+        mPreferences.put(PREF_USERNAME, username);
+        notifyPreferenceUpdated();
+    }
+
+    /**
+     * Bcrypt-hashed password. Empty string means no password has been configured yet — the
+     * WebServerManager will generate a random password on first start and store its hash here.
+     */
+    public String getPasswordHash()
+    {
+        return mPreferences.get(PREF_PASSWORD_HASH, "");
+    }
+
+    public void setPasswordHash(String passwordHash)
+    {
+        mPreferences.put(PREF_PASSWORD_HASH, passwordHash);
+        notifyPreferenceUpdated();
+    }
+
+    /** Whether HTTPS/TLS is enabled. Default: false. */
+    public boolean isHttpsEnabled()
+    {
+        return mPreferences.getBoolean(PREF_HTTPS_ENABLED, false);
+    }
+
+    public void setHttpsEnabled(boolean httpsEnabled)
+    {
+        mPreferences.putBoolean(PREF_HTTPS_ENABLED, httpsEnabled);
+        notifyPreferenceUpdated();
+    }
+
+    /** Path to the JKS/PKCS12 keystore for HTTPS. */
+    public String getKeystorePath()
+    {
+        return mPreferences.get(PREF_KEYSTORE_PATH, "");
+    }
+
+    public void setKeystorePath(String keystorePath)
+    {
+        mPreferences.put(PREF_KEYSTORE_PATH, keystorePath);
+        notifyPreferenceUpdated();
+    }
+
+    /**
+     * Maximum milliseconds to wait for a JavaFX-thread dispatch to complete before returning 503.
+     * Default: 2000 ms.
+     */
+    public long getFxDispatchTimeoutMs()
+    {
+        return mPreferences.getLong(PREF_FX_DISPATCH_TIMEOUT_MS, DEFAULT_FX_DISPATCH_TIMEOUT_MS);
+    }
+
+    public void setFxDispatchTimeoutMs(long timeoutMs)
+    {
+        if(timeoutMs <= 0)
+        {
+            throw new IllegalArgumentException("fxDispatchTimeoutMs must be > 0, got: " + timeoutMs);
+        }
+        mPreferences.putLong(PREF_FX_DISPATCH_TIMEOUT_MS, timeoutMs);
+        notifyPreferenceUpdated();
+    }
+
+    /**
+     * Token-bucket rate limit on mutation endpoints (POST/PUT/DELETE), in requests/second per IP.
+     * Default: 10.
+     */
+    public int getMutationRateLimitRps()
+    {
+        return mPreferences.getInt(PREF_MUTATION_RATE_LIMIT_RPS, DEFAULT_MUTATION_RATE_LIMIT_RPS);
+    }
+
+    public void setMutationRateLimitRps(int rps)
+    {
+        if(rps <= 0)
+        {
+            throw new IllegalArgumentException("mutationRateLimitRps must be > 0, got: " + rps);
+        }
+        mPreferences.putInt(PREF_MUTATION_RATE_LIMIT_RPS, rps);
+        notifyPreferenceUpdated();
+    }
+
+    /**
+     * Batch window in milliseconds for non-call STOMP event topics.
+     * Default: 100 ms. Set to 0 to flush immediately.
+     */
+    public int getEventBatchMs()
+    {
+        return mPreferences.getInt(PREF_EVENT_BATCH_MS, DEFAULT_EVENT_BATCH_MS);
+    }
+
+    public void setEventBatchMs(int batchMs)
+    {
+        if(batchMs < 0)
+        {
+            throw new IllegalArgumentException("eventBatchMs must be >= 0, got: " + batchMs);
+        }
+        mPreferences.putInt(PREF_EVENT_BATCH_MS, batchMs);
+        notifyPreferenceUpdated();
+    }
+
+    /**
+     * Comma-separated list of origins permitted for CORS and STOMP WebSocket.
+     * Can be stored in preferences; defaults to dev-server origins.
+     */
+    public String getCorsAllowedOrigins()
+    {
+        return mPreferences.get(PREF_CORS_ALLOWED_ORIGINS, DEFAULT_CORS_ALLOWED_ORIGINS);
+    }
+
+    public void setCorsAllowedOrigins(String origins)
+    {
+        if(origins == null || origins.isBlank())
+        {
+            throw new IllegalArgumentException("corsAllowedOrigins must not be null or blank");
+        }
+        mPreferences.put(PREF_CORS_ALLOWED_ORIGINS, origins);
+        notifyPreferenceUpdated();
+    }
+}

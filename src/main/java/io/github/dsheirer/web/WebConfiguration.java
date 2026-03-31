@@ -1,0 +1,165 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web;
+
+import io.github.dsheirer.monitor.ResourceMonitor;
+import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.source.tuner.manager.TunerManager;
+import io.github.dsheirer.web.controller.AliasController;
+import io.github.dsheirer.web.controller.ChannelController;
+import io.github.dsheirer.web.controller.SystemController;
+import io.github.dsheirer.web.controller.TunerController;
+import io.github.dsheirer.web.service.AliasService;
+import io.github.dsheirer.web.service.ChannelService;
+import io.github.dsheirer.web.service.SystemService;
+import io.github.dsheirer.web.service.TunerService;
+import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+/**
+ * Spring @Configuration that creates all service facade and controller beans and configures
+ * CORS, static file serving, and SPA fallback routing.
+ */
+@Configuration
+public class WebConfiguration implements WebMvcConfigurer
+{
+    @Value("${web.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
+    private String mCorsAllowedOrigins;
+
+    // ── Service facades ───────────────────────────────────────────────────────
+
+    @Bean
+    public SystemService systemService(ResourceMonitor resourceMonitor,
+                                       PlaylistManager playlistManager,
+                                       TunerManager tunerManager)
+    {
+        return new SystemService(resourceMonitor, playlistManager, tunerManager);
+    }
+
+    @Bean
+    public ChannelService channelService(PlaylistManager playlistManager)
+    {
+        return new ChannelService(playlistManager,
+                playlistManager.getChannelProcessingManager());
+    }
+
+    @Bean
+    public TunerService tunerService(TunerManager tunerManager)
+    {
+        return new TunerService(tunerManager);
+    }
+
+    @Bean
+    public AliasService aliasService(PlaylistManager playlistManager)
+    {
+        return new AliasService(playlistManager);
+    }
+
+    // ── REST controllers ──────────────────────────────────────────────────────
+
+    @Bean
+    public SystemController systemController(SystemService systemService)
+    {
+        return new SystemController(systemService);
+    }
+
+    @Bean
+    public ChannelController channelController(ChannelService channelService)
+    {
+        return new ChannelController(channelService);
+    }
+
+    @Bean
+    public TunerController tunerController(TunerService tunerService)
+    {
+        return new TunerController(tunerService);
+    }
+
+    @Bean
+    public AliasController aliasController(AliasService aliasService)
+    {
+        return new AliasController(aliasService);
+    }
+
+    // ── Exception handler ─────────────────────────────────────────────────────
+
+    @Bean
+    public GlobalExceptionHandler globalExceptionHandler()
+    {
+        return new GlobalExceptionHandler();
+    }
+
+    // ── CORS ──────────────────────────────────────────────────────────────────
+
+    @Override
+    public void addCorsMappings(CorsRegistry registry)
+    {
+        registry.addMapping("/api/**")
+                .allowedOriginPatterns(mCorsAllowedOrigins.split(","))
+                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedHeaders("*")
+                .allowCredentials(true);
+    }
+
+    // ── Static files + SPA fallback ───────────────────────────────────────────
+
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry)
+    {
+        registry.addResourceHandler("/assets/**")
+                .addResourceLocations("classpath:/static/assets/");
+        registry.addResourceHandler("/*.js", "/*.css", "/*.ico", "/*.png", "/*.svg",
+                        "/*.woff2", "/*.woff", "/*.ttf")
+                .addResourceLocations("classpath:/static/");
+    }
+
+    /**
+     * SPA fallback: forward non-API, non-asset GET requests to index.html so React Router
+     * deep-links work when the browser loads a URL directly.
+     *
+     * <p>The regex excludes:
+     * <ul>
+     *   <li>The {@code api}, {@code assets}, {@code ws} and {@code swagger-ui} top-level prefixes</li>
+     *   <li>Paths whose last segment contains a file extension (so static assets fall through
+     *       to the resource handler)</li>
+     * </ul>
+     *
+     * <p>@RequestMapping handlers are evaluated before view controllers in Spring MVC
+     * (order 0 vs order 1), so /api/** routes are always handled by their @RestController.
+     */
+    @Override
+    public void addViewControllers(ViewControllerRegistry registry)
+    {
+        registry.addViewController("/").setViewName("forward:/index.html");
+        // Regex: not api/assets/ws/swagger-ui AND no file extension (excludes *.js, *.css, etc.)
+        final String noApiNoFile =
+                "^(?!api$|assets$|ws$|swagger-ui$)(?!.*\\.[a-zA-Z0-9]{1,6}$).+";
+        registry.addViewController("/{path:" + noApiNoFile + "}")
+                .setViewName("forward:/index.html");
+        registry.addViewController("/{path:" + noApiNoFile + "}/**")
+                .setViewName("forward:/index.html");
+    }
+}
