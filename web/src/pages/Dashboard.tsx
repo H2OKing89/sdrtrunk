@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { systemApi } from '../api/client'
 import type { DecodeEventDTO, ChannelStateDTO } from '../api/client'
+
+type StableEvent = DecodeEventDTO & { _stableId: string }
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { Link } from 'react-router-dom'
 
@@ -18,7 +20,7 @@ export function Dashboard() {
     staleTime: Infinity,
   })
 
-  const [recentEvents, setRecentEvents] = useState<DecodeEventDTO[]>([])
+  const [recentEvents, setRecentEvents] = useState<StableEvent[]>([])
   const [activeChannels, setActiveChannels] = useState<Map<string, ChannelStateDTO>>(new Map())
 
   useStompSubscription('/topic/events', msg => {
@@ -30,7 +32,8 @@ export function Dashboard() {
       return
     }
     setRecentEvents(prev => {
-      const next = [...batch, ...prev]
+      const stamped = batch.map(e => ({ ...e, _stableId: `${Date.now()}-${Math.random()}` }))
+      const next = [...stamped, ...prev]
       return next.length > 10 ? next.slice(0, 10) : next
     })
   })
@@ -127,8 +130,8 @@ export function Dashboard() {
           <div className="rounded-lg border border-gray-800 overflow-hidden">
             <table className="w-full text-xs">
               <tbody className="divide-y divide-gray-800">
-                {recentEvents.map((ev, i) => (
-                  <tr key={`${ev.timeStart}-${ev.eventType}-${ev.from}-${ev.to}-${i}`} className="bg-gray-950 hover:bg-gray-900 transition-colors">
+                {recentEvents.map((ev) => (
+                  <tr key={ev._stableId} className="bg-gray-950 hover:bg-gray-900 transition-colors">
                     <td className="px-3 py-1.5 text-gray-500 tabular-nums whitespace-nowrap w-24">
                       {ev.timeStart ? new Date(ev.timeStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
                     </td>

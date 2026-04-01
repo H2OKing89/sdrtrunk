@@ -102,7 +102,8 @@ public class SystemController
     @GetMapping("/paths")
     @Operation(summary = "Server-side directory paths for logs, recordings, event logs, screen captures, and playlists")
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Success")
+        @ApiResponse(responseCode = "200", description = "Success"),
+        @ApiResponse(responseCode = "500", description = "Internal Server Error")
     })
     public ResponseEntity<SystemPathsDTO> getPaths()
     {

@@ -186,7 +186,7 @@ function BroadcastForm({
     if (!form.name?.trim()) missing.push('Name')
     if (!initial && !form.type?.trim()) missing.push('Type')
     if (!form.host?.trim()) missing.push('Host')
-    if (!form.port) missing.push('Port')
+    if (!(Number.isInteger(form.port) && (form.port as number) > 0)) missing.push('Port')
     if (missing.length > 0) {
       setValidationError(`Required fields missing: ${missing.join(', ')}`)
       return

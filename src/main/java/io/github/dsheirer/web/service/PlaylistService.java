@@ -188,7 +188,11 @@ public class PlaylistService
             throw new IllegalArgumentException("Cannot delete the currently active playlist");
         }
 
-        Files.deleteIfExists(target);
+        boolean deleted = Files.deleteIfExists(target);
+        if(!deleted)
+        {
+            mLog.warn("deletePlaylist: file did not exist on disk (already removed?): {}", target);
+        }
 
         List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
         list.remove(target);

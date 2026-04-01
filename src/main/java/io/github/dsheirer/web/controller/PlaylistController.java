@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.controller;
 
+import io.github.dsheirer.web.dto.ErrorDTO;
 import io.github.dsheirer.web.dto.PlaylistFileDTO;
 import io.github.dsheirer.web.service.PlaylistService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -76,10 +77,6 @@ public class PlaylistController
         {
             return ResponseEntity.ok(mPlaylistService.switchActivePlaylist(req.name()));
         }
-        catch(NoSuchElementException e)
-        {
-            throw e;
-        }
         catch(IOException e)
         {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -95,10 +92,6 @@ public class PlaylistController
         {
             PlaylistFileDTO created = mPlaylistService.createPlaylist(req.name());
             return ResponseEntity.status(HttpStatus.CREATED).body(created);
-        }
-        catch(IllegalArgumentException e)
-        {
-            throw e;
         }
         catch(IOException e)
         {
@@ -116,10 +109,6 @@ public class PlaylistController
             PlaylistFileDTO cloned = mPlaylistService.clonePlaylist(req.name());
             return ResponseEntity.status(HttpStatus.CREATED).body(cloned);
         }
-        catch(IllegalArgumentException e)
-        {
-            throw e;
-        }
         catch(IOException e)
         {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -136,14 +125,6 @@ public class PlaylistController
             mPlaylistService.deletePlaylist(name);
             return ResponseEntity.noContent().build();
         }
-        catch(NoSuchElementException e)
-        {
-            throw e;
-        }
-        catch(IllegalArgumentException e)
-        {
-            throw e;
-        }
         catch(IOException e)
         {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -151,5 +132,4 @@ public class PlaylistController
         }
     }
 
-    private record ErrorDTO(String message) {}
 }

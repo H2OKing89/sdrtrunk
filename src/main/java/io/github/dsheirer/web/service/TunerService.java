@@ -233,11 +233,11 @@ public class TunerService
      * Rejects unsupported hardware-specific fields in the request.
      *
      * @param rejectBiasT         true if biasTEnabled should be rejected
-     * @param rejectLnaIfMixer    true if lnaGain/ifGain/mixerGain should be rejected
      * @param rejectLnaMixerAgc   true if lnaAgc/mixerAgc should be rejected
+     * @param rejectIfGain        true if ifGain should be rejected
+     * @param rejectMixerGain     true if mixerGain should be rejected
+     * @param rejectLnaGain       true if lnaGain should be rejected
      * @param rejectAgcMode       true if agcMode should be rejected
-     * @param rejectMixerGain     true if mixerGain specifically should be rejected (Airspy has no mixerGain without biasT)
-     * @param rejectBiasTOnly     true if biasTEnabled is unsupported (distinct from rejectBiasT)
      * @param rejectBasebandGR    true if basebandGainReduction should be rejected
      */
     private void rejectUnsupported(TunerDTO req,

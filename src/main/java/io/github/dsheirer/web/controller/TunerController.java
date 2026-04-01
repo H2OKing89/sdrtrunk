@@ -122,10 +122,6 @@ public class TunerController
                     .map(ResponseEntity::ok)
                     .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + id));
         }
-        catch(IllegalArgumentException e)
-        {
-            throw e;
-        }
         catch(SourceException e)
         {
             throw new IllegalArgumentException("Hardware control rejected: " + e.getMessage());

@@ -86,15 +86,18 @@ public class IconService
     public void deleteIcon(String name)
     {
         Icon icon = findByName(name);
-        if(icon.getStandardIcon())
+        FxThreadHelper.runOnFxThread(() ->
         {
-            throw new IllegalArgumentException("Cannot delete a standard/built-in icon: " + name);
-        }
-        if(icon.getDefaultIcon())
-        {
-            throw new IllegalArgumentException("Cannot delete the current default icon: " + name);
-        }
-        FxThreadHelper.runOnFxThread(() -> mIconModel.removeIcon(icon));
+            if(icon.getStandardIcon())
+            {
+                throw new IllegalArgumentException("Cannot delete a standard/built-in icon: " + name);
+            }
+            if(icon.getDefaultIcon())
+            {
+                throw new IllegalArgumentException("Cannot delete the current default icon: " + name);
+            }
+            mIconModel.removeIcon(icon);
+        });
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

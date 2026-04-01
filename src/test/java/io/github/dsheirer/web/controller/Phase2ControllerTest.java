@@ -330,6 +330,19 @@ class Phase2ControllerTest
                 .andExpect(jsonPath("$[0]").value("EMS"));
     }
 
+    @Test
+    void putBroadcastAliasLists_notFound_returns404() throws Exception
+    {
+        when(mMockBroadcastService.setAliasListsForBroadcast(eq("bc-001"), any()))
+                .thenThrow(new java.util.NoSuchElementException("No broadcast config with id: bc-001"));
+
+        mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[\"EMS\"]")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+    }
+
     // =========================================================================
     // Tuner — hardware controls
     // =========================================================================

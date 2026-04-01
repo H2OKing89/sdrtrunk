@@ -327,6 +327,10 @@ public class AliasService
         {
             dto.setScript(((ScriptAction) action).getScript());
         }
+        else
+        {
+            mLog.warn("toActionDTO: unhandled AliasActionType '{}' — returning type-only DTO", action.getType());
+        }
 
         return dto;
     }

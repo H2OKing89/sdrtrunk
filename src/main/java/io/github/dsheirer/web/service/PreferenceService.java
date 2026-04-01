@@ -22,6 +22,7 @@ package io.github.dsheirer.web.service;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.directory.DirectoryPreference;
 import io.github.dsheirer.preference.web.WebServerPreference;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -138,17 +139,35 @@ public class PreferenceService
     {
         DirectoryPreference dirs = mUserPreferences.getDirectoryPreference();
         applyString(updates, "applicationLogs",
-                v -> dirs.setDirectoryApplicationLogs(Paths.get(v)));
+                v -> {
+                    try { dirs.setDirectoryApplicationLogs(Paths.get(v)); }
+                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for applicationLogs: " + v, e); }
+                });
         applyString(updates, "recordings",
-                v -> dirs.setDirectoryRecording(Paths.get(v)));
+                v -> {
+                    try { dirs.setDirectoryRecording(Paths.get(v)); }
+                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for recordings: " + v, e); }
+                });
         applyString(updates, "eventLogs",
-                v -> dirs.setDirectoryEventLogs(Paths.get(v)));
+                v -> {
+                    try { dirs.setDirectoryEventLogs(Paths.get(v)); }
+                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for eventLogs: " + v, e); }
+                });
         applyString(updates, "screenCaptures",
-                v -> dirs.setDirectoryScreenCapture(Paths.get(v)));
+                v -> {
+                    try { dirs.setDirectoryScreenCapture(Paths.get(v)); }
+                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for screenCaptures: " + v, e); }
+                });
         applyString(updates, "playlists",
-                v -> dirs.setDirectoryPlaylist(Paths.get(v)));
+                v -> {
+                    try { dirs.setDirectoryPlaylist(Paths.get(v)); }
+                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for playlists: " + v, e); }
+                });
         applyString(updates, "streaming",
-                v -> dirs.setDirectoryStreaming(Paths.get(v)));
+                v -> {
+                    try { dirs.setDirectoryStreaming(Paths.get(v)); }
+                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for streaming: " + v, e); }
+                });
     }
 
     private void applyWebUpdates(Map<String, Object> updates)
@@ -167,8 +186,20 @@ public class PreferenceService
         applyString(updates, "username", web::setUsername);
         applyBoolean(updates, "httpsEnabled", web::setHttpsEnabled);
         applyString(updates, "keystorePath", web::setKeystorePath);
-        applyInt(updates, "mutationRateLimitRps", web::setMutationRateLimitRps);
-        applyInt(updates, "eventBatchMs", web::setEventBatchMs);
+        applyInt(updates, "mutationRateLimitRps", v -> {
+            if(v <= 0)
+            {
+                throw new IllegalArgumentException("mutationRateLimitRps must be > 0");
+            }
+            web.setMutationRateLimitRps(v);
+        });
+        applyInt(updates, "eventBatchMs", v -> {
+            if(v <= 0)
+            {
+                throw new IllegalArgumentException("eventBatchMs must be > 0");
+            }
+            web.setEventBatchMs(v);
+        });
     }
 
     private void applyApplicationUpdates(Map<String, Object> updates)

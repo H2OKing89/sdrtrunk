@@ -23,6 +23,7 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.decoder.JmbeLibraryPreference;
 import io.github.dsheirer.web.dto.JmbeStatusDTO;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import org.slf4j.Logger;
@@ -63,7 +64,15 @@ public class JmbeService
         {
             throw new IllegalArgumentException("path must not be blank");
         }
-        Path jmbePath = Paths.get(path);
+        Path jmbePath;
+        try
+        {
+            jmbePath = Paths.get(path);
+        }
+        catch(InvalidPathException e)
+        {
+            throw new IllegalArgumentException("Invalid path: " + path, e);
+        }
         if(!Files.exists(jmbePath))
         {
             throw new IllegalArgumentException("JMBE file not found: " + path);

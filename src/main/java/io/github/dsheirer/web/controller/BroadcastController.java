@@ -122,6 +122,10 @@ public class BroadcastController
     public ResponseEntity<List<String>> setAliasLists(@PathVariable String id,
                                                        @RequestBody List<String> aliasListNames)
     {
+        if(aliasListNames == null || aliasListNames.stream().anyMatch(s -> s == null || s.isBlank()))
+        {
+            throw new IllegalArgumentException("aliasListNames must be a non-null list of non-blank strings");
+        }
         return ResponseEntity.ok(mBroadcastService.setAliasListsForBroadcast(id, aliasListNames));
     }
 }

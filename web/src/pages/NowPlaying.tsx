@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import type { DecodeEventDTO, ChannelStateDTO } from '../api/client'
 
+type StableEvent = DecodeEventDTO & { _stableId: string }
+
 const MAX_EVENTS = 200
 
 function formatTime(ms: number) {
@@ -15,7 +17,7 @@ function formatEventType(t: string | null) {
 }
 
 export function NowPlaying() {
-  const [events, setEvents] = useState<DecodeEventDTO[]>([])
+  const [events, setEvents] = useState<StableEvent[]>([])
   const [activeChannels, setActiveChannels] = useState<Map<string, ChannelStateDTO>>(new Map())
   const [filter, setFilter] = useState<'all' | 'calls'>('all')
 
@@ -28,7 +30,8 @@ export function NowPlaying() {
       return
     }
     setEvents(prev => {
-      const next = [...batch, ...prev]
+      const stamped = batch.map(e => ({ ...e, _stableId: `${Date.now()}-${Math.random()}` }))
+      const next = [...stamped, ...prev]
       return next.length > MAX_EVENTS ? next.slice(0, MAX_EVENTS) : next
     })
   })
@@ -113,11 +116,11 @@ export function NowPlaying() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-800">
-              {displayed.map((ev, i) => {
+              {displayed.map((ev) => {
                 const isCall = ev.eventType?.startsWith('CALL') ?? false
                 return (
                   <tr
-                    key={`${ev.timeStart}-${ev.eventType}-${ev.from}-${ev.to}-${i}`}
+                    key={ev._stableId}
                     className={`${isCall ? 'bg-gray-950 hover:bg-gray-900' : 'bg-black/20 hover:bg-gray-900/50'} transition-colors`}
                   >
                     <td className="px-3 py-1.5 text-gray-500 tabular-nums whitespace-nowrap">
