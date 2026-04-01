@@ -20,11 +20,12 @@ export function PlaylistManager() {
 
   const switchMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.switchActive(name),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['playlists'] })
-      setSwitchError(null)
+    onMutate: () => setSwitchError(null),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
+    onError: (err: unknown) => {
+      const detail = (err as any)?.response?.data?.detail
+      setSwitchError(detail ?? (err instanceof Error ? err.message : 'Failed to switch playlist.'))
     },
-    onError: () => setSwitchError('Failed to switch playlist.'),
   })
 
   const createMutation = useMutation({
@@ -50,12 +51,15 @@ export function PlaylistManager() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (name: string) => playlistsApi.delete(name),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['playlists'] })
+    mutationFn: (name: string) => {
       setDeleteError(null)
+      return playlistsApi.delete(name)
     },
-    onError: () => setDeleteError('Failed to delete playlist.'),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
+    onError: (err: unknown) => {
+      const detail = (err as any)?.response?.data?.detail
+      setDeleteError(detail ?? (err instanceof Error ? err.message : 'Failed to delete playlist.'))
+    },
   })
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
@@ -196,7 +200,7 @@ export function PlaylistManager() {
                           deleteMutation.mutate(p.name)
                         }
                       }}
-                      disabled={p.active}
+                      disabled={p.active || deleteMutation.isPending}
                       className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded disabled:opacity-40"
                     >
                       Delete

@@ -26,6 +26,7 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.directory.DirectoryPreference;
 import io.github.dsheirer.preference.duplicate.CallManagementPreference;
 import io.github.dsheirer.preference.event.DecodeEventPreference;
+import io.github.dsheirer.preference.mp3.MP3Preference;
 import io.github.dsheirer.preference.playback.PlaybackPreference;
 import io.github.dsheirer.preference.record.RecordPreference;
 import io.github.dsheirer.preference.source.ChannelizerType;
@@ -261,10 +262,10 @@ public class PreferenceService
 
     private Map<String, Object> getMp3Preferences()
     {
-        var pref = mUserPreferences.getMP3Preference();
+        MP3Preference p = mUserPreferences.getMP3Preference();
         Map<String, Object> map = new LinkedHashMap<>();
-        map.put("mp3Setting",      pref.getMP3Setting().name());
-        map.put("audioSampleRate", pref.getAudioSampleRate().name());
+        map.put("mp3Setting",      p.getMP3Setting().name());
+        map.put("audioSampleRate", p.getAudioSampleRate().name());
         return map;
     }
 
@@ -312,9 +313,9 @@ public class PreferenceService
 
     private void applyMp3Updates(Map<String, Object> updates)
     {
-        var mp3Pref = mUserPreferences.getMP3Preference();
-        applyString(updates, "mp3Setting",      v -> mp3Pref.setMP3Setting(parseEnum(MP3Setting.class, v, "mp3Setting")));
-        applyString(updates, "audioSampleRate", v -> mp3Pref.setAudioSampleRate(parseEnum(InputAudioFormat.class, v, "audioSampleRate")));
+        MP3Preference p = mUserPreferences.getMP3Preference();
+        applyString(updates, "mp3Setting",      v -> p.setMP3Setting(parseEnum(MP3Setting.class, v, "mp3Setting")));
+        applyString(updates, "audioSampleRate", v -> p.setAudioSampleRate(parseEnum(InputAudioFormat.class, v, "audioSampleRate")));
     }
 
     private void applyTunersUpdates(Map<String, Object> updates)
