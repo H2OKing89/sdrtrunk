@@ -23,11 +23,13 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.directory.DirectoryPreference;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -138,36 +140,28 @@ public class PreferenceService
     private void applyDirectoriesUpdates(Map<String, Object> updates)
     {
         DirectoryPreference dirs = mUserPreferences.getDirectoryPreference();
-        applyString(updates, "applicationLogs",
-                v -> {
-                    try { dirs.setDirectoryApplicationLogs(Paths.get(v)); }
-                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for applicationLogs: " + v, e); }
-                });
-        applyString(updates, "recordings",
-                v -> {
-                    try { dirs.setDirectoryRecording(Paths.get(v)); }
-                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for recordings: " + v, e); }
-                });
-        applyString(updates, "eventLogs",
-                v -> {
-                    try { dirs.setDirectoryEventLogs(Paths.get(v)); }
-                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for eventLogs: " + v, e); }
-                });
-        applyString(updates, "screenCaptures",
-                v -> {
-                    try { dirs.setDirectoryScreenCapture(Paths.get(v)); }
-                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for screenCaptures: " + v, e); }
-                });
-        applyString(updates, "playlists",
-                v -> {
-                    try { dirs.setDirectoryPlaylist(Paths.get(v)); }
-                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for playlists: " + v, e); }
-                });
-        applyString(updates, "streaming",
-                v -> {
-                    try { dirs.setDirectoryStreaming(Paths.get(v)); }
-                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for streaming: " + v, e); }
-                });
+        applyString(updates, "applicationLogs", v -> parseAndSetDirectory(v, dirs::setDirectoryApplicationLogs, "applicationLogs"));
+        applyString(updates, "recordings",      v -> parseAndSetDirectory(v, dirs::setDirectoryRecording,       "recordings"));
+        applyString(updates, "eventLogs",       v -> parseAndSetDirectory(v, dirs::setDirectoryEventLogs,       "eventLogs"));
+        applyString(updates, "screenCaptures",  v -> parseAndSetDirectory(v, dirs::setDirectoryScreenCapture,  "screenCaptures"));
+        applyString(updates, "playlists",       v -> parseAndSetDirectory(v, dirs::setDirectoryPlaylist,       "playlists"));
+        applyString(updates, "streaming",       v -> parseAndSetDirectory(v, dirs::setDirectoryStreaming,      "streaming"));
+    }
+
+    private void parseAndSetDirectory(String value, Consumer<Path> setter, String fieldName)
+    {
+        if(value == null)
+        {
+            throw new IllegalArgumentException("Invalid path for " + fieldName + ": null");
+        }
+        try
+        {
+            setter.accept(Paths.get(value));
+        }
+        catch(InvalidPathException e)
+        {
+            throw new IllegalArgumentException("Invalid path for " + fieldName + ": " + value, e);
+        }
     }
 
     private void applyWebUpdates(Map<String, Object> updates)

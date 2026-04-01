@@ -10,6 +10,8 @@ import { Broadcasts } from './pages/Broadcasts'
 import { Diagnostics } from './pages/Diagnostics'
 import { NowPlaying } from './pages/NowPlaying'
 import { Login } from './pages/Login'
+import { PlaylistManager } from './pages/PlaylistManager'
+import { IconManager } from './pages/IconManager'
 import { useAuthStore } from './store/authStore'
 
 export default function App() {
@@ -30,6 +32,8 @@ export default function App() {
             <Route path="/aliases/:listName" element={<AliasList />} />
             <Route path="/channel-maps" element={<ChannelMaps />} />
             <Route path="/broadcasts" element={<Broadcasts />} />
+            <Route path="/playlists" element={<PlaylistManager />} />
+            <Route path="/icons" element={<IconManager />} />
             <Route path="/diagnostics" element={<Diagnostics />} />
             <Route path="/login" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

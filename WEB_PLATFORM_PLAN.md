@@ -827,9 +827,9 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [x] Implement full alias CRUD with all identifier unions and action unions
 - [x] Implement full channel map CRUD
 - [x] Implement full broadcast CRUD for Broadcastify, Icecast HTTP/TCP, Shoutcast v1/v2, RdioScanner, and OpenMHz
-- [ ] Implement broadcast alias-list assignment endpoints and UI (endpoints done; UI remaining)
-- [ ] Implement playlist list/switch/create/clone/delete endpoints and `PlaylistManager` page (endpoints done; `PlaylistManager` page remaining)
-- [ ] Implement icon list/upload/delete/set-default endpoints and `IconManager` page (endpoints done; `IconManager` page remaining)
+- [x] Implement broadcast alias-list assignment endpoints and UI
+- [x] Implement playlist list/switch/create/clone/delete endpoints and `PlaylistManager` page
+- [x] Implement icon list/upload/delete/set-default endpoints and `IconManager` page
 - [ ] Implement preferences endpoints and pages for application, audio, display, talkgroups, calls, directories, recording, MP3, tuners, and web settings (endpoints done; all frontend pages remaining)
 - [ ] Implement JMBE status/path endpoints and `JmbeSettings` page (endpoints done; `JmbeSettings` page remaining)
 - [ ] Implement `GET /system/paths` and surface paths in `DirectorySettings` (endpoint done; `DirectorySettings` page remaining)

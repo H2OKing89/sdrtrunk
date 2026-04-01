@@ -1,0 +1,215 @@
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { playlistsApi, type PlaylistFileDTO } from '../api/client'
+
+export function PlaylistManager() {
+  const queryClient = useQueryClient()
+  const [newName, setNewName] = useState('')
+  const [showCreate, setShowCreate] = useState(false)
+  const [cloneTarget, setCloneTarget] = useState<PlaylistFileDTO | null>(null)
+  const [cloneName, setCloneName] = useState('')
+  const [createError, setCreateError] = useState<string | null>(null)
+  const [cloneError, setCloneError] = useState<string | null>(null)
+
+  const { data: playlists = [], isLoading, error } = useQuery({
+    queryKey: ['playlists'],
+    queryFn: playlistsApi.getAll,
+  })
+
+  const switchMutation = useMutation({
+    mutationFn: (name: string) => playlistsApi.switchActive(name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
+  })
+
+  const createMutation = useMutation({
+    mutationFn: (name: string) => playlistsApi.create(name),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      setNewName('')
+      setShowCreate(false)
+      setCreateError(null)
+    },
+    onError: () => setCreateError('Create failed — name may already exist.'),
+  })
+
+  const cloneMutation = useMutation({
+    mutationFn: (name: string) => playlistsApi.clone(name),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      setCloneTarget(null)
+      setCloneName('')
+      setCloneError(null)
+    },
+    onError: () => setCloneError('Clone failed — name may already exist.'),
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (name: string) => playlistsApi.delete(name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
+  })
+
+  if (isLoading) return <p className="text-gray-400">Loading…</p>
+  if (error) return <p className="text-red-400">Failed to load playlists.</p>
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-bold text-white">Playlist Manager</h1>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-400">{playlists.length} playlists</span>
+          <button
+            onClick={() => { setShowCreate(v => !v); setCreateError(null) }}
+            className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded"
+          >
+            {showCreate ? 'Cancel' : '+ New Playlist'}
+          </button>
+        </div>
+      </div>
+
+      {showCreate && (
+        <div className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-3">
+          <h2 className="text-white font-semibold text-sm">New Playlist</h2>
+          {createError && <p className="text-red-400 text-sm">{createError}</p>}
+          <div>
+            <label className="block text-xs text-gray-400 mb-1">Name *</label>
+            <input
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+              placeholder="My Playlist"
+              className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                const trimmed = newName.trim()
+                if (!trimmed) { setCreateError('Name is required.'); return }
+                createMutation.mutate(trimmed)
+              }}
+              disabled={createMutation.isPending}
+              className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded disabled:opacity-50"
+            >
+              {createMutation.isPending ? 'Creating…' : 'Create'}
+            </button>
+            <button
+              onClick={() => { setShowCreate(false); setNewName(''); setCreateError(null) }}
+              className="px-4 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {cloneTarget && (
+        <div className="rounded-lg border border-yellow-700 bg-gray-900 p-4 space-y-3">
+          <h2 className="text-white font-semibold text-sm">Clone "{cloneTarget.name}"</h2>
+          {cloneError && <p className="text-red-400 text-sm">{cloneError}</p>}
+          <div>
+            <label className="block text-xs text-gray-400 mb-1">New Name *</label>
+            <input
+              value={cloneName}
+              onChange={e => setCloneName(e.target.value)}
+              placeholder="Copy of My Playlist"
+              className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                const trimmed = cloneName.trim()
+                if (!trimmed) { setCloneError('Name is required.'); return }
+                cloneMutation.mutate(trimmed)
+              }}
+              disabled={cloneMutation.isPending}
+              className="px-4 py-1.5 bg-yellow-700 hover:bg-yellow-600 text-white text-sm rounded disabled:opacity-50"
+            >
+              {cloneMutation.isPending ? 'Cloning…' : 'Clone'}
+            </button>
+            <button
+              onClick={() => { setCloneTarget(null); setCloneName(''); setCloneError(null) }}
+              className="px-4 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {switchMutation.isError && (
+        <p className="text-red-400 text-sm">
+          {switchMutation.error instanceof Error
+            ? switchMutation.error.message
+            : 'Failed to switch playlist.'}
+        </p>
+      )}
+      {deleteMutation.isError && (
+        <p className="text-red-400 text-sm">
+          {deleteMutation.error instanceof Error
+            ? deleteMutation.error.message
+            : 'Failed to delete playlist.'}
+        </p>
+      )}
+
+      {playlists.length === 0 ? (
+        <p className="text-gray-500 text-sm">No playlists found.</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-xs text-gray-500 uppercase border-b border-gray-800">
+              <th className="text-left pb-2 pr-4">Name</th>
+              <th className="text-left pb-2 pr-4">Path</th>
+              <th className="text-left pb-2 pr-4">Status</th>
+              <th className="pb-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-800">
+            {playlists.map(p => (
+              <tr key={p.name} className="text-gray-300">
+                <td className="py-2 pr-4 font-medium">{p.name}</td>
+                <td className="py-2 pr-4 font-mono text-xs text-gray-500 max-w-xs truncate">{p.path}</td>
+                <td className="py-2 pr-4">
+                  {p.active ? (
+                    <span className="text-xs font-semibold text-green-400 bg-green-900/40 rounded px-1.5 py-0.5">
+                      Active
+                    </span>
+                  ) : (
+                    <span className="text-xs text-gray-600">Inactive</span>
+                  )}
+                </td>
+                <td className="py-2">
+                  <div className="flex justify-end gap-2">
+                    <button
+                      onClick={() => switchMutation.mutate(p.name)}
+                      disabled={p.active || switchMutation.isPending}
+                      className="px-2 py-1 bg-green-900 hover:bg-green-800 text-white text-xs rounded disabled:opacity-40"
+                    >
+                      Switch to
+                    </button>
+                    <button
+                      onClick={() => { setCloneTarget(p); setCloneName(''); setCloneError(null) }}
+                      className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded"
+                    >
+                      Clone
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (window.confirm(`Delete playlist "${p.name}"?`)) {
+                          deleteMutation.mutate(p.name)
+                        }
+                      }}
+                      disabled={p.active}
+                      className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded disabled:opacity-40"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}

@@ -154,6 +154,45 @@ export const broadcastsApi = {
   update: (id: string, req: Partial<BroadcastRequest>) =>
     apiClient.put<BroadcastConfigDTO>(`/broadcasts/${id}`, req).then(r => r.data),
   delete: (id: string) => apiClient.delete(`/broadcasts/${id}`),
+  getAliasLists: (id: string) =>
+    apiClient.get<string[]>(`/broadcasts/${id}/alias-lists`).then(r => r.data),
+  setAliasLists: (id: string, aliasListNames: string[]) =>
+    apiClient.put<string[]>(`/broadcasts/${id}/alias-lists`, aliasListNames).then(r => r.data),
+}
+
+export interface PlaylistFileDTO {
+  name: string
+  path: string
+  active: boolean
+}
+
+export const playlistsApi = {
+  getAll: () => apiClient.get<PlaylistFileDTO[]>('/playlists').then(r => r.data),
+  getActive: () => apiClient.get<PlaylistFileDTO>('/playlists/active').then(r => r.data),
+  switchActive: (name: string) =>
+    apiClient.post<PlaylistFileDTO>('/playlists/active', { name }).then(r => r.data),
+  create: (name: string) =>
+    apiClient.post<PlaylistFileDTO>('/playlists', { name }).then(r => r.data),
+  clone: (name: string) =>
+    apiClient.post<PlaylistFileDTO>('/playlists/clone', { name }).then(r => r.data),
+  delete: (name: string) =>
+    apiClient.delete('/playlists', { params: { name } }),
+}
+
+export interface IconDTO {
+  name: string
+  path: string
+  defaultIcon: boolean
+  standardIcon: boolean
+}
+
+export const iconsApi = {
+  getAll: () => apiClient.get<IconDTO[]>('/icons').then(r => r.data),
+  getDefault: () => apiClient.get<IconDTO>('/icons/default').then(r => r.data),
+  setDefault: (name: string) =>
+    apiClient.put<IconDTO>(`/icons/${encodeURIComponent(name)}/default`).then(r => r.data),
+  delete: (name: string) =>
+    apiClient.delete(`/icons/${encodeURIComponent(name)}`),
 }
 
 export interface AliasDTO {

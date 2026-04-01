@@ -373,6 +373,21 @@ class Phase2ControllerTest
                 .andExpect(status().isUnprocessableEntity());
     }
 
+    @Test
+    void putBroadcastAliasLists_emptyArray_returns200() throws Exception
+    {
+        when(mMockBroadcastService.setAliasListsForBroadcast(eq("bc-001"), any()))
+                .thenReturn(Collections.emptyList());
+
+        mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[]")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
     // =========================================================================
     // Tuner — hardware controls
     // =========================================================================

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { broadcastsApi, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
+import { broadcastsApi, aliasesApi, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
 
 function isValidBroadcastRequest(req: Partial<BroadcastRequest>): req is BroadcastRequest {
   return (
@@ -16,6 +16,7 @@ export function Broadcasts() {
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
   const [editing, setEditing] = useState<BroadcastConfigDTO | null>(null)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const { data: configs = [], isLoading, error } = useQuery({
     queryKey: ['broadcasts'],
@@ -99,48 +100,69 @@ export function Broadcasts() {
               <th className="text-left pb-2 pr-4">Host</th>
               <th className="text-left pb-2 pr-4">Port</th>
               <th className="text-left pb-2 pr-4">Enabled</th>
+              <th className="text-left pb-2 pr-4">Alias Lists</th>
               <th className="pb-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-800">
             {configs.map(c => (
-              <tr key={c.id} className="text-gray-300">
-                <td className="py-2 pr-4">{c.name}</td>
-                <td className="py-2 pr-4">
-                  <span className="text-xs bg-gray-800 rounded px-1.5 py-0.5 text-blue-300">
-                    {c.type}
-                  </span>
-                </td>
-                <td className="py-2 pr-4 font-mono text-xs">{c.host || '—'}</td>
-                <td className="py-2 pr-4 font-mono text-xs">{c.port || '—'}</td>
-                <td className="py-2 pr-4">
-                  <span
-                    className={`text-xs font-medium ${c.enabled ? 'text-green-400' : 'text-gray-600'}`}
-                  >
-                    {c.enabled ? 'Yes' : 'No'}
-                  </span>
-                </td>
-                <td className="py-2">
-                  <div className="flex justify-end gap-2">
-                    <button
-                      onClick={() => { setEditing(c); setShowCreate(false) }}
-                      className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded"
+              <Fragment key={c.id}>
+                <tr className="text-gray-300">
+                  <td className="py-2 pr-4">{c.name}</td>
+                  <td className="py-2 pr-4">
+                    <span className="text-xs bg-gray-800 rounded px-1.5 py-0.5 text-blue-300">
+                      {c.type}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-4 font-mono text-xs">{c.host || '—'}</td>
+                  <td className="py-2 pr-4 font-mono text-xs">{c.port || '—'}</td>
+                  <td className="py-2 pr-4">
+                    <span
+                      className={`text-xs font-medium ${c.enabled ? 'text-green-400' : 'text-gray-600'}`}
                     >
-                      Edit
-                    </button>
+                      {c.enabled ? 'Yes' : 'No'}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-4">
                     <button
-                      onClick={() => {
-                        if (window.confirm(`Delete broadcast config "${c.name}"?`)) {
-                          deleteMutation.mutate(c.id)
-                        }
-                      }}
-                      className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded"
+                      onClick={() => setExpandedId(expandedId === c.id ? null : c.id)}
+                      className="text-xs text-blue-400 hover:text-blue-300"
                     >
-                      Delete
+                      {expandedId === c.id ? 'Close' : 'Manage'}
                     </button>
-                  </div>
-                </td>
-              </tr>
+                  </td>
+                  <td className="py-2">
+                    <div className="flex justify-end gap-2">
+                      <button
+                        onClick={() => { setEditing(c); setShowCreate(false) }}
+                        className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (window.confirm(`Delete broadcast config "${c.name}"?`)) {
+                            deleteMutation.mutate(c.id)
+                          }
+                        }}
+                        className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                {expandedId === c.id && (
+                  <tr>
+                    <td colSpan={7} className="pb-3 px-2">
+                      <div className="bg-gray-800 rounded p-3 border border-gray-700">
+                        <h3 className="text-xs font-medium text-gray-400 mb-2">Assign Alias Lists</h3>
+                        <AliasListPicker configId={c.id} onDone={() => setExpandedId(null)} />
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -295,6 +317,84 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     <div>
       <label className="block text-xs text-gray-400 mb-1">{label}</label>
       {children}
+    </div>
+  )
+}
+
+function AliasListPicker({ configId, onDone }: { configId: string; onDone: () => void }) {
+  const queryClient = useQueryClient()
+
+  const { data: available = [] } = useQuery({
+    queryKey: ['alias-lists'],
+    queryFn: aliasesApi.getLists,
+    staleTime: Infinity,
+  })
+
+  const { data: assigned = [], isLoading } = useQuery({
+    queryKey: ['broadcast-alias-lists', configId],
+    queryFn: () => broadcastsApi.getAliasLists(configId),
+  })
+
+  const [checked, setChecked] = useState<string[]>([])
+
+  const assignedKey = JSON.stringify([...assigned].sort())
+  useEffect(() => {
+    const next: string[] = JSON.parse(assignedKey)
+    setChecked(prev =>
+      JSON.stringify([...prev].sort()) === assignedKey ? prev : next
+    )
+  }, [assignedKey])
+
+  const saveMutation = useMutation({
+    mutationFn: (names: string[]) => broadcastsApi.setAliasLists(configId, names),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['broadcast-alias-lists', configId] })
+      onDone()
+    },
+  })
+
+  const toggle = (name: string) =>
+    setChecked(prev => prev.includes(name) ? prev.filter(n => n !== name) : [...prev, name])
+
+  if (isLoading) return <p className="text-gray-400 text-xs">Loading…</p>
+
+  if (available.length === 0) {
+    return <p className="text-gray-500 text-xs italic">No alias lists defined.</p>
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
+        {available.map(name => (
+          <label key={name} className="flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={checked.includes(name)}
+              onChange={() => toggle(name)}
+              className="rounded"
+            />
+            <span className="truncate">{name}</span>
+          </label>
+        ))}
+      </div>
+      {saveMutation.isError && (
+        <p className="text-red-400 text-xs">Save failed.</p>
+      )}
+      <div className="flex gap-2 pt-1">
+        <button
+          onClick={() => saveMutation.mutate(checked)}
+          disabled={saveMutation.isPending}
+          className="px-3 py-1 bg-blue-700 hover:bg-blue-600 text-white text-xs rounded disabled:opacity-50"
+        >
+          {saveMutation.isPending ? 'Saving…' : 'Save'}
+        </button>
+        <button
+          onClick={onDone}
+          className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded"
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   )
 }
