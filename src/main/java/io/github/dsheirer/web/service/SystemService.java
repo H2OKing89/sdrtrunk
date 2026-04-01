@@ -21,9 +21,12 @@ package io.github.dsheirer.web.service;
 
 import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.preference.UserPreferences;
+import io.github.dsheirer.preference.directory.DirectoryPreference;
 import io.github.dsheirer.properties.SystemProperties;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.dto.SystemInfoDTO;
+import io.github.dsheirer.web.dto.SystemPathsDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -40,15 +43,18 @@ public class SystemService
     private final ResourceMonitor mResourceMonitor;
     private final PlaylistManager mPlaylistManager;
     private final TunerManager mTunerManager;
+    private final UserPreferences mUserPreferences;
     private final ReentrantLock mReloadLock = new ReentrantLock();
 
     public SystemService(ResourceMonitor resourceMonitor,
                          PlaylistManager playlistManager,
-                         TunerManager tunerManager)
+                         TunerManager tunerManager,
+                         UserPreferences userPreferences)
     {
         mResourceMonitor = resourceMonitor;
         mPlaylistManager = playlistManager;
         mTunerManager = tunerManager;
+        mUserPreferences = userPreferences;
     }
 
     public SystemStatusDTO getStatus()
@@ -120,5 +126,18 @@ public class SystemService
         {
             mReloadLock.unlock();
         }
+    }
+
+    /** Returns the configured server-side directory paths. */
+    public SystemPathsDTO getPaths()
+    {
+        DirectoryPreference dirs = mUserPreferences.getDirectoryPreference();
+        return new SystemPathsDTO(
+                dirs.getDirectoryApplicationLog().toAbsolutePath().toString(),
+                dirs.getDirectoryRecording().toAbsolutePath().toString(),
+                dirs.getDirectoryEventLog().toAbsolutePath().toString(),
+                dirs.getDirectoryScreenCapture().toAbsolutePath().toString(),
+                dirs.getDirectoryPlaylist().toAbsolutePath().toString()
+        );
     }
 }

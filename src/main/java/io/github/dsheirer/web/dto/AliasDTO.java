@@ -35,14 +35,16 @@ public class AliasDTO
     private boolean recordable;
     private boolean streamable;
     private int priority;
-    private List<String> identifiers;
+    private List<AliasIdentifierDTO> identifiers;
+    private List<AliasActionDTO> actions;
 
     public AliasDTO()
     {
     }
 
     public AliasDTO(String uuid, String name, String aliasListName, String group, String colorHex,
-                    boolean recordable, boolean streamable, int priority, List<String> identifiers)
+                    boolean recordable, boolean streamable, int priority,
+                    List<AliasIdentifierDTO> identifiers, List<AliasActionDTO> actions)
     {
         this.uuid = uuid;
         this.name = name;
@@ -53,6 +55,7 @@ public class AliasDTO
         this.streamable = streamable;
         this.priority = priority;
         this.identifiers = identifiers;
+        this.actions = actions;
     }
 
     public String getUuid() { return uuid; }
@@ -63,5 +66,6 @@ public class AliasDTO
     public boolean isRecordable() { return recordable; }
     public boolean isStreamable() { return streamable; }
     public int getPriority() { return priority; }
-    public List<String> getIdentifiers() { return identifiers != null ? Collections.unmodifiableList(identifiers) : Collections.emptyList(); }
+    public List<AliasIdentifierDTO> getIdentifiers() { return identifiers != null ? Collections.unmodifiableList(identifiers) : Collections.emptyList(); }
+    public List<AliasActionDTO> getActions() { return actions != null ? Collections.unmodifiableList(actions) : Collections.emptyList(); }
 }

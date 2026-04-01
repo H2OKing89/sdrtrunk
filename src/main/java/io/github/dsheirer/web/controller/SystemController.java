@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.SystemInfoDTO;
+import io.github.dsheirer.web.dto.SystemPathsDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import io.github.dsheirer.web.service.SystemService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -96,5 +97,15 @@ public class SystemController
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/paths")
+    @Operation(summary = "Server-side directory paths for logs, recordings, event logs, screen captures, and playlists")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Success")
+    })
+    public ResponseEntity<SystemPathsDTO> getPaths()
+    {
+        return ResponseEntity.ok(mSystemService.getPaths());
     }
 }

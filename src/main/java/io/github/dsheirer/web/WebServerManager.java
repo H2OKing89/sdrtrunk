@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web;
 
+import io.github.dsheirer.icon.IconModel;
 import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
@@ -60,6 +61,7 @@ public class WebServerManager
     private final TunerManager mTunerManager;
     private final UserPreferences mUserPreferences;
     private final ResourceMonitor mResourceMonitor;
+    private final IconModel mIconModel;
 
     private final AtomicReference<ConfigurableApplicationContext> mContextRef = new AtomicReference<>();
     private Thread mServerThread;
@@ -67,12 +69,14 @@ public class WebServerManager
     public WebServerManager(PlaylistManager playlistManager,
                              TunerManager tunerManager,
                              UserPreferences userPreferences,
-                             ResourceMonitor resourceMonitor)
+                             ResourceMonitor resourceMonitor,
+                             IconModel iconModel)
     {
         mPlaylistManager = playlistManager;
         mTunerManager = tunerManager;
         mUserPreferences = userPreferences;
         mResourceMonitor = resourceMonitor;
+        mIconModel = iconModel;
     }
 
     /**
@@ -98,7 +102,7 @@ public class WebServerManager
 
                 SpringApplication app = new SpringApplication(WebServerManager.class);
                 app.addInitializers(new ServiceBeanInitializer(
-                        mPlaylistManager, mTunerManager, mUserPreferences, mResourceMonitor));
+                        mPlaylistManager, mTunerManager, mUserPreferences, mResourceMonitor, mIconModel));
                 app.setDefaultProperties(buildProperties(prefs));
 
                 mContextRef.set(app.run());

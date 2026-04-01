@@ -110,4 +110,25 @@ public class TunerController
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + id));
     }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Update hardware controls (PPM, gains, AGC, Bias-T, etc.)")
+    public ResponseEntity<TunerDTO> updateTuner(@PathVariable String id,
+                                                 @RequestBody TunerDTO request)
+    {
+        try
+        {
+            return mTunerService.updateTuner(id, request)
+                    .map(ResponseEntity::ok)
+                    .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + id));
+        }
+        catch(IllegalArgumentException e)
+        {
+            throw e;
+        }
+        catch(SourceException e)
+        {
+            throw new IllegalArgumentException("Hardware control rejected: " + e.getMessage());
+        }
+    }
 }

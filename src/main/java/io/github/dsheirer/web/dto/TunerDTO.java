@@ -21,9 +21,15 @@ package io.github.dsheirer.web.dto;
 
 /**
  * Tuner representation returned by the REST API.
+ *
+ * <p>The hardware-specific optional fields ({@code frequencyCorrection},
+ * {@code biasTEnabled}, {@code lnaGain}, {@code ifGain}, {@code mixerGain},
+ * {@code lnaAgc}, {@code mixerAgc}, {@code agcMode}) are {@code null} when the
+ * underlying device does not support the respective control.
  */
 public class TunerDTO
 {
+    // ── Common ────────────────────────────────────────────────────────────────
     private String id;
     private String type;
     private String name;
@@ -32,26 +38,83 @@ public class TunerDTO
     private boolean enabled;
     private String status;
 
+    // ── All hardware tuners ───────────────────────────────────────────────────
+    /** PPM frequency-error correction, null if controller doesn't support it. */
+    private Double frequencyCorrection;
+
+    // ── RTL2832 / HydraSDR ───────────────────────────────────────────────────
+    /** True when Bias-T (5 V phantom power on antenna port) is active. Null if unsupported. */
+    private Boolean biasTEnabled;
+
+    // ── Airspy / HydraSDR ────────────────────────────────────────────────────
+    /** Current LNA gain value. Null if unsupported. */
+    private Integer lnaGain;
+    /** Current IF gain value. Null if unsupported. */
+    private Integer ifGain;
+    /** Current mixer gain value. Null if unsupported. */
+    private Integer mixerGain;
+    /** True when LNA automatic gain control is enabled. Null if unsupported. */
+    private Boolean lnaAgc;
+    /** True when Mixer automatic gain control is enabled. Null if unsupported. */
+    private Boolean mixerAgc;
+
+    // ── RSP ───────────────────────────────────────────────────────────────────
+    /** AGC mode string (e.g. {@code "ENABLE"}, {@code "DISABLE"}). Null if unsupported. */
+    private String agcMode;
+    /** Baseband gain reduction (RSP). Null if unsupported. */
+    private Integer basebandGainReduction;
+
     public TunerDTO() {}
 
-    public TunerDTO(String id, String type, String name,
-                     long centerFrequencyHz, double sampleRate,
-                     boolean enabled, String status)
-    {
-        this.id = id;
-        this.type = type;
-        this.name = name;
-        this.centerFrequencyHz = centerFrequencyHz;
-        this.sampleRate = sampleRate;
-        this.enabled = enabled;
-        this.status = status;
-    }
+    // ── Common getters / setters ─────────────────────────────────────────────
 
     public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
     public String getType() { return type; }
+    public void setType(String type) { this.type = type; }
+
     public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
     public long getCenterFrequencyHz() { return centerFrequencyHz; }
+    public void setCenterFrequencyHz(long centerFrequencyHz) { this.centerFrequencyHz = centerFrequencyHz; }
+
     public double getSampleRate() { return sampleRate; }
+    public void setSampleRate(double sampleRate) { this.sampleRate = sampleRate; }
+
     public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+
     public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+
+    // ── Hardware-control getters / setters ────────────────────────────────────
+
+    public Double getFrequencyCorrection() { return frequencyCorrection; }
+    public void setFrequencyCorrection(Double frequencyCorrection) { this.frequencyCorrection = frequencyCorrection; }
+
+    public Boolean getBiasTEnabled() { return biasTEnabled; }
+    public void setBiasTEnabled(Boolean biasTEnabled) { this.biasTEnabled = biasTEnabled; }
+
+    public Integer getLnaGain() { return lnaGain; }
+    public void setLnaGain(Integer lnaGain) { this.lnaGain = lnaGain; }
+
+    public Integer getIfGain() { return ifGain; }
+    public void setIfGain(Integer ifGain) { this.ifGain = ifGain; }
+
+    public Integer getMixerGain() { return mixerGain; }
+    public void setMixerGain(Integer mixerGain) { this.mixerGain = mixerGain; }
+
+    public Boolean getLnaAgc() { return lnaAgc; }
+    public void setLnaAgc(Boolean lnaAgc) { this.lnaAgc = lnaAgc; }
+
+    public Boolean getMixerAgc() { return mixerAgc; }
+    public void setMixerAgc(Boolean mixerAgc) { this.mixerAgc = mixerAgc; }
+
+    public String getAgcMode() { return agcMode; }
+    public void setAgcMode(String agcMode) { this.agcMode = agcMode; }
+
+    public Integer getBasebandGainReduction() { return basebandGainReduction; }
+    public void setBasebandGainReduction(Integer basebandGainReduction) { this.basebandGainReduction = basebandGainReduction; }
 }

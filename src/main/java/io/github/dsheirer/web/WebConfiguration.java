@@ -20,6 +20,7 @@
 package io.github.dsheirer.web;
 
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
+import io.github.dsheirer.icon.IconModel;
 import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
@@ -29,12 +30,20 @@ import io.github.dsheirer.web.controller.AliasController;
 import io.github.dsheirer.web.controller.BroadcastController;
 import io.github.dsheirer.web.controller.ChannelController;
 import io.github.dsheirer.web.controller.ChannelMapController;
+import io.github.dsheirer.web.controller.IconController;
+import io.github.dsheirer.web.controller.JmbeController;
+import io.github.dsheirer.web.controller.PlaylistController;
+import io.github.dsheirer.web.controller.PreferenceController;
 import io.github.dsheirer.web.controller.SystemController;
 import io.github.dsheirer.web.controller.TunerController;
 import io.github.dsheirer.web.service.AliasService;
 import io.github.dsheirer.web.service.BroadcastService;
 import io.github.dsheirer.web.service.ChannelMapService;
 import io.github.dsheirer.web.service.ChannelService;
+import io.github.dsheirer.web.service.IconService;
+import io.github.dsheirer.web.service.JmbeService;
+import io.github.dsheirer.web.service.PlaylistService;
+import io.github.dsheirer.web.service.PreferenceService;
 import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
@@ -78,9 +87,10 @@ public class WebConfiguration implements WebMvcConfigurer
     @Bean
     public SystemService systemService(ResourceMonitor resourceMonitor,
                                        PlaylistManager playlistManager,
-                                       TunerManager tunerManager)
+                                       TunerManager tunerManager,
+                                       UserPreferences userPreferences)
     {
-        return new SystemService(resourceMonitor, playlistManager, tunerManager);
+        return new SystemService(resourceMonitor, playlistManager, tunerManager, userPreferences);
     }
 
     @Bean
@@ -112,6 +122,31 @@ public class WebConfiguration implements WebMvcConfigurer
     public BroadcastService broadcastService(PlaylistManager playlistManager)
     {
         return new BroadcastService(playlistManager);
+    }
+
+    @Bean
+    public PlaylistService playlistService(PlaylistManager playlistManager,
+                                           UserPreferences userPreferences)
+    {
+        return new PlaylistService(playlistManager, userPreferences);
+    }
+
+    @Bean
+    public JmbeService jmbeService(UserPreferences userPreferences)
+    {
+        return new JmbeService(userPreferences);
+    }
+
+    @Bean
+    public IconService iconService(IconModel iconModel)
+    {
+        return new IconService(iconModel);
+    }
+
+    @Bean
+    public PreferenceService preferenceService(UserPreferences userPreferences)
+    {
+        return new PreferenceService(userPreferences);
     }
 
     // ── REST controllers ──────────────────────────────────────────────────────
@@ -150,6 +185,30 @@ public class WebConfiguration implements WebMvcConfigurer
     public BroadcastController broadcastController(BroadcastService broadcastService)
     {
         return new BroadcastController(broadcastService);
+    }
+
+    @Bean
+    public PlaylistController playlistController(PlaylistService playlistService)
+    {
+        return new PlaylistController(playlistService);
+    }
+
+    @Bean
+    public JmbeController jmbeController(JmbeService jmbeService)
+    {
+        return new JmbeController(jmbeService);
+    }
+
+    @Bean
+    public IconController iconController(IconService iconService)
+    {
+        return new IconController(iconService);
+    }
+
+    @Bean
+    public PreferenceController preferenceController(PreferenceService preferenceService)
+    {
+        return new PreferenceController(preferenceService);
     }
 
     // ── Real-time event bridge ─────────────────────────────────────────────────

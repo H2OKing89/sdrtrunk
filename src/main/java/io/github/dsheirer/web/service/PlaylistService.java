@@ -1,0 +1,219 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.service;
+
+import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.preference.UserPreferences;
+import io.github.dsheirer.preference.playlist.PlaylistPreference;
+import io.github.dsheirer.web.dto.PlaylistFileDTO;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.NoSuchElementException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Service facade for playlist file operations (list / switch / create / clone / delete).
+ * Individual entity CRUD (channels, aliases, etc.) is handled by the dedicated services.
+ */
+public class PlaylistService
+{
+    private static final Logger mLog = LoggerFactory.getLogger(PlaylistService.class);
+    private final PlaylistManager mPlaylistManager;
+    private final UserPreferences mUserPreferences;
+
+    public PlaylistService(PlaylistManager playlistManager, UserPreferences userPreferences)
+    {
+        mPlaylistManager = playlistManager;
+        mUserPreferences = userPreferences;
+    }
+
+    // ── Reads ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Returns a snapshot of the known playlist file list with active-flag set.
+     */
+    public List<PlaylistFileDTO> getPlaylists()
+    {
+        PlaylistPreference prefs = mUserPreferences.getPlaylistPreference();
+        Path activePath = prefs.getPlaylist();
+
+        List<PlaylistFileDTO> result = new ArrayList<>();
+        for(Path p : prefs.getPlaylistList())
+        {
+            if(Files.exists(p))
+            {
+                boolean active = activePath != null && activePath.toAbsolutePath().equals(p.toAbsolutePath());
+                result.add(new PlaylistFileDTO(p.getFileName().toString(), p.toAbsolutePath().toString(), active));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Returns the currently active playlist file entry.
+     */
+    public PlaylistFileDTO getActivePlaylist()
+    {
+        Path active = mUserPreferences.getPlaylistPreference().getPlaylist();
+        return new PlaylistFileDTO(active.getFileName().toString(), active.toAbsolutePath().toString(), true);
+    }
+
+    // ── Writes ────────────────────────────────────────────────────────────────
+
+    /**
+     * Switches the active playlist to the named file (must be in the known playlist list).
+     * Triggers a full playlist reload.
+     *
+     * @param name filename (e.g. {@code "default.xml"}) or absolute path
+     * @throws NoSuchElementException  if no matching playlist is found
+     * @throws IOException             if the underlying file I/O fails
+     */
+    public PlaylistFileDTO switchActivePlaylist(String name) throws IOException
+    {
+        Path target = resolvePlaylist(name);
+        mPlaylistManager.setPlaylist(target);
+        return getActivePlaylist();
+    }
+
+    /**
+     * Creates a new empty playlist file in the playlist directory.
+     *
+     * @param name filename (without path; ".xml" is appended if absent)
+     * @throws IllegalArgumentException if a file with that name already exists
+     * @throws IOException              if file creation fails
+     */
+    public PlaylistFileDTO createPlaylist(String name) throws IOException
+    {
+        if(name == null || name.isBlank())
+        {
+            throw new IllegalArgumentException("name must not be blank");
+        }
+        String filename = name.endsWith(".xml") ? name : name + ".xml";
+        Path dir = mUserPreferences.getPlaylistPreference().getPlaylist().getParent();
+        Path newPath = dir.resolve(filename);
+
+        if(Files.exists(newPath))
+        {
+            throw new IllegalArgumentException("A playlist named '" + filename + "' already exists");
+        }
+
+        mPlaylistManager.createEmptyPlaylist(newPath);
+
+        // Register the new file in the playlist list
+        List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
+        if(!list.contains(newPath))
+        {
+            list.add(newPath);
+            mUserPreferences.getPlaylistPreference().setPlaylistList(list);
+        }
+
+        return new PlaylistFileDTO(newPath.getFileName().toString(), newPath.toAbsolutePath().toString(), false);
+    }
+
+    /**
+     * Clones the currently active playlist to a new file.
+     *
+     * @param newName target filename (without path; ".xml" appended if absent)
+     * @throws IllegalArgumentException if a file with that name already exists
+     * @throws IOException              if the copy fails
+     */
+    public PlaylistFileDTO clonePlaylist(String newName) throws IOException
+    {
+        if(newName == null || newName.isBlank())
+        {
+            throw new IllegalArgumentException("name must not be blank");
+        }
+
+        // First save any pending changes so the clone captures the latest state
+        mPlaylistManager.schedulePlaylistSave();
+
+        String filename = newName.endsWith(".xml") ? newName : newName + ".xml";
+        Path active = mUserPreferences.getPlaylistPreference().getPlaylist();
+        Path cloned = active.getParent().resolve(filename);
+
+        if(Files.exists(cloned))
+        {
+            throw new IllegalArgumentException("A playlist named '" + filename + "' already exists");
+        }
+
+        Files.copy(active, cloned, StandardCopyOption.COPY_ATTRIBUTES);
+
+        List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
+        if(!list.contains(cloned))
+        {
+            list.add(cloned);
+            mUserPreferences.getPlaylistPreference().setPlaylistList(list);
+        }
+
+        return new PlaylistFileDTO(cloned.getFileName().toString(), cloned.toAbsolutePath().toString(), false);
+    }
+
+    /**
+     * Deletes a named playlist file.  Rejected if it is the currently active playlist.
+     *
+     * @param name filename or absolute path to delete
+     * @throws IllegalArgumentException if the target is the active playlist
+     * @throws NoSuchElementException   if no matching playlist is found
+     * @throws IOException              if the delete fails
+     */
+    public void deletePlaylist(String name) throws IOException
+    {
+        Path target = resolvePlaylist(name);
+        Path active = mUserPreferences.getPlaylistPreference().getPlaylist();
+
+        if(target.toAbsolutePath().equals(active.toAbsolutePath()))
+        {
+            throw new IllegalArgumentException("Cannot delete the currently active playlist");
+        }
+
+        Files.deleteIfExists(target);
+
+        List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
+        list.remove(target);
+        mUserPreferences.getPlaylistPreference().setPlaylistList(list);
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    /**
+     * Resolves a name-or-path string to a known playlist {@link Path}.
+     * Matches against filename or absolute path.
+     */
+    private Path resolvePlaylist(String nameOrPath)
+    {
+        if(nameOrPath == null || nameOrPath.isBlank())
+        {
+            throw new IllegalArgumentException("name must not be blank");
+        }
+        for(Path p : mUserPreferences.getPlaylistPreference().getPlaylistList())
+        {
+            if(p.getFileName().toString().equals(nameOrPath) || p.toAbsolutePath().toString().equals(nameOrPath))
+            {
+                return p;
+            }
+        }
+        throw new NoSuchElementException("Playlist not found: " + nameOrPath);
+    }
+}

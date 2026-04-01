@@ -820,19 +820,19 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [x] Verify `GET /api/v1/system/status` and `GET /api/v1/channels` — standalone MockMvc tests pass (7/7)
 
 ### Phase 2 — UUID Backfill + Full CRUD
-- [ ] Backfill and persist UUIDs for `Channel`, `Alias`, `ChannelMap`, and `BroadcastConfiguration`
+- [x] Backfill and persist UUIDs for `Channel`, `Alias`, `ChannelMap`, and `BroadcastConfiguration`
 - [ ] Implement full channel CRUD with explicit decoder-specific schema fields
 - [ ] Implement `auxiliaryDecoders`, `recordingTypes`, and `eventLogTypes` as explicit API shapes
-- [ ] Implement full tuner CRUD including sample rate, PPM, Bias-T, antenna selection, AGC/LNA/mixer settings, overload state, and recording-tuner add/remove
-- [ ] Implement full alias CRUD with all identifier unions and action unions
-- [ ] Implement full channel map CRUD
-- [ ] Implement full broadcast CRUD for Broadcastify, Icecast HTTP/TCP, Shoutcast v1/v2, RdioScanner, and OpenMHz
-- [ ] Implement broadcast alias-list assignment endpoints and UI
-- [ ] Implement playlist list/switch/create/clone/delete endpoints and `PlaylistManager` page
-- [ ] Implement icon list/upload/delete/set-default endpoints and `IconManager` page
-- [ ] Implement preferences endpoints and pages for application, audio, display, talkgroups, calls, directories, recording, MP3, tuners, and web settings
-- [ ] Implement JMBE status/path endpoints and `JmbeSettings` page
-- [ ] Implement `GET /system/paths` and surface paths in `DirectorySettings`
+- [ ] Implement full tuner CRUD including sample rate, PPM, Bias-T, antenna selection, AGC/LNA/mixer settings, overload state, and recording-tuner add/remove (PPM, Bias-T, LNA/IF/mixer gains, AGC done; antenna selection, overload state, recording-tuner add/remove remaining)
+- [x] Implement full alias CRUD with all identifier unions and action unions
+- [x] Implement full channel map CRUD
+- [x] Implement full broadcast CRUD for Broadcastify, Icecast HTTP/TCP, Shoutcast v1/v2, RdioScanner, and OpenMHz
+- [ ] Implement broadcast alias-list assignment endpoints and UI (endpoints done; UI remaining)
+- [ ] Implement playlist list/switch/create/clone/delete endpoints and `PlaylistManager` page (endpoints done; `PlaylistManager` page remaining)
+- [ ] Implement icon list/upload/delete/set-default endpoints and `IconManager` page (endpoints done; `IconManager` page remaining)
+- [ ] Implement preferences endpoints and pages for application, audio, display, talkgroups, calls, directories, recording, MP3, tuners, and web settings (endpoints done; all frontend pages remaining)
+- [ ] Implement JMBE status/path endpoints and `JmbeSettings` page (endpoints done; `JmbeSettings` page remaining)
+- [ ] Implement `GET /system/paths` and surface paths in `DirectorySettings` (endpoint done; `DirectorySettings` page remaining)
 - [ ] Verify CRUD changes reflect immediately in the Swing application and persist correctly
 
 ### Phase 3 — Real-Time Events

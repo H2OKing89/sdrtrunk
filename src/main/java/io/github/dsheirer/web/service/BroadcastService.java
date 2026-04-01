@@ -24,17 +24,26 @@ import io.github.dsheirer.audio.broadcast.BroadcastModel;
 import io.github.dsheirer.audio.broadcast.BroadcastServerType;
 import io.github.dsheirer.audio.broadcast.broadcastify.BroadcastifyCallConfiguration;
 import io.github.dsheirer.audio.broadcast.broadcastify.BroadcastifyFeedConfiguration;
+import io.github.dsheirer.audio.broadcast.icecast.IcecastConfiguration;
 import io.github.dsheirer.audio.broadcast.icecast.IcecastHTTPConfiguration;
 import io.github.dsheirer.audio.broadcast.icecast.IcecastTCPConfiguration;
 import io.github.dsheirer.audio.broadcast.openmhz.OpenMHzConfiguration;
 import io.github.dsheirer.audio.broadcast.rdioscanner.RdioScannerConfiguration;
 import io.github.dsheirer.audio.broadcast.shoutcast.v1.ShoutcastV1Configuration;
 import io.github.dsheirer.audio.broadcast.shoutcast.v2.ShoutcastV2Configuration;
+import io.github.dsheirer.alias.Alias;
+import io.github.dsheirer.alias.id.AliasID;
+import io.github.dsheirer.alias.id.broadcast.BroadcastChannel;
 import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.BroadcastConfigDTO;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -104,7 +113,8 @@ public class BroadcastService
     }
 
     /**
-     * Updates name, host, port, and/or enabled state of the broadcast config identified by UUID.
+     * Updates name, host, port, enabled state, and type-specific fields of the broadcast
+     * config identified by UUID.
      */
     public Optional<BroadcastConfigDTO> updateBroadcastConfig(String uuid, BroadcastConfigDTO req)
     {
@@ -127,6 +137,7 @@ public class BroadcastService
             config.setPort(req.getPort());
         }
         config.setEnabled(req.isEnabled());
+        applyTypeSpecificUpdates(config, req);
         mPlaylistManager.schedulePlaylistSave();
         return Optional.of(toDTO(config));
     }
@@ -141,6 +152,93 @@ public class BroadcastService
         mPlaylistManager.getBroadcastModel().removeBroadcastConfiguration(match.get());
         mPlaylistManager.schedulePlaylistSave();
         return true;
+    }
+
+    // ── Alias-list assignment ─────────────────────────────────────────────────
+
+    /**
+     * Returns the names of alias lists that contain at least one alias whose
+     * {@code BROADCAST_CHANNEL} identifier matches the given broadcast config's name.
+     */
+    public List<String> getAliasListsForBroadcast(String uuid)
+    {
+        BroadcastConfiguration config = findByUuid(uuid)
+                .orElseThrow(() -> new NoSuchElementException("No broadcast config with id: " + uuid));
+        String broadcastName = config.getName();
+
+        return List.copyOf(mPlaylistManager.getAliasModel().getAliases())
+                .stream()
+                .filter(alias -> hasBroadcastChannelId(alias, broadcastName))
+                .map(Alias::getAliasListName)
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Sets the alias-list assignments for a broadcast config.
+     *
+     * <p>For each alias in a newly-added list, a {@code BROADCAST_CHANNEL} identifier pointing
+     * to this broadcast config's name is added.  For each alias in a removed list, any
+     * {@code BROADCAST_CHANNEL} identifier pointing to this broadcast config's name is removed.
+     *
+     * @param uuid          UUID of the broadcast config
+     * @param aliasListNames desired set of alias-list names that should route to this broadcast
+     * @return the updated list of assigned alias-list names
+     */
+    public List<String> setAliasListsForBroadcast(String uuid, List<String> aliasListNames)
+    {
+        BroadcastConfiguration config = findByUuid(uuid)
+                .orElseThrow(() -> new NoSuchElementException("No broadcast config with id: " + uuid));
+        String broadcastName = config.getName();
+
+        Set<String> desired = aliasListNames == null ? Set.of() : Set.copyOf(aliasListNames);
+        List<Alias> allAliases = List.copyOf(mPlaylistManager.getAliasModel().getAliases());
+
+        FxThreadHelper.runOnFxThread(() ->
+        {
+            for(Alias alias : allAliases)
+            {
+                String listName = alias.getAliasListName();
+                if(listName == null)
+                {
+                    continue;
+                }
+
+                boolean currently = hasBroadcastChannelId(alias, broadcastName);
+                boolean shouldHave = desired.contains(listName);
+
+                if(shouldHave && !currently)
+                {
+                    BroadcastChannel bc = new BroadcastChannel();
+                    bc.setChannelName(broadcastName);
+                    alias.addAliasID(bc);
+                }
+                else if(!shouldHave && currently)
+                {
+                    List<AliasID> toRemove = new ArrayList<>();
+                    for(AliasID id : alias.getAliasIdentifiers())
+                    {
+                        if(id instanceof BroadcastChannel bc && broadcastName.equals(bc.getChannelName()))
+                        {
+                            toRemove.add(id);
+                        }
+                    }
+                    toRemove.forEach(alias::removeAliasID);
+                }
+            }
+        });
+
+        mPlaylistManager.schedulePlaylistSave();
+        return getAliasListsForBroadcast(uuid);
+    }
+
+    private boolean hasBroadcastChannelId(Alias alias, String broadcastName)
+    {
+        return alias.getAliasIdentifiers().stream()
+                .anyMatch(id -> id instanceof BroadcastChannel bc
+                        && broadcastName.equals(bc.getChannelName()));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -191,17 +289,121 @@ public class BroadcastService
         };
     }
 
+    private void applyTypeSpecificUpdates(BroadcastConfiguration config, BroadcastConfigDTO req)
+    {
+        switch(config.getBroadcastServerType())
+        {
+            case BROADCASTIFY_CALL ->
+            {
+                BroadcastifyCallConfiguration c = (BroadcastifyCallConfiguration) config;
+                if(req.getApiKey() != null) c.setApiKey(req.getApiKey());
+                if(req.getSystemId() != null) c.setSystemID(req.getSystemId());
+            }
+            case RDIOSCANNER_CALL ->
+            {
+                RdioScannerConfiguration c = (RdioScannerConfiguration) config;
+                if(req.getApiKey() != null) c.setApiKey(req.getApiKey());
+                if(req.getSystemId() != null) c.setSystemID(req.getSystemId());
+            }
+            case OPENMHZ ->
+            {
+                OpenMHzConfiguration c = (OpenMHzConfiguration) config;
+                if(req.getApiKey() != null) c.setApiKey(req.getApiKey());
+                if(req.getSystemName() != null) c.setSystemName(req.getSystemName());
+            }
+            case BROADCASTIFY, ICECAST_HTTP, ICECAST_TCP ->
+            {
+                IcecastConfiguration c = (IcecastConfiguration) config;
+                if(req.getMountPoint() != null) c.setMountPoint(req.getMountPoint());
+                if(req.getPassword() != null) c.setPassword(req.getPassword());
+                if(req.getGenre() != null) c.setGenre(req.getGenre());
+                if(req.getDescription() != null) c.setDescription(req.getDescription());
+                if(req.getBitRate() != null) c.setBitRate(req.getBitRate());
+                if(config instanceof BroadcastifyFeedConfiguration feedCfg && req.getFeedId() != null)
+                {
+                    feedCfg.setFeedID(req.getFeedId());
+                }
+            }
+            case SHOUTCAST_V1 ->
+            {
+                ShoutcastV1Configuration c = (ShoutcastV1Configuration) config;
+                if(req.getPassword() != null) c.setPassword(req.getPassword());
+                if(req.getGenre() != null) c.setGenre(req.getGenre());
+                if(req.getDescription() != null) c.setDescription(req.getDescription());
+            }
+            case SHOUTCAST_V2 ->
+            {
+                ShoutcastV2Configuration c = (ShoutcastV2Configuration) config;
+                if(req.getPassword() != null) c.setPassword(req.getPassword());
+                if(req.getStreamId() != null) c.setStreamID(req.getStreamId());
+                if(req.getUserId() != null) c.setUserID(req.getUserId());
+                if(req.getGenre() != null) c.setGenre(req.getGenre());
+            }
+            default -> { /* no type-specific fields */ }
+        }
+    }
+
     // ── Mapping ───────────────────────────────────────────────────────────────
 
     private BroadcastConfigDTO toDTO(BroadcastConfiguration config)
     {
-        return new BroadcastConfigDTO(
-                config.getUuid(),
-                config.getName(),
-                config.getBroadcastServerType().name(),
-                config.getHost(),
-                config.getPort(),
-                config.isEnabled()
-        );
+        BroadcastConfigDTO dto = new BroadcastConfigDTO();
+        dto.setId(config.getUuid());
+        dto.setName(config.getName());
+        dto.setType(config.getBroadcastServerType().name());
+        dto.setHost(config.getHost());
+        dto.setPort(config.getPort());
+        dto.setEnabled(config.isEnabled());
+
+        switch(config.getBroadcastServerType())
+        {
+            case BROADCASTIFY_CALL ->
+            {
+                BroadcastifyCallConfiguration c = (BroadcastifyCallConfiguration) config;
+                dto.setApiKey(c.getApiKey());
+                dto.setSystemId(c.getSystemID());
+            }
+            case RDIOSCANNER_CALL ->
+            {
+                RdioScannerConfiguration c = (RdioScannerConfiguration) config;
+                dto.setApiKey(c.getApiKey());
+                dto.setSystemId(c.getSystemID());
+            }
+            case OPENMHZ ->
+            {
+                OpenMHzConfiguration c = (OpenMHzConfiguration) config;
+                dto.setApiKey(c.getApiKey());
+                dto.setSystemName(c.getSystemName());
+            }
+            case BROADCASTIFY, ICECAST_HTTP, ICECAST_TCP ->
+            {
+                IcecastConfiguration c = (IcecastConfiguration) config;
+                dto.setMountPoint(c.getMountPoint());
+                dto.setGenre(c.getGenre());
+                dto.setDescription(c.getDescription());
+                dto.setBitRate(c.getBitRate());
+                if(config instanceof BroadcastifyFeedConfiguration feedCfg)
+                {
+                    dto.setFeedId(feedCfg.getFeedID());
+                }
+            }
+            case SHOUTCAST_V1 ->
+            {
+                ShoutcastV1Configuration c = (ShoutcastV1Configuration) config;
+                dto.setGenre(c.getGenre());
+                dto.setDescription(c.getDescription());
+            }
+            case SHOUTCAST_V2 ->
+            {
+                ShoutcastV2Configuration c = (ShoutcastV2Configuration) config;
+                dto.setStreamId(c.getStreamID());
+                dto.setUserId(c.getUserID());
+                dto.setGenre(c.getGenre());
+                dto.setBitRate(c.getBitRate());
+            }
+            default -> { /* no type-specific fields */ }
+        }
+
+        return dto;
     }
 }

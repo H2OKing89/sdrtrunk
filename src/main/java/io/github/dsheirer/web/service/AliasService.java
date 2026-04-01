@@ -20,9 +20,29 @@
 package io.github.dsheirer.web.service;
 
 import io.github.dsheirer.alias.Alias;
+import io.github.dsheirer.alias.action.AliasAction;
+import io.github.dsheirer.alias.action.AliasActionType;
+import io.github.dsheirer.alias.action.clip.ClipAction;
+import io.github.dsheirer.alias.action.script.ScriptAction;
+import io.github.dsheirer.alias.id.AliasID;
+import io.github.dsheirer.alias.id.broadcast.BroadcastChannel;
+import io.github.dsheirer.alias.id.dcs.Dcs;
+import io.github.dsheirer.alias.id.esn.Esn;
+import io.github.dsheirer.alias.id.lojack.LoJackFunctionAndID;
+import io.github.dsheirer.alias.id.priority.Priority;
+import io.github.dsheirer.alias.id.radio.P25FullyQualifiedRadio;
+import io.github.dsheirer.alias.id.radio.Radio;
+import io.github.dsheirer.alias.id.radio.RadioRange;
+import io.github.dsheirer.alias.id.status.UnitStatusID;
+import io.github.dsheirer.alias.id.status.UserStatusID;
+import io.github.dsheirer.alias.id.talkgroup.P25FullyQualifiedTalkgroup;
+import io.github.dsheirer.alias.id.talkgroup.Talkgroup;
+import io.github.dsheirer.alias.id.talkgroup.TalkgroupRange;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.web.FxThreadHelper;
+import io.github.dsheirer.web.dto.AliasActionDTO;
 import io.github.dsheirer.web.dto.AliasDTO;
+import io.github.dsheirer.web.dto.AliasIdentifierDTO;
 import io.github.dsheirer.web.dto.AliasRequestDTO;
 import java.util.List;
 import java.util.Objects;
@@ -181,9 +201,14 @@ public class AliasService
 
     private AliasDTO toDTO(Alias alias)
     {
-        List<String> identifiers = alias.getAliasIdentifiers()
+        List<AliasIdentifierDTO> identifiers = alias.getAliasIdentifiers()
                 .stream()
-                .map(Object::toString)
+                .map(this::toIdentifierDTO)
+                .collect(Collectors.toList());
+
+        List<AliasActionDTO> actions = alias.getAliasActions()
+                .stream()
+                .map(this::toActionDTO)
                 .collect(Collectors.toList());
 
         return new AliasDTO(
@@ -195,7 +220,114 @@ public class AliasService
                 alias.isRecordable(),
                 alias.isStreamable(),
                 alias.getPlaybackPriority(),
-                identifiers
+                identifiers,
+                actions
         );
+    }
+
+    private AliasIdentifierDTO toIdentifierDTO(AliasID id)
+    {
+        AliasIdentifierDTO dto = new AliasIdentifierDTO();
+        dto.setType(id.getType().name());
+
+        switch(id.getType())
+        {
+            case TALKGROUP ->
+            {
+                Talkgroup tg = (Talkgroup) id;
+                dto.setProtocol(tg.getProtocol().name());
+                dto.setValue(tg.getValue());
+            }
+            case TALKGROUP_RANGE ->
+            {
+                TalkgroupRange tgr = (TalkgroupRange) id;
+                dto.setProtocol(tgr.getProtocol().name());
+                dto.setMinValue(tgr.getMinTalkgroup());
+                dto.setMaxValue(tgr.getMaxTalkgroup());
+            }
+            case RADIO_ID ->
+            {
+                Radio radio = (Radio) id;
+                dto.setProtocol(radio.getProtocol().name());
+                dto.setValue(radio.getValue());
+            }
+            case RADIO_ID_RANGE ->
+            {
+                RadioRange rr = (RadioRange) id;
+                dto.setProtocol(rr.getProtocol().name());
+                dto.setMinValue(rr.getMinRadio());
+                dto.setMaxValue(rr.getMaxRadio());
+            }
+            case P25_FULLY_QUALIFIED_TALKGROUP ->
+            {
+                P25FullyQualifiedTalkgroup fqt = (P25FullyQualifiedTalkgroup) id;
+                dto.setProtocol(fqt.getProtocol().name());
+                dto.setWacn(fqt.getWacn());
+                dto.setSystem(fqt.getSystem());
+                dto.setValue(fqt.getValue());
+            }
+            case P25_FULLY_QUALIFIED_RADIO_ID ->
+            {
+                P25FullyQualifiedRadio fqr = (P25FullyQualifiedRadio) id;
+                dto.setProtocol(fqr.getProtocol().name());
+                dto.setWacn(fqr.getWacn());
+                dto.setSystem(fqr.getSystem());
+                dto.setValue(fqr.getValue());
+            }
+            case UNIT_STATUS ->
+            {
+                dto.setStatus(((UnitStatusID) id).getStatus());
+            }
+            case STATUS ->
+            {
+                dto.setStatus(((UserStatusID) id).getStatus());
+            }
+            case BROADCAST_CHANNEL ->
+            {
+                dto.setChannelName(((BroadcastChannel) id).getChannelName());
+            }
+            case PRIORITY ->
+            {
+                dto.setPriority(((Priority) id).getPriority());
+            }
+            case ESN ->
+            {
+                dto.setEsn(((Esn) id).getEsn());
+            }
+            case DCS ->
+            {
+                Dcs dcs = (Dcs) id;
+                dto.setDcsCode(dcs.getDCSCode() != null ? dcs.getDCSCode().toString() : null);
+            }
+            case LOJACK ->
+            {
+                LoJackFunctionAndID lj = (LoJackFunctionAndID) id;
+                dto.setLoJackId(lj.getID());
+                dto.setLoJackFunction(lj.getFunction() != null ? lj.getFunction().toString() : null);
+            }
+            default ->
+            {
+                dto.setDisplayValue(id.toString());
+            }
+        }
+
+        return dto;
+    }
+
+    private AliasActionDTO toActionDTO(AliasAction action)
+    {
+        AliasActionDTO dto = new AliasActionDTO();
+        dto.setType(action.getType().name());
+
+        if(action.getType() == AliasActionType.CLIP)
+        {
+            dto.setPath(((ClipAction) action).getPath());
+        }
+        else if(action.getType() == AliasActionType.SCRIPT)
+        {
+            dto.setScript(((ScriptAction) action).getScript());
+        }
+
+        return dto;
     }
 }

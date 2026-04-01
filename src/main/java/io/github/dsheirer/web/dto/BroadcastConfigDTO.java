@@ -20,12 +20,26 @@
 package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import java.util.List;
 
 /**
  * REST representation of a {@link io.github.dsheirer.audio.broadcast.BroadcastConfiguration}.
+ *
+ * <p>The {@code type} discriminator field drives which extra fields are populated:
+ * <ul>
+ *   <li>BROADCASTIFY_CALL, RDIOSCANNER_CALL: {@code apiKey}, {@code systemId}</li>
+ *   <li>BROADCASTIFY (feed): {@code mountPoint}, {@code password}, {@code genre},
+ *       {@code description}, {@code feedId}</li>
+ *   <li>ICECAST_HTTP, ICECAST_TCP: {@code mountPoint}, {@code password}, {@code genre},
+ *       {@code description}, {@code bitRate}</li>
+ *   <li>OPENMHZ: {@code apiKey}, {@code systemName}</li>
+ *   <li>SHOUTCAST_V1: {@code password}, {@code genre}, {@code description}</li>
+ *   <li>SHOUTCAST_V2: {@code password}, {@code streamId}, {@code userId}, {@code genre}</li>
+ * </ul>
  */
 public class BroadcastConfigDTO
 {
+    // ── Common fields ─────────────────────────────────────────────────────────
     private String id;
     private String name;
     @NotBlank(message = "type is required")
@@ -34,30 +48,87 @@ public class BroadcastConfigDTO
     private int port;
     private boolean enabled;
 
+    // ── Stream / call push types ──────────────────────────────────────────────
+    private String apiKey;
+    private Integer systemId;
+
+    // ── Icecast / Broadcastify feed / Shoutcast ───────────────────────────────
+    private String mountPoint;
+    private String password;
+    private String genre;
+    private String description;
+    private Integer bitRate;
+
+    // ── Broadcastify feed ─────────────────────────────────────────────────────
+    private Integer feedId;
+
+    // ── OpenMHz ───────────────────────────────────────────────────────────────
+    private String systemName;
+
+    // ── Shoutcast V2 ─────────────────────────────────────────────────────────
+    private Integer streamId;
+    private String userId;
+
+    // ── Alias-list assignment (reverse-lookup) ────────────────────────────────
+    private List<String> aliasListNames;
+
     public BroadcastConfigDTO() {}
 
-    public BroadcastConfigDTO(String id, String name, String type,
-                               String host, int port, boolean enabled)
-    {
-        this.id = id;
-        this.name = name;
-        this.type = type;
-        this.host = host;
-        this.port = port;
-        this.enabled = enabled;
-    }
+    // ── Common getters / setters ─────────────────────────────────────────────
 
     public String getId() { return id; }
-    public String getName() { return name; }
-    public String getType() { return type; }
-    public String getHost() { return host; }
-    public int getPort() { return port; }
-    public boolean isEnabled() { return enabled; }
-
     public void setId(String id) { this.id = id; }
+
+    public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
+    public String getType() { return type; }
     public void setType(String type) { this.type = type; }
+
+    public String getHost() { return host; }
     public void setHost(String host) { this.host = host; }
+
+    public int getPort() { return port; }
     public void setPort(int port) { this.port = port; }
+
+    public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+
+    // ── Type-specific getters / setters ──────────────────────────────────────
+
+    public String getApiKey() { return apiKey; }
+    public void setApiKey(String apiKey) { this.apiKey = apiKey; }
+
+    public Integer getSystemId() { return systemId; }
+    public void setSystemId(Integer systemId) { this.systemId = systemId; }
+
+    public String getMountPoint() { return mountPoint; }
+    public void setMountPoint(String mountPoint) { this.mountPoint = mountPoint; }
+
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
+
+    public String getGenre() { return genre; }
+    public void setGenre(String genre) { this.genre = genre; }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
+    public Integer getBitRate() { return bitRate; }
+    public void setBitRate(Integer bitRate) { this.bitRate = bitRate; }
+
+    public Integer getFeedId() { return feedId; }
+    public void setFeedId(Integer feedId) { this.feedId = feedId; }
+
+    public String getSystemName() { return systemName; }
+    public void setSystemName(String systemName) { this.systemName = systemName; }
+
+    public Integer getStreamId() { return streamId; }
+    public void setStreamId(Integer streamId) { this.streamId = streamId; }
+
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
+
+    public List<String> getAliasListNames() { return aliasListNames; }
+    public void setAliasListNames(List<String> aliasListNames) { this.aliasListNames = aliasListNames; }
 }

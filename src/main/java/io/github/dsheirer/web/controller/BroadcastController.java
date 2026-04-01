@@ -102,4 +102,26 @@ public class BroadcastController
         }
         return ResponseEntity.noContent().build();
     }
+
+    // ── Alias-list assignment ─────────────────────────────────────────────────
+
+    @GetMapping("/{id}/alias-lists")
+    @Operation(summary = "Get alias-list assignment",
+               description = "Returns the names of alias lists that contain aliases with a "
+                       + "BROADCAST_CHANNEL identifier pointing to this broadcast config.")
+    public ResponseEntity<List<String>> getAliasLists(@PathVariable String id)
+    {
+        return ResponseEntity.ok(mBroadcastService.getAliasListsForBroadcast(id));
+    }
+
+    @PutMapping("/{id}/alias-lists")
+    @Operation(summary = "Set alias-list assignment",
+               description = "Adds a BROADCAST_CHANNEL identifier to all aliases in newly-added "
+                       + "lists, and removes it from aliases in removed lists. Returns the "
+                       + "updated set of assigned alias-list names.")
+    public ResponseEntity<List<String>> setAliasLists(@PathVariable String id,
+                                                       @RequestBody List<String> aliasListNames)
+    {
+        return ResponseEntity.ok(mBroadcastService.setAliasListsForBroadcast(id, aliasListNames));
+    }
 }

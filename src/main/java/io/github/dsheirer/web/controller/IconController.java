@@ -1,0 +1,84 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.controller;
+
+import io.github.dsheirer.web.dto.IconDTO;
+import io.github.dsheirer.web.service.IconService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import java.util.NoSuchElementException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * REST controller for icon listing, deletion, and default-icon management.
+ *
+ * Icon uploads are omitted: the backend stores icons as PNG files on disk with paths
+ * tracked in IconModel's XML store. A multipart upload endpoint can be added in Phase 7.
+ */
+@RestController
+@RequestMapping("/api/v1/icons")
+@Tag(name = "Icons", description = "Custom alias icon management")
+public class IconController
+{
+    private final IconService mIconService;
+
+    public IconController(IconService iconService)
+    {
+        mIconService = iconService;
+    }
+
+    @GetMapping
+    @Operation(summary = "List all icons")
+    public ResponseEntity<List<IconDTO>> getAllIcons()
+    {
+        return ResponseEntity.ok(mIconService.getAllIcons());
+    }
+
+    @GetMapping("/default")
+    @Operation(summary = "Get the current default icon")
+    public ResponseEntity<IconDTO> getDefaultIcon()
+    {
+        return mIconService.getDefaultIcon()
+                .map(ResponseEntity::ok)
+                .orElseThrow(() -> new NoSuchElementException("No default icon configured"));
+    }
+
+    @PutMapping("/{name}/default")
+    @Operation(summary = "Set an icon as the default alias icon")
+    public ResponseEntity<IconDTO> setDefaultIcon(@PathVariable String name)
+    {
+        return ResponseEntity.ok(mIconService.setDefaultIcon(name));
+    }
+
+    @DeleteMapping("/{name}")
+    @Operation(summary = "Delete an icon — rejected if it is standard or the current default")
+    public ResponseEntity<Void> deleteIcon(@PathVariable String name)
+    {
+        mIconService.deleteIcon(name);
+        return ResponseEntity.noContent().build();
+    }
+}

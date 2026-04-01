@@ -1,0 +1,470 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.controller;
+
+import io.github.dsheirer.source.SourceException;
+import io.github.dsheirer.web.dto.AliasActionDTO;
+import io.github.dsheirer.web.dto.AliasDTO;
+import io.github.dsheirer.web.dto.AliasIdentifierDTO;
+import io.github.dsheirer.web.dto.BroadcastConfigDTO;
+import io.github.dsheirer.web.dto.TunerDTO;
+import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import io.github.dsheirer.web.service.AliasService;
+import io.github.dsheirer.web.service.BroadcastService;
+import io.github.dsheirer.web.service.TunerService;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/**
+ * Standalone MockMvc tests for Phase 2 REST endpoints: aliases (with identifier/action union
+ * types), broadcasts (per-type fields and alias-list assignment), and tuner hardware controls.
+ */
+class Phase2ControllerTest
+{
+    private AliasService mMockAliasService;
+    private BroadcastService mMockBroadcastService;
+    private TunerService mMockTunerService;
+
+    private MockMvc mAliasMvc;
+    private MockMvc mBroadcastMvc;
+    private MockMvc mTunerMvc;
+
+    @BeforeEach
+    void setUp()
+    {
+        mMockAliasService = mock(AliasService.class);
+        mMockBroadcastService = mock(BroadcastService.class);
+        mMockTunerService = mock(TunerService.class);
+
+        GlobalExceptionHandler exceptionHandler = new GlobalExceptionHandler();
+
+        mAliasMvc = MockMvcBuilders
+                .standaloneSetup(new AliasController(mMockAliasService))
+                .setControllerAdvice(exceptionHandler)
+                .build();
+
+        mBroadcastMvc = MockMvcBuilders
+                .standaloneSetup(new BroadcastController(mMockBroadcastService))
+                .setControllerAdvice(exceptionHandler)
+                .build();
+
+        mTunerMvc = MockMvcBuilders
+                .standaloneSetup(new TunerController(mMockTunerService))
+                .setControllerAdvice(exceptionHandler)
+                .build();
+    }
+
+    // =========================================================================
+    // Alias — identifier/action union types
+    // =========================================================================
+
+    @Test
+    void getAllAliases_emptyList_returns200() throws Exception
+    {
+        when(mMockAliasService.getAllAliases()).thenReturn(Collections.emptyList());
+
+        mAliasMvc.perform(get("/api/v1/aliases").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void getAllAliases_returnsTalkgroupIdentifier() throws Exception
+    {
+        AliasIdentifierDTO id = new AliasIdentifierDTO();
+        id.setType("TALKGROUP");
+        id.setProtocol("APCO25");
+        id.setValue(12345);
+
+        AliasDTO alias = new AliasDTO("uuid-1", "Fire Dispatch", "Public Safety", "Fire",
+                "#FF0000", true, false, 100, List.of(id), Collections.emptyList());
+
+        when(mMockAliasService.getAllAliases()).thenReturn(List.of(alias));
+
+        mAliasMvc.perform(get("/api/v1/aliases").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].uuid").value("uuid-1"))
+                .andExpect(jsonPath("$[0].name").value("Fire Dispatch"))
+                .andExpect(jsonPath("$[0].aliasListName").value("Public Safety"))
+                .andExpect(jsonPath("$[0].recordable").value(true))
+                .andExpect(jsonPath("$[0].streamable").value(false))
+                .andExpect(jsonPath("$[0].identifiers").isArray())
+                .andExpect(jsonPath("$[0].identifiers[0].type").value("TALKGROUP"))
+                .andExpect(jsonPath("$[0].identifiers[0].protocol").value("APCO25"))
+                .andExpect(jsonPath("$[0].identifiers[0].value").value(12345))
+                .andExpect(jsonPath("$[0].actions").isArray())
+                .andExpect(jsonPath("$[0].actions").isEmpty());
+    }
+
+    @Test
+    void getAllAliases_returnsTalkgroupRangeIdentifier() throws Exception
+    {
+        AliasIdentifierDTO id = new AliasIdentifierDTO();
+        id.setType("TALKGROUP_RANGE");
+        id.setProtocol("APCO25");
+        id.setMinValue(1000);
+        id.setMaxValue(1999);
+
+        AliasDTO alias = new AliasDTO("uuid-2", "Dispatch Group", "Public Safety", "",
+                "#00FF00", false, true, 50, List.of(id), Collections.emptyList());
+
+        when(mMockAliasService.getAllAliases()).thenReturn(List.of(alias));
+
+        mAliasMvc.perform(get("/api/v1/aliases").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].identifiers[0].type").value("TALKGROUP_RANGE"))
+                .andExpect(jsonPath("$[0].identifiers[0].protocol").value("APCO25"))
+                .andExpect(jsonPath("$[0].identifiers[0].minValue").value(1000))
+                .andExpect(jsonPath("$[0].identifiers[0].maxValue").value(1999))
+                .andExpect(jsonPath("$[0].identifiers[0].value").doesNotExist());
+    }
+
+    @Test
+    void getAllAliases_returnsClipAction() throws Exception
+    {
+        AliasActionDTO action = new AliasActionDTO();
+        action.setType("CLIP");
+        action.setPath("/sounds/alert.wav");
+
+        AliasDTO alias = new AliasDTO("uuid-3", "Fire Alert", "Public Safety", "",
+                "#FF0000", false, false, 100, Collections.emptyList(), List.of(action));
+
+        when(mMockAliasService.getAllAliases()).thenReturn(List.of(alias));
+
+        mAliasMvc.perform(get("/api/v1/aliases").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].actions[0].type").value("CLIP"))
+                .andExpect(jsonPath("$[0].actions[0].path").value("/sounds/alert.wav"))
+                .andExpect(jsonPath("$[0].actions[0].script").doesNotExist());
+    }
+
+    @Test
+    void getAllAliases_returnsScriptAction() throws Exception
+    {
+        AliasActionDTO action = new AliasActionDTO();
+        action.setType("SCRIPT");
+        action.setScript("/scripts/notify.sh");
+
+        AliasDTO alias = new AliasDTO("uuid-4", "EMS Unit", "EMS", "",
+                "#0000FF", false, false, 100, Collections.emptyList(), List.of(action));
+
+        when(mMockAliasService.getAllAliases()).thenReturn(List.of(alias));
+
+        mAliasMvc.perform(get("/api/v1/aliases").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].actions[0].type").value("SCRIPT"))
+                .andExpect(jsonPath("$[0].actions[0].script").value("/scripts/notify.sh"))
+                .andExpect(jsonPath("$[0].actions[0].path").doesNotExist());
+    }
+
+    @Test
+    void getAliasListNames_returnsList() throws Exception
+    {
+        when(mMockAliasService.getAliasListNames())
+                .thenReturn(List.of("Public Safety", "EMS", "Fire"));
+
+        mAliasMvc.perform(get("/api/v1/aliases/lists").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$[0]").value("Public Safety"))
+                .andExpect(jsonPath("$[1]").value("EMS"))
+                .andExpect(jsonPath("$[2]").value("Fire"));
+    }
+
+    @Test
+    void getAliasesByList_returnsFilteredList() throws Exception
+    {
+        AliasDTO alias = new AliasDTO("uuid-5", "Unit 1", "EMS", "",
+                "#FFFFFF", false, false, 100, Collections.emptyList(), Collections.emptyList());
+
+        when(mMockAliasService.getAliasesByList("EMS")).thenReturn(List.of(alias));
+
+        mAliasMvc.perform(get("/api/v1/aliases/lists/EMS").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].aliasListName").value("EMS"));
+    }
+
+    // =========================================================================
+    // Broadcast — per-type fields
+    // =========================================================================
+
+    @Test
+    void getAllBroadcasts_empty_returns200() throws Exception
+    {
+        when(mMockBroadcastService.getAllBroadcastConfigs()).thenReturn(Collections.emptyList());
+
+        mBroadcastMvc.perform(get("/api/v1/broadcasts").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void getAllBroadcasts_returnsBroadcastifyCallFields() throws Exception
+    {
+        BroadcastConfigDTO dto = new BroadcastConfigDTO();
+        dto.setId("bc-001");
+        dto.setName("My Broadcastify");
+        dto.setType("BROADCASTIFY_CALL");
+        dto.setEnabled(true);
+        dto.setApiKey("secret-key-abc");
+        dto.setSystemId(12345);
+
+        when(mMockBroadcastService.getAllBroadcastConfigs()).thenReturn(List.of(dto));
+
+        mBroadcastMvc.perform(get("/api/v1/broadcasts").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("bc-001"))
+                .andExpect(jsonPath("$[0].type").value("BROADCASTIFY_CALL"))
+                .andExpect(jsonPath("$[0].apiKey").value("secret-key-abc"))
+                .andExpect(jsonPath("$[0].systemId").value(12345));
+    }
+
+    @Test
+    void getAllBroadcasts_returnsIcecastFields() throws Exception
+    {
+        BroadcastConfigDTO dto = new BroadcastConfigDTO();
+        dto.setId("bc-002");
+        dto.setName("My Icecast");
+        dto.setType("ICECAST_HTTP");
+        dto.setHost("icecast.example.com");
+        dto.setPort(8000);
+        dto.setEnabled(true);
+        dto.setMountPoint("/radio");
+        dto.setPassword("stream-pw");
+        dto.setGenre("Scanner");
+        dto.setBitRate(128);
+
+        when(mMockBroadcastService.getAllBroadcastConfigs()).thenReturn(List.of(dto));
+
+        mBroadcastMvc.perform(get("/api/v1/broadcasts").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].type").value("ICECAST_HTTP"))
+                .andExpect(jsonPath("$[0].mountPoint").value("/radio"))
+                .andExpect(jsonPath("$[0].password").value("stream-pw"))
+                .andExpect(jsonPath("$[0].genre").value("Scanner"))
+                .andExpect(jsonPath("$[0].bitRate").value(128));
+    }
+
+    @Test
+    void getBroadcast_notFound_returns404() throws Exception
+    {
+        when(mMockBroadcastService.getBroadcastConfig("no-such-id")).thenReturn(Optional.empty());
+
+        mBroadcastMvc.perform(get("/api/v1/broadcasts/no-such-id").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+    }
+
+    // =========================================================================
+    // Broadcast — alias-list assignment endpoints
+    // =========================================================================
+
+    @Test
+    void getBroadcastAliasLists_returnsListNames() throws Exception
+    {
+        when(mMockBroadcastService.getAliasListsForBroadcast("bc-001"))
+                .thenReturn(List.of("Public Safety", "EMS"));
+
+        mBroadcastMvc.perform(get("/api/v1/broadcasts/bc-001/alias-lists")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$[0]").value("Public Safety"))
+                .andExpect(jsonPath("$[1]").value("EMS"));
+    }
+
+    @Test
+    void getBroadcastAliasLists_notFound_returns404() throws Exception
+    {
+        when(mMockBroadcastService.getAliasListsForBroadcast("missing"))
+                .thenThrow(new java.util.NoSuchElementException("Broadcast not found: missing"));
+
+        mBroadcastMvc.perform(get("/api/v1/broadcasts/missing/alias-lists")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void putBroadcastAliasLists_updatesAndReturnsNewList() throws Exception
+    {
+        when(mMockBroadcastService.setAliasListsForBroadcast(eq("bc-001"), any()))
+                .thenReturn(List.of("EMS"));
+
+        mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[\"EMS\"]")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value("EMS"));
+    }
+
+    // =========================================================================
+    // Tuner — hardware controls
+    // =========================================================================
+
+    @Test
+    void getAllTuners_returnsHardwareFields() throws Exception
+    {
+        TunerDTO dto = new TunerDTO();
+        dto.setId("rtl-001");
+        dto.setType("RTL_2832");
+        dto.setName("RTL-SDR Blog V3");
+        dto.setCenterFrequencyHz(162_550_000L);
+        dto.setSampleRate(2_048_000.0);
+        dto.setEnabled(true);
+        dto.setStatus("ENABLED");
+        dto.setFrequencyCorrection(2.5);
+        dto.setBiasTEnabled(true);
+
+        when(mMockTunerService.getAllTuners()).thenReturn(List.of(dto));
+
+        mTunerMvc.perform(get("/api/v1/tuners").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("rtl-001"))
+                .andExpect(jsonPath("$[0].frequencyCorrection").value(2.5))
+                .andExpect(jsonPath("$[0].biasTEnabled").value(true));
+    }
+
+    @Test
+    void getAllTuners_returnsAirspyHardwareFields() throws Exception
+    {
+        TunerDTO dto = new TunerDTO();
+        dto.setId("airspy-001");
+        dto.setType("AIRSPY");
+        dto.setName("Airspy Mini");
+        dto.setCenterFrequencyHz(100_000_000L);
+        dto.setSampleRate(6_000_000.0);
+        dto.setEnabled(true);
+        dto.setStatus("ENABLED");
+        dto.setFrequencyCorrection(0.0);
+        dto.setLnaGain(8);
+        dto.setIfGain(6);
+        dto.setMixerGain(5);
+        dto.setLnaAgc(false);
+        dto.setMixerAgc(false);
+
+        when(mMockTunerService.getAllTuners()).thenReturn(List.of(dto));
+
+        mTunerMvc.perform(get("/api/v1/tuners").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].lnaGain").value(8))
+                .andExpect(jsonPath("$[0].ifGain").value(6))
+                .andExpect(jsonPath("$[0].mixerGain").value(5))
+                .andExpect(jsonPath("$[0].lnaAgc").value(false))
+                .andExpect(jsonPath("$[0].mixerAgc").value(false))
+                .andExpect(jsonPath("$[0].biasTEnabled").doesNotExist());
+    }
+
+    @Test
+    void getAllTuners_returnsRspHardwareFields() throws Exception
+    {
+        TunerDTO dto = new TunerDTO();
+        dto.setId("rsp-001");
+        dto.setType("RSP_1A");
+        dto.setName("RSPdx");
+        dto.setCenterFrequencyHz(145_000_000L);
+        dto.setSampleRate(2_000_000.0);
+        dto.setEnabled(true);
+        dto.setStatus("ENABLED");
+        dto.setFrequencyCorrection(0.0);
+        dto.setLnaGain(3);
+        dto.setBasebandGainReduction(20);
+        dto.setAgcMode("ENABLE");
+
+        when(mMockTunerService.getAllTuners()).thenReturn(List.of(dto));
+
+        mTunerMvc.perform(get("/api/v1/tuners").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].lnaGain").value(3))
+                .andExpect(jsonPath("$[0].basebandGainReduction").value(20))
+                .andExpect(jsonPath("$[0].agcMode").value("ENABLE"));
+    }
+
+    @Test
+    void updateTuner_frequencyCorrectionOnly_returns200() throws Exception
+    {
+        TunerDTO updated = new TunerDTO();
+        updated.setId("rtl-001");
+        updated.setFrequencyCorrection(3.0);
+
+        when(mMockTunerService.updateTuner(eq("rtl-001"), any())).thenReturn(Optional.of(updated));
+
+        mTunerMvc.perform(put("/api/v1/tuners/rtl-001")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"frequencyCorrection\":3.0}")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.frequencyCorrection").value(3.0));
+    }
+
+    @Test
+    void updateTuner_unsupportedField_returns422() throws Exception
+    {
+        when(mMockTunerService.updateTuner(eq("rtl-001"), any()))
+                .thenThrow(new IllegalArgumentException("lnaGain is not supported by this tuner type"));
+
+        mTunerMvc.perform(put("/api/v1/tuners/rtl-001")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"lnaGain\":10}")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void updateTuner_notFound_returns404() throws Exception
+    {
+        when(mMockTunerService.updateTuner(eq("no-such-id"), any()))
+                .thenReturn(Optional.empty());
+
+        mTunerMvc.perform(put("/api/v1/tuners/no-such-id")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"frequencyCorrection\":1.0}")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void updateTuner_sourceException_returns422() throws Exception
+    {
+        when(mMockTunerService.updateTuner(eq("rtl-001"), any()))
+                .thenThrow(new SourceException("Hardware rejected: frequency out of range"));
+
+        mTunerMvc.perform(put("/api/v1/tuners/rtl-001")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"frequencyCorrection\":999.0}")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
+}

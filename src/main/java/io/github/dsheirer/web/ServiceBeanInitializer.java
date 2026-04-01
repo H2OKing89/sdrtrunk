@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web;
 
+import io.github.dsheirer.icon.IconModel;
 import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
@@ -41,16 +42,19 @@ public class ServiceBeanInitializer implements ApplicationContextInitializer<Con
     private final TunerManager mTunerManager;
     private final UserPreferences mUserPreferences;
     private final ResourceMonitor mResourceMonitor;
+    private final IconModel mIconModel;
 
     public ServiceBeanInitializer(PlaylistManager playlistManager,
                                   TunerManager tunerManager,
                                   UserPreferences userPreferences,
-                                  ResourceMonitor resourceMonitor)
+                                  ResourceMonitor resourceMonitor,
+                                  IconModel iconModel)
     {
         mPlaylistManager = Objects.requireNonNull(playlistManager, "playlistManager must not be null");
         mTunerManager = Objects.requireNonNull(tunerManager, "tunerManager must not be null");
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
         mResourceMonitor = Objects.requireNonNull(resourceMonitor, "resourceMonitor must not be null");
+        mIconModel = Objects.requireNonNull(iconModel, "iconModel must not be null");
     }
 
     @Override
@@ -65,5 +69,6 @@ public class ServiceBeanInitializer implements ApplicationContextInitializer<Con
         bf.registerSingleton("tunerManager", mTunerManager);
         bf.registerSingleton("userPreferences", mUserPreferences);
         bf.registerSingleton("resourceMonitor", mResourceMonitor);
+        bf.registerSingleton("iconModel", mIconModel);
     }
 }
