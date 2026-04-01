@@ -26,6 +26,7 @@ import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.dto.SystemInfoDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -91,14 +92,29 @@ public class SystemService
      * channel processing is stopped by the underlying infrastructure.
      *
      * <p>Concurrent invocations are serialized by an internal lock so multiple REST requests
-     * cannot call {@code init()} simultaneously.
+     * cannot call {@code init()} simultaneously.  If the lock cannot be acquired within
+     * 5 seconds (another reload is already in progress), the method returns {@code false}.
+     *
+     * @return {@code true} if the reload completed, {@code false} if a reload is already running
      */
-    public void reloadPlaylist()
+    public boolean reloadPlaylist()
     {
-        mReloadLock.lock();
+        try
+        {
+            if(!mReloadLock.tryLock(5, TimeUnit.SECONDS))
+            {
+                return false;
+            }
+        }
+        catch(InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            return false;
+        }
         try
         {
             mPlaylistManager.init();
+            return true;
         }
         finally
         {

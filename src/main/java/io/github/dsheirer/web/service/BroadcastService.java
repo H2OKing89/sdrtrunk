@@ -159,19 +159,20 @@ public class BroadcastService
         {
             throw new IllegalArgumentException("type is required");
         }
+        BroadcastServerType type;
         try
         {
-            BroadcastServerType type = BroadcastServerType.valueOf(typeName.toUpperCase());
-            if(type == BroadcastServerType.UNKNOWN)
-            {
-                throw new IllegalArgumentException("Unknown or unsupported broadcast server type: " + typeName);
-            }
-            return type;
+            type = BroadcastServerType.valueOf(typeName.toUpperCase());
         }
         catch(IllegalArgumentException e)
         {
-            throw new IllegalArgumentException("Unknown broadcast server type: " + typeName);
+            throw new IllegalArgumentException("Unknown broadcast server type: " + typeName, e);
         }
+        if(type == BroadcastServerType.UNKNOWN)
+        {
+            throw new IllegalArgumentException("Unknown or unsupported broadcast server type: " + typeName);
+        }
+        return type;
     }
 
     private BroadcastConfiguration newConfigForType(BroadcastServerType type)

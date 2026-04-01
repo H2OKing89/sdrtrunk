@@ -34,8 +34,8 @@ web/.env.*.local
 ### Local dev scripts
 manage.sh
 
-### manage.sh workspace directory
-bin/
+### manage.sh workspace directory (top-level only)
+/bin/
 
 # Ignore Gradle GUI config
 gradle-app.setting

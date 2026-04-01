@@ -22,6 +22,7 @@ package io.github.dsheirer.web.service;
 import io.github.dsheirer.source.SourceException;
 import io.github.dsheirer.source.tuner.manager.DiscoveredTuner;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
+import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.TunerDTO;
 import java.util.List;
 import java.util.Optional;
@@ -95,7 +96,7 @@ public class TunerService
             return Optional.empty();
         }
         DiscoveredTuner dt = match.get();
-        dt.setEnabled(enabled);
+        FxThreadHelper.runOnFxThread(() -> dt.setEnabled(enabled));
         return Optional.of(toDTO(dt));
     }
 

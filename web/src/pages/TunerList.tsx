@@ -30,6 +30,12 @@ export function TunerList() {
   )
 }
 
+const STATUS_COLOR: Record<string, string> = {
+  ENABLED: 'text-green-400',
+  ERROR: 'text-red-400',
+  DISABLED: 'text-gray-500',
+}
+
 function TunerCard({ tuner: t }: { tuner: TunerDTO }) {
   const freqMhz = t.centerFrequencyHz != null
     ? (t.centerFrequencyHz / 1_000_000).toFixed(4)
@@ -38,11 +44,6 @@ function TunerCard({ tuner: t }: { tuner: TunerDTO }) {
     ? (t.sampleRate / 1_000_000).toFixed(2)
     : 'N/A'
 
-  const STATUS_COLOR: Record<string, string> = {
-    ENABLED: 'text-green-400',
-    ERROR: 'text-red-400',
-    DISABLED: 'text-gray-500',
-  }
   const statusColor = STATUS_COLOR[t.status] ?? 'text-gray-400'
 
   return (

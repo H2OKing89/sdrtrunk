@@ -62,7 +62,7 @@ export function ChannelList() {
           <tbody className="divide-y divide-gray-800">
             {channels.map(ch => (
               <ChannelRow key={ch.uuid ?? ch.id} channel={ch} onClick={() => {
-                if (ch.uuid) navigate(`/channels/${ch.uuid}`)
+                navigate(`/channels/${ch.uuid ?? ch.id}`)
               }} />
             ))}
             {channels.length === 0 && (
@@ -80,7 +80,7 @@ export function ChannelList() {
 }
 
 function ChannelRow({ channel: ch, onClick }: { channel: ChannelDTO; onClick: () => void }) {
-  const freqMhz = ch.frequencyList.length > 0
+  const freqMhz = Array.isArray(ch.frequencyList) && ch.frequencyList.length > 0
     ? (ch.frequencyList[0] / 1_000_000).toFixed(4) + ' MHz'
     : '—'
 

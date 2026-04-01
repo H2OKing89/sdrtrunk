@@ -19,6 +19,8 @@
 
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * REST representation of a {@link io.github.dsheirer.audio.broadcast.BroadcastConfiguration}.
  */
@@ -26,6 +28,7 @@ public class BroadcastConfigDTO
 {
     private String id;
     private String name;
+    @NotBlank(message = "type is required")
     private String type;
     private String host;
     private int port;
@@ -50,4 +53,11 @@ public class BroadcastConfigDTO
     public String getHost() { return host; }
     public int getPort() { return port; }
     public boolean isEnabled() { return enabled; }
+
+    public void setId(String id) { this.id = id; }
+    public void setName(String name) { this.name = name; }
+    public void setType(String type) { this.type = type; }
+    public void setHost(String host) { this.host = host; }
+    public void setPort(int port) { this.port = port; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
 }

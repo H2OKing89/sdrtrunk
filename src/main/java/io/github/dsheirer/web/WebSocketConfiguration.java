@@ -46,6 +46,7 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
                 .setAllowedOriginPatterns(
                         java.util.Arrays.stream(mCorsAllowedOrigins.split(","))
                                 .map(String::trim)
+                                .filter(s -> !s.isBlank())
                                 .toArray(String[]::new))
                 .withSockJS();
     }

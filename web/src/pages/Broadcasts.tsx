@@ -160,7 +160,7 @@ function BroadcastForm({
     enabled: initial?.enabled ?? true,
   })
 
-  const set = (field: keyof BroadcastConfigDTO, value: unknown) =>
+  const set = <K extends keyof BroadcastConfigDTO>(field: K, value: BroadcastConfigDTO[K]) =>
     setForm(f => ({ ...f, [field]: value }))
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -223,7 +223,10 @@ function BroadcastForm({
           min={0}
           max={65535}
           value={form.port ?? 0}
-          onChange={e => set('port', Number(e.target.value))}
+          onChange={e => {
+            const n = parseInt(e.target.value, 10)
+            set('port', Number.isFinite(n) ? Math.min(65535, Math.max(0, n)) : 0)
+          }}
           className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
         />
       </Field>

@@ -259,34 +259,41 @@ tasks.register('copyFrontend', Copy) {
 
 // Wire frontend output into processResources so Spring Boot serves the SPA from classpath:/static/
 processResources {
-    // Cross-platform npm availability check via Gradle's exec API
-    def npmAvailable = false
+    // Declare the dependency at configuration time so Gradle can build the task graph correctly.
+    // copyFrontend itself is guarded by onlyIf { dist.exists() } so it is safe to always declare.
     if (new File(webDir, 'package.json').exists()) {
-        try {
-            def stdout = new java.io.ByteArrayOutputStream()
-            def stderr = new java.io.ByteArrayOutputStream()
-            def result = project.exec {
-                workingDir webDir
-                commandLine 'npm', '--version'
-                ignoreExitValue = true
-                standardOutput = stdout
-                errorOutput = stderr
-            }
-            npmAvailable = (result.exitValue == 0)
-        } catch (Exception ignored) {
-            npmAvailable = false
-        }
-    }
-    if (npmAvailable) {
         dependsOn 'copyFrontend'
-        from(layout.buildDirectory.dir('generated/frontend')) {
-            into 'static'
+    }
+
+    doFirst {
+        // Cross-platform npm availability check deferred to execution time.
+        def npmAvailable = false
+        if (new File(webDir, 'package.json').exists()) {
+            try {
+                def stdout = new java.io.ByteArrayOutputStream()
+                def stderr = new java.io.ByteArrayOutputStream()
+                def result = project.exec {
+                    workingDir webDir
+                    commandLine 'npm', '--version'
+                    ignoreExitValue = true
+                    standardOutput = stdout
+                    errorOutput = stderr
+                }
+                npmAvailable = (result.exitValue == 0)
+            } catch (Exception ignored) {
+                npmAvailable = false
+            }
         }
-    } else if (new File("$webDir/dist").exists()) {
-        // npm not found in the Gradle daemon's PATH, but a pre-built dist/ already exists
-        // (e.g. built via nvm-managed node or a separate CI step).  Include it directly.
-        from("$webDir/dist") {
-            into 'static'
+        if (npmAvailable) {
+            from(layout.buildDirectory.dir('generated/frontend')) {
+                into 'static'
+            }
+        } else if (new File("$webDir/dist").exists()) {
+            // npm not found in the Gradle daemon's PATH, but a pre-built dist/ already exists
+            // (e.g. built via nvm-managed node or a separate CI step).  Include it directly.
+            from("$webDir/dist") {
+                into 'static'
+            }
         }
     }
 }

@@ -20,6 +20,7 @@ package io.github.dsheirer.web;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Platform;
 
@@ -38,7 +39,26 @@ import javafx.application.Platform;
  */
 public class FxThreadHelper
 {
-    private static final long TIMEOUT_SECONDS = 5;
+    private static volatile long sTimeoutSeconds = 5;
+    private static volatile boolean sHeadless = false;
+
+    /**
+     * Configures the maximum seconds to wait for the JavaFX thread to execute a dispatched task.
+     * Defaults to 5 seconds.
+     */
+    public static void setTimeoutSeconds(long seconds)
+    {
+        sTimeoutSeconds = seconds;
+    }
+
+    /**
+     * Signals that the JVM is running in headless mode (no FX toolkit).  When set, tasks are
+     * executed inline on the calling thread instead of being dispatched to the FX thread.
+     */
+    public static void setHeadless(boolean headless)
+    {
+        sHeadless = headless;
+    }
 
     /**
      * Execute the given runnable on the JavaFX Application Thread and block
@@ -57,10 +77,15 @@ public class FxThreadHelper
 
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<Throwable> taskError = new AtomicReference<>();
+        AtomicBoolean cancelled = new AtomicBoolean(false);
         try
         {
             Platform.runLater(() ->
             {
+                if(cancelled.get())
+                {
+                    return;
+                }
                 try
                 {
                     task.run();
@@ -77,21 +102,27 @@ public class FxThreadHelper
         }
         catch(IllegalStateException e)
         {
-            // FX toolkit not initialised (headless mode) – run inline.
-            task.run();
-            return;
+            // FX toolkit not initialised – fall back to inline execution.
+            if(sHeadless || e.getMessage() == null || e.getMessage().contains("Toolkit not initialized"))
+            {
+                task.run();
+                return;
+            }
+            throw e;
         }
 
         try
         {
-            if(!latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            if(!latch.await(sTimeoutSeconds, TimeUnit.SECONDS))
             {
+                cancelled.set(true);
                 throw new RuntimeException("Timed out waiting for FX thread dispatch");
             }
         }
         catch(InterruptedException e)
         {
             Thread.currentThread().interrupt();
+            cancelled.set(true);
             throw new RuntimeException("Interrupted while waiting for FX thread dispatch", e);
         }
 

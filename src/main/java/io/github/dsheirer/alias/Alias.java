@@ -34,6 +34,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
@@ -223,9 +224,6 @@ public class Alias
     }
 
     /**
-     * Alias name
-     */
-    /**
      * Stable UUID for REST API identity.  Auto-assigned on first load if absent.
      */
     @JacksonXmlProperty(isAttribute = true, localName = "uuid")
@@ -236,6 +234,11 @@ public class Alias
 
     public void setUuid(String uuid)
     {
+        if(uuid == null)
+        {
+            throw new NullPointerException("uuid must not be null");
+        }
+        UUID.fromString(uuid); // throws IllegalArgumentException for malformed UUIDs
         mUuid = uuid;
     }
 

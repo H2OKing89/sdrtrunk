@@ -19,6 +19,8 @@
 
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -27,10 +29,11 @@ import java.util.List;
 public class ChannelMapDTO
 {
     private String id;
+    @NotBlank(message = "name is required")
     private String name;
     private List<RangeDTO> ranges;
 
-    public ChannelMapDTO() {}
+    public ChannelMapDTO() { this.ranges = new ArrayList<>(); }
 
     public ChannelMapDTO(String id, String name, List<RangeDTO> ranges)
     {

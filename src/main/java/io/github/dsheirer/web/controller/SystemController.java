@@ -85,11 +85,15 @@ public class SystemController
     @Operation(summary = "Reload the full playlist from disk (stops active channel processing)")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "No Content"),
+        @ApiResponse(responseCode = "429", description = "A reload is already in progress; try again shortly"),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
     })
     public ResponseEntity<Void> reloadPlaylist()
     {
-        mSystemService.reloadPlaylist();
+        if(!mSystemService.reloadPlaylist())
+        {
+            return ResponseEntity.status(429).build();
+        }
         return ResponseEntity.noContent().build();
     }
 }

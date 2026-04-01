@@ -79,7 +79,7 @@ public class WebServerManager
      * Starts the embedded Spring Boot server on a daemon thread.  Returns immediately; the
      * server boots asynchronously.  Call {@link #stop()} during application shutdown.
      */
-    public void start()
+    public synchronized void start()
     {
         WebServerPreference prefs = mUserPreferences.getWebServerPreference();
 
@@ -118,7 +118,7 @@ public class WebServerManager
     /**
      * Stops the embedded Spring Boot server gracefully.
      */
-    public void stop()
+    public synchronized void stop()
     {
         ConfigurableApplicationContext ctx = mContextRef.getAndSet(null);
         if(ctx != null && ctx.isRunning())
@@ -126,6 +126,20 @@ public class WebServerManager
             mLog.info("Stopping web server ...");
             ctx.close();
             mLog.info("Web server stopped.");
+        }
+        Thread t = mServerThread;
+        mServerThread = null;
+        if(t != null && t.isAlive())
+        {
+            try
+            {
+                t.join(5_000L);
+            }
+            catch(InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+                mLog.warn("Interrupted while waiting for web server thread to stop");
+            }
         }
     }
 

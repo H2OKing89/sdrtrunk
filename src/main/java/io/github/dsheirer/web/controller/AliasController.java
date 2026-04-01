@@ -89,7 +89,7 @@ public class AliasController
     @PutMapping("/{uuid}")
     @Operation(summary = "Update an alias by UUID")
     public ResponseEntity<AliasDTO> updateAlias(@PathVariable String uuid,
-                                                 @RequestBody AliasRequestDTO req)
+                                                 @Valid @RequestBody AliasRequestDTO req)
     {
         return mAliasService.updateAlias(uuid, req)
                 .map(ResponseEntity::ok)

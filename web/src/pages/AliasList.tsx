@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { aliasesApi, type AliasDTO } from '../api/client'
 
+const COLOR_HEX_RE = /^[0-9A-Fa-f]{3}$|^[0-9A-Fa-f]{6}$|^[0-9A-Fa-f]{8}$/
+
 export function AliasList() {
   const [selectedList, setSelectedList] = useState<string | null>(null)
 
@@ -94,7 +96,6 @@ export function AliasList() {
 }
 
 function AliasRow({ alias }: { alias: AliasDTO }) {
-  const COLOR_HEX_RE = /^[0-9A-Fa-f]{3}$|^[0-9A-Fa-f]{6}$/
   const colorStyle = alias.colorHex && COLOR_HEX_RE.test(alias.colorHex)
     ? { borderLeft: `4px solid #${alias.colorHex}` }
     : {}
@@ -106,14 +107,14 @@ function AliasRow({ alias }: { alias: AliasDTO }) {
       <td className="px-4 py-2 text-gray-400">{alias.aliasListName || '—'}</td>
       <td className="px-4 py-2 text-gray-400 max-w-xs">
         <div className="flex flex-wrap gap-1">
-          {alias.identifiers.slice(0, 5).map((id, i) => (
+          {(alias.identifiers ?? []).slice(0, 5).map((id, i) => (
             <span key={i} className="inline-block bg-gray-800 rounded px-1.5 py-0.5 text-xs text-gray-300">
               {id}
             </span>
           ))}
-          {alias.identifiers.length > 5 && (
+          {(alias.identifiers ?? []).length > 5 && (
             <span className="inline-block bg-gray-800 rounded px-1.5 py-0.5 text-xs text-gray-500">
-              +{alias.identifiers.length - 5}
+              +{(alias.identifiers ?? []).length - 5}
             </span>
           )}
         </div>

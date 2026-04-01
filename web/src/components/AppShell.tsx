@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 
@@ -15,6 +15,7 @@ const navItems = [
 export function AppShell({ children }: { children: ReactNode }) {
   const logout = useAuthStore(s => s.logout)
   const username = useAuthStore(s => s.username)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   return (
     <div className="flex h-screen">
@@ -45,10 +46,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="p-4 border-t border-gray-800 text-xs text-gray-500">
           <div className="mb-1">{username ?? 'Guest'}</div>
           <button
-            onClick={logout}
-            className="text-gray-400 hover:text-white transition-colors"
+            onClick={async () => {
+              setIsLoggingOut(true)
+              try { logout() } finally { setIsLoggingOut(false) }
+            }}
+            disabled={isLoggingOut}
+            className="text-gray-400 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Sign out
+            {isLoggingOut ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
       </aside>

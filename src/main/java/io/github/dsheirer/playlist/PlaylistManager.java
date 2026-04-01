@@ -265,8 +265,13 @@ public class PlaylistManager implements Listener<ChannelEvent>
     public void init()
     {
         PlaylistV2 playlist = load();
-        backfillUuids(playlist);
+        boolean needsUuidSave = backfillUuids(playlist);
         transferPlaylistToModels(playlist);
+        if(needsUuidSave)
+        {
+            mLog.info("PlaylistManager - saving playlist after UUID backfill");
+            save();
+        }
     }
 
     /**
@@ -402,11 +407,11 @@ public class PlaylistManager implements Listener<ChannelEvent>
      * backfilled the playlist is saved immediately so the IDs survive a crash
      * before the next normal user-triggered save.
      */
-    private void backfillUuids(PlaylistV2 playlist)
+    private boolean backfillUuids(PlaylistV2 playlist)
     {
         if(playlist == null)
         {
-            return;
+            return false;
         }
 
         boolean dirty = false;
@@ -461,33 +466,9 @@ public class PlaylistManager implements Listener<ChannelEvent>
 
         if(dirty)
         {
-            mLog.info("PlaylistManager - backfilled missing UUIDs; saving playlist now");
-            // Write synchronously before models are populated so the IDs are
-            // durable even if the JVM exits immediately after startup.
-            PlaylistPreference playlistPreference = mUserPreferences.getPlaylistPreference();
-            if(Files.exists(playlistPreference.getPlaylist()))
-            {
-                try
-                {
-                    Files.copy(playlistPreference.getPlaylist(), playlistPreference.getPlaylistBackup(),
-                        StandardCopyOption.REPLACE_EXISTING);
-                }
-                catch(Exception e)
-                {
-                    mLog.error("Error creating backup before UUID backfill save [" +
-                        playlistPreference.getPlaylist().toString() + "]", e);
-                }
-            }
-            try(java.io.OutputStream out = Files.newOutputStream(playlistPreference.getPlaylist()))
-            {
-                XML_MAPPER.writeValue(out, playlist);
-                out.flush();
-            }
-            catch(Exception e)
-            {
-                mLog.error("Error saving playlist after UUID backfill", e);
-            }
+            mLog.info("PlaylistManager - backfilled missing UUIDs; will save after models are loaded");
         }
+        return dirty;
     }
 
     /**

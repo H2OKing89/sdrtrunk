@@ -4,7 +4,7 @@ import { utf8ToBase64 } from '../utils/encoding'
 
 export function Login() {
   const login = useAuthStore(s => s.login)
-  const [username, setUsername] = useState('admin')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)

@@ -279,6 +279,28 @@ public class WebServerPreference extends Preference
         {
             throw new IllegalArgumentException("corsAllowedOrigins must not be null or blank");
         }
+        for(String raw : origins.split(","))
+        {
+            String origin = raw.trim();
+            if(origin.isEmpty() || origin.equals("*"))
+            {
+                continue;
+            }
+            java.net.URI uri;
+            try
+            {
+                uri = java.net.URI.create(origin);
+            }
+            catch(IllegalArgumentException e)
+            {
+                throw new IllegalArgumentException("Invalid CORS origin URL: '" + origin + "'", e);
+            }
+            if(uri.getScheme() == null || uri.getHost() == null)
+            {
+                throw new IllegalArgumentException(
+                        "Invalid CORS origin (missing scheme or host): '" + origin + "'");
+            }
+        }
         mPreferences.put(PREF_CORS_ALLOWED_ORIGINS, origins);
         notifyPreferenceUpdated();
     }

@@ -29,7 +29,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
-import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -126,7 +125,7 @@ public class ChannelController
     @PutMapping("/{uuid}")
     @Operation(summary = "Update an existing channel by UUID")
     public ResponseEntity<ChannelDTO> updateChannel(@PathVariable String uuid,
-                                                     @RequestBody ChannelRequestDTO req)
+                                                     @Valid @RequestBody ChannelRequestDTO req)
     {
         return mChannelService.updateChannel(uuid, req)
                 .map(ResponseEntity::ok)

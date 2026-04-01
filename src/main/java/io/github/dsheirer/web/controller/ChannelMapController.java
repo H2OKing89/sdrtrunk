@@ -23,6 +23,7 @@ import io.github.dsheirer.web.dto.ChannelMapDTO;
 import io.github.dsheirer.web.service.ChannelMapService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
@@ -72,12 +73,8 @@ public class ChannelMapController
 
     @PostMapping
     @Operation(summary = "Create a new channel map")
-    public ResponseEntity<ChannelMapDTO> createChannelMap(@RequestBody ChannelMapDTO req)
+    public ResponseEntity<ChannelMapDTO> createChannelMap(@Valid @RequestBody ChannelMapDTO req)
     {
-        if(req.getName() == null || req.getName().isBlank())
-        {
-            throw new IllegalArgumentException("name is required");
-        }
         return ResponseEntity.status(HttpStatus.CREATED).body(mChannelMapService.createChannelMap(req));
     }
 

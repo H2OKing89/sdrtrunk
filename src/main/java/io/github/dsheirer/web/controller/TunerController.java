@@ -35,7 +35,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST controller for tuner read operations (Phase 1 — read-only).
+ * REST controller for tuner management (read and write operations).
+ * Exposes GET endpoints to list/inspect tuners and PUT endpoints to
+ * update frequency ({@code /tuners/{id}/frequency}) and enabled state
+ * ({@code /tuners/{id}/enabled}).
  */
 @RestController
 @RequestMapping("/api/v1/tuners")

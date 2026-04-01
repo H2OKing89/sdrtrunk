@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, type ChannelDTO, type ChannelRequest } from '../api/client'
@@ -7,6 +7,7 @@ export function ChannelDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const [mutationError, setMutationError] = useState<string | null>(null)
 
   const { data: channel, isLoading, error } = useQuery({
     queryKey: ['channels', id],
@@ -21,11 +22,13 @@ export function ChannelDetail() {
   const startMutation = useMutation({
     mutationFn: (uuid: string) => channelsApi.start(uuid),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channels'] }),
+    onError: (e) => setMutationError(e instanceof Error ? e.message : 'Start failed'),
   })
 
   const stopMutation = useMutation({
     mutationFn: (uuid: string) => channelsApi.stop(uuid),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channels'] }),
+    onError: (e) => setMutationError(e instanceof Error ? e.message : 'Stop failed'),
   })
 
   const deleteMutation = useMutation({
@@ -34,6 +37,7 @@ export function ChannelDetail() {
       queryClient.invalidateQueries({ queryKey: ['channels'] })
       navigate('/channels')
     },
+    onError: (e) => setMutationError(e instanceof Error ? e.message : 'Delete failed'),
   })
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
@@ -88,6 +92,10 @@ export function ChannelDetail() {
         </div>
       </div>
 
+      {mutationError && (
+        <p className="text-red-400 text-sm">{mutationError}</p>
+      )}
+
       <div className="rounded-lg border border-gray-800 bg-gray-900 divide-y divide-gray-800">
         <Row label="Status">
           {channel.processing ? (
@@ -133,8 +141,24 @@ function ChannelEditor({ channel }: { channel: ChannelDTO }) {
     frequencyHz: channel.frequencyList[0] ?? 0,
   })
 
+  useEffect(() => {
+    if (!open) {
+      setForm({
+        name: channel.name,
+        system: channel.system ?? '',
+        site: channel.site ?? '',
+        aliasListName: channel.aliasListName ?? '',
+        frequencyHz: channel.frequencyList[0] ?? 0,
+      })
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channel])
+
   const updateMutation = useMutation({
-    mutationFn: (req: ChannelRequest) => channelsApi.update(channel.uuid ?? '', req),
+    mutationFn: (req: ChannelRequest) => {
+      if (!channel.uuid) throw new Error('Channel has no UUID — save not possible')
+      return channelsApi.update(channel.uuid, req)
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['channels'] })
       setOpen(false)

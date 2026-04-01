@@ -23,6 +23,7 @@ import io.github.dsheirer.web.dto.BroadcastConfigDTO;
 import io.github.dsheirer.web.service.BroadcastService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
@@ -76,19 +77,15 @@ public class BroadcastController
 
     @PostMapping
     @Operation(summary = "Create a new broadcast configuration")
-    public ResponseEntity<BroadcastConfigDTO> createBroadcastConfig(@RequestBody BroadcastConfigDTO req)
+    public ResponseEntity<BroadcastConfigDTO> createBroadcastConfig(@Valid @RequestBody BroadcastConfigDTO req)
     {
-        if(req.getType() == null || req.getType().isBlank())
-        {
-            throw new IllegalArgumentException("type is required");
-        }
         return ResponseEntity.status(HttpStatus.CREATED).body(mBroadcastService.createBroadcastConfig(req));
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Update broadcast configuration name, host, port, and/or enabled state")
     public ResponseEntity<BroadcastConfigDTO> updateBroadcastConfig(@PathVariable String id,
-                                                                     @RequestBody BroadcastConfigDTO req)
+                                                                     @Valid @RequestBody BroadcastConfigDTO req)
     {
         return mBroadcastService.updateBroadcastConfig(id, req)
                 .map(ResponseEntity::ok)

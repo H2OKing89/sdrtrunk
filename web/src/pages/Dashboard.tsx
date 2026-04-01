@@ -8,7 +8,7 @@ export function Dashboard() {
     refetchInterval: 5_000,
   })
 
-  const { data: info } = useQuery({
+  const { data: info, isLoading: isInfoLoading } = useQuery({
     queryKey: ['system', 'info'],
     queryFn: systemApi.getInfo,
     staleTime: Infinity,
@@ -58,6 +58,7 @@ export function Dashboard() {
         </div>
       )}
 
+      {isInfoLoading && <p className="text-gray-400 text-sm">Loading info…</p>}
       {info && (
         <div className="bg-gray-900 rounded-lg p-4 border border-gray-800 text-sm text-gray-400 space-y-1">
           <div><span className="text-gray-300 font-medium">Version:</span> {info.version ?? 'N/A'}</div>

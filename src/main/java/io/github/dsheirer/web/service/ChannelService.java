@@ -275,6 +275,7 @@ public class ChannelService
                 channel.getAliasListName(),
                 decoderType,
                 List.copyOf(channel.getFrequencyList()),
+                // enabled = true means this is a user-managed channel (not an auto-created traffic channel)
                 !channel.isTrafficChannel(),
                 channel.isProcessing()
         );

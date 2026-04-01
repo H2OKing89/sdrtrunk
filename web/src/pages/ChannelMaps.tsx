@@ -174,8 +174,10 @@ function ChannelMapForm({
       { first: 1, last: 100, baseFrequencyHz: 450_000_000, stepSizeHz: 12_500 },
     ])
 
-  const updateRange = (i: number, field: keyof ChannelMapRangeDTO, value: number) =>
-    setRanges(rs => rs.map((r, idx) => (idx === i ? { ...r, [field]: value } : r)))
+  const updateRange = (i: number, field: keyof ChannelMapRangeDTO, value: number) => {
+    const clamped = Math.max(0, value)
+    setRanges(rs => rs.map((r, idx) => (idx === i ? { ...r, [field]: clamped } : r)))
+  }
 
   const removeRange = (i: number) =>
     setRanges(rs => rs.filter((_, idx) => idx !== i))
@@ -183,6 +185,8 @@ function ChannelMapForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
+    const invalidRange = ranges.some(r => r.first < 0 || r.last < 0 || r.first > r.last)
+    if (invalidRange) return
     onSave({ name: name.trim(), ranges })
   }
 
@@ -270,6 +274,7 @@ function RangeField({
       <label className="block text-xs text-gray-500 mb-1">{label}</label>
       <input
         type="number"
+        min={0}
         value={value}
         onChange={e => onChange(Number(e.target.value))}
         className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-xs"

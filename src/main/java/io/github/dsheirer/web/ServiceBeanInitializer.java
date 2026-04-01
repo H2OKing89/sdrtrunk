@@ -56,7 +56,11 @@ public class ServiceBeanInitializer implements ApplicationContextInitializer<Con
     @Override
     public void initialize(ConfigurableApplicationContext ctx)
     {
-        DefaultListableBeanFactory bf = (DefaultListableBeanFactory) ctx.getBeanFactory();
+        if(!(ctx.getBeanFactory() instanceof DefaultListableBeanFactory bf))
+        {
+            throw new IllegalStateException("Expected DefaultListableBeanFactory, got: " +
+                    ctx.getBeanFactory().getClass().getName());
+        }
         bf.registerSingleton("playlistManager", mPlaylistManager);
         bf.registerSingleton("tunerManager", mTunerManager);
         bf.registerSingleton("userPreferences", mUserPreferences);
