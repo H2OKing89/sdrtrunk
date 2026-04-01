@@ -1,0 +1,751 @@
+import { useState, useEffect, type ReactNode, type ChangeEvent } from 'react'
+import { NavLink, useParams } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { preferencesApi, jmbeApi, systemApi } from '../api/client'
+
+// ── Section registry ──────────────────────────────────────────────────────────
+
+const SECTIONS = [
+  { key: 'application', label: 'Application' },
+  { key: 'web',         label: 'Web Server' },
+  { key: 'directories', label: 'Directories' },
+  { key: 'display',     label: 'Display' },
+  { key: 'calls',       label: 'Calls' },
+  { key: 'recording',   label: 'Recording' },
+  { key: 'mp3',         label: 'MP3' },
+  { key: 'tuners',      label: 'Tuners' },
+  { key: 'audio',       label: 'Audio' },
+  { key: 'jmbe',        label: 'JMBE' },
+]
+
+// ── Layout ────────────────────────────────────────────────────────────────────
+
+export function Settings() {
+  const { section } = useParams<{ section?: string }>()
+  const active = SECTIONS.some(s => s.key === section) ? section! : 'application'
+
+  return (
+    <div className="flex gap-6">
+      <aside className="w-44 flex-shrink-0">
+        <p className="text-xs text-gray-500 uppercase tracking-wide mb-2 px-3">Settings</p>
+        <nav className="space-y-0.5">
+          {SECTIONS.map(s => (
+            <NavLink
+              key={s.key}
+              to={`/settings/${s.key}`}
+              className={({ isActive }) =>
+                `block px-3 py-2 rounded text-sm font-medium transition-colors ` +
+                (isActive || active === s.key
+                  ? 'bg-blue-600 text-white'
+                  : 'text-gray-400 hover:text-white hover:bg-gray-800')
+              }
+            >
+              {s.label}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+
+      <div className="flex-1 min-w-0">
+        {active === 'application' && <ApplicationSection />}
+        {active === 'web'         && <WebSection />}
+        {active === 'directories' && <DirectoriesSection />}
+        {active === 'display'     && <DisplaySection />}
+        {active === 'calls'       && <CallsSection />}
+        {active === 'recording'   && <RecordingSection />}
+        {active === 'mp3'         && <Mp3Section />}
+        {active === 'tuners'      && <TunersSection />}
+        {active === 'audio'       && <AudioSection />}
+        {active === 'jmbe'        && <JmbeSection />}
+      </div>
+    </div>
+  )
+}
+
+// ── Shared hook ───────────────────────────────────────────────────────────────
+
+function usePrefSection(category: string) {
+  const queryClient = useQueryClient()
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['preferences', category],
+    queryFn:  () => preferencesApi.get(category),
+  })
+  const mutation = useMutation({
+    mutationFn: (updates: Record<string, unknown>) => preferencesApi.update(category, updates),
+    onSuccess:  () => queryClient.invalidateQueries({ queryKey: ['preferences', category] }),
+  })
+  return { data, isLoading, error, mutation }
+}
+
+function useSaveState() {
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saved, setSaved]         = useState(false)
+
+  function onSuccess() { setSaved(true); setTimeout(() => setSaved(false), 3_000) }
+  function onError(e: unknown) {
+    const msg =
+      (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+      'Save failed.'
+    setSaveError(msg)
+  }
+  function reset() { setSaveError(null); setSaved(false) }
+
+  return { saveError, saved, onSuccess, onError, reset }
+}
+
+// ── Shared presentational components ─────────────────────────────────────────
+
+const inputClass =
+  'w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-white text-sm focus:outline-none focus:border-blue-500'
+const selectClass =
+  'w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-white text-sm focus:outline-none focus:border-blue-500'
+
+function Card({ children }: { children: ReactNode }) {
+  return (
+    <div className="bg-gray-900 border border-gray-800 rounded-lg p-5 space-y-4">
+      {children}
+    </div>
+  )
+}
+
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <div>
+      <label className="block text-xs text-gray-400 mb-1">{label}</label>
+      {children}
+      {hint && <p className="text-xs text-gray-600 mt-1">{hint}</p>}
+    </div>
+  )
+}
+
+function CheckboxField({
+  label, checked, onChange, hint,
+}: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+  return (
+    <label className="flex items-start gap-3 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={e => onChange(e.target.checked)}
+        className="mt-0.5 w-4 h-4 rounded border-gray-600 bg-gray-800 text-blue-500 focus:ring-0"
+      />
+      <span className="flex-1">
+        <span className="block text-sm text-gray-300">{label}</span>
+        {hint && <span className="block text-xs text-gray-600 mt-0.5">{hint}</span>}
+      </span>
+    </label>
+  )
+}
+
+function FeedbackRow({ error, saved }: { error: string | null; saved: boolean }) {
+  if (error) return <p className="text-red-400 text-sm">{error}</p>
+  if (saved)  return <p className="text-green-400 text-sm">Saved successfully.</p>
+  return null
+}
+
+function SaveBtn({ isPending, onClick }: { isPending: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={isPending}
+      className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      {isPending ? 'Saving…' : 'Save Changes'}
+    </button>
+  )
+}
+
+// ── Application section ───────────────────────────────────────────────────────
+
+interface AppForm {
+  channelAutoStartTimeout: number
+  automaticDiagnosticMonitoring: boolean
+}
+
+function ApplicationSection() {
+  const { data, isLoading, error, mutation } = usePrefSection('application')
+  const [form, setForm] = useState<AppForm | null>(null)
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (data) setForm({
+      channelAutoStartTimeout:       (data.channelAutoStartTimeout as number)  ?? 0,
+      automaticDiagnosticMonitoring: (data.automaticDiagnosticMonitoring as boolean) ?? false,
+    })
+  }, [data])
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+  if (!form)     return null
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Application</h1>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        <Field label="Channel Auto-Start Timeout (seconds)" hint="Set to 0 to disable.">
+          <input
+            type="number" min={0} value={form.channelAutoStartTimeout}
+            onChange={e => setForm(f => f && { ...f, channelAutoStartTimeout: parseInt(e.target.value) || 0 })}
+            className={inputClass}
+          />
+        </Field>
+        <CheckboxField
+          label="Automatic Diagnostic Monitoring"
+          hint="Periodically collect CPU, memory, and thread diagnostics."
+          checked={form.automaticDiagnosticMonitoring}
+          onChange={v => setForm(f => f && { ...f, automaticDiagnosticMonitoring: v })}
+        />
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+      />
+    </div>
+  )
+}
+
+// ── Web Server section ────────────────────────────────────────────────────────
+
+interface WebForm {
+  enabled: boolean
+  port: number
+  bindAddress: string
+  authEnabled: boolean
+  username: string
+  httpsEnabled: boolean
+  keystorePath: string
+  mutationRateLimitRps: number
+  eventBatchMs: number
+}
+
+function WebSection() {
+  const { data, isLoading, error, mutation } = usePrefSection('web')
+  const [form, setForm] = useState<WebForm | null>(null)
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (data) setForm({
+      enabled:              (data.enabled as boolean)       ?? true,
+      port:                 (data.port as number)           ?? 8080,
+      bindAddress:          (data.bindAddress as string)    ?? '',
+      authEnabled:          (data.authEnabled as boolean)   ?? false,
+      username:             (data.username as string)       ?? '',
+      httpsEnabled:         (data.httpsEnabled as boolean)  ?? false,
+      keystorePath:         (data.keystorePath as string)   ?? '',
+      mutationRateLimitRps: (data.mutationRateLimitRps as number) ?? 10,
+      eventBatchMs:         (data.eventBatchMs as number)   ?? 1000,
+    })
+  }, [data])
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+  if (!form)     return null
+
+  const str  = (key: keyof WebForm) => (e: ChangeEvent<HTMLInputElement>) =>
+    setForm(f => f && { ...f, [key]: e.target.value })
+  const num  = (key: keyof WebForm) => (e: ChangeEvent<HTMLInputElement>) =>
+    setForm(f => f && { ...f, [key]: parseInt(e.target.value) || 0 })
+  const bool = (key: keyof WebForm) => (v: boolean) =>
+    setForm(f => f && { ...f, [key]: v })
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Web Server</h1>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        <p className="text-xs text-gray-500 uppercase tracking-wide">Connection</p>
+        <CheckboxField label="Enable Web Server" checked={form.enabled} onChange={bool('enabled')} />
+        <Field label="Port" hint="1–65535">
+          <input type="number" min={1} max={65535} value={form.port} onChange={num('port')} className={inputClass} />
+        </Field>
+        <Field label="Bind Address" hint="Leave blank to bind to all interfaces.">
+          <input type="text" value={form.bindAddress} onChange={str('bindAddress')} placeholder="0.0.0.0" className={inputClass} />
+        </Field>
+      </Card>
+      <Card>
+        <p className="text-xs text-gray-500 uppercase tracking-wide">Authentication</p>
+        <CheckboxField label="Require Authentication" checked={form.authEnabled} onChange={bool('authEnabled')} />
+        <Field label="Username">
+          <input type="text" value={form.username} onChange={str('username')} className={inputClass} />
+        </Field>
+      </Card>
+      <Card>
+        <p className="text-xs text-gray-500 uppercase tracking-wide">TLS</p>
+        <CheckboxField label="Enable HTTPS" checked={form.httpsEnabled} onChange={bool('httpsEnabled')} />
+        <Field label="Keystore Path">
+          <input type="text" value={form.keystorePath} onChange={str('keystorePath')} className={inputClass} />
+        </Field>
+      </Card>
+      <Card>
+        <p className="text-xs text-gray-500 uppercase tracking-wide">Tuning</p>
+        <Field label="Mutation Rate Limit (requests/second)">
+          <input type="number" min={1} value={form.mutationRateLimitRps} onChange={num('mutationRateLimitRps')} className={inputClass} />
+        </Field>
+        <Field label="Event Batch Window (ms)">
+          <input type="number" min={1} value={form.eventBatchMs} onChange={num('eventBatchMs')} className={inputClass} />
+        </Field>
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+      />
+    </div>
+  )
+}
+
+// ── Directories section ───────────────────────────────────────────────────────
+
+interface DirsForm {
+  applicationLogs: string
+  recordings: string
+  eventLogs: string
+  screenCaptures: string
+  playlists: string
+  streaming: string
+}
+
+const DIR_FIELDS: { key: keyof DirsForm; label: string }[] = [
+  { key: 'applicationLogs', label: 'Application Logs' },
+  { key: 'recordings',      label: 'Recordings' },
+  { key: 'eventLogs',       label: 'Event Logs' },
+  { key: 'screenCaptures',  label: 'Screen Captures' },
+  { key: 'playlists',       label: 'Playlists' },
+  { key: 'streaming',       label: 'Streaming' },
+]
+
+function DirectoriesSection() {
+  const { data, isLoading, error, mutation } = usePrefSection('directories')
+  const { data: sysPaths } = useQuery({
+    queryKey: ['system', 'paths'],
+    queryFn:  systemApi.getPaths,
+    staleTime: 60_000,
+  })
+  const [form, setForm] = useState<DirsForm | null>(null)
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (data) setForm({
+      applicationLogs: (data.applicationLogs as string) ?? '',
+      recordings:      (data.recordings as string)      ?? '',
+      eventLogs:       (data.eventLogs as string)       ?? '',
+      screenCaptures:  (data.screenCaptures as string)  ?? '',
+      playlists:       (data.playlists as string)       ?? '',
+      streaming:       (data.streaming as string)       ?? '',
+    })
+  }, [data])
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+  if (!form)     return null
+
+  const str = (key: keyof DirsForm) => (e: ChangeEvent<HTMLInputElement>) =>
+    setForm(f => f && { ...f, [key]: e.target.value })
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Directories</h1>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        {DIR_FIELDS.map(({ key, label }) => (
+          <Field key={key} label={label}>
+            <input type="text" value={form[key]} onChange={str(key)} className={inputClass} />
+          </Field>
+        ))}
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+      />
+      {sysPaths && (
+        <details className="text-xs text-gray-500">
+          <summary className="cursor-pointer hover:text-gray-400 select-none">
+            System paths (effective)
+          </summary>
+          <div className="mt-2 bg-gray-900 border border-gray-800 rounded p-3 space-y-1 font-mono">
+            {Object.entries(sysPaths).map(([k, v]) => (
+              <div key={k}>
+                <span className="text-gray-400">{k}: </span>
+                <span className="text-gray-300">{String(v)}</span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  )
+}
+
+// ── Display section ───────────────────────────────────────────────────────────
+
+const TIMESTAMP_FORMATS = [
+  'TIMESTAMP_DEFAULT', 'TIMESTAMP_COLONS', 'TIMESTAMP_MILLIS', 'TIMESTAMP_COMPACT',
+  'DATE_DASHES', 'DATE_COLONS', 'DATE_COMPACT',
+  'TIME_COMPACT', 'TIME_COLONS', 'TIME_MILLIS',
+]
+
+function DisplaySection() {
+  const { data, isLoading, error, mutation } = usePrefSection('display')
+  const [timestampFormat, setTimestampFormat] = useState('TIMESTAMP_DEFAULT')
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (data) setTimestampFormat((data.timestampFormat as string) ?? 'TIMESTAMP_DEFAULT')
+  }, [data])
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Display</h1>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        <Field label="Timestamp Format">
+          <select
+            value={timestampFormat}
+            onChange={e => setTimestampFormat(e.target.value)}
+            className={selectClass}
+          >
+            {TIMESTAMP_FORMATS.map(v => <option key={v} value={v}>{v}</option>)}
+          </select>
+        </Field>
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => {
+          reset()
+          mutation.mutate({ timestampFormat }, { onSuccess, onError })
+        }}
+      />
+    </div>
+  )
+}
+
+// ── Calls section ─────────────────────────────────────────────────────────────
+
+interface CallsForm {
+  duplicateCallDetectionByTalkgroupEnabled: boolean
+  duplicateCallDetectionByRadioEnabled: boolean
+  duplicatePlaybackSuppressionEnabled: boolean
+  duplicateRecordingSuppressionEnabled: boolean
+  duplicateStreamingSuppressionEnabled: boolean
+}
+
+function CallsSection() {
+  const { data, isLoading, error, mutation } = usePrefSection('calls')
+  const [form, setForm] = useState<CallsForm | null>(null)
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (data) setForm({
+      duplicateCallDetectionByTalkgroupEnabled: (data.duplicateCallDetectionByTalkgroupEnabled as boolean) ?? false,
+      duplicateCallDetectionByRadioEnabled:     (data.duplicateCallDetectionByRadioEnabled as boolean)     ?? false,
+      duplicatePlaybackSuppressionEnabled:      (data.duplicatePlaybackSuppressionEnabled as boolean)      ?? false,
+      duplicateRecordingSuppressionEnabled:     (data.duplicateRecordingSuppressionEnabled as boolean)     ?? false,
+      duplicateStreamingSuppressionEnabled:     (data.duplicateStreamingSuppressionEnabled as boolean)     ?? false,
+    })
+  }, [data])
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+  if (!form)     return null
+
+  const tog = (key: keyof CallsForm) => (v: boolean) => setForm(f => f && { ...f, [key]: v })
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Calls</h1>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        <p className="text-xs text-gray-500 uppercase tracking-wide">Duplicate Detection</p>
+        <CheckboxField
+          label="Detect duplicate calls by talkgroup"
+          checked={form.duplicateCallDetectionByTalkgroupEnabled}
+          onChange={tog('duplicateCallDetectionByTalkgroupEnabled')}
+        />
+        <CheckboxField
+          label="Detect duplicate calls by radio ID"
+          checked={form.duplicateCallDetectionByRadioEnabled}
+          onChange={tog('duplicateCallDetectionByRadioEnabled')}
+        />
+      </Card>
+      <Card>
+        <p className="text-xs text-gray-500 uppercase tracking-wide">Duplicate Suppression</p>
+        <CheckboxField
+          label="Suppress duplicate audio playback"
+          checked={form.duplicatePlaybackSuppressionEnabled}
+          onChange={tog('duplicatePlaybackSuppressionEnabled')}
+        />
+        <CheckboxField
+          label="Suppress duplicate recording"
+          checked={form.duplicateRecordingSuppressionEnabled}
+          onChange={tog('duplicateRecordingSuppressionEnabled')}
+        />
+        <CheckboxField
+          label="Suppress duplicate streaming"
+          checked={form.duplicateStreamingSuppressionEnabled}
+          onChange={tog('duplicateStreamingSuppressionEnabled')}
+        />
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+      />
+    </div>
+  )
+}
+
+// ── Recording section ─────────────────────────────────────────────────────────
+
+function RecordingSection() {
+  const { data, isLoading, error, mutation } = usePrefSection('recording')
+  const [audioRecordFormat, setAudioRecordFormat] = useState('WAVE')
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (data) setAudioRecordFormat((data.audioRecordFormat as string) ?? 'WAVE')
+  }, [data])
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Recording</h1>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        <Field label="Audio Record Format">
+          <select
+            value={audioRecordFormat}
+            onChange={e => setAudioRecordFormat(e.target.value)}
+            className={selectClass}
+          >
+            <option value="WAVE">WAVE</option>
+            <option value="MP3">MP3</option>
+          </select>
+        </Field>
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => {
+          reset()
+          mutation.mutate({ audioRecordFormat }, { onSuccess, onError })
+        }}
+      />
+    </div>
+  )
+}
+
+// ── MP3 section ───────────────────────────────────────────────────────────────
+
+const MP3_SETTINGS = ['CBR_16', 'CBR_32', 'ABR_56', 'VBR_5', 'VBR_7']
+const SAMPLE_RATES = [
+  'SR_8000', 'SR_16000', 'SR_22050', 'SR_44100',
+  'SR_32_8000', 'SR_32_16000', 'SR_32_22050', 'SR_32_44100',
+]
+
+function Mp3Section() {
+  const { data, isLoading, error, mutation } = usePrefSection('mp3')
+  const [form, setForm] = useState<{ mp3Setting: string; audioSampleRate: string } | null>(null)
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (data) setForm({
+      mp3Setting:      (data.mp3Setting as string)      ?? 'CBR_32',
+      audioSampleRate: (data.audioSampleRate as string) ?? 'SR_8000',
+    })
+  }, [data])
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+  if (!form)     return null
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">MP3</h1>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        <Field label="MP3 Quality Setting">
+          <select
+            value={form.mp3Setting}
+            onChange={e => setForm(f => f && { ...f, mp3Setting: e.target.value })}
+            className={selectClass}
+          >
+            {MP3_SETTINGS.map(v => <option key={v} value={v}>{v}</option>)}
+          </select>
+        </Field>
+        <Field label="Audio Sample Rate">
+          <select
+            value={form.audioSampleRate}
+            onChange={e => setForm(f => f && { ...f, audioSampleRate: e.target.value })}
+            className={selectClass}
+          >
+            {SAMPLE_RATES.map(v => <option key={v} value={v}>{v}</option>)}
+          </select>
+        </Field>
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+      />
+    </div>
+  )
+}
+
+// ── Tuners section ────────────────────────────────────────────────────────────
+
+function TunersSection() {
+  const { data, isLoading, error, mutation } = usePrefSection('tuners')
+  const [form, setForm] = useState<{ channelizerType: string; rspDuoSelectionMode: string } | null>(null)
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (data) setForm({
+      channelizerType:     (data.channelizerType as string)     ?? 'POLYPHASE',
+      rspDuoSelectionMode: (data.rspDuoSelectionMode as string) ?? 'DUAL',
+    })
+  }, [data])
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+  if (!form)     return null
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Tuners</h1>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        <Field label="Channelizer Type" hint="POLYPHASE: higher quality. HETERODYNE: lower CPU usage.">
+          <select
+            value={form.channelizerType}
+            onChange={e => setForm(f => f && { ...f, channelizerType: e.target.value })}
+            className={selectClass}
+          >
+            <option value="POLYPHASE">POLYPHASE</option>
+            <option value="HETERODYNE">HETERODYNE</option>
+          </select>
+        </Field>
+        <Field label="RSPduo Selection Mode" hint="Applies only when an RSPduo tuner is connected.">
+          <select
+            value={form.rspDuoSelectionMode}
+            onChange={e => setForm(f => f && { ...f, rspDuoSelectionMode: e.target.value })}
+            className={selectClass}
+          >
+            <option value="DUAL">DUAL</option>
+            <option value="SINGLE_1">SINGLE_1</option>
+            <option value="SINGLE_2">SINGLE_2</option>
+          </select>
+        </Field>
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+      />
+    </div>
+  )
+}
+
+// ── Audio section ─────────────────────────────────────────────────────────────
+
+interface AudioForm {
+  useAudioSegmentStartTone: boolean
+  useAudioSegmentDropTone:  boolean
+}
+
+function AudioSection() {
+  const { data, isLoading, error, mutation } = usePrefSection('audio')
+  const [form, setForm] = useState<AudioForm | null>(null)
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (data) setForm({
+      useAudioSegmentStartTone: (data.useAudioSegmentStartTone as boolean) ?? false,
+      useAudioSegmentDropTone:  (data.useAudioSegmentDropTone as boolean)  ?? false,
+    })
+  }, [data])
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+  if (!form)     return null
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Audio</h1>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        <CheckboxField
+          label="Play tone at audio segment start"
+          checked={form.useAudioSegmentStartTone}
+          onChange={v => setForm(f => f && { ...f, useAudioSegmentStartTone: v })}
+        />
+        <CheckboxField
+          label="Play tone on audio segment drop"
+          checked={form.useAudioSegmentDropTone}
+          onChange={v => setForm(f => f && { ...f, useAudioSegmentDropTone: v })}
+        />
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+      />
+    </div>
+  )
+}
+
+// ── JMBE section ──────────────────────────────────────────────────────────────
+
+function JmbeSection() {
+  const queryClient = useQueryClient()
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['jmbe'],
+    queryFn:  jmbeApi.getStatus,
+  })
+  const [libraryPath, setLibraryPath] = useState('')
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (data) setLibraryPath(data.libraryPath ?? '')
+  }, [data])
+
+  const mutation = useMutation({
+    mutationFn: (path: string) => jmbeApi.setPath(path),
+    onSuccess:  () => {
+      queryClient.invalidateQueries({ queryKey: ['jmbe'] })
+      onSuccess()
+    },
+    onError,
+  })
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">JMBE</h1>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-400">Status:</span>
+          {data?.installed
+            ? <span className="px-2 py-0.5 bg-green-900 text-green-300 text-xs rounded-full font-medium">Installed</span>
+            : <span className="px-2 py-0.5 bg-yellow-900 text-yellow-300 text-xs rounded-full font-medium">Not Installed</span>
+          }
+        </div>
+        <Field label="Library Path" hint="Absolute path to the JMBE .jar file.">
+          <input
+            type="text"
+            value={libraryPath}
+            onChange={e => setLibraryPath(e.target.value)}
+            placeholder="/path/to/jmbe.jar"
+            className={inputClass}
+          />
+        </Field>
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => { reset(); mutation.mutate(libraryPath) }}
+      />
+    </div>
+  )
+}

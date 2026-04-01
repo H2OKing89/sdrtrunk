@@ -13,6 +13,7 @@ const navItems = [
   { to: '/broadcasts', label: 'Broadcasts' },
   { to: '/playlists', label: 'Playlists' },
   { to: '/icons', label: 'Icons' },
+  { to: '/settings', label: 'Settings' },
   { to: '/diagnostics', label: 'Diagnostics' },
 ]
 

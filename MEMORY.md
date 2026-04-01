@@ -1,0 +1,1 @@
+- [Web Platform Project](web_platform_project.md) — Active project: adding React web frontend for headless SDR operation

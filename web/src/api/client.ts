@@ -46,6 +46,14 @@ export interface SystemInfoDTO {
   startTimeEpochMs: number
 }
 
+export interface SystemPathsDTO {
+  applicationLogs: string
+  recordings: string
+  eventLogs: string
+  screenCaptures: string
+  playlists: string
+}
+
 export interface ChannelDTO {
   id: number
   uuid: string | null
@@ -80,6 +88,7 @@ export interface TunerDTO {
 export const systemApi = {
   getStatus: () => apiClient.get<SystemStatusDTO>('/system/status').then(r => r.data),
   getInfo: () => apiClient.get<SystemInfoDTO>('/system/info').then(r => r.data),
+  getPaths: () => apiClient.get<SystemPathsDTO>('/system/paths').then(r => r.data),
 }
 
 export const channelsApi = {
@@ -130,6 +139,29 @@ export const channelMapsApi = {
   update: (id: string, req: ChannelMapRequest) =>
     apiClient.put<ChannelMapDTO>(`/channel-maps/${id}`, req).then(r => r.data),
   delete: (id: string) => apiClient.delete(`/channel-maps/${id}`),
+}
+
+// ── Preferences ───────────────────────────────────────────────────────────────
+
+export const preferencesApi = {
+  getCategories: () => apiClient.get<string[]>('/preferences').then(r => r.data),
+  get: (category: string) =>
+    apiClient.get<Record<string, unknown>>(`/preferences/${category}`).then(r => r.data),
+  update: (category: string, updates: Record<string, unknown>) =>
+    apiClient.put<Record<string, unknown>>(`/preferences/${category}`, updates).then(r => r.data),
+}
+
+// ── JMBE ──────────────────────────────────────────────────────────────────────
+
+export interface JmbeStatusDTO {
+  installed: boolean
+  libraryPath: string | null
+}
+
+export const jmbeApi = {
+  getStatus: () => apiClient.get<JmbeStatusDTO>('/jmbe').then(r => r.data),
+  setPath: (path: string) =>
+    apiClient.put<JmbeStatusDTO>('/jmbe/path', { path }).then(r => r.data),
 }
 
 // ── Broadcasts ────────────────────────────────────────────────────────────────

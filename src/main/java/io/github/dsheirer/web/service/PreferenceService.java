@@ -19,9 +19,20 @@
 
 package io.github.dsheirer.web.service;
 
+import io.github.dsheirer.audio.convert.InputAudioFormat;
+import io.github.dsheirer.audio.convert.MP3Setting;
+import io.github.dsheirer.preference.TimestampFormat;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.directory.DirectoryPreference;
+import io.github.dsheirer.preference.duplicate.CallManagementPreference;
+import io.github.dsheirer.preference.event.DecodeEventPreference;
+import io.github.dsheirer.preference.playback.PlaybackPreference;
+import io.github.dsheirer.preference.record.RecordPreference;
+import io.github.dsheirer.preference.source.ChannelizerType;
+import io.github.dsheirer.preference.source.TunerPreference;
 import io.github.dsheirer.preference.web.WebServerPreference;
+import io.github.dsheirer.gui.preference.tuner.RspDuoSelectionMode;
+import io.github.dsheirer.record.RecordFormat;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -38,14 +49,16 @@ import org.slf4j.LoggerFactory;
  * for {@code GET /api/v1/preferences/{category}} and
  * {@code PUT /api/v1/preferences/{category}}.
  *
- * <p>Supported categories: {@code directories}, {@code web}, {@code application}.
+ * <p>Supported categories: {@code directories}, {@code web}, {@code application},
+ * {@code display}, {@code calls}, {@code recording}, {@code mp3}, {@code tuners}, {@code audio}.
  */
 public class PreferenceService
 {
     private static final Logger mLog = LoggerFactory.getLogger(PreferenceService.class);
 
     private static final Set<String> SUPPORTED_CATEGORIES = Set.of(
-            "directories", "web", "application"
+            "directories", "web", "application",
+            "display", "calls", "recording", "mp3", "tuners", "audio"
     );
 
     private final UserPreferences mUserPreferences;
@@ -73,6 +86,12 @@ public class PreferenceService
             case "directories" -> getDirectoriesPreferences();
             case "web"         -> getWebPreferences();
             case "application" -> getApplicationPreferences();
+            case "display"     -> getDisplayPreferences();
+            case "calls"       -> getCallsPreferences();
+            case "recording"   -> getRecordingPreferences();
+            case "mp3"         -> getMp3Preferences();
+            case "tuners"      -> getTunersPreferences();
+            case "audio"       -> getAudioPreferences();
             default -> throw new NoSuchElementException("Unknown preference category: " + category);
         };
     }
@@ -90,6 +109,12 @@ public class PreferenceService
             case "directories" -> applyDirectoriesUpdates(updates);
             case "web"         -> applyWebUpdates(updates);
             case "application" -> applyApplicationUpdates(updates);
+            case "display"     -> applyDisplayUpdates(updates);
+            case "calls"       -> applyCallsUpdates(updates);
+            case "recording"   -> applyRecordingUpdates(updates);
+            case "mp3"         -> applyMp3Updates(updates);
+            case "tuners"      -> applyTunersUpdates(updates);
+            case "audio"       -> applyAudioUpdates(updates);
             default -> throw new NoSuchElementException("Unknown preference category: " + category);
         }
         return getPreferences(category);
@@ -202,6 +227,119 @@ public class PreferenceService
                 mUserPreferences.getApplicationPreference()::setChannelAutoStartTimeout);
         applyBoolean(updates, "automaticDiagnosticMonitoring",
                 mUserPreferences.getApplicationPreference()::setAutomaticDiagnosticMonitoring);
+    }
+
+    // ── New category readers ──────────────────────────────────────────────────
+
+    private Map<String, Object> getDisplayPreferences()
+    {
+        DecodeEventPreference p = mUserPreferences.getDecodeEventPreference();
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("timestampFormat", p.getTimestampFormat().name());
+        return map;
+    }
+
+    private Map<String, Object> getCallsPreferences()
+    {
+        CallManagementPreference p = mUserPreferences.getCallManagementPreference();
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("duplicateCallDetectionByTalkgroupEnabled", p.isDuplicateCallDetectionByTalkgroupEnabled());
+        map.put("duplicateCallDetectionByRadioEnabled",     p.isDuplicateCallDetectionByRadioEnabled());
+        map.put("duplicatePlaybackSuppressionEnabled",      p.isDuplicatePlaybackSuppressionEnabled());
+        map.put("duplicateRecordingSuppressionEnabled",     p.isDuplicateRecordingSuppressionEnabled());
+        map.put("duplicateStreamingSuppressionEnabled",     p.isDuplicateStreamingSuppressionEnabled());
+        return map;
+    }
+
+    private Map<String, Object> getRecordingPreferences()
+    {
+        RecordPreference p = mUserPreferences.getRecordPreference();
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("audioRecordFormat", p.getAudioRecordFormat().name());
+        return map;
+    }
+
+    private Map<String, Object> getMp3Preferences()
+    {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("mp3Setting",      mUserPreferences.getMP3Preference().getMP3Setting().name());
+        map.put("audioSampleRate", mUserPreferences.getMP3Preference().getAudioSampleRate().name());
+        return map;
+    }
+
+    private Map<String, Object> getTunersPreferences()
+    {
+        TunerPreference p = mUserPreferences.getTunerPreference();
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("channelizerType",    p.getChannelizerType().name());
+        map.put("rspDuoSelectionMode", p.getRspDuoTunerMode().name());
+        return map;
+    }
+
+    private Map<String, Object> getAudioPreferences()
+    {
+        PlaybackPreference p = mUserPreferences.getPlaybackPreference();
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("useAudioSegmentStartTone", p.getUseAudioSegmentStartTone());
+        map.put("useAudioSegmentDropTone",  p.getUseAudioSegmentDropTone());
+        return map;
+    }
+
+    // ── New category writers ──────────────────────────────────────────────────
+
+    private void applyDisplayUpdates(Map<String, Object> updates)
+    {
+        DecodeEventPreference p = mUserPreferences.getDecodeEventPreference();
+        applyString(updates, "timestampFormat", v -> p.setTimestampFormat(parseEnum(TimestampFormat.class, v, "timestampFormat")));
+    }
+
+    private void applyCallsUpdates(Map<String, Object> updates)
+    {
+        CallManagementPreference p = mUserPreferences.getCallManagementPreference();
+        applyBoolean(updates, "duplicateCallDetectionByTalkgroupEnabled", p::setDuplicateCallDetectionByTalkgroupEnabled);
+        applyBoolean(updates, "duplicateCallDetectionByRadioEnabled",     p::setDuplicateCallDetectionByRadioEnabled);
+        applyBoolean(updates, "duplicatePlaybackSuppressionEnabled",      p::setDuplicatePlaybackSuppressionEnabled);
+        applyBoolean(updates, "duplicateRecordingSuppressionEnabled",     p::setDuplicateRecordingSuppressionEnabled);
+        applyBoolean(updates, "duplicateStreamingSuppressionEnabled",     p::setDuplicateStreamingSuppressionEnabled);
+    }
+
+    private void applyRecordingUpdates(Map<String, Object> updates)
+    {
+        RecordPreference p = mUserPreferences.getRecordPreference();
+        applyString(updates, "audioRecordFormat", v -> p.setAudioRecordFormat(parseEnum(RecordFormat.class, v, "audioRecordFormat")));
+    }
+
+    private void applyMp3Updates(Map<String, Object> updates)
+    {
+        applyString(updates, "mp3Setting",      v -> mUserPreferences.getMP3Preference().setMP3Setting(parseEnum(MP3Setting.class, v, "mp3Setting")));
+        applyString(updates, "audioSampleRate", v -> mUserPreferences.getMP3Preference().setAudioSampleRate(parseEnum(InputAudioFormat.class, v, "audioSampleRate")));
+    }
+
+    private void applyTunersUpdates(Map<String, Object> updates)
+    {
+        TunerPreference p = mUserPreferences.getTunerPreference();
+        applyString(updates, "channelizerType",    v -> p.setChannelizerType(parseEnum(ChannelizerType.class, v, "channelizerType")));
+        applyString(updates, "rspDuoSelectionMode", v -> p.setRspDuoTunerMode(parseEnum(RspDuoSelectionMode.class, v, "rspDuoSelectionMode")));
+    }
+
+    private void applyAudioUpdates(Map<String, Object> updates)
+    {
+        PlaybackPreference p = mUserPreferences.getPlaybackPreference();
+        applyBoolean(updates, "useAudioSegmentStartTone", p::setUseAudioSegmentStartTone);
+        applyBoolean(updates, "useAudioSegmentDropTone",  p::setUseAudioSegmentDropTone);
+    }
+
+    /** Parses an enum from a string value, throwing a descriptive {@link IllegalArgumentException} on failure. */
+    private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, String fieldName)
+    {
+        try
+        {
+            return Enum.valueOf(type, value);
+        }
+        catch(IllegalArgumentException | NullPointerException e)
+        {
+            throw new IllegalArgumentException("Invalid value for " + fieldName + ": " + value, e);
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

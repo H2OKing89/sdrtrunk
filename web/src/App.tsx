@@ -12,6 +12,7 @@ import { NowPlaying } from './pages/NowPlaying'
 import { Login } from './pages/Login'
 import { PlaylistManager } from './pages/PlaylistManager'
 import { IconManager } from './pages/IconManager'
+import { Settings } from './pages/Settings'
 import { useAuthStore } from './store/authStore'
 
 export default function App() {
@@ -34,6 +35,8 @@ export default function App() {
             <Route path="/broadcasts" element={<Broadcasts />} />
             <Route path="/playlists" element={<PlaylistManager />} />
             <Route path="/icons" element={<IconManager />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/settings/:section" element={<Settings />} />
             <Route path="/diagnostics" element={<Diagnostics />} />
             <Route path="/login" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
