@@ -20,7 +20,13 @@ export function NowPlaying() {
   const [filter, setFilter] = useState<'all' | 'calls'>('all')
 
   useStompSubscription('/topic/events', msg => {
-    const batch: DecodeEventDTO[] = JSON.parse(msg.body)
+    let batch: DecodeEventDTO[]
+    try {
+      batch = JSON.parse(msg.body)
+    } catch {
+      console.warn('NowPlaying: malformed STOMP message on /topic/events:', msg.body)
+      return
+    }
     setEvents(prev => {
       const next = [...batch, ...prev]
       return next.length > MAX_EVENTS ? next.slice(0, MAX_EVENTS) : next
@@ -28,7 +34,13 @@ export function NowPlaying() {
   })
 
   useStompSubscription('/topic/channels/state', msg => {
-    const state: ChannelStateDTO = JSON.parse(msg.body)
+    let state: ChannelStateDTO
+    try {
+      state = JSON.parse(msg.body)
+    } catch {
+      console.warn('NowPlaying: malformed STOMP message on /topic/channels/state:', msg.body)
+      return
+    }
     setActiveChannels(prev => {
       const next = new Map(prev)
       if (state.uuid) {
@@ -101,11 +113,11 @@ export function NowPlaying() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-800">
-              {displayed.map((ev, i) => {
+              {displayed.map((ev) => {
                 const isCall = ev.eventType?.startsWith('CALL') ?? false
                 return (
                   <tr
-                    key={i}
+                    key={`${ev.timeStart}-${ev.eventType}-${ev.from}-${ev.to}`}
                     className={`${isCall ? 'bg-gray-950 hover:bg-gray-900' : 'bg-black/20 hover:bg-gray-900/50'} transition-colors`}
                   >
                     <td className="px-3 py-1.5 text-gray-500 tabular-nums whitespace-nowrap">

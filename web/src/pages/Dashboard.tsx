@@ -22,7 +22,13 @@ export function Dashboard() {
   const [activeChannels, setActiveChannels] = useState<Map<string, ChannelStateDTO>>(new Map())
 
   useStompSubscription('/topic/events', msg => {
-    const batch: DecodeEventDTO[] = JSON.parse(msg.body)
+    let batch: DecodeEventDTO[]
+    try {
+      batch = JSON.parse(msg.body)
+    } catch {
+      console.warn('Dashboard: malformed STOMP message on /topic/events:', msg.body)
+      return
+    }
     setRecentEvents(prev => {
       const next = [...batch, ...prev]
       return next.length > 10 ? next.slice(0, 10) : next
@@ -30,15 +36,20 @@ export function Dashboard() {
   })
 
   useStompSubscription('/topic/channels/state', msg => {
-    const state: ChannelStateDTO = JSON.parse(msg.body)
+    let state: ChannelStateDTO
+    try {
+      state = JSON.parse(msg.body)
+    } catch {
+      console.warn('Dashboard: malformed STOMP message on /topic/channels/state:', msg.body)
+      return
+    }
+    if (!state.uuid) return
     setActiveChannels(prev => {
       const next = new Map(prev)
-      if (state.uuid) {
-        if (state.processing) {
-          next.set(state.uuid, state)
-        } else {
-          next.delete(state.uuid)
-        }
+      if (state.processing) {
+        next.set(state.uuid!, state)
+      } else {
+        next.delete(state.uuid!)
       }
       return next
     })
@@ -116,8 +127,8 @@ export function Dashboard() {
           <div className="rounded-lg border border-gray-800 overflow-hidden">
             <table className="w-full text-xs">
               <tbody className="divide-y divide-gray-800">
-                {recentEvents.map((ev, i) => (
-                  <tr key={i} className="bg-gray-950 hover:bg-gray-900 transition-colors">
+                {recentEvents.map((ev) => (
+                  <tr key={`${ev.timeStart}-${ev.eventType}-${ev.from}`} className="bg-gray-950 hover:bg-gray-900 transition-colors">
                     <td className="px-3 py-1.5 text-gray-500 tabular-nums whitespace-nowrap w-24">
                       {ev.timeStart ? new Date(ev.timeStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
                     </td>

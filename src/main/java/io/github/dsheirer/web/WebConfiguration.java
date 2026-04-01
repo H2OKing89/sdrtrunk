@@ -38,6 +38,8 @@ import io.github.dsheirer.web.service.ChannelService;
 import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,6 +56,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebConfiguration implements WebMvcConfigurer
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(WebConfiguration.class);
+    private static final long DEFAULT_EVENT_BATCH_MS = 1_000L;
+
     @Value("${web.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
     private String mCorsAllowedOrigins;
 
@@ -150,6 +155,11 @@ public class WebConfiguration implements WebMvcConfigurer
                                                        UserPreferences userPreferences)
     {
         long batchMs = userPreferences.getWebServerPreference().getEventBatchMs();
+        if(batchMs <= 0)
+        {
+            LOGGER.warn("eventBatchMs value {} is invalid; using default {}ms", batchMs, DEFAULT_EVENT_BATCH_MS);
+            batchMs = DEFAULT_EVENT_BATCH_MS;
+        }
         return new WebEventBridgeService(channelProcessingManager, messaging, batchMs);
     }
 

@@ -309,7 +309,7 @@ public class WebServerPreference extends Preference
                 throw new IllegalArgumentException(
                         "Invalid CORS origin (missing scheme or host): '" + origin + "'");
             }
-            if(!scheme.equals("http") && !scheme.equals("https"))
+            if(!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))
             {
                 throw new IllegalArgumentException(
                         "Invalid CORS origin scheme (must be http or https): '" + origin + "'");

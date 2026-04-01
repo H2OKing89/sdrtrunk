@@ -56,6 +56,7 @@ public class WebEventBridgeService
     private static final Logger LOGGER = LoggerFactory.getLogger(WebEventBridgeService.class);
     private static final String TOPIC_CHANNEL_STATE = "/topic/channels/state";
     private static final String TOPIC_EVENTS = "/topic/events";
+    private static final int MAX_BATCH_SIZE = 500;
 
     private final ChannelProcessingManager mChannelProcessingManager;
     private final SimpMessagingTemplate mMessaging;
@@ -135,7 +136,7 @@ public class WebEventBridgeService
 
         List<DecodeEventDTO> batch = new ArrayList<>();
         DecodeEventDTO dto;
-        while((dto = mPendingEvents.poll()) != null)
+        while(batch.size() < MAX_BATCH_SIZE && (dto = mPendingEvents.poll()) != null)
         {
             batch.add(dto);
         }

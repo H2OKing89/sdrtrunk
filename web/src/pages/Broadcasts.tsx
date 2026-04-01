@@ -2,6 +2,16 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { broadcastsApi, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
 
+function isValidBroadcastRequest(req: Partial<BroadcastRequest>): req is BroadcastRequest {
+  return (
+    Boolean(req.name?.trim()) &&
+    Boolean(req.type?.trim()) &&
+    req.host !== undefined &&
+    req.port !== undefined &&
+    req.enabled !== undefined
+  )
+}
+
 export function Broadcasts() {
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
@@ -56,23 +66,11 @@ export function Broadcasts() {
       {showCreate && (
         <BroadcastForm
           onSave={req => {
-            if(
-              !req.name?.trim() ||
-              !req.type?.trim() ||
-              req.host === undefined ||
-              req.port === undefined ||
-              req.enabled === undefined
-            ) {
+            if (!isValidBroadcastRequest(req)) {
+              console.warn('Incomplete broadcast request, cannot save:', req)
               return
             }
-
-            createMutation.mutate({
-              name: req.name,
-              type: req.type,
-              host: req.host,
-              port: req.port,
-              enabled: req.enabled,
-            })
+            createMutation.mutate(req)
           }}
           isPending={createMutation.isPending}
           saveError={createMutation.isError}
