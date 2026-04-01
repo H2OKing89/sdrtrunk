@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from 'react'
+import { useState, useEffect, useMemo, Fragment } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { broadcastsApi, aliasesApi, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
 
@@ -337,13 +337,12 @@ function AliasListPicker({ configId, onDone }: { configId: string; onDone: () =>
 
   const [checked, setChecked] = useState<string[]>([])
 
-  const assignedKey = JSON.stringify([...assigned].sort())
+  const assignedKey = useMemo(() => JSON.stringify([...assigned].sort()), [assigned])
   useEffect(() => {
-    const next: string[] = JSON.parse(assignedKey)
     setChecked(prev =>
-      JSON.stringify([...prev].sort()) === assignedKey ? prev : next
+      JSON.stringify([...prev].sort()) === assignedKey ? prev : assigned
     )
-  }, [assignedKey])
+  }, [assigned, assignedKey])
 
   const saveMutation = useMutation({
     mutationFn: (names: string[]) => broadcastsApi.setAliasLists(configId, names),

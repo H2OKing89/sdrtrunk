@@ -137,7 +137,8 @@ public class SystemService
                 dirs.getDirectoryRecording().toAbsolutePath().toString(),
                 dirs.getDirectoryEventLog().toAbsolutePath().toString(),
                 dirs.getDirectoryScreenCapture().toAbsolutePath().toString(),
-                dirs.getDirectoryPlaylist().toAbsolutePath().toString()
+                dirs.getDirectoryPlaylist().toAbsolutePath().toString(),
+                dirs.getDirectoryStreaming().toAbsolutePath().toString()
         );
     }
 }

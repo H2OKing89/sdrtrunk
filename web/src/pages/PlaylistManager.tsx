@@ -10,6 +10,8 @@ export function PlaylistManager() {
   const [cloneName, setCloneName] = useState('')
   const [createError, setCreateError] = useState<string | null>(null)
   const [cloneError, setCloneError] = useState<string | null>(null)
+  const [switchError, setSwitchError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const { data: playlists = [], isLoading, error } = useQuery({
     queryKey: ['playlists'],
@@ -18,7 +20,11 @@ export function PlaylistManager() {
 
   const switchMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.switchActive(name),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      setSwitchError(null)
+    },
+    onError: () => setSwitchError('Failed to switch playlist.'),
   })
 
   const createMutation = useMutation({
@@ -45,7 +51,11 @@ export function PlaylistManager() {
 
   const deleteMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.delete(name),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      setDeleteError(null)
+    },
+    onError: () => setDeleteError('Failed to delete playlist.'),
   })
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
@@ -136,20 +146,8 @@ export function PlaylistManager() {
         </div>
       )}
 
-      {switchMutation.isError && (
-        <p className="text-red-400 text-sm">
-          {switchMutation.error instanceof Error
-            ? switchMutation.error.message
-            : 'Failed to switch playlist.'}
-        </p>
-      )}
-      {deleteMutation.isError && (
-        <p className="text-red-400 text-sm">
-          {deleteMutation.error instanceof Error
-            ? deleteMutation.error.message
-            : 'Failed to delete playlist.'}
-        </p>
-      )}
+      {switchError && <p className="text-red-400 text-sm">{switchError}</p>}
+      {deleteError && <p className="text-red-400 text-sm">{deleteError}</p>}
 
       {playlists.length === 0 ? (
         <p className="text-gray-500 text-sm">No playlists found.</p>

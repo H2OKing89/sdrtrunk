@@ -52,6 +52,7 @@ export interface SystemPathsDTO {
   eventLogs: string
   screenCaptures: string
   playlists: string
+  streaming: string
 }
 
 export interface ChannelDTO {

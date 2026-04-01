@@ -261,9 +261,10 @@ public class PreferenceService
 
     private Map<String, Object> getMp3Preferences()
     {
+        var pref = mUserPreferences.getMP3Preference();
         Map<String, Object> map = new LinkedHashMap<>();
-        map.put("mp3Setting",      mUserPreferences.getMP3Preference().getMP3Setting().name());
-        map.put("audioSampleRate", mUserPreferences.getMP3Preference().getAudioSampleRate().name());
+        map.put("mp3Setting",      pref.getMP3Setting().name());
+        map.put("audioSampleRate", pref.getAudioSampleRate().name());
         return map;
     }
 
@@ -311,8 +312,9 @@ public class PreferenceService
 
     private void applyMp3Updates(Map<String, Object> updates)
     {
-        applyString(updates, "mp3Setting",      v -> mUserPreferences.getMP3Preference().setMP3Setting(parseEnum(MP3Setting.class, v, "mp3Setting")));
-        applyString(updates, "audioSampleRate", v -> mUserPreferences.getMP3Preference().setAudioSampleRate(parseEnum(InputAudioFormat.class, v, "audioSampleRate")));
+        var mp3Pref = mUserPreferences.getMP3Preference();
+        applyString(updates, "mp3Setting",      v -> mp3Pref.setMP3Setting(parseEnum(MP3Setting.class, v, "mp3Setting")));
+        applyString(updates, "audioSampleRate", v -> mp3Pref.setAudioSampleRate(parseEnum(InputAudioFormat.class, v, "audioSampleRate")));
     }
 
     private void applyTunersUpdates(Map<String, Object> updates)
