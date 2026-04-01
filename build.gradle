@@ -79,9 +79,6 @@ sourceSets {
 
 test {
     useJUnitPlatform()
-    // ByteBuddy (used by Mockito) does not officially support Java 25 yet — this flag enables
-    // experimental support so that mock(SomeClass.class) works without needing interfaces.
-    jvmArgs '-Dnet.bytebuddy.experimental=true'
 }
 
 dependencies {
@@ -209,10 +206,12 @@ application {
 
 test {
     if(os.isWindows()) {
-        jvmArgs = jvmArgsWindows
+        // ByteBuddy (used by Mockito) does not officially support Java 25 yet — experimental
+        // mode allows mocking concrete classes without needing interfaces.
+        jvmArgs = jvmArgsWindows + ['-Dnet.bytebuddy.experimental=true']
     }
     else {
-        jvmArgs = jvmArgsLinux
+        jvmArgs = jvmArgsLinux + ['-Dnet.bytebuddy.experimental=true']
     }
 }
 

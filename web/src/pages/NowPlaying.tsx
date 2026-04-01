@@ -113,11 +113,11 @@ export function NowPlaying() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-800">
-              {displayed.map((ev) => {
+              {displayed.map((ev, i) => {
                 const isCall = ev.eventType?.startsWith('CALL') ?? false
                 return (
                   <tr
-                    key={`${ev.timeStart}-${ev.eventType}-${ev.from}-${ev.to}`}
+                    key={`${ev.timeStart}-${ev.eventType}-${ev.from}-${ev.to}-${i}`}
                     className={`${isCall ? 'bg-gray-950 hover:bg-gray-900' : 'bg-black/20 hover:bg-gray-900/50'} transition-colors`}
                   >
                     <td className="px-3 py-1.5 text-gray-500 tabular-nums whitespace-nowrap">

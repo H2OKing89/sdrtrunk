@@ -127,8 +127,8 @@ export function Dashboard() {
           <div className="rounded-lg border border-gray-800 overflow-hidden">
             <table className="w-full text-xs">
               <tbody className="divide-y divide-gray-800">
-                {recentEvents.map((ev) => (
-                  <tr key={`${ev.timeStart}-${ev.eventType}-${ev.from}`} className="bg-gray-950 hover:bg-gray-900 transition-colors">
+                {recentEvents.map((ev, i) => (
+                  <tr key={`${ev.timeStart}-${ev.eventType}-${ev.from}-${ev.to}-${i}`} className="bg-gray-950 hover:bg-gray-900 transition-colors">
                     <td className="px-3 py-1.5 text-gray-500 tabular-nums whitespace-nowrap w-24">
                       {ev.timeStart ? new Date(ev.timeStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
                     </td>

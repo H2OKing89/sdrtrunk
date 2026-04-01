@@ -34,6 +34,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -106,6 +108,7 @@ class WebControllerTest
                 .andExpect(jsonPath("$.version").value("sdrtrunk-test"))
                 .andExpect(jsonPath("$.os").value("Linux 6.1"))
                 .andExpect(jsonPath("$.jvm").value("25.0"))
+                .andExpect(jsonPath("$.jvmVendor").value("Eclipse"))
                 .andExpect(jsonPath("$.startTimeEpochMs").value(1700000000000L));
     }
 
@@ -116,6 +119,7 @@ class WebControllerTest
     {
         mSystemMvc.perform(post("/api/v1/system/playlist/save"))
                 .andExpect(status().isNoContent());
+        verify(mMockSystemService, times(1)).savePlaylist();
     }
 
     // ── GET /api/v1/channels ─────────────────────────────────────────────────

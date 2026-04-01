@@ -175,14 +175,23 @@ function BroadcastForm({
     port: initial?.port ?? 0,
     enabled: initial?.enabled ?? true,
   })
+  const [validationError, setValidationError] = useState<string | null>(null)
 
   const set = <K extends keyof BroadcastRequest>(field: K, value: BroadcastRequest[K]) =>
     setForm(f => ({ ...f, [field]: value }))
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.name?.trim()) return
-    if (!initial && !form.type?.trim()) return
+    const missing: string[] = []
+    if (!form.name?.trim()) missing.push('Name')
+    if (!initial && !form.type?.trim()) missing.push('Type')
+    if (!form.host?.trim()) missing.push('Host')
+    if (!form.port) missing.push('Port')
+    if (missing.length > 0) {
+      setValidationError(`Required fields missing: ${missing.join(', ')}`)
+      return
+    }
+    setValidationError(null)
     onSave(form)
   }
 
@@ -195,6 +204,7 @@ function BroadcastForm({
         {initial ? 'Edit Broadcast Config' : 'New Broadcast Config'}
       </h2>
       {saveError && <p className="text-red-400 text-sm">Save failed — check values and try again.</p>}
+      {validationError && <p className="text-red-400 text-sm">{validationError}</p>}
 
       <Field label="Name *">
         <input

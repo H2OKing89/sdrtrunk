@@ -57,6 +57,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfiguration implements WebMvcConfigurer
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(WebConfiguration.class);
+    // 1 000 ms is an intentionally conservative recovery value — 10× the WebServerPreference
+    // default of 100 ms — so that preference corruption results in lower event throughput
+    // rather than a configuration error that goes unnoticed.  In normal operation the 100 ms
+    // value stored in WebServerPreference is used; this constant is only reached when the
+    // stored value is invalid (≤ 0).
     private static final long DEFAULT_EVENT_BATCH_MS = 1_000L;
 
     @Value("${web.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
