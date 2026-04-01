@@ -172,7 +172,7 @@ function BroadcastForm({
     name: initial?.name ?? '',
     type: initial?.type ?? '',
     host: initial?.host ?? '',
-    port: initial?.port ?? 0,
+    port: initial?.port ?? undefined,
     enabled: initial?.enabled ?? true,
   })
   const [validationError, setValidationError] = useState<string | null>(null)
@@ -243,15 +243,19 @@ function BroadcastForm({
         />
       </Field>
 
-      <Field label="Port">
+      <Field label="Port *">
         <input
           type="number"
-          min={0}
+          min={1}
           max={65535}
-          value={form.port ?? 0}
+          value={form.port ?? ''}
           onChange={e => {
             const n = parseInt(e.target.value, 10)
-            set('port', Number.isFinite(n) ? Math.min(65535, Math.max(0, n)) : 0)
+            if (Number.isFinite(n)) {
+              set('port', Math.min(65535, Math.max(1, n)))
+            } else {
+              setForm(f => ({ ...f, port: undefined }))
+            }
           }}
           className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
         />

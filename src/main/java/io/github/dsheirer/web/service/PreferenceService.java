@@ -141,32 +141,32 @@ public class PreferenceService
         applyString(updates, "applicationLogs",
                 v -> {
                     try { dirs.setDirectoryApplicationLogs(Paths.get(v)); }
-                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for applicationLogs: " + v, e); }
+                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for applicationLogs: " + v, e); }
                 });
         applyString(updates, "recordings",
                 v -> {
                     try { dirs.setDirectoryRecording(Paths.get(v)); }
-                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for recordings: " + v, e); }
+                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for recordings: " + v, e); }
                 });
         applyString(updates, "eventLogs",
                 v -> {
                     try { dirs.setDirectoryEventLogs(Paths.get(v)); }
-                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for eventLogs: " + v, e); }
+                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for eventLogs: " + v, e); }
                 });
         applyString(updates, "screenCaptures",
                 v -> {
                     try { dirs.setDirectoryScreenCapture(Paths.get(v)); }
-                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for screenCaptures: " + v, e); }
+                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for screenCaptures: " + v, e); }
                 });
         applyString(updates, "playlists",
                 v -> {
                     try { dirs.setDirectoryPlaylist(Paths.get(v)); }
-                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for playlists: " + v, e); }
+                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for playlists: " + v, e); }
                 });
         applyString(updates, "streaming",
                 v -> {
                     try { dirs.setDirectoryStreaming(Paths.get(v)); }
-                    catch(InvalidPathException e) { throw new IllegalArgumentException("Invalid path for streaming: " + v, e); }
+                    catch(InvalidPathException | NullPointerException e) { throw new IllegalArgumentException("Invalid path for streaming: " + v, e); }
                 });
     }
 

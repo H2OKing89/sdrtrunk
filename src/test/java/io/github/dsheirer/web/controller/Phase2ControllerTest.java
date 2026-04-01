@@ -343,6 +343,36 @@ class Phase2ControllerTest
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void putBroadcastAliasLists_nullBody_returns422() throws Exception
+    {
+        mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("null")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void putBroadcastAliasLists_blankStringInArray_returns422() throws Exception
+    {
+        mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[\"\", \"EMS\"]")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void putBroadcastAliasLists_nullElementInArray_returns422() throws Exception
+    {
+        mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[null, \"EMS\"]")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
     // =========================================================================
     // Tuner — hardware controls
     // =========================================================================

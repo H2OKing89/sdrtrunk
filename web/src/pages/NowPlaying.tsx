@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import type { DecodeEventDTO, ChannelStateDTO } from '../api/client'
-
-type StableEvent = DecodeEventDTO & { _stableId: string }
+import { stampEvents, type StableEvent } from '../utils/stableEvents'
 
 const MAX_EVENTS = 200
 
@@ -30,7 +29,7 @@ export function NowPlaying() {
       return
     }
     setEvents(prev => {
-      const stamped = batch.map(e => ({ ...e, _stableId: `${Date.now()}-${Math.random()}` }))
+      const stamped = stampEvents(batch)
       const next = [...stamped, ...prev]
       return next.length > MAX_EVENTS ? next.slice(0, MAX_EVENTS) : next
     })

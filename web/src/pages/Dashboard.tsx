@@ -2,10 +2,9 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { systemApi } from '../api/client'
 import type { DecodeEventDTO, ChannelStateDTO } from '../api/client'
-
-type StableEvent = DecodeEventDTO & { _stableId: string }
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { Link } from 'react-router-dom'
+import { stampEvents, type StableEvent } from '../utils/stableEvents'
 
 export function Dashboard() {
   const { data: status, isLoading, error } = useQuery({
@@ -32,7 +31,7 @@ export function Dashboard() {
       return
     }
     setRecentEvents(prev => {
-      const stamped = batch.map(e => ({ ...e, _stableId: `${Date.now()}-${Math.random()}` }))
+      const stamped = stampEvents(batch)
       const next = [...stamped, ...prev]
       return next.length > 10 ? next.slice(0, 10) : next
     })
