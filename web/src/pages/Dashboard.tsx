@@ -1,5 +1,9 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { systemApi } from '../api/client'
+import type { DecodeEventDTO, ChannelStateDTO } from '../api/client'
+import { useStompSubscription } from '../hooks/useStompSubscription'
+import { Link } from 'react-router-dom'
 
 export function Dashboard() {
   const { data: status, isLoading, error } = useQuery({
@@ -12,6 +16,32 @@ export function Dashboard() {
     queryKey: ['system', 'info'],
     queryFn: systemApi.getInfo,
     staleTime: Infinity,
+  })
+
+  const [recentEvents, setRecentEvents] = useState<DecodeEventDTO[]>([])
+  const [activeChannels, setActiveChannels] = useState<Map<string, ChannelStateDTO>>(new Map())
+
+  useStompSubscription('/topic/events', msg => {
+    const batch: DecodeEventDTO[] = JSON.parse(msg.body)
+    setRecentEvents(prev => {
+      const next = [...batch, ...prev]
+      return next.length > 10 ? next.slice(0, 10) : next
+    })
+  })
+
+  useStompSubscription('/topic/channels/state', msg => {
+    const state: ChannelStateDTO = JSON.parse(msg.body)
+    setActiveChannels(prev => {
+      const next = new Map(prev)
+      if (state.uuid) {
+        if (state.processing) {
+          next.set(state.uuid, state)
+        } else {
+          next.delete(state.uuid)
+        }
+      }
+      return next
+    })
   })
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
@@ -55,6 +85,53 @@ export function Dashboard() {
           <StatCard label="Heap" value={heapValue} />
           <StatCard label="Threads" value={threadCountValue} />
           <StatCard label="Uptime" value={uptimeValue} />
+        </div>
+      )}
+
+      {/* Live active channels from STOMP */}
+      {activeChannels.size > 0 && (
+        <div>
+          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">Active Now</h2>
+          <div className="flex flex-wrap gap-2">
+            {Array.from(activeChannels.values()).map(ch => (
+              <span
+                key={ch.uuid ?? ch.name}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-900/50 border border-green-700 text-green-300 text-xs"
+              >
+                <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                {ch.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Recent events from STOMP */}
+      {recentEvents.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide">Recent Events</h2>
+            <Link to="/monitoring" className="text-xs text-blue-400 hover:text-blue-300">See all →</Link>
+          </div>
+          <div className="rounded-lg border border-gray-800 overflow-hidden">
+            <table className="w-full text-xs">
+              <tbody className="divide-y divide-gray-800">
+                {recentEvents.map((ev, i) => (
+                  <tr key={i} className="bg-gray-950 hover:bg-gray-900 transition-colors">
+                    <td className="px-3 py-1.5 text-gray-500 tabular-nums whitespace-nowrap w-24">
+                      {ev.timeStart ? new Date(ev.timeStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
+                    </td>
+                    <td className="px-3 py-1.5 text-green-400 font-medium">
+                      {ev.eventType?.replace(/_/g, ' ') ?? '—'}
+                    </td>
+                    <td className="px-3 py-1.5 text-blue-300 font-mono">{ev.from ?? '—'}</td>
+                    <td className="px-3 py-1.5 text-gray-400 font-mono">{ev.to ?? '—'}</td>
+                    <td className="px-3 py-1.5 text-gray-500 truncate max-w-xs hidden md:table-cell">{ev.details ?? ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

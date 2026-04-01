@@ -186,3 +186,27 @@ export const aliasesApi = {
     apiClient.put<AliasDTO>(`/aliases/${uuid}`, req).then(r => r.data),
   delete: (uuid: string) => apiClient.delete(`/aliases/${uuid}`),
 }
+
+// ── Real-time STOMP DTOs ──────────────────────────────────────────────────────
+
+/** Published to /topic/events as an array (batched). */
+export interface DecodeEventDTO {
+  timeStart: number
+  timeEnd: number
+  duration: number
+  eventType: string | null
+  protocol: string | null
+  from: string | null
+  to: string | null
+  details: string | null
+  timeslot: number
+}
+
+/** Published to /topic/channels/state on every channel event. */
+export interface ChannelStateDTO {
+  uuid: string | null
+  name: string
+  processing: boolean
+  /** ChannelEvent.Event enum name, e.g. NOTIFICATION_PROCESSING_START */
+  event: string
+}

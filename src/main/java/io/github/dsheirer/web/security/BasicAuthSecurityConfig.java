@@ -115,7 +115,10 @@ public class BasicAuthSecurityConfig
                         "/channels", "/channels/**",
                         "/tuners", "/tuners/**",
                         "/aliases", "/aliases/**",
-                        "/diagnostics"
+                        "/diagnostics",
+                        // STOMP/SockJS WebSocket endpoint — read-only event streaming,
+                        // exempt from per-request Basic Auth so the SockJS polling cycle works.
+                        "/ws/**"
                     ).permitAll()
                     .anyRequest().authenticated()
                 )

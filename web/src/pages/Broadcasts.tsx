@@ -55,7 +55,25 @@ export function Broadcasts() {
 
       {showCreate && (
         <BroadcastForm
-          onSave={req => createMutation.mutate(req)}
+          onSave={req => {
+            if(
+              !req.name?.trim() ||
+              !req.type?.trim() ||
+              req.host === undefined ||
+              req.port === undefined ||
+              req.enabled === undefined
+            ) {
+              return
+            }
+
+            createMutation.mutate({
+              name: req.name,
+              type: req.type,
+              host: req.host,
+              port: req.port,
+              enabled: req.enabled,
+            })
+          }}
           isPending={createMutation.isPending}
           saveError={createMutation.isError}
           onCancel={() => setShowCreate(false)}
@@ -141,7 +159,7 @@ function BroadcastForm({
   onCancel,
 }: {
   initial?: BroadcastConfigDTO
-  onSave: (req: Partial<BroadcastConfigDTO>) => void
+  onSave: (req: Partial<BroadcastRequest>) => void
   isPending: boolean
   saveError: boolean
   onCancel: () => void
@@ -152,7 +170,7 @@ function BroadcastForm({
     staleTime: Infinity,
   })
 
-  const [form, setForm] = useState<Partial<BroadcastConfigDTO>>({
+  const [form, setForm] = useState<Partial<BroadcastRequest>>({
     name: initial?.name ?? '',
     type: initial?.type ?? '',
     host: initial?.host ?? '',
@@ -160,7 +178,7 @@ function BroadcastForm({
     enabled: initial?.enabled ?? true,
   })
 
-  const set = <K extends keyof BroadcastConfigDTO>(field: K, value: BroadcastConfigDTO[K]) =>
+  const set = <K extends keyof BroadcastRequest>(field: K, value: BroadcastRequest[K]) =>
     setForm(f => ({ ...f, [field]: value }))
 
   const handleSubmit = (e: React.FormEvent) => {

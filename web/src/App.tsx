@@ -8,6 +8,7 @@ import { AliasList } from './pages/AliasList'
 import { ChannelMaps } from './pages/ChannelMaps'
 import { Broadcasts } from './pages/Broadcasts'
 import { Diagnostics } from './pages/Diagnostics'
+import { NowPlaying } from './pages/NowPlaying'
 import { Login } from './pages/Login'
 import { useAuthStore } from './store/authStore'
 
@@ -21,6 +22,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/monitoring" element={<NowPlaying />} />
             <Route path="/channels" element={<ChannelList />} />
             <Route path="/channels/:id" element={<ChannelDetail />} />
             <Route path="/tuners" element={<TunerList />} />

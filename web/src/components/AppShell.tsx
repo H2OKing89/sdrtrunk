@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
+import { useStompStore } from '../store/stompStore'
 
 const navItems = [
   { to: '/dashboard', label: 'Dashboard' },
+  { to: '/monitoring', label: 'Monitoring' },
   { to: '/channels', label: 'Channels' },
   { to: '/tuners', label: 'Tuners' },
   { to: '/aliases', label: 'Aliases' },
@@ -16,6 +18,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const logout = useAuthStore(s => s.logout)
   const username = useAuthStore(s => s.username)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const connect = useStompStore(s => s.connect)
+  const disconnect = useStompStore(s => s.disconnect)
+
+  useEffect(() => {
+    connect()
+    return () => disconnect()
+  }, [connect, disconnect])
 
   return (
     <div className="flex h-screen">

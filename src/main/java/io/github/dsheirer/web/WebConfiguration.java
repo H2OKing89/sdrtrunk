@@ -19,9 +19,12 @@
 
 package io.github.dsheirer.web;
 
+import io.github.dsheirer.controller.channel.ChannelProcessingManager;
 import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
+import io.github.dsheirer.web.bridge.WebEventBridgeService;
 import io.github.dsheirer.web.controller.AliasController;
 import io.github.dsheirer.web.controller.BroadcastController;
 import io.github.dsheirer.web.controller.ChannelController;
@@ -38,6 +41,7 @@ import io.github.dsheirer.web.exception.GlobalExceptionHandler;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
@@ -56,6 +60,12 @@ public class WebConfiguration implements WebMvcConfigurer
     // ── Service facades ───────────────────────────────────────────────────────
 
     @Bean
+    public ChannelProcessingManager channelProcessingManager(PlaylistManager playlistManager)
+    {
+        return playlistManager.getChannelProcessingManager();
+    }
+
+    @Bean
     public SystemService systemService(ResourceMonitor resourceMonitor,
                                        PlaylistManager playlistManager,
                                        TunerManager tunerManager)
@@ -64,10 +74,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public ChannelService channelService(PlaylistManager playlistManager)
+    public ChannelService channelService(PlaylistManager playlistManager,
+                                         ChannelProcessingManager channelProcessingManager)
     {
-        return new ChannelService(playlistManager,
-                playlistManager.getChannelProcessingManager());
+        return new ChannelService(playlistManager, channelProcessingManager);
     }
 
     @Bean
@@ -130,6 +140,17 @@ public class WebConfiguration implements WebMvcConfigurer
     public BroadcastController broadcastController(BroadcastService broadcastService)
     {
         return new BroadcastController(broadcastService);
+    }
+
+    // ── Real-time event bridge ─────────────────────────────────────────────────
+
+    @Bean
+    public WebEventBridgeService webEventBridgeService(ChannelProcessingManager channelProcessingManager,
+                                                       SimpMessagingTemplate messaging,
+                                                       UserPreferences userPreferences)
+    {
+        long batchMs = userPreferences.getWebServerPreference().getEventBatchMs();
+        return new WebEventBridgeService(channelProcessingManager, messaging, batchMs);
     }
 
     // ── Exception handler ─────────────────────────────────────────────────────
