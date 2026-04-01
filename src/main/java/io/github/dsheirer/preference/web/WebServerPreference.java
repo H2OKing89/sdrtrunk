@@ -22,6 +22,8 @@ package io.github.dsheirer.preference.web;
 import io.github.dsheirer.preference.Preference;
 import io.github.dsheirer.preference.PreferenceType;
 import io.github.dsheirer.sample.Listener;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.prefs.Preferences;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -279,11 +281,17 @@ public class WebServerPreference extends Preference
         {
             throw new IllegalArgumentException("corsAllowedOrigins must not be null or blank");
         }
+        List<String> validOrigins = new ArrayList<>();
         for(String raw : origins.split(","))
         {
             String origin = raw.trim();
-            if(origin.isEmpty() || origin.equals("*"))
+            if(origin.isEmpty())
             {
+                continue;
+            }
+            if(origin.equals("*"))
+            {
+                LOGGER.warn("Wildcard CORS origin '*' is not allowed and will be ignored");
                 continue;
             }
             java.net.URI uri;
@@ -295,13 +303,20 @@ public class WebServerPreference extends Preference
             {
                 throw new IllegalArgumentException("Invalid CORS origin URL: '" + origin + "'", e);
             }
-            if(uri.getScheme() == null || uri.getHost() == null)
+            String scheme = uri.getScheme();
+            if(scheme == null || uri.getHost() == null)
             {
                 throw new IllegalArgumentException(
                         "Invalid CORS origin (missing scheme or host): '" + origin + "'");
             }
+            if(!scheme.equals("http") && !scheme.equals("https"))
+            {
+                throw new IllegalArgumentException(
+                        "Invalid CORS origin scheme (must be http or https): '" + origin + "'");
+            }
+            validOrigins.add(origin);
         }
-        mPreferences.put(PREF_CORS_ALLOWED_ORIGINS, origins);
+        mPreferences.put(PREF_CORS_ALLOWED_ORIGINS, String.join(",", validOrigins));
         notifyPreferenceUpdated();
     }
 }

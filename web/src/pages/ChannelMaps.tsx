@@ -65,7 +65,7 @@ export function ChannelMaps() {
       {editing && (
         <ChannelMapForm
           initial={editing}
-          onSave={req => updateMutation.mutate({ id: editing.id, req })}
+          onSave={req => { const id = editing.id; updateMutation.mutate({ id, req }) }}
           isPending={updateMutation.isPending}
           saveError={updateMutation.isError}
           onCancel={() => setEditing(null)}
@@ -167,6 +167,7 @@ function ChannelMapForm({
   const [ranges, setRanges] = useState<ChannelMapRangeDTO[]>(
     initial?.ranges ?? []
   )
+  const [rangeError, setRangeError] = useState<string | null>(null)
 
   const addRange = () =>
     setRanges(rs => [
@@ -186,7 +187,11 @@ function ChannelMapForm({
     e.preventDefault()
     if (!name.trim()) return
     const invalidRange = ranges.some(r => r.first < 0 || r.last < 0 || r.first > r.last)
-    if (invalidRange) return
+    if (invalidRange) {
+      setRangeError('Invalid range: first and last must be ≥ 0, and first must be ≤ last.')
+      return
+    }
+    setRangeError(null)
     onSave({ name: name.trim(), ranges })
   }
 
@@ -199,6 +204,7 @@ function ChannelMapForm({
         {initial ? 'Edit Channel Map' : 'New Channel Map'}
       </h2>
       {saveError && <p className="text-red-400 text-sm">Save failed — check values and try again.</p>}
+      {rangeError && <p className="text-red-400 text-sm">{rangeError}</p>}
       <div>
         <label className="block text-xs text-gray-400 mb-1">Name *</label>
         <input

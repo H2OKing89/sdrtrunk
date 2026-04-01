@@ -74,7 +74,7 @@ export interface TunerDTO {
   centerFrequencyHz: number
   sampleRate: number
   enabled: boolean
-  status: string
+  status: 'ENABLED' | 'ERROR' | 'DISABLED'
 }
 
 export const systemApi = {

@@ -48,6 +48,10 @@ public class FxThreadHelper
      */
     public static void setTimeoutSeconds(long seconds)
     {
+        if(seconds <= 0)
+        {
+            throw new IllegalArgumentException("Timeout must be positive, got: " + seconds);
+        }
         sTimeoutSeconds = seconds;
     }
 

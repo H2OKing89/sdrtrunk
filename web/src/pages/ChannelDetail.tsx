@@ -21,19 +21,20 @@ export function ChannelDetail() {
 
   const startMutation = useMutation({
     mutationFn: (uuid: string) => channelsApi.start(uuid),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channels'] }),
+    onSuccess: () => { setMutationError(null); queryClient.invalidateQueries({ queryKey: ['channels'] }) },
     onError: (e) => setMutationError(e instanceof Error ? e.message : 'Start failed'),
   })
 
   const stopMutation = useMutation({
     mutationFn: (uuid: string) => channelsApi.stop(uuid),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channels'] }),
+    onSuccess: () => { setMutationError(null); queryClient.invalidateQueries({ queryKey: ['channels'] }) },
     onError: (e) => setMutationError(e instanceof Error ? e.message : 'Stop failed'),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (uuid: string) => channelsApi.delete(uuid),
     onSuccess: () => {
+      setMutationError(null)
       queryClient.invalidateQueries({ queryKey: ['channels'] })
       navigate('/channels')
     },

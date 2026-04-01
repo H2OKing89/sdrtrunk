@@ -99,6 +99,7 @@ function AliasRow({ alias }: { alias: AliasDTO }) {
   const colorStyle = alias.colorHex && COLOR_HEX_RE.test(alias.colorHex)
     ? { borderLeft: `4px solid #${alias.colorHex}` }
     : {}
+  const identifiers = alias.identifiers ?? []
 
   return (
     <tr className="bg-gray-950 hover:bg-gray-900 transition-colors" style={colorStyle}>
@@ -107,14 +108,14 @@ function AliasRow({ alias }: { alias: AliasDTO }) {
       <td className="px-4 py-2 text-gray-400">{alias.aliasListName || '—'}</td>
       <td className="px-4 py-2 text-gray-400 max-w-xs">
         <div className="flex flex-wrap gap-1">
-          {(alias.identifiers ?? []).slice(0, 5).map((id, i) => (
+          {identifiers.slice(0, 5).map((id, i) => (
             <span key={i} className="inline-block bg-gray-800 rounded px-1.5 py-0.5 text-xs text-gray-300">
               {id}
             </span>
           ))}
-          {(alias.identifiers ?? []).length > 5 && (
+          {identifiers.length > 5 && (
             <span className="inline-block bg-gray-800 rounded px-1.5 py-0.5 text-xs text-gray-500">
-              +{(alias.identifiers ?? []).length - 5}
+              +{identifiers.length - 5}
             </span>
           )}
         </div>
