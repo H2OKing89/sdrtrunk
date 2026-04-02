@@ -19,6 +19,8 @@
 
 package io.github.dsheirer.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -78,6 +80,11 @@ public class BroadcastConfigDTO
     private String userId;
 
     // ── Alias-list assignment (reverse-lookup) ────────────────────────────────
+    // Jackson reads/writes this field directly (preserving null vs empty distinction).
+    // The public getter coerces null→emptyList for safe Java consumers; @JsonIgnore
+    // prevents it from shadowing the field-level serialisation.
+    @JsonProperty("aliasListNames")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<String> aliasListNames;
 
     public BroadcastConfigDTO() {}
@@ -140,13 +147,14 @@ public class BroadcastConfigDTO
     /**
      * Returns the alias-list names assigned to this broadcast configuration.
      *
-     * <p>Note: the internal {@code aliasListNames} field may be {@code null} (e.g. after
-     * Jackson deserialisation of a payload that omits the field).  This getter always returns
-     * a non-null, unmodifiable view — either wrapping the stored list or
-     * {@link Collections#emptyList()} — so external consumers never receive {@code null}.
-     * The setter, by contrast, stores {@code null} when given {@code null} so that
-     * round-trip serialisation can distinguish "field absent" from "empty list".
+     * <p>This getter is for safe Java consumers only — it always returns a non-null,
+     * unmodifiable view ({@link Collections#emptyList()} when the backing field is
+     * {@code null}).  Jackson does <em>not</em> use this method; it reads/writes the
+     * {@code aliasListNames} field directly via {@code @JsonProperty} so that {@code null}
+     * (field absent in JSON) and {@code []} (explicit empty array) remain distinguishable
+     * across round-trips.
      */
+    @JsonIgnore
     public List<String> getAliasListNames() { return aliasListNames != null ? Collections.unmodifiableList(aliasListNames) : Collections.emptyList(); }
     /** @see #getAliasListNames() for the null/empty-list asymmetry between this setter and the getter. */
     public void setAliasListNames(List<String> aliasListNames) { this.aliasListNames = aliasListNames != null ? new ArrayList<>(aliasListNames) : null; }

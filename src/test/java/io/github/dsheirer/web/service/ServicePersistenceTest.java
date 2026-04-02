@@ -42,8 +42,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -203,8 +205,9 @@ class ServicePersistenceTest
 
         service.createChannelMap(req);
 
-        verify(mapModel).addChannelMap(any(ChannelMap.class));
-        verify(pm).schedulePlaylistSave();
+        org.mockito.InOrder inOrder = inOrder(mapModel, pm);
+        inOrder.verify(mapModel).addChannelMap(any(ChannelMap.class));
+        inOrder.verify(pm).schedulePlaylistSave();
     }
 
     @Test
@@ -223,8 +226,25 @@ class ServicePersistenceTest
         boolean deleted = service.deleteChannelMap("map-uuid");
 
         assertTrue(deleted);
-        verify(mapModel).removeChannelMap(existing);
-        verify(pm).schedulePlaylistSave();
+        org.mockito.InOrder inOrder = inOrder(mapModel, pm);
+        inOrder.verify(mapModel).removeChannelMap(existing);
+        inOrder.verify(pm).schedulePlaylistSave();
+    }
+
+    @Test
+    void createChannelMap_safeToInt_throwsOnOutOfRangeFrequency()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        ChannelMapModel mapModel = mock(ChannelMapModel.class);
+        when(pm.getChannelMapModel()).thenReturn(mapModel);
+
+        ChannelMapService service = new ChannelMapService(pm);
+        // baseFrequencyHz exceeds Integer.MAX_VALUE — safeToInt must reject it
+        long outOfRange = (long) Integer.MAX_VALUE + 1;
+        ChannelMapDTO.RangeDTO range = new ChannelMapDTO.RangeDTO(0, 8192, outOfRange, 6250);
+        ChannelMapDTO req = new ChannelMapDTO(null, "Overflow Map", List.of(range));
+
+        assertThrows(IllegalArgumentException.class, () -> service.createChannelMap(req));
     }
 
     // =========================================================================

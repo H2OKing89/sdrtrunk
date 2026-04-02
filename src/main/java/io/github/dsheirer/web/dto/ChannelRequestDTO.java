@@ -66,15 +66,15 @@ public class ChannelRequestDTO
     public Map<String, Object> getDecoderConfig() { return decoderConfig; }
     public void setDecoderConfig(Map<String, Object> decoderConfig) { this.decoderConfig = decoderConfig; }
 
-    /** List of auxiliary decoder type enum names (e.g. "APCO25_P1"). Unknown names are validated by {@code ChannelService.applyRequest()} and will cause an {@link IllegalArgumentException} (HTTP 400) to be thrown. */
+    /** List of auxiliary decoder type enum names (e.g. "APCO25_P1"). Unknown names are validated by {@link io.github.dsheirer.web.service.ChannelService} and will cause an {@link IllegalArgumentException} (HTTP 400) to be thrown. */
     public List<String> getAuxiliaryDecoders() { return auxiliaryDecoders; }
     public void setAuxiliaryDecoders(List<String> auxiliaryDecoders) { this.auxiliaryDecoders = auxiliaryDecoders; }
 
-    /** List of recorder type enum names (e.g. "BASEBAND_AUDIO"). Unknown names are validated by {@code ChannelService.applyRequest()} and will cause an {@link IllegalArgumentException} (HTTP 400) to be thrown. */
+    /** List of recorder type enum names (e.g. "BASEBAND_AUDIO"). Unknown names are validated by {@link io.github.dsheirer.web.service.ChannelService} and will cause an {@link IllegalArgumentException} (HTTP 400) to be thrown. */
     public List<String> getRecordingTypes() { return recordingTypes; }
     public void setRecordingTypes(List<String> recordingTypes) { this.recordingTypes = recordingTypes; }
 
-    /** List of event log type enum names (e.g. "CALL_EVENT"). Unknown names are validated by {@code ChannelService.applyRequest()} and will cause an {@link IllegalArgumentException} (HTTP 400) to be thrown. */
+    /** List of event log type enum names (e.g. "CALL_EVENT"). Unknown names are validated by {@link io.github.dsheirer.web.service.ChannelService} and will cause an {@link IllegalArgumentException} (HTTP 400) to be thrown. */
     public List<String> getEventLogTypes() { return eventLogTypes; }
     public void setEventLogTypes(List<String> eventLogTypes) { this.eventLogTypes = eventLogTypes; }
 

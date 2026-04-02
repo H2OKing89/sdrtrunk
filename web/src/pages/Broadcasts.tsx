@@ -160,7 +160,7 @@ function isBroadcastRequest(req: Partial<BroadcastRequest>): req is BroadcastReq
   return (
     typeof req.name === 'string' && req.name.trim() !== '' &&
     typeof req.type === 'string' && req.type.trim() !== '' &&
-    typeof req.host === 'string' &&
+    typeof req.host === 'string' && req.host.trim() !== '' &&
     typeof req.port === 'number' && req.port > 0 &&
     typeof req.enabled === 'boolean'
   )
@@ -209,7 +209,10 @@ function BroadcastForm({
       return
     }
     setValidationError(null)
-    if (!isBroadcastRequest(form)) return
+    if (!isBroadcastRequest(form)) {
+      setValidationError('Internal error: required fields are incomplete. Please check all required fields.')
+      return
+    }
     onSave(form)
   }
 

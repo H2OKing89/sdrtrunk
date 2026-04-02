@@ -458,7 +458,9 @@ public class TunerService
                 }
                 catch(Exception e)
                 {
-                    LOGGER.debug("Transient RSP2 control read error", e);
+                    // Logged at WARN so repeated hardware initialisation failures are visible
+                    // to operators without requiring debug-level logging enabled.
+                    LOGGER.warn("Transient RSP2 control read error", e);
                 }
             }
         }

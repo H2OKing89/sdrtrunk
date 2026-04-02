@@ -296,7 +296,16 @@ function WebSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => {
+          reset()
+          const cleaned = {
+            ...form,
+            port: form.port === '' ? 8080 : form.port,
+            mutationRateLimitRps: form.mutationRateLimitRps === '' ? 10 : form.mutationRateLimitRps,
+            eventBatchMs: form.eventBatchMs === '' ? 1000 : form.eventBatchMs,
+          }
+          mutation.mutate(cleaned as unknown as Record<string, unknown>, { onSuccess, onError })
+        }}
       />
     </div>
   )
