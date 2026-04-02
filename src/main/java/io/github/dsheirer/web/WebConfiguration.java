@@ -215,6 +215,10 @@ public class WebConfiguration implements WebMvcConfigurer
 
     @Bean
     public WebEventBridgeService webEventBridgeService(ChannelProcessingManager channelProcessingManager,
+                                                       PlaylistManager playlistManager,
+                                                       TunerManager tunerManager,
+                                                       SystemService systemService,
+                                                       TunerService tunerService,
                                                        SimpMessagingTemplate messaging,
                                                        UserPreferences userPreferences)
     {
@@ -223,7 +227,7 @@ public class WebConfiguration implements WebMvcConfigurer
         if(webPrefs != null)
         {
             long configured = webPrefs.getEventBatchMs();
-            if(configured > 0)
+            if(configured >= 0)
             {
                 batchMs = configured;
             }
@@ -236,7 +240,8 @@ public class WebConfiguration implements WebMvcConfigurer
         {
             LOGGER.warn("WebServerPreference not available; using default eventBatchMs {}ms", DEFAULT_EVENT_BATCH_MS);
         }
-        return new WebEventBridgeService(channelProcessingManager, messaging, batchMs);
+        return new WebEventBridgeService(channelProcessingManager, playlistManager, tunerManager,
+                systemService, tunerService, messaging, batchMs);
     }
 
     // ── Exception handler ─────────────────────────────────────────────────────

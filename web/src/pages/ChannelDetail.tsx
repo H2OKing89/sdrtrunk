@@ -1,13 +1,26 @@
-import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { startTransition, useEffect, useState } from 'react'
+import { useLocation, useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { channelsApi, type ChannelDTO, type ChannelRequest } from '../api/client'
+import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type DecodeEventDTO, type MessageHistoryDTO } from '../api/client'
+import { useStompSubscription } from '../hooks/useStompSubscription'
+import { stampEvents, type StableEvent } from '../utils/stableEvents'
+
+function formatHistoryTime(timestamp: number) {
+  return new Date(timestamp).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+}
 
 export function ChannelDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const [mutationError, setMutationError] = useState<string | null>(null)
+  const [liveEvents, setLiveEvents] = useState<StableEvent[]>([])
+  const handoffCall = (location.state as { handoffCall?: CallDTO } | null)?.handoffCall
 
   const { data: channel, isLoading, error } = useQuery({
     queryKey: ['channels', id],
@@ -18,6 +31,53 @@ export function ChannelDetail() {
     enabled: !!id,
     refetchInterval: 5_000,
   })
+
+  const { data: eventHistory = [] } = useQuery({
+    queryKey: ['channels', id, 'events'],
+    queryFn: () => {
+      if (!id) throw new Error('No id')
+      return channelsApi.getEventHistory(id)
+    },
+    enabled: !!id,
+  })
+
+  const { data: messageHistory = [] } = useQuery({
+    queryKey: ['channels', id, 'messages'],
+    queryFn: () => {
+      if (!id) throw new Error('No id')
+      return channelsApi.getMessageHistory(id)
+    },
+    enabled: !!id,
+    refetchInterval: 5_000,
+  })
+
+  useEffect(() => {
+    setLiveEvents([])
+  }, [id])
+
+  useEffect(() => {
+    if (eventHistory.length === 0 || liveEvents.length > 0) {
+      return
+    }
+    setLiveEvents(stampEvents([...eventHistory].reverse()))
+  }, [eventHistory, liveEvents.length])
+
+  useStompSubscription(`/topic/events/${id}`, msg => {
+    let event: DecodeEventDTO
+    try {
+      event = JSON.parse(msg.body)
+    } catch {
+      console.warn(`ChannelDetail: malformed STOMP message on /topic/events/${id}:`, msg.body)
+      return
+    }
+
+    startTransition(() => {
+      setLiveEvents(prev => {
+        const next = [...stampEvents([event]), ...prev]
+        return next.length > 200 ? next.slice(0, 200) : next
+      })
+    })
+  }, !!id)
 
   const startMutation = useMutation({
     mutationFn: (uuid: string) => channelsApi.start(uuid),
@@ -53,7 +113,7 @@ export function ChannelDetail() {
   const uuid = channel.uuid ?? ''
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="max-w-6xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <button
@@ -100,6 +160,28 @@ export function ChannelDetail() {
         <p className="text-red-400 text-sm">{mutationError}</p>
       )}
 
+      {handoffCall && handoffCall.channelUuid === uuid && (
+        <div className="rounded-2xl border border-blue-800 bg-blue-950/40 p-4 text-sm">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <div className="font-semibold text-blue-200">Monitoring handoff active</div>
+              <div className="text-blue-100/80">
+                {handoffCall.eventType?.replaceAll('_', ' ') ?? 'Live call'} from{' '}
+                <span className="font-mono">{handoffCall.from ?? '—'}</span> to{' '}
+                <span className="font-mono">{handoffCall.to ?? '—'}</span> at{' '}
+                {handoffCall.timeStart ? formatHistoryTime(handoffCall.timeStart) : '—'}.
+              </div>
+            </div>
+            <button
+              onClick={() => navigate('/monitoring')}
+              className="rounded-lg border border-blue-700 px-3 py-1.5 text-xs font-medium text-blue-200 transition hover:bg-blue-900/40"
+            >
+              Return to Monitoring
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="rounded-lg border border-gray-800 bg-gray-900 divide-y divide-gray-800">
         <Row label="Status">
           {channel.processing ? (
@@ -139,6 +221,63 @@ export function ChannelDetail() {
         <Row label="UUID">{uuid || '—'}</Row>
       </div>
 
+      <div className="grid gap-6 xl:grid-cols-2">
+        <section className="rounded-2xl border border-gray-800 bg-gray-900/60">
+          <div className="border-b border-gray-800 px-4 py-3">
+            <div className="text-sm font-semibold text-white">Event History</div>
+            <div className="text-xs text-gray-500">Retained channel activity plus live per-channel updates.</div>
+          </div>
+          {liveEvents.length === 0 ? (
+            <EmptyHistory message="No retained decode events for this channel yet." />
+          ) : (
+            <div className="max-h-[28rem] overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-900 text-xs uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-medium">Time</th>
+                    <th className="px-3 py-2 text-left font-medium">Type</th>
+                    <th className="px-3 py-2 text-left font-medium">From</th>
+                    <th className="px-3 py-2 text-left font-medium">To</th>
+                    <th className="px-3 py-2 text-left font-medium">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-800">
+                  {liveEvents.map(event => (
+                    <tr key={event._stableId} className="bg-gray-950 hover:bg-gray-900/80">
+                      <td className="whitespace-nowrap px-3 py-2 text-xs tabular-nums text-gray-500">
+                        {event.timeStart ? formatHistoryTime(event.timeStart) : '—'}
+                      </td>
+                      <td className="px-3 py-2 text-xs font-medium text-green-400">
+                        {event.eventType?.replaceAll('_', ' ') ?? '—'}
+                      </td>
+                      <td className="px-3 py-2 text-xs font-mono text-gray-300">{event.from ?? '—'}</td>
+                      <td className="px-3 py-2 text-xs font-mono text-gray-400">{event.to ?? '—'}</td>
+                      <td className="max-w-sm truncate px-3 py-2 text-xs text-gray-500">{event.details ?? ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-gray-800 bg-gray-900/60">
+          <div className="border-b border-gray-800 px-4 py-3">
+            <div className="text-sm font-semibold text-white">Message History</div>
+            <div className="text-xs text-gray-500">Latest decoded messages retained by the processing chain.</div>
+          </div>
+          {messageHistory.length === 0 ? (
+            <EmptyHistory message="No retained decoded messages for this channel yet." />
+          ) : (
+            <div className="max-h-[28rem] space-y-3 overflow-auto p-4">
+              {[...messageHistory].reverse().map((message, index) => (
+                <MessageCard key={`${message.timestamp}:${index}`} message={message} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
       <ChannelEditor key={channel.uuid ?? String(channel.id)} channel={channel} />
     </div>
   )
@@ -149,6 +288,37 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     <div className="flex items-center px-4 py-3 text-sm">
       <span className="w-32 text-gray-500 shrink-0">{label}</span>
       <span className="text-white">{children}</span>
+    </div>
+  )
+}
+
+function EmptyHistory({ message }: { message: string }) {
+  return <div className="p-6 text-sm text-gray-500">{message}</div>
+}
+
+function MessageCard({ message }: { message: MessageHistoryDTO }) {
+  return (
+    <div className="rounded-xl border border-gray-800 bg-gray-950 p-3">
+      <div className="mb-2 flex items-center justify-between gap-3 text-xs text-gray-500">
+        <span>{formatHistoryTime(message.timestamp)}</span>
+        <span>{message.protocol ?? 'Unknown protocol'}</span>
+      </div>
+      <div className="mb-2 text-sm text-gray-200">{message.summary}</div>
+      <div className="flex flex-wrap gap-2 text-[11px]">
+        <span className={`rounded-full px-2 py-1 ${message.valid ? 'bg-emerald-950 text-emerald-300' : 'bg-red-950 text-red-300'}`}>
+          {message.valid ? 'Valid' : 'Invalid'}
+        </span>
+        <span className="rounded-full bg-gray-900 px-2 py-1 text-gray-400">Timeslot {message.timeslot}</span>
+      </div>
+      {message.identifiers.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {message.identifiers.map(identifier => (
+            <span key={identifier} className="rounded-full border border-gray-800 px-2 py-1 text-[11px] text-gray-400">
+              {identifier}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

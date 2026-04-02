@@ -23,6 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const connect = useStompStore(s => s.connect)
   const disconnect = useStompStore(s => s.disconnect)
+  const connected = useStompStore(s => s.connected)
 
   useEffect(() => {
     connect()
@@ -34,8 +35,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Sidebar */}
       <aside className="w-52 flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
         <div className="p-4 border-b border-gray-800">
-          <span className="font-bold text-lg text-blue-400">sdrtrunk</span>
-          <span className="text-xs text-gray-500 block">Web Console</span>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <span className="font-bold text-lg text-blue-400">sdrtrunk</span>
+              <span className="text-xs text-gray-500 block">Web Console</span>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium uppercase tracking-wide ${
+                connected
+                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                  : 'bg-amber-950 text-amber-300 border border-amber-800'
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+              {connected ? 'Live' : 'Reconnecting'}
+            </span>
+          </div>
         </div>
 
         <nav className="flex-1 p-2 space-y-1">

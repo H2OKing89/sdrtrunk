@@ -163,6 +163,26 @@ public class ChannelProcessingManager implements Listener<ChannelEvent>
     }
 
     /**
+     * Snapshot of the current channel-to-processing-chain map.
+     *
+     * <p>The returned map is detached from the live manager state so callers can iterate without
+     * holding the manager lock and without risking concurrent modification exceptions.
+     */
+    public Map<Channel,ProcessingChain> getProcessingChainsSnapshot()
+    {
+        mLock.lock();
+
+        try
+        {
+            return new HashMap<>(mProcessingChainsMap);
+        }
+        finally
+        {
+            mLock.unlock();
+        }
+    }
+
+    /**
      * Returns the channel associated with the processing chain
      *
      * @param processingChain

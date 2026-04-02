@@ -19,17 +19,32 @@
 
 package io.github.dsheirer.web.bridge;
 
+import io.github.dsheirer.audio.broadcast.BroadcastEvent;
+import io.github.dsheirer.audio.broadcast.BroadcastModel;
+import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.controller.channel.ChannelEvent;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
-import io.github.dsheirer.identifier.Role;
+import io.github.dsheirer.module.ProcessingChain;
 import io.github.dsheirer.module.decode.event.IDecodeEvent;
+import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.sample.Listener;
-import io.github.dsheirer.web.dto.ChannelStateDTO;
+import io.github.dsheirer.source.tuner.TunerEvent;
+import io.github.dsheirer.source.tuner.manager.TunerManager;
+import io.github.dsheirer.source.tuner.ui.DiscoveredTunerModel;
+import io.github.dsheirer.web.WebDtoMapper;
+import io.github.dsheirer.web.dto.BroadcastStateDTO;
 import io.github.dsheirer.web.dto.DecodeEventDTO;
+import io.github.dsheirer.web.service.SystemService;
+import io.github.dsheirer.web.service.TunerService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -39,31 +54,34 @@ import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 /**
- * Bridge service that subscribes to {@link ChannelProcessingManager} events and publishes them
- * to STOMP topics so browser clients can receive live updates.
- *
- * <ul>
- *   <li>{@code /topic/channels/state} — channel start / stop / configuration events</li>
- *   <li>{@code /topic/events} — batched decode events (default 100 ms window)</li>
- * </ul>
- *
- * Channel state events are forwarded immediately.  Decode events are buffered and flushed
- * every {@code eventBatchMs} milliseconds to avoid flooding the STOMP broker with per-message
- * publishes on busy trunked channels.
+ * Bridges in-process radio/tuner/stream activity onto STOMP topics for the web console.
  */
 public class WebEventBridgeService
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(WebEventBridgeService.class);
+
     private static final String TOPIC_CHANNEL_STATE = "/topic/channels/state";
     private static final String TOPIC_EVENTS = "/topic/events";
+    private static final String TOPIC_EVENTS_PREFIX = "/topic/events/";
+    private static final String TOPIC_CALLS = "/topic/calls";
+    private static final String TOPIC_TUNERS_STATE = "/topic/tuners/state";
+    private static final String TOPIC_SYSTEM_STATUS = "/topic/system/status";
+    private static final String TOPIC_STREAMS = "/topic/streams";
+
     private static final int MAX_BATCH_SIZE = 500;
+    private static final long SYSTEM_STATUS_INTERVAL_MS = 2_000L;
 
     private final ChannelProcessingManager mChannelProcessingManager;
+    private final DiscoveredTunerModel mDiscoveredTunerModel;
+    private final BroadcastModel mBroadcastModel;
+    private final SystemService mSystemService;
+    private final TunerService mTunerService;
     private final SimpMessagingTemplate mMessaging;
     private final long mEventBatchMs;
 
-    /** Pending decode events waiting to be flushed. */
     private final ConcurrentLinkedQueue<DecodeEventDTO> mPendingEvents = new ConcurrentLinkedQueue<>();
+    private final Map<ProcessingChain, ProcessingChainRegistration> mProcessingChainRegistrations =
+            new ConcurrentHashMap<>();
 
     private final ScheduledExecutorService mScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "web-event-bridge");
@@ -71,18 +89,23 @@ public class WebEventBridgeService
         return t;
     });
 
-    /**
-     * Strong-reference lambdas so we can remove them from the broadcaster on shutdown.
-     * A plain method reference creates a new object each time, making remove() a no-op.
-     */
     private final Listener<ChannelEvent> mChannelEventListener = this::onChannelEvent;
-    private final Listener<IDecodeEvent> mDecodeEventListener = this::onDecodeEvent;
+    private final Listener<TunerEvent> mTunerEventListener = event -> publishTunerSnapshot();
+    private final Listener<BroadcastEvent> mBroadcastEventListener = event -> publishStreamSnapshot();
 
     public WebEventBridgeService(ChannelProcessingManager channelProcessingManager,
+                                 PlaylistManager playlistManager,
+                                 TunerManager tunerManager,
+                                 SystemService systemService,
+                                 TunerService tunerService,
                                  SimpMessagingTemplate messaging,
                                  long eventBatchMs)
     {
         mChannelProcessingManager = channelProcessingManager;
+        mDiscoveredTunerModel = tunerManager.getDiscoveredTunerModel();
+        mBroadcastModel = playlistManager.getBroadcastModel();
+        mSystemService = systemService;
+        mTunerService = tunerService;
         mMessaging = messaging;
         mEventBatchMs = eventBatchMs;
     }
@@ -91,9 +114,23 @@ public class WebEventBridgeService
     public void start()
     {
         mChannelProcessingManager.addChannelEventListener(mChannelEventListener);
-        mChannelProcessingManager.addDecodeEventListener(mDecodeEventListener);
-        mScheduler.scheduleWithFixedDelay(this::flushEvents,
-                mEventBatchMs, mEventBatchMs, TimeUnit.MILLISECONDS);
+        mDiscoveredTunerModel.addListener(mTunerEventListener);
+        mBroadcastModel.addListener(mBroadcastEventListener);
+
+        syncProcessingChainListeners();
+        publishSystemStatus();
+        publishTunerSnapshot();
+        publishStreamSnapshot();
+
+        mScheduler.scheduleWithFixedDelay(this::publishPeriodicSnapshots,
+                SYSTEM_STATUS_INTERVAL_MS, SYSTEM_STATUS_INTERVAL_MS, TimeUnit.MILLISECONDS);
+
+        if(mEventBatchMs > 0)
+        {
+            mScheduler.scheduleWithFixedDelay(this::flushEvents,
+                    mEventBatchMs, mEventBatchMs, TimeUnit.MILLISECONDS);
+        }
+
         LOGGER.info("WebEventBridgeService started (event batch={}ms)", mEventBatchMs);
     }
 
@@ -101,32 +138,79 @@ public class WebEventBridgeService
     public void stop()
     {
         mChannelProcessingManager.removeChannelEventListener(mChannelEventListener);
-        mChannelProcessingManager.removeDecodeEventListener(mDecodeEventListener);
+        mDiscoveredTunerModel.removeListener(mTunerEventListener);
+        mBroadcastModel.removeListener(mBroadcastEventListener);
+        detachProcessingChainListeners();
         flushEvents();
         mScheduler.shutdownNow();
         LOGGER.info("WebEventBridgeService stopped");
     }
 
-    // ── Listeners ─────────────────────────────────────────────────────────────
+    private void publishPeriodicSnapshots()
+    {
+        syncProcessingChainListeners();
+        publishSystemStatus();
+        publishTunerSnapshot();
+    }
 
     private void onChannelEvent(ChannelEvent event)
     {
         try
         {
-            mMessaging.convertAndSend(TOPIC_CHANNEL_STATE, toDTO(event));
+            mMessaging.convertAndSend(TOPIC_CHANNEL_STATE, WebDtoMapper.toChannelStateDTO(event));
         }
         catch(Exception e)
         {
             LOGGER.warn("Error publishing channel state event", e);
         }
+
+        syncProcessingChainListeners();
     }
 
-    private void onDecodeEvent(IDecodeEvent event)
+    private void onDecodeEvent(Channel channel, IDecodeEvent event)
     {
-        mPendingEvents.offer(toDTO(event));
+        DecodeEventDTO dto = WebDtoMapper.toDecodeEventDTO(channel, event);
+
+        if(mEventBatchMs > 0)
+        {
+            mPendingEvents.offer(dto);
+        }
+        else
+        {
+            publishDecodeBatch(List.of(dto));
+        }
+
+        publishPerChannelEvent(dto);
+
+        if(WebDtoMapper.isCallEvent(event))
+        {
+            try
+            {
+                mMessaging.convertAndSend(TOPIC_CALLS, WebDtoMapper.toCallDTO(channel, event));
+            }
+            catch(Exception e)
+            {
+                LOGGER.warn("Error publishing call event", e);
+            }
+        }
     }
 
-    // ── Flush ──────────────────────────────────────────────────────────────────
+    private void publishPerChannelEvent(DecodeEventDTO dto)
+    {
+        if(dto.getChannelUuid() == null || dto.getChannelUuid().isBlank())
+        {
+            return;
+        }
+
+        try
+        {
+            mMessaging.convertAndSend(TOPIC_EVENTS_PREFIX + dto.getChannelUuid(), dto);
+        }
+        catch(Exception e)
+        {
+            LOGGER.warn("Error publishing per-channel decode event for {}", dto.getChannelUuid(), e);
+        }
+    }
 
     private void flushEvents()
     {
@@ -144,56 +228,119 @@ public class WebEventBridgeService
 
         if(!batch.isEmpty())
         {
-            try
-            {
-                mMessaging.convertAndSend(TOPIC_EVENTS, batch);
-            }
-            catch(Exception e)
-            {
-                LOGGER.warn("Error publishing decode events batch (size={})", batch.size(), e);
-            }
+            publishDecodeBatch(batch);
         }
     }
 
-    // ── Mapping ────────────────────────────────────────────────────────────────
-
-    private ChannelStateDTO toDTO(ChannelEvent event)
+    private void publishDecodeBatch(List<DecodeEventDTO> batch)
     {
-        var channel = event.getChannel();
-        ChannelStateDTO dto = new ChannelStateDTO();
-        dto.setUuid(channel.getUuid());
-        dto.setName(channel.getName());
-        dto.setProcessing(channel.isProcessing());
-        dto.setEvent(event.getEvent().name());
-        return dto;
-    }
-
-    private DecodeEventDTO toDTO(IDecodeEvent event)
-    {
-        DecodeEventDTO dto = new DecodeEventDTO();
-        dto.setTimeStart(event.getTimeStart());
-        dto.setTimeEnd(event.getTimeEnd());
-        dto.setDuration(event.getDuration());
-        dto.setEventType(event.getEventType() != null ? event.getEventType().name() : null);
-        dto.setProtocol(event.getProtocol() != null ? event.getProtocol().name() : null);
-        dto.setDetails(event.getDetails());
-        dto.setTimeslot(event.getTimeslot());
-
-        var ids = event.getIdentifierCollection();
-        if(ids != null)
+        try
         {
-            var fromList = ids.getIdentifiers(Role.FROM);
-            if(!fromList.isEmpty())
+            mMessaging.convertAndSend(TOPIC_EVENTS, batch);
+        }
+        catch(Exception e)
+        {
+            LOGGER.warn("Error publishing decode events batch (size={})", batch.size(), e);
+        }
+    }
+
+    private void publishSystemStatus()
+    {
+        try
+        {
+            mMessaging.convertAndSend(TOPIC_SYSTEM_STATUS, mSystemService.getStatus());
+        }
+        catch(Exception e)
+        {
+            LOGGER.warn("Error publishing system status", e);
+        }
+    }
+
+    private void publishTunerSnapshot()
+    {
+        try
+        {
+            mMessaging.convertAndSend(TOPIC_TUNERS_STATE, mTunerService.getAllTuners());
+        }
+        catch(Exception e)
+        {
+            LOGGER.warn("Error publishing tuner state snapshot", e);
+        }
+    }
+
+    private void publishStreamSnapshot()
+    {
+        try
+        {
+            List<BroadcastStateDTO> snapshot = List.copyOf(mBroadcastModel.getConfiguredBroadcasts()).stream()
+                    .map(WebDtoMapper::toBroadcastStateDTO)
+                    .toList();
+            mMessaging.convertAndSend(TOPIC_STREAMS, snapshot);
+        }
+        catch(Exception e)
+        {
+            LOGGER.warn("Error publishing stream state snapshot", e);
+        }
+    }
+
+    private void syncProcessingChainListeners()
+    {
+        Map<Channel,ProcessingChain> snapshot = mChannelProcessingManager.getProcessingChainsSnapshot();
+        Map<ProcessingChain,Channel> channelByChain = new IdentityHashMap<>();
+        snapshot.forEach((channel, chain) -> channelByChain.put(chain, channel));
+
+        Set<ProcessingChain> activeChains = new HashSet<>(channelByChain.keySet());
+
+        for(Map.Entry<ProcessingChain, ProcessingChainRegistration> entry :
+                new ArrayList<>(mProcessingChainRegistrations.entrySet()))
+        {
+            ProcessingChain chain = entry.getKey();
+            ProcessingChainRegistration registration = entry.getValue();
+            Channel currentChannel = channelByChain.get(chain);
+
+            if(currentChannel == null || currentChannel != registration.channel())
             {
-                dto.setFrom(fromList.get(0).toString());
-            }
-            var toList = ids.getIdentifiers(Role.TO);
-            if(!toList.isEmpty())
-            {
-                dto.setTo(toList.get(0).toString());
+                detachProcessingChainListener(chain, registration);
             }
         }
 
-        return dto;
+        for(Map.Entry<ProcessingChain,Channel> entry : channelByChain.entrySet())
+        {
+            ProcessingChain chain = entry.getKey();
+            Channel channel = entry.getValue();
+            ProcessingChainRegistration registration = mProcessingChainRegistrations.get(chain);
+
+            if(registration == null && activeChains.contains(chain))
+            {
+                attachProcessingChainListener(channel, chain);
+            }
+        }
+    }
+
+    private void attachProcessingChainListener(Channel channel, ProcessingChain processingChain)
+    {
+        Listener<IDecodeEvent> listener = event -> onDecodeEvent(channel, event);
+        processingChain.addDecodeEventListener(listener);
+        mProcessingChainRegistrations.put(processingChain, new ProcessingChainRegistration(channel, listener));
+    }
+
+    private void detachProcessingChainListeners()
+    {
+        for(Map.Entry<ProcessingChain, ProcessingChainRegistration> entry :
+                new ArrayList<>(mProcessingChainRegistrations.entrySet()))
+        {
+            detachProcessingChainListener(entry.getKey(), entry.getValue());
+        }
+    }
+
+    private void detachProcessingChainListener(ProcessingChain processingChain,
+                                               ProcessingChainRegistration registration)
+    {
+        processingChain.removeDecodeEventListener(registration.listener());
+        mProcessingChainRegistrations.remove(processingChain, registration);
+    }
+
+    private record ProcessingChainRegistration(Channel channel, Listener<IDecodeEvent> listener)
+    {
     }
 }

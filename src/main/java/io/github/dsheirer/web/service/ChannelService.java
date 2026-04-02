@@ -40,12 +40,16 @@ import io.github.dsheirer.module.decode.p25.phase2.DecodeConfigP25Phase2;
 import io.github.dsheirer.module.decode.passport.DecodeConfigPassport;
 import io.github.dsheirer.module.log.EventLogType;
 import io.github.dsheirer.module.log.config.EventLogConfiguration;
+import io.github.dsheirer.module.ProcessingChain;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.record.RecorderType;
 import io.github.dsheirer.record.config.RecordConfiguration;
 import io.github.dsheirer.source.config.SourceConfigTuner;
 import io.github.dsheirer.web.FxThreadHelper;
+import io.github.dsheirer.web.WebDtoMapper;
 import io.github.dsheirer.web.dto.ChannelDTO;
+import io.github.dsheirer.web.dto.DecodeEventDTO;
+import io.github.dsheirer.web.dto.MessageHistoryDTO;
 import io.github.dsheirer.web.dto.ChannelRequestDTO;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -115,6 +119,44 @@ public class ChannelService
     public Optional<ChannelDTO> getChannelByUuid(String uuid)
     {
         return findByUuid(uuid).map(this::toDTO);
+    }
+
+    /**
+     * Returns the current decode-event history retained for an actively processing channel.
+     */
+    public List<DecodeEventDTO> getDecodeEventHistory(String uuid)
+    {
+        Channel channel = findByUuid(uuid)
+                .orElseThrow(() -> new java.util.NoSuchElementException("Channel not found: " + uuid));
+        ProcessingChain processingChain = mChannelProcessingManager.getProcessingChain(channel);
+
+        if(processingChain == null)
+        {
+            return List.of();
+        }
+
+        return processingChain.getDecodeEventHistory().getItems().stream()
+                .map(event -> WebDtoMapper.toDecodeEventDTO(channel, event))
+                .toList();
+    }
+
+    /**
+     * Returns the current decoded-message history retained for an actively processing channel.
+     */
+    public List<MessageHistoryDTO> getMessageHistory(String uuid)
+    {
+        Channel channel = findByUuid(uuid)
+                .orElseThrow(() -> new java.util.NoSuchElementException("Channel not found: " + uuid));
+        ProcessingChain processingChain = mChannelProcessingManager.getProcessingChain(channel);
+
+        if(processingChain == null)
+        {
+            return List.of();
+        }
+
+        return processingChain.getMessageHistory().getItems().stream()
+                .map(WebDtoMapper::toMessageHistoryDTO)
+                .toList();
     }
 
     // ── Writes ────────────────────────────────────────────────────────────────

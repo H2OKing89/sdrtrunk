@@ -22,6 +22,8 @@ package io.github.dsheirer.web.controller;
 import io.github.dsheirer.controller.channel.ChannelException;
 import io.github.dsheirer.web.dto.ChannelDTO;
 import io.github.dsheirer.web.dto.ChannelRequestDTO;
+import io.github.dsheirer.web.dto.DecodeEventDTO;
+import io.github.dsheirer.web.dto.MessageHistoryDTO;
 import io.github.dsheirer.web.service.ChannelService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -111,6 +113,20 @@ public class ChannelController
         return mChannelService.getChannelByUuid(uuid)
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
+    }
+
+    @GetMapping("/{uuid}/events")
+    @Operation(summary = "Get the retained decode-event history for a channel")
+    public ResponseEntity<List<DecodeEventDTO>> getDecodeEventHistory(@PathVariable String uuid)
+    {
+        return ResponseEntity.ok(mChannelService.getDecodeEventHistory(uuid));
+    }
+
+    @GetMapping("/{uuid}/messages")
+    @Operation(summary = "Get the retained message history for a channel")
+    public ResponseEntity<List<MessageHistoryDTO>> getMessageHistory(@PathVariable String uuid)
+    {
+        return ResponseEntity.ok(mChannelService.getMessageHistory(uuid));
     }
     // ── Writes ────────────────────────────────────────────────────────────────
 

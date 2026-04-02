@@ -108,6 +108,10 @@ export const channelsApi = {
   getActive: () => apiClient.get<ChannelDTO[]>('/channels/active').then(r => r.data),
   getById: (id: number) => apiClient.get<ChannelDTO>(`/channels/${id}`).then(r => r.data),
   getByUuid: (uuid: string) => apiClient.get<ChannelDTO>(`/channels/uuid/${uuid}`).then(r => r.data),
+  getEventHistory: (uuid: string) =>
+    apiClient.get<DecodeEventDTO[]>(`/channels/${uuid}/events`).then(r => r.data),
+  getMessageHistory: (uuid: string) =>
+    apiClient.get<MessageHistoryDTO[]>(`/channels/${uuid}/messages`).then(r => r.data),
   create: (req: ChannelRequest) =>
     apiClient.post<ChannelDTO>('/channels', req).then(r => r.data),
   update: (uuid: string, req: ChannelRequest) =>
@@ -274,6 +278,9 @@ export const aliasesApi = {
 
 /** Published to /topic/events as an array (batched). */
 export interface DecodeEventDTO {
+  channelUuid: string | null
+  channelName: string | null
+  frequencyHz: number | null
   timeStart: number
   timeEnd: number
   duration: number
@@ -283,6 +290,45 @@ export interface DecodeEventDTO {
   to: string | null
   details: string | null
   timeslot: number
+}
+
+/** Published to /topic/calls. */
+export interface CallDTO {
+  channelUuid: string | null
+  channelName: string | null
+  event: string
+  eventType: string | null
+  protocol: string | null
+  from: string | null
+  to: string | null
+  details: string | null
+  frequencyHz: number | null
+  timeStart: number
+  timeEnd: number
+  duration: number
+  timeslot: number
+}
+
+export interface MessageHistoryDTO {
+  timestamp: number
+  protocol: string | null
+  valid: boolean
+  timeslot: number
+  summary: string
+  identifiers: string[]
+}
+
+export interface BroadcastStateDTO {
+  id: string
+  name: string
+  type: string
+  enabled: boolean
+  state: string | null
+  lastBadState: string | null
+  queueSize: number
+  streamedCount: number
+  agedOffCount: number
+  errorCount: number
 }
 
 /** Published to /topic/channels/state on every channel event. */

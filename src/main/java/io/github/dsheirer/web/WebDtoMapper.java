@@ -1,0 +1,188 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web;
+
+import io.github.dsheirer.audio.broadcast.ConfiguredBroadcast;
+import io.github.dsheirer.controller.channel.Channel;
+import io.github.dsheirer.controller.channel.ChannelEvent;
+import io.github.dsheirer.identifier.Role;
+import io.github.dsheirer.message.IMessage;
+import io.github.dsheirer.module.decode.event.DecodeEventType;
+import io.github.dsheirer.module.decode.event.IDecodeEvent;
+import io.github.dsheirer.web.dto.BroadcastStateDTO;
+import io.github.dsheirer.web.dto.CallDTO;
+import io.github.dsheirer.web.dto.ChannelStateDTO;
+import io.github.dsheirer.web.dto.DecodeEventDTO;
+import io.github.dsheirer.web.dto.MessageHistoryDTO;
+import java.util.List;
+
+/**
+ * Shared domain-to-web DTO mapping helpers for the web platform.
+ */
+public final class WebDtoMapper
+{
+    private WebDtoMapper()
+    {
+    }
+
+    public static String channelKey(Channel channel)
+    {
+        if(channel == null)
+        {
+            return null;
+        }
+
+        return channel.getUuid() != null ? channel.getUuid() : String.valueOf(channel.getChannelID());
+    }
+
+    public static ChannelStateDTO toChannelStateDTO(ChannelEvent event)
+    {
+        ChannelStateDTO dto = new ChannelStateDTO();
+        dto.setUuid(channelKey(event.getChannel()));
+        dto.setName(event.getChannel().getName());
+        dto.setProcessing(event.getChannel().isProcessing());
+        dto.setEvent(event.getEvent().name());
+        return dto;
+    }
+
+    public static DecodeEventDTO toDecodeEventDTO(Channel channel, IDecodeEvent event)
+    {
+        DecodeEventDTO dto = new DecodeEventDTO();
+        dto.setChannelUuid(channelKey(channel));
+        dto.setChannelName(channel != null ? channel.getName() : null);
+        dto.setTimeStart(event.getTimeStart());
+        dto.setTimeEnd(event.getTimeEnd());
+        dto.setDuration(event.getDuration());
+        dto.setEventType(event.getEventType() != null ? event.getEventType().name() : null);
+        dto.setProtocol(event.getProtocol() != null ? event.getProtocol().name() : null);
+        dto.setDetails(event.getDetails());
+        dto.setTimeslot(event.getTimeslot());
+
+        if(event.getChannelDescriptor() != null)
+        {
+            dto.setFrequencyHz(event.getChannelDescriptor().getDownlinkFrequency());
+        }
+
+        var ids = event.getIdentifierCollection();
+        if(ids != null)
+        {
+            var fromList = ids.getIdentifiers(Role.FROM);
+            if(!fromList.isEmpty())
+            {
+                dto.setFrom(fromList.get(0).toString());
+            }
+
+            var toList = ids.getIdentifiers(Role.TO);
+            if(!toList.isEmpty())
+            {
+                dto.setTo(toList.get(0).toString());
+            }
+        }
+
+        return dto;
+    }
+
+    public static boolean isCallEvent(IDecodeEvent event)
+    {
+        return event.getEventType() != null && event.getEventType().name().startsWith("CALL");
+    }
+
+    public static CallDTO toCallDTO(Channel channel, IDecodeEvent event)
+    {
+        DecodeEventDTO source = toDecodeEventDTO(channel, event);
+        CallDTO dto = new CallDTO();
+        dto.setChannelUuid(source.getChannelUuid());
+        dto.setChannelName(source.getChannelName());
+        dto.setEvent(callLifecycleEvent(source.getEventType()));
+        dto.setEventType(source.getEventType());
+        dto.setProtocol(source.getProtocol());
+        dto.setFrom(source.getFrom());
+        dto.setTo(source.getTo());
+        dto.setDetails(source.getDetails());
+        dto.setFrequencyHz(source.getFrequencyHz());
+        dto.setTimeStart(source.getTimeStart());
+        dto.setTimeEnd(source.getTimeEnd());
+        dto.setDuration(source.getDuration());
+        dto.setTimeslot(source.getTimeslot());
+        return dto;
+    }
+
+    private static String callLifecycleEvent(String eventType)
+    {
+        if(eventType == null)
+        {
+            return "call.started";
+        }
+
+        DecodeEventType type;
+        try
+        {
+            type = DecodeEventType.valueOf(eventType);
+        }
+        catch(IllegalArgumentException e)
+        {
+            return "call.started";
+        }
+
+        return switch(type)
+        {
+            case CALL_END, CALL_TIMEOUT -> "call.ended";
+            case CALL_IN_PROGRESS -> "call.updated";
+            default -> "call.started";
+        };
+    }
+
+    public static MessageHistoryDTO toMessageHistoryDTO(IMessage message)
+    {
+        MessageHistoryDTO dto = new MessageHistoryDTO();
+        dto.setTimestamp(message.getTimestamp());
+        dto.setProtocol(message.getProtocol() != null ? message.getProtocol().name() : null);
+        dto.setValid(message.isValid());
+        dto.setTimeslot(message.getTimeslot());
+        dto.setSummary(String.valueOf(message));
+        dto.setIdentifiers(message.getIdentifiers().stream().map(String::valueOf).toList());
+        return dto;
+    }
+
+    public static BroadcastStateDTO toBroadcastStateDTO(ConfiguredBroadcast configuredBroadcast)
+    {
+        BroadcastStateDTO dto = new BroadcastStateDTO();
+        var configuration = configuredBroadcast.getBroadcastConfiguration();
+        var currentState = configuredBroadcast.broadcastStateProperty().get();
+        var lastBadState = configuredBroadcast.lastBadBroadcastStateProperty().get();
+        dto.setId(configuration.getUuid());
+        dto.setName(configuration.getName());
+        dto.setType(configuration.getBroadcastServerType().name());
+        dto.setEnabled(configuration.isEnabled());
+        dto.setState(currentState != null ? currentState.name() : null);
+        dto.setLastBadState(lastBadState != null ? lastBadState.name() : null);
+
+        if(configuredBroadcast.hasAudioBroadcaster())
+        {
+            var broadcaster = configuredBroadcast.getAudioBroadcaster();
+            dto.setQueueSize(broadcaster.getAudioQueueSize());
+            dto.setStreamedCount(broadcaster.getStreamedAudioCount());
+            dto.setAgedOffCount(broadcaster.getAgedOffAudioCount());
+            dto.setErrorCount(broadcaster.getAudioErrorCount());
+        }
+
+        return dto;
+    }
+}

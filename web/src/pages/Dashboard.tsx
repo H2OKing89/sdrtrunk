@@ -1,16 +1,25 @@
-import { useState } from 'react'
+import { startTransition, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { systemApi } from '../api/client'
-import type { DecodeEventDTO, ChannelStateDTO } from '../api/client'
-import { useStompSubscription } from '../hooks/useStompSubscription'
 import { Link } from 'react-router-dom'
+import { channelsApi, systemApi } from '../api/client'
+import type { ChannelStateDTO, DecodeEventDTO, SystemStatusDTO } from '../api/client'
+import { useStompSubscription } from '../hooks/useStompSubscription'
+import { useStompStore } from '../store/stompStore'
 import { stampEvents, type StableEvent } from '../utils/stableEvents'
 
+const MAX_RECENT_EVENTS = 12
+
 export function Dashboard() {
-  const { data: status, isLoading, error } = useQuery({
+  const connected = useStompStore(s => s.connected)
+
+  const { data: statusSeed, isLoading, error } = useQuery({
     queryKey: ['system', 'status'],
     queryFn: systemApi.getStatus,
-    refetchInterval: 5_000,
+  })
+
+  const { data: activeSeed = [] } = useQuery({
+    queryKey: ['channels', 'active'],
+    queryFn: channelsApi.getActive,
   })
 
   const { data: info, isLoading: isInfoLoading } = useQuery({
@@ -19,8 +28,41 @@ export function Dashboard() {
     staleTime: Infinity,
   })
 
+  const [liveStatus, setLiveStatus] = useState<SystemStatusDTO | null>(null)
   const [recentEvents, setRecentEvents] = useState<StableEvent[]>([])
   const [activeChannels, setActiveChannels] = useState<Map<string, ChannelStateDTO>>(new Map())
+
+  useEffect(() => {
+    if (statusSeed && !liveStatus) {
+      setLiveStatus(statusSeed)
+    }
+  }, [statusSeed, liveStatus])
+
+  useEffect(() => {
+    if (activeSeed.length === 0 || activeChannels.size > 0) {
+      return
+    }
+
+    const seeded = new Map<string, ChannelStateDTO>()
+    for (const channel of activeSeed) {
+      const key = channel.uuid ?? String(channel.id)
+      seeded.set(key, {
+        uuid: key,
+        name: channel.name,
+        processing: channel.processing,
+        event: 'SNAPSHOT',
+      })
+    }
+    setActiveChannels(seeded)
+  }, [activeSeed, activeChannels.size])
+
+  useStompSubscription('/topic/system/status', msg => {
+    try {
+      setLiveStatus(JSON.parse(msg.body) as SystemStatusDTO)
+    } catch {
+      console.warn('Dashboard: malformed STOMP message on /topic/system/status:', msg.body)
+    }
+  })
 
   useStompSubscription('/topic/events', msg => {
     let batch: DecodeEventDTO[]
@@ -30,10 +72,13 @@ export function Dashboard() {
       console.warn('Dashboard: malformed STOMP message on /topic/events:', msg.body)
       return
     }
-    setRecentEvents(prev => {
-      const stamped = stampEvents(batch)
-      const next = [...stamped, ...prev]
-      return next.length > 10 ? next.slice(0, 10) : next
+
+    startTransition(() => {
+      setRecentEvents(prev => {
+        const stamped = stampEvents(batch)
+        const next = [...stamped, ...prev]
+        return next.length > MAX_RECENT_EVENTS ? next.slice(0, MAX_RECENT_EVENTS) : next
+      })
     })
   })
 
@@ -45,21 +90,30 @@ export function Dashboard() {
       console.warn('Dashboard: malformed STOMP message on /topic/channels/state:', msg.body)
       return
     }
-    if (!state.uuid) return
-    setActiveChannels(prev => {
-      const next = new Map(prev)
-      if (state.processing) {
-        next.set(state.uuid!, state)
-      } else {
-        next.delete(state.uuid!)
-      }
-      return next
+
+    if (!state.uuid) {
+      return
+    }
+    const channelUuid = state.uuid
+
+    startTransition(() => {
+      setActiveChannels(prev => {
+        const next = new Map(prev)
+        if (state.processing) {
+          next.set(channelUuid, state)
+        } else {
+          next.delete(channelUuid)
+        }
+        return next
+      })
     })
   })
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
   if (error) return <p className="text-red-400">Failed to load system status</p>
 
+  const status = liveStatus ?? statusSeed
+  const activeList = Array.from(activeChannels.values())
   const uptimeHours = status && Number.isFinite(status.uptimeSeconds)
     ? Math.floor(status.uptimeSeconds / 3600)
     : null
@@ -67,93 +121,136 @@ export function Dashboard() {
     ? Math.floor((status.uptimeSeconds % 3600) / 60)
     : null
 
-  const activeChannelsValue = status && Number.isFinite(status.activeChannels)
-    ? status.activeChannels
-    : 'N/A'
-  const activeTunersValue = status && Number.isFinite(status.activeTuners)
-    ? status.activeTuners
-    : 'N/A'
-  const cpuValue = status && Number.isFinite(status.cpuPercent)
-    ? `${status.cpuPercent.toFixed(1)}%`
-    : 'N/A'
-  const heapValue = status && Number.isFinite(status.heapUsedMb) && Number.isFinite(status.heapTotalMb)
-    ? `${status.heapUsedMb} / ${status.heapTotalMb} MB`
-    : 'N/A'
-  const threadCountValue = status && Number.isFinite(status.threadCount)
-    ? status.threadCount
-    : 'N/A'
   const uptimeValue = uptimeHours != null && uptimeMins != null
     ? `${uptimeHours}h ${uptimeMins}m`
     : 'N/A'
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold text-white">Dashboard</h1>
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-white">Dashboard</h1>
+          <p className="text-sm text-gray-500">Live system health, active channels, and decode activity.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${
+              connected
+                ? 'border border-emerald-800 bg-emerald-950/60 text-emerald-300'
+                : 'border border-amber-800 bg-amber-950/60 text-amber-300'
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+            {connected ? 'Live updates connected' : 'Live updates reconnecting'}
+          </span>
+        </div>
+      </div>
 
       {status && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          <StatCard label="Active Channels" value={activeChannelsValue} />
-          <StatCard label="Active Tuners" value={activeTunersValue} />
-          <StatCard label="CPU" value={cpuValue} />
-          <StatCard label="Heap" value={heapValue} />
-          <StatCard label="Threads" value={threadCountValue} />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <StatCard label="Active Channels" value={activeList.length || status.activeChannels} />
+          <StatCard label="Active Tuners" value={status.activeTuners} />
+          <StatCard label="CPU" value={`${status.cpuPercent.toFixed(1)}%`} />
+          <StatCard label="Heap" value={`${status.heapUsedMb} / ${status.heapTotalMb} MB`} />
+          <StatCard label="Threads" value={status.threadCount} />
           <StatCard label="Uptime" value={uptimeValue} />
         </div>
       )}
 
-      {/* Live active channels from STOMP */}
-      {activeChannels.size > 0 && (
-        <div>
-          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">Active Now</h2>
-          <div className="flex flex-wrap gap-2">
-            {Array.from(activeChannels.values()).map(ch => (
-              <span
-                key={ch.uuid ?? ch.name}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-900/50 border border-green-700 text-green-300 text-xs"
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-gray-500">Active Now</h2>
+          <Link to="/monitoring" className="text-xs text-blue-400 hover:text-blue-300">
+            Open Monitoring
+          </Link>
+        </div>
+
+        {activeList.length === 0 ? (
+          <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-6 text-sm text-gray-500">
+            No channels are actively processing right now.
+          </div>
+        ) : (
+          <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+            {activeList.map(channel => (
+              <Link
+                key={channel.uuid ?? channel.name}
+                to={channel.uuid ? `/channels/${channel.uuid}` : '/channels'}
+                className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-900 to-gray-950 p-4 transition hover:border-blue-700 hover:bg-gray-900"
               >
-                <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-                {ch.name}
-              </span>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="text-sm font-semibold text-white">{channel.name}</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950 px-2 py-1 text-[10px] uppercase tracking-wide text-emerald-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    Active
+                  </span>
+                </div>
+                <div className="text-xs text-gray-500">{channel.event.replace(/^NOTIFICATION_/, '').replaceAll('_', ' ')}</div>
+              </Link>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </section>
 
-      {/* Recent events from STOMP */}
-      {recentEvents.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide">Recent Events</h2>
-            <Link to="/monitoring" className="text-xs text-blue-400 hover:text-blue-300">See all →</Link>
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-gray-500">Recent Events</h2>
+          <Link to="/monitoring" className="text-xs text-blue-400 hover:text-blue-300">
+            See all
+          </Link>
+        </div>
+
+        {recentEvents.length === 0 ? (
+          <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-6 text-sm text-gray-500">
+            Waiting for decode activity. Start a channel to begin streaming live events into the dashboard.
           </div>
-          <div className="rounded-lg border border-gray-800 overflow-hidden">
-            <table className="w-full text-xs">
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-gray-800">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-900 text-xs uppercase tracking-wide text-gray-500">
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium">Time</th>
+                  <th className="px-3 py-2 text-left font-medium">Channel</th>
+                  <th className="px-3 py-2 text-left font-medium">Type</th>
+                  <th className="px-3 py-2 text-left font-medium">From</th>
+                  <th className="px-3 py-2 text-left font-medium">To</th>
+                  <th className="hidden px-3 py-2 text-left font-medium xl:table-cell">Details</th>
+                </tr>
+              </thead>
               <tbody className="divide-y divide-gray-800">
-                {recentEvents.map((ev) => (
-                  <tr key={ev._stableId} className="bg-gray-950 hover:bg-gray-900 transition-colors">
-                    <td className="px-3 py-1.5 text-gray-500 tabular-nums whitespace-nowrap w-24">
-                      {ev.timeStart ? new Date(ev.timeStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
+                {recentEvents.map(event => (
+                  <tr key={event._stableId} className="bg-gray-950 hover:bg-gray-900/80">
+                    <td className="whitespace-nowrap px-3 py-2 text-xs tabular-nums text-gray-500">
+                      {event.timeStart
+                        ? new Date(event.timeStart).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })
+                        : '—'}
                     </td>
-                    <td className="px-3 py-1.5 text-green-400 font-medium">
-                      {ev.eventType?.replace(/_/g, ' ') ?? '—'}
+                    <td className="px-3 py-2 text-xs text-blue-300">{event.channelName ?? '—'}</td>
+                    <td className="px-3 py-2 text-xs font-medium text-green-400">
+                      {event.eventType?.replaceAll('_', ' ') ?? '—'}
                     </td>
-                    <td className="px-3 py-1.5 text-blue-300 font-mono">{ev.from ?? '—'}</td>
-                    <td className="px-3 py-1.5 text-gray-400 font-mono">{ev.to ?? '—'}</td>
-                    <td className="px-3 py-1.5 text-gray-500 truncate max-w-xs hidden md:table-cell">{ev.details ?? ''}</td>
+                    <td className="px-3 py-2 text-xs font-mono text-gray-300">{event.from ?? '—'}</td>
+                    <td className="px-3 py-2 text-xs font-mono text-gray-400">{event.to ?? '—'}</td>
+                    <td className="hidden max-w-md truncate px-3 py-2 text-xs text-gray-500 xl:table-cell">
+                      {event.details ?? ''}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
-      )}
+        )}
+      </section>
 
-      {isInfoLoading && <p className="text-gray-400 text-sm">Loading info…</p>}
+      {isInfoLoading && <p className="text-sm text-gray-400">Loading system info…</p>}
       {info && (
-        <div className="bg-gray-900 rounded-lg p-4 border border-gray-800 text-sm text-gray-400 space-y-1">
-          <div><span className="text-gray-300 font-medium">Version:</span> {info.version ?? 'N/A'}</div>
-          <div><span className="text-gray-300 font-medium">JVM:</span> {info.jvm ?? 'N/A'} ({info.jvmVendor ?? 'N/A'})</div>
-          <div><span className="text-gray-300 font-medium">OS:</span> {info.os ?? 'N/A'}</div>
+        <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-4 text-sm text-gray-400">
+          <div><span className="font-medium text-gray-300">Version:</span> {info.version ?? 'N/A'}</div>
+          <div><span className="font-medium text-gray-300">JVM:</span> {info.jvm ?? 'N/A'} ({info.jvmVendor ?? 'N/A'})</div>
+          <div><span className="font-medium text-gray-300">OS:</span> {info.os ?? 'N/A'}</div>
         </div>
       )}
     </div>
@@ -162,9 +259,9 @@ export function Dashboard() {
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="bg-gray-900 rounded-lg p-4 border border-gray-800">
-      <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">{label}</div>
-      <div className="text-2xl font-bold text-white">{value}</div>
+    <div className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-900 to-gray-950 p-4">
+      <div className="mb-2 text-[11px] uppercase tracking-[0.2em] text-gray-500">{label}</div>
+      <div className="text-3xl font-semibold text-white">{value}</div>
     </div>
   )
 }

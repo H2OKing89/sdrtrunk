@@ -1,0 +1,81 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.dto;
+
+/**
+ * Live call lifecycle event published to STOMP {@code /topic/calls}.
+ */
+public class CallDTO
+{
+    private String channelUuid;
+    private String channelName;
+    private String event;
+    private String eventType;
+    private String protocol;
+    private String from;
+    private String to;
+    private String details;
+    private Long frequencyHz;
+    private long timeStart;
+    private long timeEnd;
+    private long duration;
+    private int timeslot;
+
+    public CallDTO() {}
+
+    public String getChannelUuid() { return channelUuid; }
+    public void setChannelUuid(String channelUuid) { this.channelUuid = channelUuid; }
+
+    public String getChannelName() { return channelName; }
+    public void setChannelName(String channelName) { this.channelName = channelName; }
+
+    public String getEvent() { return event; }
+    public void setEvent(String event) { this.event = event; }
+
+    public String getEventType() { return eventType; }
+    public void setEventType(String eventType) { this.eventType = eventType; }
+
+    public String getProtocol() { return protocol; }
+    public void setProtocol(String protocol) { this.protocol = protocol; }
+
+    public String getFrom() { return from; }
+    public void setFrom(String from) { this.from = from; }
+
+    public String getTo() { return to; }
+    public void setTo(String to) { this.to = to; }
+
+    public String getDetails() { return details; }
+    public void setDetails(String details) { this.details = details; }
+
+    public Long getFrequencyHz() { return frequencyHz; }
+    public void setFrequencyHz(Long frequencyHz) { this.frequencyHz = frequencyHz; }
+
+    public long getTimeStart() { return timeStart; }
+    public void setTimeStart(long timeStart) { this.timeStart = timeStart; }
+
+    public long getTimeEnd() { return timeEnd; }
+    public void setTimeEnd(long timeEnd) { this.timeEnd = timeEnd; }
+
+    public long getDuration() { return duration; }
+    public void setDuration(long duration) { this.duration = duration; }
+
+    public int getTimeslot() { return timeslot; }
+    public void setTimeslot(int timeslot) { this.timeslot = timeslot; }
+}

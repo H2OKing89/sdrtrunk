@@ -24,6 +24,9 @@ package io.github.dsheirer.web.dto;
  */
 public class DecodeEventDTO
 {
+    private String channelUuid;
+    private String channelName;
+    private Long frequencyHz;
     private long timeStart;
     private long timeEnd;
     private long duration;
@@ -35,6 +38,15 @@ public class DecodeEventDTO
     private int timeslot;
 
     public DecodeEventDTO() {}
+
+    public String getChannelUuid() { return channelUuid; }
+    public void setChannelUuid(String channelUuid) { this.channelUuid = channelUuid; }
+
+    public String getChannelName() { return channelName; }
+    public void setChannelName(String channelName) { this.channelName = channelName; }
+
+    public Long getFrequencyHz() { return frequencyHz; }
+    public void setFrequencyHz(Long frequencyHz) { this.frequencyHz = frequencyHz; }
 
     public long getTimeStart() { return timeStart; }
     public void setTimeStart(long timeStart) { this.timeStart = timeStart; }

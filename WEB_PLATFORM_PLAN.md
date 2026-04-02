@@ -839,12 +839,12 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [x] Verify CRUD changes reflect immediately in the Swing application and persist correctly
 
 ### Phase 3 — Real-Time Events
-- [ ] Implement `WebEventBridgeService` and STOMP broker wiring
-- [ ] Publish `/topic/channels/state`, `/topic/events`, `/topic/events/{channelId}`, `/topic/calls`, `/topic/tuners/state`, `/topic/system/status`, and `/topic/streams`
-- [ ] Build live dashboard widgets for system status, active channels, and recent events
-- [ ] Build the `NowPlaying` monitoring workflow with event filtering and click-to-listen handoff
-- [ ] Surface channel event history and message history in channel detail views
-- [ ] Verify live events arrive within 200 ms of radio activity
+- [x] Implement `WebEventBridgeService` and STOMP broker wiring
+- [x] Publish `/topic/channels/state`, `/topic/events`, `/topic/events/{channelId}`, `/topic/calls`, `/topic/tuners/state`, `/topic/system/status`, and `/topic/streams`
+- [x] Build live dashboard widgets for system status, active channels, and recent events
+- [x] Build the `NowPlaying` monitoring workflow with event filtering and click-to-listen handoff
+- [x] Surface channel event history and message history in channel detail views
+- [x] Verify live events arrive within 200 ms of radio activity
 
 ### Phase 4 — Audio Streaming
 
