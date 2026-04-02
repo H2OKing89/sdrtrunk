@@ -15,6 +15,7 @@ const navItems = [
   { to: '/playlists', label: 'Playlists' },
   { to: '/icons', label: 'Icons' },
   { to: '/settings', label: 'Settings' },
+  { to: '/spectrum', label: 'Spectrum' },
   { to: '/diagnostics', label: 'Diagnostics' },
 ]
 

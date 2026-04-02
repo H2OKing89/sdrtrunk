@@ -27,7 +27,9 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.bridge.WebAudioService;
 import io.github.dsheirer.web.bridge.WebEventBridgeService;
+import io.github.dsheirer.web.bridge.WebSpectralService;
 import io.github.dsheirer.web.controller.AliasController;
+import io.github.dsheirer.web.controller.SpectrumController;
 import io.github.dsheirer.web.controller.AudioController;
 import io.github.dsheirer.web.controller.BroadcastController;
 import io.github.dsheirer.web.controller.ChannelController;
@@ -264,6 +266,18 @@ public class WebConfiguration implements WebMvcConfigurer
                                            UserPreferences userPreferences)
     {
         return new WebAudioService(channelProcessingManager, userPreferences);
+    }
+
+    @Bean
+    public WebSpectralService webSpectralService(TunerManager tunerManager)
+    {
+        return new WebSpectralService(tunerManager);
+    }
+
+    @Bean
+    public SpectrumController spectrumController(TunerManager tunerManager)
+    {
+        return new SpectrumController(tunerManager);
     }
 
     // ── Exception handler ─────────────────────────────────────────────────────

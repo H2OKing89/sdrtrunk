@@ -1,0 +1,109 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.dto;
+
+/**
+ * Describes the spectral stream available for a single tuner: center frequency, sample rate,
+ * the number of FFT bins in each binary frame, and the current frame rate.
+ */
+public class TunerSpectralInfoDTO
+{
+    private String tunerId;
+    private String tunerName;
+    private long centerFrequencyHz;
+    private double sampleRateHz;
+    private int binCount;
+    private int frameRate;
+
+    public TunerSpectralInfoDTO()
+    {
+    }
+
+    public TunerSpectralInfoDTO(String tunerId, String tunerName, long centerFrequencyHz,
+                                 double sampleRateHz, int binCount, int frameRate)
+    {
+        this.tunerId = tunerId;
+        this.tunerName = tunerName;
+        this.centerFrequencyHz = centerFrequencyHz;
+        this.sampleRateHz = sampleRateHz;
+        this.binCount = binCount;
+        this.frameRate = frameRate;
+    }
+
+    public String getTunerId()
+    {
+        return tunerId;
+    }
+
+    public void setTunerId(String tunerId)
+    {
+        this.tunerId = tunerId;
+    }
+
+    public String getTunerName()
+    {
+        return tunerName;
+    }
+
+    public void setTunerName(String tunerName)
+    {
+        this.tunerName = tunerName;
+    }
+
+    public long getCenterFrequencyHz()
+    {
+        return centerFrequencyHz;
+    }
+
+    public void setCenterFrequencyHz(long centerFrequencyHz)
+    {
+        this.centerFrequencyHz = centerFrequencyHz;
+    }
+
+    public double getSampleRateHz()
+    {
+        return sampleRateHz;
+    }
+
+    public void setSampleRateHz(double sampleRateHz)
+    {
+        this.sampleRateHz = sampleRateHz;
+    }
+
+    public int getBinCount()
+    {
+        return binCount;
+    }
+
+    public void setBinCount(int binCount)
+    {
+        this.binCount = binCount;
+    }
+
+    public int getFrameRate()
+    {
+        return frameRate;
+    }
+
+    public void setFrameRate(int frameRate)
+    {
+        this.frameRate = frameRate;
+    }
+}

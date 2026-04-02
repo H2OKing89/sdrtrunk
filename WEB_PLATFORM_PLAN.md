@@ -864,11 +864,11 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [ ] Verify: switch output device to a virtual cable via the web UI; confirm another program on the same machine receives the decoded audio
 
 ### Phase 5 — Spectral Display
-- [ ] Implement `WebSpectralService` binary WebSocket bridge
-- [ ] Build `/spectrum` and `/spectrum/:tunerId` with FFT, waterfall, and tuner selection
-- [ ] Expose frame-rate, DFT-size, smoothing, and window controls in `SpectrumControls`
-- [ ] Support per-tuner route navigation in place of Swing pop-out spectrum windows
-- [ ] Verify processor lifecycle cleanup when clients disconnect
+- [x] Implement `WebSpectralService` binary WebSocket bridge
+- [x] Build `/spectrum` and `/spectrum/:tunerId` with FFT, waterfall, and tuner selection
+- [x] Expose frame-rate, DFT-size, smoothing, and window controls in `SpectrumControls`
+- [x] Support per-tuner route navigation in place of Swing pop-out spectrum windows
+- [x] Verify processor lifecycle cleanup when clients disconnect
 
 ### Phase 6 — Recordings + Diagnostics + JMBE Download
 - [ ] Implement recording list, metadata, download, and delete flows

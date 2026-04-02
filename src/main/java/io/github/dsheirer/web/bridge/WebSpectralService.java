@@ -1,0 +1,352 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.bridge;
+
+import io.github.dsheirer.buffer.INativeBuffer;
+import io.github.dsheirer.source.tuner.Tuner;
+import io.github.dsheirer.source.tuner.TunerController;
+import io.github.dsheirer.source.tuner.manager.DiscoveredTuner;
+import io.github.dsheirer.source.tuner.ui.DiscoveredTunerModel;
+import io.github.dsheirer.source.tuner.manager.TunerManager;
+import io.github.dsheirer.spectrum.ComplexDftProcessor;
+import io.github.dsheirer.spectrum.DFTResultsListener;
+import io.github.dsheirer.spectrum.DFTSize;
+import io.github.dsheirer.spectrum.converter.ComplexDecibelConverter;
+import jakarta.annotation.PreDestroy;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.socket.BinaryMessage;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.AbstractWebSocketHandler;
+
+/**
+ * Binary WebSocket bridge that streams FFT spectrum frames to connected browser clients.
+ *
+ * <p>Clients connect to {@code /ws/spectrum?tunerId=<id>}. On connection the service looks up
+ * the named tuner (or falls back to the first available tuner when the parameter is absent),
+ * attaches a {@link ComplexDftProcessor} and {@link ComplexDecibelConverter} to it (shared
+ * across all sessions watching the same tuner), and starts dispatching binary frames at the
+ * default 20 fps frame rate.
+ *
+ * <p>Binary frame layout (big-endian):
+ * <pre>
+ *   Bytes  0- 7  int64   center frequency, Hz
+ *   Bytes  8-11  float32 sample rate, Hz
+ *   Bytes 12-13  uint16  bin count  (= DFTSize / 2)
+ *   Bytes 14+    float32 × binCount dB values  (range −196 … 0 dB, DC-centred)
+ * </pre>
+ *
+ * <p>When the last session for a tuner disconnects the processor is detached and disposed.
+ */
+public class WebSpectralService extends AbstractWebSocketHandler
+{
+    private static final Logger LOGGER = LoggerFactory.getLogger(WebSpectralService.class);
+
+    /** Default DFT size — matches the Swing spectral display default. */
+    private static final DFTSize DEFAULT_DFT_SIZE = DFTSize.FFT04096;
+
+    /** Default frame rate in frames per second. */
+    private static final int DEFAULT_FRAME_RATE = 20;
+
+    /** Binary frame header size in bytes (int64 + float32 + uint16). */
+    private static final int FRAME_HEADER_BYTES = 14;
+
+    private final DiscoveredTunerModel mDiscoveredTunerModel;
+
+    /** Active per-tuner sessions, keyed by tunerId. */
+    private final Map<String, TunerSessionGroup> mGroups = new ConcurrentHashMap<>();
+
+    /** Reverse map: session → tunerId, used during close/error to find the group quickly. */
+    private final Map<String, String> mSessionToTunerId = new ConcurrentHashMap<>();
+
+    public WebSpectralService(TunerManager tunerManager)
+    {
+        mDiscoveredTunerModel = tunerManager.getDiscoveredTunerModel();
+    }
+
+    // ── WebSocketHandler ─────────────────────────────────────────────────────
+
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session) throws Exception
+    {
+        String tunerId = resolveTunerId(session.getUri());
+
+        if(tunerId == null)
+        {
+            LOGGER.warn("Spectrum WebSocket: no tuners available — closing session {}", session.getId());
+            session.close(CloseStatus.NOT_ACCEPTABLE.withReason("No tuners available"));
+            return;
+        }
+
+        Tuner tuner = getTuner(tunerId);
+        if(tuner == null)
+        {
+            LOGGER.warn("Spectrum WebSocket: tuner '{}' not found — closing session {}", tunerId, session.getId());
+            session.close(CloseStatus.NOT_ACCEPTABLE.withReason("Tuner not found: " + tunerId));
+            return;
+        }
+
+        TunerSessionGroup group = mGroups.computeIfAbsent(tunerId, id -> new TunerSessionGroup(id, tuner));
+        group.addSession(session);
+        mSessionToTunerId.put(session.getId(), tunerId);
+
+        LOGGER.debug("Spectrum WebSocket: session {} joined tuner '{}' ({} total)",
+                session.getId(), tunerId, group.sessionCount());
+    }
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status)
+    {
+        removeSession(session);
+    }
+
+    @Override
+    public void handleTransportError(WebSocketSession session, Throwable exception)
+    {
+        LOGGER.debug("Spectrum WebSocket transport error on session {}: {}", session.getId(), exception.getMessage());
+        removeSession(session);
+    }
+
+    @Override
+    public boolean supportsPartialMessages()
+    {
+        return false;
+    }
+
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    @PreDestroy
+    public void destroy()
+    {
+        for(TunerSessionGroup group : mGroups.values())
+        {
+            group.dispose();
+        }
+        mGroups.clear();
+        mSessionToTunerId.clear();
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private void removeSession(WebSocketSession session)
+    {
+        String tunerId = mSessionToTunerId.remove(session.getId());
+        if(tunerId == null)
+        {
+            return;
+        }
+
+        TunerSessionGroup group = mGroups.get(tunerId);
+        if(group == null)
+        {
+            return;
+        }
+
+        group.removeSession(session);
+        LOGGER.debug("Spectrum WebSocket: session {} left tuner '{}' ({} remaining)",
+                session.getId(), tunerId, group.sessionCount());
+
+        if(group.sessionCount() == 0)
+        {
+            mGroups.remove(tunerId);
+            group.dispose();
+            LOGGER.debug("Spectrum WebSocket: DFT processor disposed for tuner '{}'", tunerId);
+        }
+    }
+
+    /**
+     * Extracts the {@code tunerId} query parameter from the WebSocket URI, or returns the ID of
+     * the first available tuner when the parameter is absent or blank.
+     */
+    private String resolveTunerId(URI uri)
+    {
+        if(uri != null)
+        {
+            String query = uri.getQuery();
+            if(query != null)
+            {
+                for(String part : query.split("&"))
+                {
+                    if(part.startsWith("tunerId="))
+                    {
+                        String id = part.substring("tunerId=".length());
+                        if(!id.isBlank())
+                        {
+                            return id;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fall back to first available tuner
+        List<DiscoveredTuner> available =
+                mDiscoveredTunerModel.getAvailableTuners();
+        if(!available.isEmpty())
+        {
+            return available.get(0).getId();
+        }
+
+        return null;
+    }
+
+    private Tuner getTuner(String tunerId)
+    {
+        DiscoveredTuner discovered =
+                mDiscoveredTunerModel.getDiscoveredTuner(tunerId);
+        if(discovered != null && discovered.hasTuner())
+        {
+            return discovered.getTuner();
+        }
+        return null;
+    }
+
+    // ── Inner class ───────────────────────────────────────────────────────────
+
+    /**
+     * Holds the {@link ComplexDftProcessor} and its converter for one tuner, and tracks all
+     * currently-active WebSocket sessions that are receiving spectrum frames for that tuner.
+     */
+    private class TunerSessionGroup implements DFTResultsListener
+    {
+        private final String mTunerId;
+        private final Tuner mTuner;
+        private final ComplexDftProcessor<INativeBuffer> mProcessor;
+        private final ComplexDecibelConverter mConverter;
+        private final CopyOnWriteArrayList<WebSocketSession> mSessions = new CopyOnWriteArrayList<>();
+
+        TunerSessionGroup(String tunerId, Tuner tuner)
+        {
+            mTunerId = tunerId;
+            mTuner = tuner;
+
+            mProcessor = new ComplexDftProcessor<>();
+            mProcessor.setDFTSize(DEFAULT_DFT_SIZE);
+            mProcessor.setFrameRate(DEFAULT_FRAME_RATE);
+
+            mConverter = new ComplexDecibelConverter();
+            mConverter.addListener(this);
+
+            mProcessor.addConverter(mConverter);
+
+            TunerController controller = tuner.getTunerController();
+            controller.addBufferListener(mProcessor);
+
+            LOGGER.debug("Spectrum WebSocket: DFT processor started for tuner '{}'", tunerId);
+        }
+
+        void addSession(WebSocketSession session)
+        {
+            mSessions.add(session);
+        }
+
+        void removeSession(WebSocketSession session)
+        {
+            mSessions.remove(session);
+        }
+
+        int sessionCount()
+        {
+            return mSessions.size();
+        }
+
+        void dispose()
+        {
+            try
+            {
+                mTuner.getTunerController().removeBufferListener(mProcessor);
+            }
+            catch(Exception e)
+            {
+                LOGGER.debug("Spectrum WebSocket: error removing buffer listener from tuner '{}': {}",
+                        mTunerId, e.getMessage());
+            }
+
+            mProcessor.dispose();
+        }
+
+        @Override
+        public void receive(float[] results)
+        {
+            if(mSessions.isEmpty())
+            {
+                return;
+            }
+
+            // Build the binary frame with current tuner metadata
+            TunerController controller = mTuner.getTunerController();
+            long centerHz;
+            float sampleRate;
+            try
+            {
+                centerHz = controller.getFrequency();
+                sampleRate = (float) controller.getSampleRate();
+            }
+            catch(Exception e)
+            {
+                LOGGER.debug("Spectrum WebSocket: could not read tuner frequency/sample-rate: {}", e.getMessage());
+                return;
+            }
+
+            int binCount = results.length;
+            int totalBytes = FRAME_HEADER_BYTES + binCount * Float.BYTES;
+            ByteBuffer buf = ByteBuffer.allocate(totalBytes).order(ByteOrder.BIG_ENDIAN);
+            buf.putLong(centerHz);
+            buf.putFloat(sampleRate);
+            buf.putShort((short) binCount);
+            for(float db : results)
+            {
+                buf.putFloat(db);
+            }
+
+            BinaryMessage message = new BinaryMessage(buf.array());
+
+            for(WebSocketSession session : mSessions)
+            {
+                if(!session.isOpen())
+                {
+                    continue;
+                }
+                try
+                {
+                    synchronized(session)
+                    {
+                        session.sendMessage(message);
+                    }
+                }
+                catch(IOException e)
+                {
+                    LOGGER.debug("Spectrum WebSocket: send failed on session {} — removing: {}",
+                            session.getId(), e.getMessage());
+                    // Removal happens via afterConnectionClosed / handleTransportError
+                }
+            }
+        }
+    }
+}

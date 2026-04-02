@@ -1,0 +1,130 @@
+import { useRef, useEffect } from 'react'
+import { useSpectrumStore } from '../../store/spectrumStore'
+
+interface Props {
+  /** Minimum dB value for the y-axis (default −120). */
+  minDb?: number
+  /** Maximum dB value for the y-axis (default 0). */
+  maxDb?: number
+  /** Line colour (default '#22d3ee' — cyan-400). */
+  lineColor?: string
+  /** Background fill colour (default '#030712' — gray-950). */
+  bgColor?: string
+  /** Grid line colour (default '#1f2937' — gray-800). */
+  gridColor?: string
+  /** FFT smoothing factor 0–1 (default 0.6).  Higher = more smoothing. */
+  smoothing?: number
+  className?: string
+}
+
+/**
+ * Canvas-based FFT spectrum line display.
+ *
+ * Pulls the latest frame from {@link useSpectrumStore} and renders it directly to a
+ * `<canvas>` element via `requestAnimationFrame` — no React state is used for pixel data.
+ */
+export function SpectrumCanvas({
+  minDb = -120,
+  maxDb = 0,
+  lineColor = '#22d3ee',
+  bgColor = '#030712',
+  gridColor = '#1f2937',
+  smoothing = 0.6,
+  className,
+}: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const smoothedRef = useRef<Float32Array | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const latestFrame = useSpectrumStore((s) => s.latestFrame)
+  const latestFrameRef = useRef(latestFrame)
+
+  // Keep ref in sync without triggering re-renders
+  useEffect(() => {
+    latestFrameRef.current = latestFrame
+  }, [latestFrame])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    const render = () => {
+      rafRef.current = requestAnimationFrame(render)
+
+      const frame = latestFrameRef.current
+      if (!frame) return
+
+      const { bins } = frame
+      const n = bins.length
+
+      // Resize to fit CSS layout (handles HiDPI)
+      const dpr = window.devicePixelRatio || 1
+      const rect = canvas.getBoundingClientRect()
+      const w = Math.round(rect.width * dpr)
+      const h = Math.round(rect.height * dpr)
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+        smoothedRef.current = null
+      }
+
+      // Smooth
+      let smoothed = smoothedRef.current
+      if (!smoothed || smoothed.length !== n) {
+        smoothed = new Float32Array(bins)
+        smoothedRef.current = smoothed
+      } else {
+        const α = 1 - smoothing
+        for (let i = 0; i < n; i++) {
+          smoothed[i] = smoothing * smoothed[i] + α * bins[i]
+        }
+      }
+
+      // Background
+      ctx.fillStyle = bgColor
+      ctx.fillRect(0, 0, w, h)
+
+      // Grid lines every 10 dB
+      ctx.strokeStyle = gridColor
+      ctx.lineWidth = 1
+      const dbRange = maxDb - minDb
+      for (let db = minDb; db <= maxDb; db += 10) {
+        const y = Math.round(((maxDb - db) / dbRange) * h) + 0.5
+        ctx.beginPath()
+        ctx.moveTo(0, y)
+        ctx.lineTo(w, y)
+        ctx.stroke()
+      }
+
+      // FFT line
+      ctx.strokeStyle = lineColor
+      ctx.lineWidth = dpr
+      ctx.beginPath()
+      for (let i = 0; i < n; i++) {
+        const x = (i / (n - 1)) * w
+        const db = Math.max(minDb, Math.min(maxDb, smoothed[i]))
+        const y = ((maxDb - db) / dbRange) * h
+        if (i === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      }
+      ctx.stroke()
+
+      // Fill below line
+      ctx.lineTo(w, h)
+      ctx.lineTo(0, h)
+      ctx.closePath()
+      ctx.fillStyle = lineColor + '22'
+      ctx.fill()
+    }
+
+    rafRef.current = requestAnimationFrame(render)
+
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+    }
+  }, [minDb, maxDb, lineColor, bgColor, gridColor, smoothing])
+
+  return <canvas ref={canvasRef} className={className} style={{ width: '100%', height: '100%' }} />
+}

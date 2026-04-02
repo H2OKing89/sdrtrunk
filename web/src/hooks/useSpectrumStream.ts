@@ -1,0 +1,119 @@
+import { useEffect, useRef } from 'react'
+import { useSpectrumStore, type SpectrumMeta } from '../store/spectrumStore'
+
+const MAX_BACKOFF_MS = 16_000
+const INITIAL_BACKOFF_MS = 500
+
+/**
+ * Manages the binary WebSocket connection to `/ws/spectrum`.
+ *
+ * Binary frame layout (big-endian):
+ *   Bytes  0- 7  int64   center frequency Hz
+ *   Bytes  8-11  float32 sample rate Hz
+ *   Bytes 12-13  uint16  bin count
+ *   Bytes 14+    float32 × binCount   dB values
+ *
+ * @param tunerId  The tuner to stream. Pass `null` to let the server pick the first available.
+ */
+export function useSpectrumStream(tunerId: string | null) {
+  const setStatus = useSpectrumStore((s) => s.setStatus)
+  const setMeta = useSpectrumStore((s) => s.setMeta)
+  const setLatestFrame = useSpectrumStore((s) => s.setLatestFrame)
+  const reset = useSpectrumStore((s) => s.reset)
+
+  const wsRef = useRef<WebSocket | null>(null)
+  const backoffRef = useRef(INITIAL_BACKOFF_MS)
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const unmountedRef = useRef(false)
+
+  useEffect(() => {
+    unmountedRef.current = false
+    backoffRef.current = INITIAL_BACKOFF_MS
+
+    function buildUrl(): string {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+      const host = window.location.host
+      let url = `${protocol}//${host}/ws/spectrum`
+      if (tunerId) url += `?tunerId=${encodeURIComponent(tunerId)}`
+      return url
+    }
+
+    function decodeFrame(buffer: ArrayBuffer): void {
+      if (buffer.byteLength < 14) return
+
+      const view = new DataView(buffer)
+      // int64 center frequency — BigInt required; safely down-cast to Number for Hz range
+      const centerFrequencyHz = Number(view.getBigInt64(0, false))
+      const sampleRateHz = view.getFloat32(8, false)
+      const binCount = view.getUint16(12, false)
+
+      if (buffer.byteLength < 14 + binCount * 4) return
+
+      const bins = new Float32Array(buffer.slice(14, 14 + binCount * 4))
+      setLatestFrame({ centerFrequencyHz, sampleRateHz, bins })
+
+      // Update meta when frequency/sampleRate may have changed (cheap comparison)
+      const currentMeta = useSpectrumStore.getState().meta
+      if (
+        currentMeta === null ||
+        currentMeta.centerFrequencyHz !== centerFrequencyHz ||
+        currentMeta.sampleRateHz !== sampleRateHz ||
+        currentMeta.binCount !== binCount
+      ) {
+        const partial: Partial<SpectrumMeta> = { centerFrequencyHz, sampleRateHz, binCount }
+        const existing = useSpectrumStore.getState().meta
+        if (existing) {
+          setMeta({ ...existing, ...partial })
+        }
+      }
+    }
+
+    function connect() {
+      if (unmountedRef.current) return
+
+      setStatus('connecting')
+
+      const ws = new WebSocket(buildUrl())
+      ws.binaryType = 'arraybuffer'
+      wsRef.current = ws
+
+      ws.onopen = () => {
+        if (unmountedRef.current) { ws.close(); return }
+        backoffRef.current = INITIAL_BACKOFF_MS
+        setStatus('connected')
+      }
+
+      ws.onmessage = (evt: MessageEvent<ArrayBuffer>) => {
+        decodeFrame(evt.data)
+      }
+
+      ws.onerror = () => {
+        // onclose always fires after onerror; handle reconnect there
+        setStatus('error', 'WebSocket error')
+      }
+
+      ws.onclose = () => {
+        if (unmountedRef.current) return
+        setStatus('disconnected')
+
+        const delay = backoffRef.current
+        backoffRef.current = Math.min(delay * 2, MAX_BACKOFF_MS)
+        reconnectTimerRef.current = setTimeout(connect, delay)
+      }
+    }
+
+    connect()
+
+    return () => {
+      unmountedRef.current = true
+      if (reconnectTimerRef.current !== null) {
+        clearTimeout(reconnectTimerRef.current)
+        reconnectTimerRef.current = null
+      }
+      const ws = wsRef.current
+      wsRef.current = null
+      if (ws) ws.close()
+      reset()
+    }
+  }, [tunerId]) // eslint-disable-line react-hooks/exhaustive-deps
+}
