@@ -26,9 +26,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.NoSuchElementException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -52,6 +55,9 @@ public class TunerController
 
     /** Typed request body for the set-enabled endpoint. */
     private record EnabledRequest(Boolean enabled) {}
+
+    /** Typed request body for creating a recording tuner. */
+    private record AddRecordingRequest(String recordingPath, Long centerFrequencyHz) {}
 
     public TunerController(TunerService tunerService)
     {
@@ -126,5 +132,33 @@ public class TunerController
         {
             throw new IllegalArgumentException("Hardware control rejected: " + e.getMessage());
         }
+    }
+
+    @PostMapping
+    @Operation(summary = "Add a new recording-based tuner from a WAV file path")
+    public ResponseEntity<TunerDTO> addRecordingTuner(@RequestBody AddRecordingRequest request)
+    {
+        if(request.recordingPath() == null || request.recordingPath().isBlank())
+        {
+            throw new IllegalArgumentException("recordingPath is required");
+        }
+        if(request.centerFrequencyHz() == null || request.centerFrequencyHz() <= 0)
+        {
+            throw new IllegalArgumentException("centerFrequencyHz must be a positive integer");
+        }
+        TunerDTO created = mTunerService.addRecordingTuner(request.recordingPath(), request.centerFrequencyHz());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Remove a recording tuner by its configuration unique ID")
+    public ResponseEntity<Void> removeRecordingTuner(@PathVariable String id)
+    {
+        boolean removed = mTunerService.removeRecordingTuner(id);
+        if(!removed)
+        {
+            throw new NoSuchElementException("Recording tuner not found: " + id);
+        }
+        return ResponseEntity.noContent().build();
     }
 }

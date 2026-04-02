@@ -42,7 +42,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -524,5 +526,151 @@ class Phase2ControllerTest
                 .content("{\"frequencyCorrection\":999.0}")
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnprocessableEntity());
+    }
+
+    // =========================================================================
+    // Tuner — RSP2 antenna selection
+    // =========================================================================
+
+    @Test
+    void getAllTuners_returnsRsp2AntennaSelectionField() throws Exception
+    {
+        TunerDTO dto = new TunerDTO();
+        dto.setId("rsp2-001");
+        dto.setType("RSP_2");
+        dto.setName("RSP2");
+        dto.setCenterFrequencyHz(145_000_000L);
+        dto.setSampleRate(2_000_000.0);
+        dto.setEnabled(true);
+        dto.setStatus("ENABLED");
+        dto.setFrequencyCorrection(0.0);
+        dto.setLnaGain(3);
+        dto.setBasebandGainReduction(20);
+        dto.setAgcMode("ENABLE");
+        dto.setBiasTEnabled(false);
+        dto.setAntennaSelection("ANT_A");
+
+        when(mMockTunerService.getAllTuners()).thenReturn(List.of(dto));
+
+        mTunerMvc.perform(get("/api/v1/tuners").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].antennaSelection").value("ANT_A"))
+                .andExpect(jsonPath("$[0].biasTEnabled").value(false));
+    }
+
+    @Test
+    void updateTuner_antennaSelection_returns200() throws Exception
+    {
+        TunerDTO updated = new TunerDTO();
+        updated.setId("rsp2-001");
+        updated.setAntennaSelection("ANT_B");
+
+        when(mMockTunerService.updateTuner(eq("rsp2-001"), any())).thenReturn(Optional.of(updated));
+
+        mTunerMvc.perform(put("/api/v1/tuners/rsp2-001")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"antennaSelection\":\"ANT_B\"}")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.antennaSelection").value("ANT_B"));
+    }
+
+    @Test
+    void updateTuner_antennaSelectionOnNonRsp2_returns422() throws Exception
+    {
+        when(mMockTunerService.updateTuner(eq("rtl-001"), any()))
+                .thenThrow(new IllegalArgumentException("antennaSelection is only supported by RSP2"));
+
+        mTunerMvc.perform(put("/api/v1/tuners/rtl-001")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"antennaSelection\":\"ANT_A\"}")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    // =========================================================================
+    // Tuner — recording tuner add/remove
+    // =========================================================================
+
+    @Test
+    void getAllTuners_returnsRecordingTuner() throws Exception
+    {
+        TunerDTO dto = new TunerDTO();
+        dto.setId("Recording 1234567890");
+        dto.setType("RECORDING_TUNER");
+        dto.setName("/home/user/recordings/recording_162550000_baseband_20250101_120000.wav");
+        dto.setEnabled(false);
+        dto.setStatus("DISABLED");
+        dto.setRecordingPath("/home/user/recordings/recording_162550000_baseband_20250101_120000.wav");
+
+        when(mMockTunerService.getAllTuners()).thenReturn(List.of(dto));
+
+        mTunerMvc.perform(get("/api/v1/tuners").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("Recording 1234567890"))
+                .andExpect(jsonPath("$[0].type").value("RECORDING_TUNER"))
+                .andExpect(jsonPath("$[0].recordingPath").value(
+                        "/home/user/recordings/recording_162550000_baseband_20250101_120000.wav"))
+                .andExpect(jsonPath("$[0].enabled").value(false));
+    }
+
+    @Test
+    void addRecordingTuner_validRequest_returns201() throws Exception
+    {
+        TunerDTO created = new TunerDTO();
+        created.setId("Recording 1234567890");
+        created.setType("RECORDING_TUNER");
+        created.setRecordingPath("/recordings/test.wav");
+        created.setEnabled(false);
+        created.setStatus("DISABLED");
+
+        when(mMockTunerService.addRecordingTuner(eq("/recordings/test.wav"), eq(162_550_000L)))
+                .thenReturn(created);
+
+        mTunerMvc.perform(post("/api/v1/tuners")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"recordingPath\":\"/recordings/test.wav\",\"centerFrequencyHz\":162550000}")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value("Recording 1234567890"))
+                .andExpect(jsonPath("$.recordingPath").value("/recordings/test.wav"));
+    }
+
+    @Test
+    void addRecordingTuner_missingPath_returns422() throws Exception
+    {
+        mTunerMvc.perform(post("/api/v1/tuners")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"centerFrequencyHz\":162550000}")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void addRecordingTuner_missingFrequency_returns422() throws Exception
+    {
+        mTunerMvc.perform(post("/api/v1/tuners")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"recordingPath\":\"/recordings/test.wav\"}")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void removeRecordingTuner_found_returns204() throws Exception
+    {
+        when(mMockTunerService.removeRecordingTuner("Recording 1234567890")).thenReturn(true);
+
+        mTunerMvc.perform(delete("/api/v1/tuners/Recording 1234567890"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void removeRecordingTuner_notFound_returns404() throws Exception
+    {
+        when(mMockTunerService.removeRecordingTuner("no-such-id")).thenReturn(false);
+
+        mTunerMvc.perform(delete("/api/v1/tuners/no-such-id"))
+                .andExpect(status().isNotFound());
     }
 }

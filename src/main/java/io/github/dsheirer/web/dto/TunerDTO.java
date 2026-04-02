@@ -64,6 +64,14 @@ public class TunerDTO
     /** Baseband gain reduction (RSP). Null if unsupported. */
     private Integer basebandGainReduction;
 
+    // ── RSP2 ──────────────────────────────────────────────────────────────────
+    /** Antenna port selection (e.g. {@code "ANT_A"}, {@code "ANT_B"}, {@code "HIGH_Z"}). RSP2 only; null otherwise. */
+    private String antennaSelection;
+
+    // ── Recording Tuner ───────────────────────────────────────────────────────
+    /** Absolute file path for recording-based tuners. Null for hardware tuners. */
+    private String recordingPath;
+
     public TunerDTO() {}
 
     // ── Common getters / setters ─────────────────────────────────────────────
@@ -117,4 +125,10 @@ public class TunerDTO
 
     public Integer getBasebandGainReduction() { return basebandGainReduction; }
     public void setBasebandGainReduction(Integer basebandGainReduction) { this.basebandGainReduction = basebandGainReduction; }
+
+    public String getAntennaSelection() { return antennaSelection; }
+    public void setAntennaSelection(String antennaSelection) { this.antennaSelection = antennaSelection; }
+
+    public String getRecordingPath() { return recordingPath; }
+    public void setRecordingPath(String recordingPath) { this.recordingPath = recordingPath; }
 }

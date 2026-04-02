@@ -19,19 +19,25 @@
 
 package io.github.dsheirer.web.service;
 
+import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.source.SourceException;
 import io.github.dsheirer.source.tuner.airspy.AirspyTunerConfiguration;
 import io.github.dsheirer.source.tuner.airspy.AirspyTunerController;
 import io.github.dsheirer.source.tuner.configuration.TunerConfiguration;
 import io.github.dsheirer.source.tuner.hydrasdr.HydraSdrTunerConfiguration;
 import io.github.dsheirer.source.tuner.hydrasdr.HydraSdrTunerController;
+import io.github.dsheirer.source.tuner.manager.DiscoveredRecordingTuner;
 import io.github.dsheirer.source.tuner.manager.DiscoveredTuner;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
+import io.github.dsheirer.source.tuner.recording.RecordingTunerConfiguration;
 import io.github.dsheirer.source.tuner.rtl.RTL2832TunerController;
 import io.github.dsheirer.source.tuner.sdrplay.RspTunerController;
 import io.github.dsheirer.source.tuner.sdrplay.RspTunerConfiguration;
+import io.github.dsheirer.source.tuner.sdrplay.api.parameter.tuner.Rsp2AntennaSelection;
+import io.github.dsheirer.source.tuner.sdrplay.rsp2.Rsp2TunerController;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.TunerDTO;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -41,18 +47,19 @@ import java.util.Optional;
 public class TunerService
 {
     private final TunerManager mTunerManager;
+    private final UserPreferences mUserPreferences;
 
-    public TunerService(TunerManager tunerManager)
+    public TunerService(TunerManager tunerManager, UserPreferences userPreferences)
     {
         mTunerManager = tunerManager;
+        mUserPreferences = userPreferences;
     }
 
-    /** Returns all discovered tuners. */
+    /** Returns all discovered tuners, including unstarted recording tuners. */
     public List<TunerDTO> getAllTuners()
     {
-        return mTunerManager.getDiscoveredTunerModel().getAvailableTuners()
-                .stream()
-                .filter(DiscoveredTuner::hasTuner)
+        return getAllDiscoveredTuners().stream()
+                .filter(dt -> dt.hasTuner() || dt instanceof DiscoveredRecordingTuner)
                 .map(this::toDTO)
                 .toList();
     }
@@ -60,9 +67,14 @@ public class TunerService
     /** Returns a single tuner by its unique ID string. */
     public Optional<TunerDTO> getTuner(String uniqueId)
     {
-        return mTunerManager.getDiscoveredTunerModel().getAvailableTuners()
-                .stream()
-                .filter(dt -> dt.hasTuner() && uniqueId.equals(dt.getTuner().getUniqueID()))
+        return getAllDiscoveredTuners().stream()
+                .filter(dt -> {
+                    if(dt.hasTuner() && uniqueId.equals(dt.getTuner().getUniqueID()))
+                        return true;
+                    if(dt instanceof DiscoveredRecordingTuner drt)
+                        return uniqueId.equals(drt.getRecordingTunerConfiguration().getUniqueID());
+                    return false;
+                })
                 .findFirst()
                 .map(this::toDTO);
     }
@@ -129,6 +141,45 @@ public class TunerService
         return Optional.of(toDTO(dt));
     }
 
+    /**
+     * Creates a new recording tuner from the given WAV file path with the specified center frequency.
+     *
+     * @param path          absolute path to a baseband IQ WAV recording
+     * @param frequencyHz   center frequency of the recording in Hz
+     * @return DTO for the newly created recording tuner
+     */
+    public TunerDTO addRecordingTuner(String path, long frequencyHz)
+    {
+        RecordingTunerConfiguration config = RecordingTunerConfiguration.create();
+        config.setPath(path);
+        config.setFrequency(frequencyHz);
+        mTunerManager.getTunerConfigurationManager().addTunerConfiguration(config);
+        DiscoveredRecordingTuner drt = new DiscoveredRecordingTuner(mUserPreferences, config);
+        drt.addTunerStatusListener(mTunerManager);
+        mTunerManager.getDiscoveredTunerModel().addDiscoveredTuner(drt);
+        return toDTO(drt);
+    }
+
+    /**
+     * Removes the recording tuner with the given configuration unique ID.
+     *
+     * @param uniqueId configuration unique ID (from {@link TunerDTO#getId()})
+     * @return true if found and removed, false if not found
+     */
+    public boolean removeRecordingTuner(String uniqueId)
+    {
+        Optional<DiscoveredRecordingTuner> match = findDiscoveredRecordingTuner(uniqueId);
+        if(match.isEmpty())
+        {
+            return false;
+        }
+        DiscoveredRecordingTuner drt = match.get();
+        drt.stop();
+        mTunerManager.getTunerConfigurationManager().removeTunerConfiguration(drt.getTunerConfiguration());
+        mTunerManager.getDiscoveredTunerModel().removeDiscoveredTuner(drt);
+        return true;
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private Optional<DiscoveredTuner> findDiscoveredTuner(String uniqueId)
@@ -137,6 +188,36 @@ public class TunerService
                 .stream()
                 .filter(dt -> dt.hasTuner() && uniqueId.equals(dt.getTuner().getUniqueID()))
                 .findFirst();
+    }
+
+    private Optional<DiscoveredRecordingTuner> findDiscoveredRecordingTuner(String uniqueId)
+    {
+        return getAllDiscoveredTuners().stream()
+                .filter(dt -> dt instanceof DiscoveredRecordingTuner drt
+                        && uniqueId.equals(drt.getRecordingTunerConfiguration().getUniqueID()))
+                .map(dt -> (DiscoveredRecordingTuner) dt)
+                .findFirst();
+    }
+
+    /**
+     * Returns a snapshot of all discovered tuners including unstarted recording tuners.
+     * Uses index-based iteration since {@link io.github.dsheirer.source.tuner.ui.DiscoveredTunerModel#getAvailableTuners()}
+     * only returns started tuners.
+     */
+    private List<DiscoveredTuner> getAllDiscoveredTuners()
+    {
+        var model = mTunerManager.getDiscoveredTunerModel();
+        int count = model.getRowCount();
+        List<DiscoveredTuner> result = new ArrayList<>(count);
+        for(int i = 0; i < count; i++)
+        {
+            DiscoveredTuner dt = model.getDiscoveredTuner(i);
+            if(dt != null)
+            {
+                result.add(dt);
+            }
+        }
+        return result;
     }
 
     private void applyHardwareUpdates(DiscoveredTuner dt, TunerDTO req) throws SourceException
@@ -151,7 +232,7 @@ public class TunerService
         if(controller instanceof RTL2832TunerController rtl)
         {
             if(req.getBiasTEnabled() != null) rtl.setBiasT(req.getBiasTEnabled());
-            rejectUnsupported(req, false, true, false, false, false, false, false);
+            rejectUnsupported(req, false, true, false, false, false, false, false, true);
         }
         else if(controller instanceof HydraSdrTunerController hydra)
         {
@@ -163,7 +244,7 @@ public class TunerService
                 if(req.getMixerGain() != null) hydra.setMixerGain(req.getMixerGain());
                 if(req.getLnaAgc() != null) hydra.setLNAAGC(req.getLnaAgc());
                 if(req.getMixerAgc() != null) hydra.setMixerAGC(req.getMixerAgc());
-                rejectUnsupported(req, false, false, false, false, false, true, false);
+                rejectUnsupported(req, false, false, false, false, false, true, false, true);
             }
             catch(Exception e)
             {
@@ -179,7 +260,7 @@ public class TunerService
                 if(req.getMixerGain() != null) airspy.setMixerGain(req.getMixerGain());
                 if(req.getLnaAgc() != null) airspy.setLNAAGC(req.getLnaAgc());
                 if(req.getMixerAgc() != null) airspy.setMixerAGC(req.getMixerAgc());
-                rejectUnsupported(req, true, false, false, false, false, false, false);
+                rejectUnsupported(req, true, false, false, false, false, false, false, true);
             }
             catch(Exception e)
             {
@@ -212,7 +293,35 @@ public class TunerService
                     }
                     rsp.getControlRsp().setAgcMode(mode);
                 }
-                rejectUnsupported(req, true, true, true, true, false, false, true);
+
+                // RSP2-specific: biasT and antenna selection
+                if(rsp instanceof Rsp2TunerController rsp2)
+                {
+                    if(req.getBiasTEnabled() != null)
+                    {
+                        rsp2.getControlRsp().setBiasT(req.getBiasTEnabled());
+                    }
+                    if(req.getAntennaSelection() != null)
+                    {
+                        Rsp2AntennaSelection sel;
+                        try
+                        {
+                            sel = Rsp2AntennaSelection.valueOf(req.getAntennaSelection().toUpperCase());
+                        }
+                        catch(IllegalArgumentException e)
+                        {
+                            throw new IllegalArgumentException("Unknown antennaSelection: " + req.getAntennaSelection()
+                                    + " — valid values: ANT_A, ANT_B, HIGH_Z");
+                        }
+                        rsp2.getControlRsp().setAntennaSelection(sel);
+                    }
+                    rejectUnsupported(req, false, true, true, true, false, false, false, false);
+                }
+                else
+                {
+                    // non-RSP2: biasT and antenna not supported
+                    rejectUnsupported(req, true, true, true, true, false, false, false, true);
+                }
             }
             catch(IllegalArgumentException e)
             {
@@ -225,7 +334,7 @@ public class TunerService
         }
         else
         {
-            rejectUnsupported(req, true, true, true, true, true, true, true);
+            rejectUnsupported(req, true, true, true, true, true, true, true, true);
         }
     }
 
@@ -237,8 +346,9 @@ public class TunerService
      * @param rejectIfGain        true if ifGain should be rejected
      * @param rejectMixerGain     true if mixerGain should be rejected
      * @param rejectLnaGain       true if lnaGain should be rejected
-     * @param rejectAgcMode       true if agcMode should be rejected
-     * @param rejectBasebandGR    true if basebandGainReduction should be rejected
+     * @param rejectAgcMode           true if agcMode should be rejected
+     * @param rejectBasebandGR        true if basebandGainReduction should be rejected
+     * @param rejectAntennaSelection  true if antennaSelection should be rejected
      */
     private void rejectUnsupported(TunerDTO req,
                                     boolean rejectBiasT,
@@ -247,7 +357,8 @@ public class TunerService
                                     boolean rejectMixerGain,
                                     boolean rejectLnaGain,
                                     boolean rejectAgcMode,
-                                    boolean rejectBasebandGR)
+                                    boolean rejectBasebandGR,
+                                    boolean rejectAntennaSelection)
     {
         if(rejectBiasT && req.getBiasTEnabled() != null)
             throw new IllegalArgumentException("biasTEnabled is not supported by this tuner type");
@@ -263,6 +374,8 @@ public class TunerService
             throw new IllegalArgumentException("agcMode is not supported by this tuner type");
         if(rejectBasebandGR && req.getBasebandGainReduction() != null)
             throw new IllegalArgumentException("basebandGainReduction is not supported by this tuner type");
+        if(rejectAntennaSelection && req.getAntennaSelection() != null)
+            throw new IllegalArgumentException("antennaSelection is only supported by RSP2");
     }
 
     // ── Mapping ───────────────────────────────────────────────────────────────
@@ -273,6 +386,13 @@ public class TunerService
 
         if(!dt.hasTuner())
         {
+            // For recording tuners that haven't been started yet, populate id and name from config.
+            if(dt instanceof DiscoveredRecordingTuner drt)
+            {
+                dto.setId(drt.getRecordingTunerConfiguration().getUniqueID());
+                dto.setName(drt.getRecordingTunerConfiguration().getPath());
+                dto.setRecordingPath(drt.getRecordingTunerConfiguration().getPath());
+            }
             dto.setType(dt.getTunerClass().name());
             dto.setEnabled(dt.isEnabled());
             dto.setStatus(dt.getTunerStatus().name());
@@ -287,6 +407,12 @@ public class TunerService
         dto.setEnabled(dt.isEnabled());
         dto.setStatus(dt.getTunerStatus().name());
         dto.setFrequencyCorrection(dt.getTuner().getTunerController().getFrequencyCorrection());
+
+        // For started recording tuners, also populate recordingPath.
+        if(dt instanceof DiscoveredRecordingTuner drt)
+        {
+            dto.setRecordingPath(drt.getRecordingTunerConfiguration().getPath());
+        }
 
         TunerConfiguration config = dt.getTunerConfiguration();
 
@@ -318,6 +444,20 @@ public class TunerService
             dto.setLnaGain(rsp.getControlRsp().getLNA());
             dto.setBasebandGainReduction(rsp.getControlRsp().getBasebandGainReduction());
             dto.setAgcMode(rsp.getControlRsp().getAgcMode().name());
+
+            // RSP2-specific: biasT and antenna port
+            if(rsp instanceof Rsp2TunerController rsp2)
+            {
+                try
+                {
+                    dto.setBiasTEnabled(rsp2.getControlRsp().isBiasT());
+                    dto.setAntennaSelection(rsp2.getControlRsp().getAntennaSelection().name());
+                }
+                catch(Exception ignored)
+                {
+                    // SDRPlayException — device may not be fully started yet
+                }
+            }
         }
 
         return dto;

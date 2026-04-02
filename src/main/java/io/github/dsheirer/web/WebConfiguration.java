@@ -101,9 +101,9 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public TunerService tunerService(TunerManager tunerManager)
+    public TunerService tunerService(TunerManager tunerManager, UserPreferences userPreferences)
     {
-        return new TunerService(tunerManager);
+        return new TunerService(tunerManager, userPreferences);
     }
 
     @Bean
