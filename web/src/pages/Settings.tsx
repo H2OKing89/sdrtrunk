@@ -1,7 +1,7 @@
 import { useState, useEffect, Fragment, type ReactNode, type ChangeEvent } from 'react'
 import { NavLink, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { preferencesApi, jmbeApi, systemApi } from '../api/client'
+import { preferencesApi, jmbeApi, systemApi, audioApi } from '../api/client'
 
 // ── Section registry ──────────────────────────────────────────────────────────
 
@@ -671,9 +671,21 @@ interface AudioForm {
 }
 
 function AudioSection() {
+  const queryClient = useQueryClient()
   const { data, isLoading, error, mutation } = usePrefSection('audio')
   const [form, setForm] = useState<AudioForm | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  // Device management
+  const { data: devices } = useQuery({
+    queryKey: ['audio', 'devices'],
+    queryFn: audioApi.getDevices,
+    staleTime: 30_000,
+  })
+  const deviceMutation = useMutation({
+    mutationFn: (name: string) => audioApi.setActiveDevice(name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['audio', 'devices'] }),
+  })
 
   useEffect(() => {
     if (data) setForm({
@@ -690,6 +702,7 @@ function AudioSection() {
     <div className="space-y-5">
       <h1 className="text-xl font-bold text-white">Audio</h1>
       <FeedbackRow error={saveError} saved={saved} />
+
       <Card>
         <CheckboxField
           label="Play tone at audio segment start"
@@ -706,6 +719,40 @@ function AudioSection() {
         isPending={mutation.isPending}
         onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
       />
+
+      {/* Output device picker */}
+      <h2 className="text-base font-semibold text-white mt-6">Output Device</h2>
+      <p className="text-sm text-gray-400">
+        Select the Java Sound output device used for local audio playback.
+      </p>
+      <Card>
+        {devices && devices.length > 0 ? (
+          <div className="space-y-2">
+            {devices.map(d => (
+              <label key={d.name} className="flex items-start gap-3 cursor-pointer group">
+                <input
+                  type="radio"
+                  name="audioDevice"
+                  checked={d.active}
+                  onChange={() => deviceMutation.mutate(d.name)}
+                  className="mt-0.5 w-4 h-4 accent-blue-500 cursor-pointer"
+                />
+                <div>
+                  <span className="text-sm text-white group-hover:text-blue-300 transition-colors">
+                    {d.name}
+                    {d.active && (
+                      <span className="ml-2 text-xs text-emerald-400">(active)</span>
+                    )}
+                  </span>
+                  <p className="text-xs text-gray-500 mt-0.5">{d.description}</p>
+                </div>
+              </label>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-gray-500">No audio output devices found.</p>
+        )}
+      </Card>
     </div>
   )
 }

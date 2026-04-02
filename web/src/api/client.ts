@@ -339,3 +339,23 @@ export interface ChannelStateDTO {
   /** ChannelEvent.Event enum name, e.g. NOTIFICATION_PROCESSING_START */
   event: string
 }
+
+// ── Audio ─────────────────────────────────────────────────────────────────────
+
+export interface AudioDeviceDTO {
+  name: string
+  description: string
+  active: boolean
+}
+
+export const audioApi = {
+  getDevices: () =>
+    apiClient.get<AudioDeviceDTO[]>('/audio/devices').then(r => r.data),
+  getActiveDevice: () =>
+    apiClient.get<AudioDeviceDTO>('/audio/devices/active').then(r => r.data),
+  setActiveDevice: (name: string) =>
+    apiClient.put<AudioDeviceDTO>('/audio/devices/active', { name }).then(r => r.data),
+  /** Build the streaming URL (no fetch needed — used as audio src for MediaSource feed). */
+  streamUrl: (channelUuid: string | null) =>
+    channelUuid ? `/api/v1/audio/stream/${channelUuid}` : '/api/v1/audio/stream/all',
+}

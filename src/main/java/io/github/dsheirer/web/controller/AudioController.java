@@ -1,0 +1,171 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.controller;
+
+import io.github.dsheirer.web.bridge.WebAudioService;
+import io.github.dsheirer.web.bridge.WebAudioService.StreamConsumer;
+import io.github.dsheirer.web.dto.AudioDeviceDTO;
+import io.github.dsheirer.web.service.AudioService;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+
+/**
+ * REST endpoints for audio streaming and audio output device management.
+ *
+ * <h3>Streaming</h3>
+ * <ul>
+ *   <li>{@code GET /api/v1/audio/stream/all}          — chunked MP3 stream of all decoded audio</li>
+ *   <li>{@code GET /api/v1/audio/stream/{channelUuid}} — chunked MP3 stream for one channel</li>
+ * </ul>
+ *
+ * Streaming responses are long-lived chunked HTTP connections.  The client (browser
+ * {@code <audio>} element or {@code MediaSource} reader) receives MP3 frames as they become
+ * available and silent keepalive frames during quiet periods.
+ *
+ * <h3>Device management</h3>
+ * <ul>
+ *   <li>{@code GET /api/v1/audio/devices}        — list available Java Sound output devices</li>
+ *   <li>{@code GET /api/v1/audio/devices/active}  — get the currently selected output device</li>
+ *   <li>{@code PUT /api/v1/audio/devices/active}  — change the active output device</li>
+ * </ul>
+ */
+@RestController
+@RequestMapping("/api/v1/audio")
+@Tag(name = "Audio", description = "Audio streaming and device management")
+public class AudioController
+{
+    private static final Logger mLog = LoggerFactory.getLogger(AudioController.class);
+
+    private final AudioService mAudioService;
+    private final WebAudioService mWebAudioService;
+
+    public AudioController(AudioService audioService, WebAudioService webAudioService)
+    {
+        mAudioService = audioService;
+        mWebAudioService = webAudioService;
+    }
+
+    // ── Streaming ─────────────────────────────────────────────────────────────
+
+    /**
+     * Streams all decoded audio from every active channel as a continuous chunked MP3 response.
+     */
+    @GetMapping(value = "/stream/all", produces = "audio/mpeg")
+    public StreamingResponseBody streamAll()
+    {
+        return buildStreamingBody(null);
+    }
+
+    /**
+     * Streams decoded audio for the given channel UUID as a continuous chunked MP3 response.
+     */
+    @GetMapping(value = "/stream/{channelUuid}", produces = "audio/mpeg")
+    public StreamingResponseBody streamChannel(@PathVariable String channelUuid)
+    {
+        return buildStreamingBody(channelUuid);
+    }
+
+    private StreamingResponseBody buildStreamingBody(String channelUuid)
+    {
+        StreamConsumer consumer = mWebAudioService.registerStream(channelUuid);
+        return (OutputStream out) -> {
+            try
+            {
+                while(!consumer.isClosed())
+                {
+                    byte[] chunk = consumer.getQueue().poll(1L, TimeUnit.SECONDS);
+                    if(chunk != null && chunk.length > 0)
+                    {
+                        out.write(chunk);
+                        out.flush();
+                    }
+                }
+            }
+            catch(IOException e)
+            {
+                mLog.debug("Audio stream client disconnected: channelUuid={}", channelUuid);
+            }
+            catch(InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+            finally
+            {
+                mWebAudioService.unregisterStream(consumer);
+            }
+        };
+    }
+
+    // ── Device management ─────────────────────────────────────────────────────
+
+    /**
+     * Returns all available Java Sound audio output devices.
+     */
+    @GetMapping("/devices")
+    public List<AudioDeviceDTO> getDevices()
+    {
+        return mAudioService.getDevices();
+    }
+
+    /**
+     * Returns the currently configured audio output device, or 404 when none is configured.
+     */
+    @GetMapping("/devices/active")
+    public ResponseEntity<AudioDeviceDTO> getActiveDevice()
+    {
+        return mAudioService.getActiveDevice()
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Changes the active audio output device.
+     *
+     * @param body JSON object with a {@code name} field matching an entry from
+     *             {@code GET /api/v1/audio/devices}
+     * @return the newly activated device
+     */
+    @PutMapping(value = "/devices/active", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<AudioDeviceDTO> setActiveDevice(@RequestBody Map<String, String> body)
+    {
+        String name = body == null ? null : body.get("name");
+        if(name == null || name.isBlank())
+        {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+        return ResponseEntity.ok(mAudioService.setActiveDevice(name));
+    }
+}

@@ -1,0 +1,478 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.bridge;
+
+import io.github.dsheirer.audio.AudioSegment;
+import io.github.dsheirer.audio.convert.InputAudioFormat;
+import io.github.dsheirer.audio.convert.MP3AudioConverter;
+import io.github.dsheirer.audio.convert.MP3Setting;
+import io.github.dsheirer.controller.channel.Channel;
+import io.github.dsheirer.controller.channel.ChannelEvent;
+import io.github.dsheirer.controller.channel.ChannelProcessingManager;
+import io.github.dsheirer.module.ProcessingChain;
+import io.github.dsheirer.sample.Listener;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedTransferQueue;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Bridge service that receives decoded audio segments from all active processing chains and
+ * streams them as chunked HTTP MP3 audio to registered web clients.
+ *
+ * <p>Per-channel audio is supported by registering a channel-aware wrapper listener on each
+ * {@link ProcessingChain} using the same {@code syncProcessingChainListeners()} pattern as
+ * {@link WebEventBridgeService}.
+ *
+ * <p>Each stream consumer ({@link StreamConsumer}) has a bounded queue that the
+ * {@link io.github.dsheirer.web.controller.AudioController} drains via a {@code StreamingResponseBody}
+ * servlet.
+ *
+ * <p>Audio segments are processed only after they are marked complete (all PCM buffers present).
+ * A 5-second silent MP3 keepalive is written to every idle consumer so that the browser's
+ * {@code <audio>} element does not time out the connection between calls.
+ *
+ * <p>A 30-second orphan audit logs any consumer that has not been drained in over 60 seconds.
+ */
+public class WebAudioService
+{
+    private static final Logger mLog = LoggerFactory.getLogger(WebAudioService.class);
+
+    /** Bounded queue capacity per consumer — older chunks are dropped when a writer falls behind. */
+    private static final int CONSUMER_QUEUE_CAPACITY = 200;
+
+    /** Keepalive is sent when no audio has been offered to a consumer for this many ms. */
+    private static final long KEEPALIVE_IDLE_THRESHOLD_MS = 4_000L;
+
+    /** Consumers with no activity for this many ms are flagged as potential orphans. */
+    private static final long ORPHAN_THRESHOLD_MS = 60_000L;
+
+    private final ChannelProcessingManager mChannelProcessingManager;
+
+    /** Per-chain registration: chain → (channel, per-chain audio listener). */
+    private final Map<ProcessingChain, ChainRegistration> mChainRegistrations = new IdentityHashMap<>();
+
+    /** All registered HTTP stream consumers. */
+    private final CopyOnWriteArrayList<StreamConsumer> mConsumers = new CopyOnWriteArrayList<>();
+
+    /**
+     * Incoming segments from audio source threads; drained to {@link #mPending} by the single
+     * scheduler thread so that {@link #mPending} need not be thread-safe.
+     */
+    private final LinkedTransferQueue<PendingAudioSegment> mIncoming = new LinkedTransferQueue<>();
+
+    /** Segments received but not yet complete — checked on each scheduler tick. */
+    private final List<PendingAudioSegment> mPending = new ArrayList<>();
+
+    /** Pre-computed ~0.5 s of silent MP3 used as a keepalive payload. */
+    private final byte[] mSilentMp3;
+
+    private final ScheduledExecutorService mScheduler =
+            Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "sdrtrunk-web-audio");
+                t.setDaemon(true);
+                return t;
+            });
+
+    /** Channel-event listener that triggers resync whenever a channel starts or stops. */
+    private final Listener<ChannelEvent> mChannelEventListener = event -> syncProcessingChainListeners();
+
+    public WebAudioService(ChannelProcessingManager channelProcessingManager)
+    {
+        mChannelProcessingManager = channelProcessingManager;
+        mSilentMp3 = generateSilentMp3();
+    }
+
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    @PostConstruct
+    public void start()
+    {
+        mChannelProcessingManager.addChannelEventListener(mChannelEventListener);
+        syncProcessingChainListeners();
+
+        mScheduler.scheduleAtFixedRate(this::processAudioSegments, 0, 100, TimeUnit.MILLISECONDS);
+        mScheduler.scheduleAtFixedRate(this::sendKeepalive, 5, 5, TimeUnit.SECONDS);
+        mScheduler.scheduleAtFixedRate(this::auditConsumers, 30, 30, TimeUnit.SECONDS);
+
+        mLog.info("WebAudioService started");
+    }
+
+    @PreDestroy
+    public void stop()
+    {
+        mChannelProcessingManager.removeChannelEventListener(mChannelEventListener);
+        detachAllChainListeners();
+
+        // Close all active consumers so their servlet threads exit cleanly.
+        for(StreamConsumer consumer : mConsumers)
+        {
+            consumer.close();
+        }
+        mConsumers.clear();
+
+        // Decrement consumer counts for every segment we held.
+        mIncoming.forEach(ps -> ps.segment().decrementConsumerCount());
+        mIncoming.clear();
+        for(PendingAudioSegment ps : mPending)
+        {
+            ps.segment().decrementConsumerCount();
+        }
+        mPending.clear();
+
+        mScheduler.shutdownNow();
+        mLog.info("WebAudioService stopped");
+    }
+
+    // ── Consumer registration ─────────────────────────────────────────────────
+
+    /**
+     * Registers a new HTTP stream consumer for the specified channel UUID.
+     *
+     * @param channelUuid the UUID of the channel to stream, or {@code null} to receive audio from
+     *                    all active channels
+     * @return a new {@link StreamConsumer} whose queue the caller must drain until closed
+     */
+    public StreamConsumer registerStream(String channelUuid)
+    {
+        StreamConsumer consumer = new StreamConsumer(channelUuid);
+        mConsumers.add(consumer);
+        mLog.debug("WebAudioService: registered stream consumer id={} channelUuid={}", consumer.getId(), channelUuid);
+        return consumer;
+    }
+
+    /**
+     * Unregisters and closes the given consumer.
+     */
+    public void unregisterStream(StreamConsumer consumer)
+    {
+        if(consumer == null)
+        {
+            return;
+        }
+        consumer.close();
+        mConsumers.remove(consumer);
+        mLog.debug("WebAudioService: unregistered stream consumer id={}", consumer.getId());
+    }
+
+    // ── Per-chain audio listener management ──────────────────────────────────
+
+    private void syncProcessingChainListeners()
+    {
+        Map<Channel, ProcessingChain> snapshot = mChannelProcessingManager.getProcessingChainsSnapshot();
+        Map<ProcessingChain, Channel> channelByChain = new IdentityHashMap<>();
+        snapshot.forEach((channel, chain) -> channelByChain.put(chain, channel));
+
+        // Detach listeners for chains that are no longer active.
+        for(Iterator<Map.Entry<ProcessingChain, ChainRegistration>> it =
+                mChainRegistrations.entrySet().iterator(); it.hasNext(); )
+        {
+            Map.Entry<ProcessingChain, ChainRegistration> entry = it.next();
+            ProcessingChain chain = entry.getKey();
+            ChainRegistration reg = entry.getValue();
+            Channel currentChannel = channelByChain.get(chain);
+
+            if(currentChannel == null || currentChannel != reg.channel())
+            {
+                chain.removeAudioSegmentListener(reg.listener());
+                it.remove();
+            }
+        }
+
+        // Attach listeners for new active chains.
+        for(Map.Entry<ProcessingChain, Channel> entry : channelByChain.entrySet())
+        {
+            ProcessingChain chain = entry.getKey();
+            Channel channel = entry.getValue();
+
+            if(!mChainRegistrations.containsKey(chain))
+            {
+                String uuid = channel.getUuid();
+                Listener<AudioSegment> listener = segment -> receiveFromChannel(uuid, segment);
+                chain.addAudioSegmentListener(listener);
+                mChainRegistrations.put(chain, new ChainRegistration(channel, listener));
+            }
+        }
+    }
+
+    private void detachAllChainListeners()
+    {
+        for(Map.Entry<ProcessingChain, ChainRegistration> entry : mChainRegistrations.entrySet())
+        {
+            entry.getKey().removeAudioSegmentListener(entry.getValue().listener());
+        }
+        mChainRegistrations.clear();
+    }
+
+    // ── Audio ingestion ───────────────────────────────────────────────────────
+
+    /**
+     * Called by per-chain listener lambdas on the audio-source thread.  Only enqueues
+     * segments that have at least one interested consumer to avoid unnecessary encoding.
+     */
+    private void receiveFromChannel(String channelUuid, AudioSegment segment)
+    {
+        boolean hasConsumer = mConsumers.stream().anyMatch(
+                c -> !c.isClosed() && (c.getChannelUuid() == null || c.getChannelUuid().equals(channelUuid)));
+
+        if(!hasConsumer)
+        {
+            segment.decrementConsumerCount();
+            return;
+        }
+
+        mIncoming.add(new PendingAudioSegment(channelUuid, segment));
+    }
+
+    // ── Scheduled tasks ───────────────────────────────────────────────────────
+
+    /** Runs every 100 ms on the single scheduler thread. */
+    private void processAudioSegments()
+    {
+        mIncoming.drainTo(mPending);
+
+        Iterator<PendingAudioSegment> it = mPending.iterator();
+        while(it.hasNext())
+        {
+            PendingAudioSegment ps = it.next();
+            AudioSegment segment = ps.segment();
+
+            if(segment.isDuplicate())
+            {
+                it.remove();
+                segment.decrementConsumerCount();
+            }
+            else if(segment.completeProperty().get())
+            {
+                it.remove();
+                encodeAndDistribute(ps.channelUuid(), segment);
+            }
+            // else: not yet complete — leave in mPending for the next tick
+        }
+    }
+
+    /** Sends a pre-computed silent MP3 chunk to any consumer idle for > 4 seconds. */
+    private void sendKeepalive()
+    {
+        long now = System.currentTimeMillis();
+        for(StreamConsumer consumer : mConsumers)
+        {
+            if(!consumer.isClosed() && (now - consumer.getLastActivityMs()) > KEEPALIVE_IDLE_THRESHOLD_MS)
+            {
+                consumer.offer(mSilentMp3);
+            }
+        }
+    }
+
+    /** Logs a warning for any consumer that has not been drained in over 60 seconds. */
+    private void auditConsumers()
+    {
+        long now = System.currentTimeMillis();
+        int orphanCount = 0;
+
+        for(StreamConsumer consumer : mConsumers)
+        {
+            long idleMs = now - consumer.getLastActivityMs();
+            if(idleMs > ORPHAN_THRESHOLD_MS)
+            {
+                orphanCount++;
+                mLog.warn("WebAudioService orphan candidate: id={} channelUuid={} idleSeconds={}",
+                        consumer.getId(), consumer.getChannelUuid(), idleMs / 1_000);
+            }
+        }
+
+        mLog.debug("WebAudioService consumer audit: total={} orphanCandidates={}", mConsumers.size(), orphanCount);
+    }
+
+    // ── MP3 encoding ──────────────────────────────────────────────────────────
+
+    private void encodeAndDistribute(String channelUuid, AudioSegment segment)
+    {
+        List<StreamConsumer> targets = mConsumers.stream()
+                .filter(c -> !c.isClosed())
+                .filter(c -> c.getChannelUuid() == null || c.getChannelUuid().equals(channelUuid))
+                .toList();
+
+        if(targets.isEmpty() || !segment.hasAudio())
+        {
+            segment.decrementConsumerCount();
+            return;
+        }
+
+        try
+        {
+            MP3AudioConverter encoder = new MP3AudioConverter(InputAudioFormat.SR_8000, MP3Setting.CBR_16, false);
+            List<byte[]> frames = encoder.convert(new ArrayList<>(segment.getAudioBuffers()));
+            frames.addAll(encoder.flush());
+
+            if(frames.isEmpty())
+            {
+                segment.decrementConsumerCount();
+                return;
+            }
+
+            byte[] mp3Data = concatenate(frames);
+
+            for(StreamConsumer consumer : targets)
+            {
+                consumer.offer(mp3Data);
+            }
+        }
+        catch(Exception e)
+        {
+            mLog.warn("WebAudioService: error encoding audio segment for channel {}", channelUuid, e);
+        }
+        finally
+        {
+            segment.decrementConsumerCount();
+        }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static byte[] concatenate(List<byte[]> frames)
+    {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        for(byte[] frame : frames)
+        {
+            try
+            {
+                baos.write(frame);
+            }
+            catch(IOException e)
+            {
+                // ByteArrayOutputStream never throws
+            }
+        }
+        return baos.toByteArray();
+    }
+
+    /**
+     * Generates approximately 0.5 seconds of silent MP3 audio for use as a keepalive payload.
+     */
+    private static byte[] generateSilentMp3()
+    {
+        try
+        {
+            float[] silence = new float[4_000]; // 0.5 s @ 8 kHz
+            MP3AudioConverter encoder = new MP3AudioConverter(InputAudioFormat.SR_8000, MP3Setting.CBR_16, false);
+            List<byte[]> frames = encoder.convert(List.of(silence));
+            frames.addAll(encoder.flush());
+            return concatenate(frames);
+        }
+        catch(Exception e)
+        {
+            mLog.warn("WebAudioService: failed to generate silent MP3 keepalive — returning empty array", e);
+            return new byte[0];
+        }
+    }
+
+    // ── Inner types ───────────────────────────────────────────────────────────
+
+    /**
+     * A pending (not-yet-complete) audio segment together with the UUID of the channel it
+     * originated from.
+     */
+    private record PendingAudioSegment(String channelUuid, AudioSegment segment) {}
+
+    /**
+     * Per-chain registration: the originating channel and the listener lambda attached to the chain.
+     */
+    private record ChainRegistration(Channel channel, Listener<AudioSegment> listener) {}
+
+    /**
+     * Represents a single HTTP streaming client.  The controller writes chunks by calling
+     * {@link #getQueue()} polling; the audio service writes audio data by calling {@link #offer}.
+     */
+    public static class StreamConsumer
+    {
+        private final String mId = UUID.randomUUID().toString();
+        private final String mChannelUuid; // null = "all channels"
+        private final java.util.concurrent.LinkedBlockingQueue<byte[]> mQueue =
+                new java.util.concurrent.LinkedBlockingQueue<>(CONSUMER_QUEUE_CAPACITY);
+        private volatile long mLastActivityMs = System.currentTimeMillis();
+        private volatile boolean mClosed = false;
+
+        StreamConsumer(String channelUuid)
+        {
+            mChannelUuid = channelUuid;
+        }
+
+        public String getId()
+        {
+            return mId;
+        }
+
+        public String getChannelUuid()
+        {
+            return mChannelUuid;
+        }
+
+        public java.util.concurrent.LinkedBlockingQueue<byte[]> getQueue()
+        {
+            return mQueue;
+        }
+
+        public long getLastActivityMs()
+        {
+            return mLastActivityMs;
+        }
+
+        public boolean isClosed()
+        {
+            return mClosed;
+        }
+
+        /**
+         * Non-blocking offer.  Drops the chunk silently if the queue is full (writer back-pressure).
+         */
+        void offer(byte[] data)
+        {
+            if(!mClosed && data != null && data.length > 0)
+            {
+                mQueue.offer(data);
+                mLastActivityMs = System.currentTimeMillis();
+            }
+        }
+
+        /**
+         * Marks this consumer as closed and inserts a zero-length sentinel so any thread blocked
+         * in {@link java.util.concurrent.LinkedBlockingQueue#poll} wakes up promptly.
+         */
+        void close()
+        {
+            mClosed = true;
+            mQueue.offer(new byte[0]); // sentinel to unblock polling thread
+        }
+    }
+}

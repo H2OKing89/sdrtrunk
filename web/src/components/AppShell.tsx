@@ -2,6 +2,7 @@ import { useState, useEffect, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { useStompStore } from '../store/stompStore'
+import { AudioPlayer } from './audio/AudioPlayer'
 
 const navItems = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -31,9 +32,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [connect, disconnect])
 
   return (
-    <div className="flex h-screen">
-      {/* Sidebar */}
-      <aside className="w-52 flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
+    <div className="flex h-screen flex-col">
+      <div className="flex flex-1 min-h-0">
+        {/* Sidebar */}
+        <aside className="w-52 flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
         <div className="p-4 border-b border-gray-800">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -90,5 +92,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
     </div>
+    {/* Persistent audio player — rendered outside the scrollable main area */}
+    <AudioPlayer />
+  </div>
   )
 }

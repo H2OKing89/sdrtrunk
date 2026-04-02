@@ -25,8 +25,10 @@ import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
+import io.github.dsheirer.web.bridge.WebAudioService;
 import io.github.dsheirer.web.bridge.WebEventBridgeService;
 import io.github.dsheirer.web.controller.AliasController;
+import io.github.dsheirer.web.controller.AudioController;
 import io.github.dsheirer.web.controller.BroadcastController;
 import io.github.dsheirer.web.controller.ChannelController;
 import io.github.dsheirer.web.controller.ChannelMapController;
@@ -37,6 +39,7 @@ import io.github.dsheirer.web.controller.PreferenceController;
 import io.github.dsheirer.web.controller.SystemController;
 import io.github.dsheirer.web.controller.TunerController;
 import io.github.dsheirer.web.service.AliasService;
+import io.github.dsheirer.web.service.AudioService;
 import io.github.dsheirer.web.service.BroadcastService;
 import io.github.dsheirer.web.service.ChannelMapService;
 import io.github.dsheirer.web.service.ChannelService;
@@ -149,6 +152,12 @@ public class WebConfiguration implements WebMvcConfigurer
         return new PreferenceService(userPreferences);
     }
 
+    @Bean
+    public AudioService audioService(UserPreferences userPreferences)
+    {
+        return new AudioService(userPreferences);
+    }
+
     // ── REST controllers ──────────────────────────────────────────────────────
 
     @Bean
@@ -211,6 +220,12 @@ public class WebConfiguration implements WebMvcConfigurer
         return new PreferenceController(preferenceService);
     }
 
+    @Bean
+    public AudioController audioController(AudioService audioService, WebAudioService webAudioService)
+    {
+        return new AudioController(audioService, webAudioService);
+    }
+
     // ── Real-time event bridge ─────────────────────────────────────────────────
 
     @Bean
@@ -242,6 +257,12 @@ public class WebConfiguration implements WebMvcConfigurer
         }
         return new WebEventBridgeService(channelProcessingManager, playlistManager, tunerManager,
                 systemService, tunerService, messaging, batchMs);
+    }
+
+    @Bean
+    public WebAudioService webAudioService(ChannelProcessingManager channelProcessingManager)
+    {
+        return new WebAudioService(channelProcessingManager);
     }
 
     // ── Exception handler ─────────────────────────────────────────────────────

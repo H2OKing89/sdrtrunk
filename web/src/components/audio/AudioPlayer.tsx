@@ -1,0 +1,129 @@
+import { useRef, useEffect } from 'react'
+import { useAudioStore } from '../../store/audioStore'
+import { useAudioStream } from '../../hooks/useAudioStream'
+
+/**
+ * Persistent audio player bottom bar rendered once in AppShell (outside the route outlet).
+ *
+ * Wires together:
+ * - audioStore (play/stop/volume/mute state)
+ * - useAudioStream (authenticated MediaSource streaming)
+ * - A hidden <audio> element that the Web Audio API gain node drives
+ */
+export function AudioPlayer() {
+  const channelUuid = useAudioStore(s => s.channelUuid)
+  const playing = useAudioStore(s => s.playing)
+  const volume = useAudioStore(s => s.volume)
+  const muted = useAudioStore(s => s.muted)
+  const play = useAudioStore(s => s.play)
+  const stop = useAudioStore(s => s.stop)
+  const setVolume = useAudioStore(s => s.setVolume)
+  const setMuted = useAudioStore(s => s.setMuted)
+
+  const audioRef = useRef<HTMLAudioElement>(null)
+
+  // Wire the stream lifecycle to the audio element.
+  useAudioStream(audioRef, channelUuid, playing)
+
+  // Keep HTML element volume/mute in sync with store.
+  useEffect(() => {
+    const el = audioRef.current
+    if (!el) return
+    el.volume = volume
+    el.muted = muted
+  }, [volume, muted])
+
+  const channelLabel = channelUuid === null
+    ? 'All Channels'
+    : channelUuid
+    ? `Channel ${channelUuid.slice(0, 8)}…`
+    : null
+
+  return (
+    <div className="flex-shrink-0 bg-gray-900 border-t border-gray-800 px-4 py-2 flex items-center gap-4">
+      {/* Hidden audio element */}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <audio ref={audioRef} preload="none" className="hidden" />
+
+      {/* Play / Stop */}
+      <button
+        onClick={() => {
+          if (playing) {
+            stop()
+          } else {
+            // Resume with the last channel (or all if never set)
+            play(channelUuid ?? null)
+          }
+        }}
+        className="w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-500 flex items-center justify-center text-white transition-colors"
+        title={playing ? 'Stop' : 'Play'}
+      >
+        {playing ? (
+          // Stop icon (two rectangles)
+          <svg viewBox="0 0 16 16" className="w-4 h-4 fill-current">
+            <rect x="3" y="3" width="4" height="10" />
+            <rect x="9" y="3" width="4" height="10" />
+          </svg>
+        ) : (
+          // Play icon (triangle)
+          <svg viewBox="0 0 16 16" className="w-4 h-4 fill-current">
+            <polygon points="4,2 14,8 4,14" />
+          </svg>
+        )}
+      </button>
+
+      {/* Channel indicator */}
+      <div className="flex-1 min-w-0">
+        {playing && channelLabel ? (
+          <span className="text-sm text-gray-200 truncate block">{channelLabel}</span>
+        ) : (
+          <span className="text-sm text-gray-500">Audio Player</span>
+        )}
+      </div>
+
+      {/* Mute toggle */}
+      <button
+        onClick={() => setMuted(!muted)}
+        className="text-gray-400 hover:text-white transition-colors"
+        title={muted ? 'Unmute' : 'Mute'}
+      >
+        {muted ? (
+          <svg viewBox="0 0 20 20" className="w-5 h-5 fill-current">
+            <path d="M9 4L4 8H1v4h3l5 4V4zm8.07 1.93a1 1 0 00-1.41 0L13 8.59l-2.66-2.66a1 1 0 00-1.41 1.41L11.59 10l-2.66 2.66a1 1 0 001.41 1.41L13 11.41l2.66 2.66a1 1 0 001.41-1.41L14.41 10l2.66-2.66a1 1 0 000-1.41z" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 20 20" className="w-5 h-5 fill-current">
+            <path d="M9 4L4 8H1v4h3l5 4V4zm2 2.93a5 5 0 010 6.14M14 4.07a8 8 0 010 11.86" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+          </svg>
+        )}
+      </button>
+
+      {/* Volume slider */}
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.02}
+        value={muted ? 0 : volume}
+        onChange={e => {
+          const v = parseFloat(e.target.value)
+          setVolume(v)
+          if (v > 0 && muted) setMuted(false)
+        }}
+        className="w-24 accent-blue-500 cursor-pointer"
+        title={`Volume ${Math.round((muted ? 0 : volume) * 100)}%`}
+      />
+
+      {/* Stream-all quick-start */}
+      {!playing && (
+        <button
+          onClick={() => play(null)}
+          className="text-xs text-gray-400 hover:text-white transition-colors whitespace-nowrap"
+          title="Stream all active channels"
+        >
+          Stream All
+        </button>
+      )}
+    </div>
+  )
+}

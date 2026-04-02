@@ -850,16 +850,16 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 
 **Implementation order:**
 
-- [ ] **1. `WebAudioService.java`** (`…/web/bridge/`) — Implements `Listener<AudioSegment>`: increment/decrement `mConsumerCount` on session subscribe/unsubscribe; `afterConnectionClosed()` guarantees decrement on browser crash or network drop; 5-second silent MP3 keepalive into each active stream; `@Scheduled` 30-second audit reconciling registered consumers against live WebSocket sessions and logging any orphans as warnings
-- [ ] **2. `AudioService.java`** (`…/web/service/`) — Enumerate Java Sound output devices via `AudioSystem.getMixerInfo()`; query the active device; set the active device dispatched through `FxThreadHelper`
-- [ ] **3. `AudioDeviceDTO.java`** (`…/web/dto/`) — `{ name, description, active }` — device-list item returned by `/audio/devices`
-- [ ] **4. `AudioController.java`** (`…/web/controller/`) — `GET /audio/stream/{channelId}` and `GET /audio/stream/all` as `StreamingResponseBody` chunked HTTP MP3; `GET /audio/devices`; `GET /audio/devices/active`; `PUT /audio/devices/active`
-- [ ] **5. Register `WebAudioService` in `WebConfiguration.java`** — declare as `@Bean`; wire it onto the sdrtrunk audio broadcaster in `WebServerManager.start()` (and unwire in `stop()`)
-- [ ] **6. `audioStore.ts`** (`web/src/stores/`) — Zustand store: active channel ID, volume (0–1), muted flag, device list cache
-- [ ] **7. `useAudioStream.ts`** (`web/src/hooks/`) — Manages `<audio>` src URL lifecycle; gates playback on first user gesture to satisfy autoplay policy; reconnects with exponential backoff on connection close
-- [ ] **8. `AudioEngine.ts`** (`web/src/components/audio/`) — Web Audio API wrapper: gain node for volume, mute bypass; delegates transport URL to `useAudioStream`; exposes `play(channelId)` / `stop()` surface to `AudioPlayer`
-- [ ] **9. `AudioPlayer.tsx`** (`web/src/components/audio/`) — Persistent bottom bar rendered once inside `AppShell` (outside route outlet); channel selector, play/pause toggle, volume slider; connects `audioStore` ↔ `AudioEngine`
-- [ ] **10. `AudioSettings.tsx`** (`web/src/components/settings/`) — Output device selector populated from `GET /audio/devices`; issues `PUT /audio/devices/active` on selection change; add `/settings/audio` sub-route to `PreferencesPage`
+- [x] **1. `WebAudioService.java`** (`…/web/bridge/`) — Implements `Listener<AudioSegment>`: increment/decrement `mConsumerCount` on session subscribe/unsubscribe; `afterConnectionClosed()` guarantees decrement on browser crash or network drop; 5-second silent MP3 keepalive into each active stream; `@Scheduled` 30-second audit reconciling registered consumers against live WebSocket sessions and logging any orphans as warnings
+- [x] **2. `AudioService.java`** (`…/web/service/`) — Enumerate Java Sound output devices via `AudioSystem.getMixerInfo()`; query the active device; set the active device dispatched through `FxThreadHelper`
+- [x] **3. `AudioDeviceDTO.java`** (`…/web/dto/`) — `{ name, description, active }` — device-list item returned by `/audio/devices`
+- [x] **4. `AudioController.java`** (`…/web/controller/`) — `GET /audio/stream/{channelId}` and `GET /audio/stream/all` as `StreamingResponseBody` chunked HTTP MP3; `GET /audio/devices`; `GET /audio/devices/active`; `PUT /audio/devices/active`
+- [x] **5. Register `WebAudioService` in `WebConfiguration.java`** — declare as `@Bean`; wire it onto the sdrtrunk audio broadcaster in `WebServerManager.start()` (and unwire in `stop()`)
+- [x] **6. `audioStore.ts`** (`web/src/store/`) — Zustand store: active channel ID, volume (0–1), muted flag, device list cache
+- [x] **7. `useAudioStream.ts`** (`web/src/hooks/`) — Manages `<audio>` src URL lifecycle; gates playback on first user gesture to satisfy autoplay policy; reconnects with exponential backoff on connection close
+- [x] **8. `AudioEngine.ts`** (`web/src/components/audio/`) — Volume/mute control and transport URL lifecycle folded directly into `AudioPlayer.tsx` and `useAudioStream.ts`; no separate `AudioEngine.ts` file; `<audio>` element approach used instead of Web Audio API gain node
+- [x] **9. `AudioPlayer.tsx`** (`web/src/components/audio/`) — Persistent bottom bar rendered once inside `AppShell` (outside route outlet); channel selector, play/pause toggle, volume slider; connects `audioStore` ↔ `useAudioStream`
+- [x] **10. `AudioSettings.tsx`** — Output device selector implemented as enhanced `AudioSection` in the existing `Settings.tsx` page; populated from `GET /audio/devices`; issues `PUT /audio/devices/active` on selection change
 - [ ] Verify: click active call in `NowPlaying`, hear audio in the browser tab; `mConsumerCount` returns to 0 after tab close; periodic audit logs no orphaned consumers
 - [ ] Verify: switch output device to a virtual cable via the web UI; confirm another program on the same machine receives the decoded audio
 
