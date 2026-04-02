@@ -54,10 +54,15 @@ public final class WebDtoMapper
 
     public static ChannelStateDTO toChannelStateDTO(ChannelEvent event)
     {
+        if(event == null || event.getChannel() == null)
+        {
+            return null;
+        }
+        Channel channel = event.getChannel();
         ChannelStateDTO dto = new ChannelStateDTO();
-        dto.setUuid(channelKey(event.getChannel()));
-        dto.setName(event.getChannel().getName());
-        dto.setProcessing(event.getChannel().isProcessing());
+        dto.setUuid(channelKey(channel));
+        dto.setName(channel.getName());
+        dto.setProcessing(channel.isProcessing());
         dto.setEvent(event.getEvent().name());
         return dto;
     }
@@ -110,7 +115,7 @@ public final class WebDtoMapper
         CallDTO dto = new CallDTO();
         dto.setChannelUuid(source.getChannelUuid());
         dto.setChannelName(source.getChannelName());
-        dto.setEvent(callLifecycleEvent(source.getEventType()));
+        dto.setEvent(callLifecycleEvent(event.getEventType()));
         dto.setEventType(source.getEventType());
         dto.setProtocol(source.getProtocol());
         dto.setFrom(source.getFrom());
@@ -124,19 +129,9 @@ public final class WebDtoMapper
         return dto;
     }
 
-    private static String callLifecycleEvent(String eventType)
+    private static String callLifecycleEvent(DecodeEventType type)
     {
-        if(eventType == null)
-        {
-            return "call.started";
-        }
-
-        DecodeEventType type;
-        try
-        {
-            type = DecodeEventType.valueOf(eventType);
-        }
-        catch(IllegalArgumentException e)
+        if(type == null)
         {
             return "call.started";
         }

@@ -24,6 +24,7 @@ import io.github.dsheirer.web.dto.MessageHistoryDTO;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
 import io.github.dsheirer.web.service.ChannelService;
 import java.util.List;
+import java.util.NoSuchElementException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -100,5 +101,47 @@ class Phase3ControllerTest
                 .andExpect(jsonPath("$[0].summary").value("TSBK OSP GROUP VOICE CHANNEL GRANT"))
                 .andExpect(jsonPath("$[0].identifiers[0]").value("FROM:1201"))
                 .andExpect(jsonPath("$[0].identifiers[1]").value("TO:Fire Dispatch"));
+    }
+
+    @Test
+    void getDecodeEventHistory_emptyList_returnsOkWithEmptyArray() throws Exception
+    {
+        when(mMockChannelService.getDecodeEventHistory("channel-1")).thenReturn(List.of());
+
+        mMvc.perform(get("/api/v1/channels/channel-1/events").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void getMessageHistory_emptyList_returnsOkWithEmptyArray() throws Exception
+    {
+        when(mMockChannelService.getMessageHistory("channel-1")).thenReturn(List.of());
+
+        mMvc.perform(get("/api/v1/channels/channel-1/messages").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void getDecodeEventHistory_channelNotFound_returns404() throws Exception
+    {
+        when(mMockChannelService.getDecodeEventHistory("missing-uuid"))
+                .thenThrow(new NoSuchElementException("Channel not found: missing-uuid"));
+
+        mMvc.perform(get("/api/v1/channels/missing-uuid/events").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getMessageHistory_channelNotFound_returns404() throws Exception
+    {
+        when(mMockChannelService.getMessageHistory("missing-uuid"))
+                .thenThrow(new NoSuchElementException("Channel not found: missing-uuid"));
+
+        mMvc.perform(get("/api/v1/channels/missing-uuid/messages").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
     }
 }

@@ -228,7 +228,7 @@ export function NowPlaying() {
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-            {filteredCalls.map(call => {
+            {filteredCalls.map((call, index) => {
               const key = [
                 call.channelUuid ?? call.channelName ?? 'unknown',
                 call.event,
@@ -236,6 +236,7 @@ export function NowPlaying() {
                 call.eventType,
                 call.from,
                 call.to,
+                index,
               ].join(':')
 
               const ended = call.event === 'call.ended'

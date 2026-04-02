@@ -148,7 +148,7 @@ export function Dashboard() {
 
       {status && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <StatCard label="Active Channels" value={activeList.length || status.activeChannels} />
+          <StatCard label="Active Channels" value={connected ? activeList.length : status.activeChannels} />
           <StatCard label="Active Tuners" value={status.activeTuners} />
           <StatCard label="CPU" value={`${status.cpuPercent.toFixed(1)}%`} />
           <StatCard label="Heap" value={`${status.heapUsedMb} / ${status.heapTotalMb} MB`} />
@@ -171,9 +171,9 @@ export function Dashboard() {
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-            {activeList.map(channel => (
+            {activeList.map((channel, index) => (
               <Link
-                key={channel.uuid ?? channel.name}
+                key={channel.uuid ?? `${channel.name}-${index}`}
                 to={channel.uuid ? `/channels/${channel.uuid}` : '/channels'}
                 className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-900 to-gray-950 p-4 transition hover:border-blue-700 hover:bg-gray-900"
               >
@@ -184,7 +184,7 @@ export function Dashboard() {
                     Active
                   </span>
                 </div>
-                <div className="text-xs text-gray-500">{channel.event.replace(/^NOTIFICATION_/, '').replaceAll('_', ' ')}</div>
+                <div className="text-xs text-gray-500">{(channel.event ?? '').replace(/^NOTIFICATION_/, '').replaceAll('_', ' ')}</div>
               </Link>
             ))}
           </div>

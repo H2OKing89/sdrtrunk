@@ -86,13 +86,20 @@ class WebEventBridgeServiceTest
         }).when(processingChain).addDecodeEventListener(any());
 
         CountDownLatch latch = new CountDownLatch(1);
+        CountDownLatch channelLatch = new CountDownLatch(1);
         AtomicLong publishedAtNanos = new AtomicLong();
+        AtomicLong channelPublishedAtNanos = new AtomicLong();
         doAnswer(invocation -> {
             String destination = invocation.getArgument(0);
             if("/topic/events".equals(destination))
             {
                 publishedAtNanos.set(System.nanoTime());
                 latch.countDown();
+            }
+            else if(destination != null && destination.startsWith("/topic/events/"))
+            {
+                channelPublishedAtNanos.set(System.nanoTime());
+                channelLatch.countDown();
             }
             return null;
         }).when(messagingTemplate).convertAndSend(anyString(), org.mockito.ArgumentMatchers.any(Object.class));
@@ -123,6 +130,8 @@ class WebEventBridgeServiceTest
 
             assertTrue(latch.await(500, TimeUnit.MILLISECONDS),
                     "Expected the batched decode event to be published to /topic/events");
+            assertTrue(channelLatch.await(500, TimeUnit.MILLISECONDS),
+                    "Expected the immediate per-channel event to be published to /topic/events/{channelId}");
         }
         finally
         {
@@ -131,5 +140,11 @@ class WebEventBridgeServiceTest
 
         long elapsedMs = TimeUnit.NANOSECONDS.toMillis(publishedAtNanos.get() - sentAtNanos);
         assertTrue(elapsedMs <= 200, "Expected batched event latency <= 200ms but was " + elapsedMs + "ms");
+
+        // Per-channel events are published immediately (not batched) — they should always
+        // arrive before the batched publish, i.e. at or before the batch window.
+        long channelElapsedMs = TimeUnit.NANOSECONDS.toMillis(channelPublishedAtNanos.get() - sentAtNanos);
+        assertTrue(channelElapsedMs <= 200,
+                "Expected per-channel event latency <= 200ms but was " + channelElapsedMs + "ms");
     }
 }
