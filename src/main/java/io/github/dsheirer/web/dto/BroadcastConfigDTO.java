@@ -137,6 +137,17 @@ public class BroadcastConfigDTO
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
 
+    /**
+     * Returns the alias-list names assigned to this broadcast configuration.
+     *
+     * <p>Note: the internal {@code aliasListNames} field may be {@code null} (e.g. after
+     * Jackson deserialisation of a payload that omits the field).  This getter always returns
+     * a non-null, unmodifiable view — either wrapping the stored list or
+     * {@link Collections#emptyList()} — so external consumers never receive {@code null}.
+     * The setter, by contrast, stores {@code null} when given {@code null} so that
+     * round-trip serialisation can distinguish "field absent" from "empty list".
+     */
     public List<String> getAliasListNames() { return aliasListNames != null ? Collections.unmodifiableList(aliasListNames) : Collections.emptyList(); }
+    /** @see #getAliasListNames() for the null/empty-list asymmetry between this setter and the getter. */
     public void setAliasListNames(List<String> aliasListNames) { this.aliasListNames = aliasListNames != null ? new ArrayList<>(aliasListNames) : null; }
 }

@@ -40,12 +40,15 @@ import io.github.dsheirer.web.dto.TunerDTO;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Service facade over {@link TunerManager}.
  */
 public class TunerService
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(TunerService.class);
     private final TunerManager mTunerManager;
     private final UserPreferences mUserPreferences;
 
@@ -453,9 +456,9 @@ public class TunerService
                     dto.setBiasTEnabled(rsp2.getControlRsp().isBiasT());
                     dto.setAntennaSelection(rsp2.getControlRsp().getAntennaSelection().name());
                 }
-                catch(Exception ignored)
+                catch(Exception e)
                 {
-                    // SDRPlayException — device may not be fully started yet
+                    LOGGER.debug("Transient RSP2 control read error", e);
                 }
             }
         }

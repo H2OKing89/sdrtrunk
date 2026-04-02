@@ -120,9 +120,26 @@ public class ChannelMapService
         }
         List<ChannelRange> ranges = rangeDTOs.stream()
                 .map(r -> new ChannelRange(r.getFirst(), r.getLast(),
-                        Math.toIntExact(r.getBaseFrequencyHz()), Math.toIntExact(r.getStepSizeHz())))
+                        safeToInt(r.getBaseFrequencyHz(), "baseFrequencyHz"),
+                        safeToInt(r.getStepSizeHz(), "stepSizeHz")))
                 .collect(Collectors.toList());
         map.setRanges(ranges);
+    }
+
+    /**
+     * Converts a {@code long} to {@code int}, throwing {@link IllegalArgumentException} with a
+     * descriptive message (including {@code fieldName} and {@code value}) if the value is outside
+     * {@link Integer#MIN_VALUE}–{@link Integer#MAX_VALUE}.
+     */
+    private static int safeToInt(long value, String fieldName)
+    {
+        if(value < Integer.MIN_VALUE || value > Integer.MAX_VALUE)
+        {
+            throw new IllegalArgumentException(
+                    fieldName + " value " + value + " is out of range [" +
+                    Integer.MIN_VALUE + ", " + Integer.MAX_VALUE + "]");
+        }
+        return (int) value;
     }
 
     // ── Mapping ───────────────────────────────────────────────────────────────

@@ -236,7 +236,9 @@ public class Alias
     {
         if(uuid != null)
         {
-            UUID.fromString(uuid); // throws IllegalArgumentException for malformed UUIDs
+            // Validation only: parse to verify the string is a well-formed UUID; the
+            // parsed UUID object is discarded and the original string is stored in mUuid.
+            UUID.fromString(uuid);
         }
         mUuid = uuid;
     }

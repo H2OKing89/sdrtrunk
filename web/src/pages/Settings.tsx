@@ -211,14 +211,14 @@ function ApplicationSection() {
 
 interface WebForm {
   enabled: boolean
-  port: number
+  port: number | ''
   bindAddress: string
   authEnabled: boolean
   username: string
   httpsEnabled: boolean
   keystorePath: string
-  mutationRateLimitRps: number
-  eventBatchMs: number
+  mutationRateLimitRps: number | ''
+  eventBatchMs: number | ''
 }
 
 function WebSection() {
@@ -247,8 +247,12 @@ function WebSection() {
   const str  = (key: keyof WebForm) => (e: ChangeEvent<HTMLInputElement>) =>
     setForm(f => f && { ...f, [key]: e.target.value })
   const num  = (key: keyof WebForm) => (e: ChangeEvent<HTMLInputElement>) => {
-    const parsed = parseInt(e.target.value, 10)
-    if (!Number.isNaN(parsed)) setForm(f => f && { ...f, [key]: parsed })
+    if (e.target.value === '') {
+      setForm(f => f && { ...f, [key]: '' })
+    } else {
+      const parsed = parseInt(e.target.value, 10)
+      if (!Number.isNaN(parsed)) setForm(f => f && { ...f, [key]: parsed })
+    }
   }
   const bool = (key: keyof WebForm) => (v: boolean) =>
     setForm(f => f && { ...f, [key]: v })

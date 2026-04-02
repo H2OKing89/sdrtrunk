@@ -56,7 +56,7 @@ export function Broadcasts() {
 
       {showCreate && (
         <BroadcastForm
-          onSave={req => { createMutation.mutate(req as BroadcastRequest) }}
+          onSave={req => { createMutation.mutate(req) }}
           isPending={createMutation.isPending}
           saveError={createMutation.isError}
           onCancel={() => setShowCreate(false)}
@@ -155,6 +155,17 @@ export function Broadcasts() {
   )
 }
 
+/** Type guard that narrows a partial form value to a full BroadcastRequest. */
+function isBroadcastRequest(req: Partial<BroadcastRequest>): req is BroadcastRequest {
+  return (
+    typeof req.name === 'string' && req.name.trim() !== '' &&
+    typeof req.type === 'string' && req.type.trim() !== '' &&
+    typeof req.host === 'string' &&
+    typeof req.port === 'number' && req.port > 0 &&
+    typeof req.enabled === 'boolean'
+  )
+}
+
 function BroadcastForm({
   initial,
   onSave,
@@ -163,7 +174,7 @@ function BroadcastForm({
   onCancel,
 }: {
   initial?: BroadcastConfigDTO
-  onSave: (req: Partial<BroadcastRequest>) => void
+  onSave: (req: BroadcastRequest) => void
   isPending: boolean
   saveError: boolean
   onCancel: () => void
@@ -198,6 +209,7 @@ function BroadcastForm({
       return
     }
     setValidationError(null)
+    if (!isBroadcastRequest(form)) return
     onSave(form)
   }
 
