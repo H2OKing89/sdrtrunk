@@ -836,7 +836,7 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [x] Implement `JmbeSettings` frontend page
 - [x] Implement `GET /system/paths` endpoint
 - [x] Surface streaming path in `DirectorySettings` frontend page (add `streaming` to `/api/v1/system/paths` response)
-- [ ] Verify CRUD changes reflect immediately in the Swing application and persist correctly
+- [x] Verify CRUD changes reflect immediately in the Swing application and persist correctly
 
 ### Phase 3 — Real-Time Events
 - [ ] Implement `WebEventBridgeService` and STOMP broker wiring

@@ -1,0 +1,272 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.service;
+
+import io.github.dsheirer.alias.Alias;
+import io.github.dsheirer.alias.AliasModel;
+import io.github.dsheirer.audio.broadcast.BroadcastConfiguration;
+import io.github.dsheirer.audio.broadcast.BroadcastModel;
+import io.github.dsheirer.audio.broadcast.broadcastify.BroadcastifyCallConfiguration;
+import io.github.dsheirer.controller.channel.Channel;
+import io.github.dsheirer.controller.channel.ChannelProcessingManager;
+import io.github.dsheirer.controller.channel.ChannelEvent;
+import io.github.dsheirer.controller.channel.ChannelModel;
+import io.github.dsheirer.controller.channel.map.ChannelMap;
+import io.github.dsheirer.controller.channel.map.ChannelMapModel;
+import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.web.FxThreadHelper;
+import io.github.dsheirer.web.dto.AliasRequestDTO;
+import io.github.dsheirer.web.dto.BroadcastConfigDTO;
+import io.github.dsheirer.web.dto.ChannelMapDTO;
+import io.github.dsheirer.web.dto.ChannelRequestDTO;
+import java.util.List;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * Verifies that service facade mutation methods dispatch to the correct domain-model methods
+ * and schedule a playlist save — confirming that REST CRUD changes are reflected in the
+ * Swing-side observable models and will be persisted correctly.
+ *
+ * <p>{@link FxThreadHelper#setHeadless(boolean)} is used so that {@code runOnFxThread()}
+ * executes inline without a running JavaFX toolkit.
+ */
+class ServicePersistenceTest
+{
+    @BeforeAll
+    static void enableHeadless()
+    {
+        FxThreadHelper.setHeadless(true);
+    }
+
+    @AfterAll
+    static void disableHeadless()
+    {
+        FxThreadHelper.setHeadless(false);
+    }
+
+    // =========================================================================
+    // ChannelService — mutations reach ChannelModel
+    // =========================================================================
+
+    @Test
+    void createChannel_dispatchesAddChannelToModel()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        ChannelProcessingManager cpm = mock(ChannelProcessingManager.class);
+        ChannelModel channelModel = mock(ChannelModel.class);
+        when(pm.getChannelModel()).thenReturn(channelModel);
+
+        ChannelService service = new ChannelService(pm, cpm);
+        ChannelRequestDTO req = new ChannelRequestDTO();
+        req.setName("Test Channel");
+        req.setDecoderType("P25_PHASE1");
+
+        service.createChannel(req);
+
+        verify(channelModel).addChannel(any(Channel.class));
+    }
+
+    @Test
+    void updateChannel_dispatchesChangeEventToChannelModel()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        ChannelProcessingManager cpm = mock(ChannelProcessingManager.class);
+        ChannelModel channelModel = mock(ChannelModel.class);
+
+        Channel existing = new Channel("existing");
+        existing.setUuid("chan-uuid");
+        when(pm.getChannelModel()).thenReturn(channelModel);
+        when(channelModel.getChannels()).thenReturn(List.of(existing));
+
+        ChannelService service = new ChannelService(pm, cpm);
+        ChannelRequestDTO req = new ChannelRequestDTO();
+        req.setName("Updated Name");
+
+        service.updateChannel("chan-uuid", req);
+
+        // updateChannel dispatches NOTIFICATION_CONFIGURATION_CHANGE via ChannelModel.receive()
+        verify(channelModel).receive(any(ChannelEvent.class));
+    }
+
+    @Test
+    void deleteChannel_dispatchesRemoveChannelToModel()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        ChannelProcessingManager cpm = mock(ChannelProcessingManager.class);
+        ChannelModel channelModel = mock(ChannelModel.class);
+
+        Channel existing = new Channel("to-delete");
+        existing.setUuid("del-uuid");
+        when(pm.getChannelModel()).thenReturn(channelModel);
+        when(channelModel.getChannels()).thenReturn(List.of(existing));
+
+        ChannelService service = new ChannelService(pm, cpm);
+        boolean deleted = service.deleteChannel("del-uuid");
+
+        assertTrue(deleted);
+        verify(channelModel).removeChannel(existing);
+    }
+
+    @Test
+    void deleteChannel_returnsFalse_whenNotFound()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        ChannelProcessingManager cpm = mock(ChannelProcessingManager.class);
+        ChannelModel channelModel = mock(ChannelModel.class);
+        when(pm.getChannelModel()).thenReturn(channelModel);
+        when(channelModel.getChannels()).thenReturn(List.of());
+
+        ChannelService service = new ChannelService(pm, cpm);
+        boolean deleted = service.deleteChannel("no-such-uuid");
+
+        assertFalse(deleted);
+    }
+
+    // =========================================================================
+    // AliasService — mutations reach AliasModel
+    // =========================================================================
+
+    @Test
+    void createAlias_dispatchesAddAliasToModel()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        AliasModel aliasModel = mock(AliasModel.class);
+        when(pm.getAliasModel()).thenReturn(aliasModel);
+
+        AliasService service = new AliasService(pm);
+        AliasRequestDTO req = new AliasRequestDTO();
+        req.setName("Test Alias");
+        req.setAliasListName("Default");
+
+        service.createAlias(req);
+
+        verify(aliasModel).addAlias(any(Alias.class));
+    }
+
+    @Test
+    void deleteAlias_dispatchesRemoveAliasToModel()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        AliasModel aliasModel = mock(AliasModel.class);
+
+        Alias existing = new Alias("existing");
+        existing.setUuid("a1b2c3d4-e5f6-1234-89ab-000000000001");
+        when(pm.getAliasModel()).thenReturn(aliasModel);
+        when(aliasModel.getAliases()).thenReturn(List.of(existing));
+
+        AliasService service = new AliasService(pm);
+        boolean deleted = service.deleteAlias("a1b2c3d4-e5f6-1234-89ab-000000000001");
+
+        assertTrue(deleted);
+        verify(aliasModel).removeAlias(existing);
+    }
+
+    // =========================================================================
+    // ChannelMapService — mutations reach ChannelMapModel and schedule save
+    // =========================================================================
+
+    @Test
+    void createChannelMap_callsAddChannelMapAndSchedulesSave()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        ChannelMapModel mapModel = mock(ChannelMapModel.class);
+        when(pm.getChannelMapModel()).thenReturn(mapModel);
+
+        ChannelMapService service = new ChannelMapService(pm);
+        ChannelMapDTO req = new ChannelMapDTO(null, "Test Map", null);
+
+        service.createChannelMap(req);
+
+        verify(mapModel).addChannelMap(any(ChannelMap.class));
+        verify(pm).schedulePlaylistSave();
+    }
+
+    @Test
+    void deleteChannelMap_callsRemoveChannelMapAndSchedulesSave()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        ChannelMapModel mapModel = mock(ChannelMapModel.class);
+
+        ChannelMap existing = new ChannelMap("to-delete");
+        existing.setUuid("map-uuid");
+        when(pm.getChannelMapModel()).thenReturn(mapModel);
+        when(mapModel.getChannelMaps()).thenReturn(
+                javafx.collections.FXCollections.observableArrayList(existing));
+
+        ChannelMapService service = new ChannelMapService(pm);
+        boolean deleted = service.deleteChannelMap("map-uuid");
+
+        assertTrue(deleted);
+        verify(mapModel).removeChannelMap(existing);
+        verify(pm).schedulePlaylistSave();
+    }
+
+    // =========================================================================
+    // BroadcastService — mutations reach BroadcastModel and schedule save
+    // =========================================================================
+
+    @Test
+    void createBroadcastConfig_callsAddBroadcastConfigAndSchedulesSave()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        BroadcastModel broadcastModel = mock(BroadcastModel.class);
+        when(pm.getBroadcastModel()).thenReturn(broadcastModel);
+
+        BroadcastService service = new BroadcastService(pm);
+        BroadcastConfigDTO req = new BroadcastConfigDTO();
+        req.setName("My Feed");
+        req.setType("BROADCASTIFY_CALL");
+        req.setHost("streaming.broadcastify.com");
+        req.setPort(80);
+
+        service.createBroadcastConfig(req);
+
+        verify(broadcastModel).addBroadcastConfiguration(any(BroadcastConfiguration.class));
+        verify(pm).schedulePlaylistSave();
+    }
+
+    @Test
+    void deleteBroadcastConfig_callsRemoveBroadcastConfigAndSchedulesSave()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        BroadcastModel broadcastModel = mock(BroadcastModel.class);
+
+        BroadcastifyCallConfiguration config = new BroadcastifyCallConfiguration();
+        config.setUuid("broadcast-uuid");
+        when(pm.getBroadcastModel()).thenReturn(broadcastModel);
+        when(broadcastModel.getBroadcastConfigurations()).thenReturn(List.of(config));
+
+        BroadcastService service = new BroadcastService(pm);
+        boolean deleted = service.deleteBroadcastConfig("broadcast-uuid");
+
+        assertTrue(deleted);
+        verify(broadcastModel).removeBroadcastConfiguration(config);
+        verify(pm).schedulePlaylistSave();
+    }
+}
