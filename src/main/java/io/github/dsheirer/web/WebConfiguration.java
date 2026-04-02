@@ -218,11 +218,23 @@ public class WebConfiguration implements WebMvcConfigurer
                                                        SimpMessagingTemplate messaging,
                                                        UserPreferences userPreferences)
     {
-        long batchMs = userPreferences.getWebServerPreference().getEventBatchMs();
-        if(batchMs <= 0)
+        long batchMs = DEFAULT_EVENT_BATCH_MS;
+        var webPrefs = userPreferences.getWebServerPreference();
+        if(webPrefs != null)
         {
-            LOGGER.warn("eventBatchMs value {} is invalid; using default {}ms", batchMs, DEFAULT_EVENT_BATCH_MS);
-            batchMs = DEFAULT_EVENT_BATCH_MS;
+            long configured = webPrefs.getEventBatchMs();
+            if(configured > 0)
+            {
+                batchMs = configured;
+            }
+            else
+            {
+                LOGGER.warn("eventBatchMs value {} is invalid; using default {}ms", configured, DEFAULT_EVENT_BATCH_MS);
+            }
+        }
+        else
+        {
+            LOGGER.warn("WebServerPreference not available; using default eventBatchMs {}ms", DEFAULT_EVENT_BATCH_MS);
         }
         return new WebEventBridgeService(channelProcessingManager, messaging, batchMs);
     }

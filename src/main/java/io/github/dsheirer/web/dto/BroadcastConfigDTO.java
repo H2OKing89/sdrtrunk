@@ -19,7 +19,12 @@
 
 package io.github.dsheirer.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -45,15 +50,18 @@ public class BroadcastConfigDTO
     @NotBlank(message = "type is required")
     private String type;
     private String host;
-    private int port;
+    @Min(1) @Max(65535)
+    private Integer port;
     private boolean enabled;
 
     // ── Stream / call push types ──────────────────────────────────────────────
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String apiKey;
     private Integer systemId;
 
     // ── Icecast / Broadcastify feed / Shoutcast ───────────────────────────────
     private String mountPoint;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
     private String genre;
     private String description;
@@ -88,8 +96,8 @@ public class BroadcastConfigDTO
     public String getHost() { return host; }
     public void setHost(String host) { this.host = host; }
 
-    public int getPort() { return port; }
-    public void setPort(int port) { this.port = port; }
+    public Integer getPort() { return port; }
+    public void setPort(Integer port) { this.port = port; }
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
@@ -129,6 +137,6 @@ public class BroadcastConfigDTO
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
 
-    public List<String> getAliasListNames() { return aliasListNames; }
-    public void setAliasListNames(List<String> aliasListNames) { this.aliasListNames = aliasListNames; }
+    public List<String> getAliasListNames() { return aliasListNames != null ? Collections.unmodifiableList(aliasListNames) : Collections.emptyList(); }
+    public void setAliasListNames(List<String> aliasListNames) { this.aliasListNames = aliasListNames != null ? new ArrayList<>(aliasListNames) : null; }
 }

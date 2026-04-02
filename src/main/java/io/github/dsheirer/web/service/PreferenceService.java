@@ -213,6 +213,13 @@ public class PreferenceService
         applyString(updates, "username", web::setUsername);
         applyBoolean(updates, "httpsEnabled", web::setHttpsEnabled);
         applyString(updates, "keystorePath", web::setKeystorePath);
+        applyInt(updates, "fxDispatchTimeoutMs", v -> {
+            if(v <= 0)
+            {
+                throw new IllegalArgumentException("fxDispatchTimeoutMs must be > 0");
+            }
+            web.setFxDispatchTimeoutMs(v);
+        });
         applyInt(updates, "mutationRateLimitRps", v -> {
             if(v <= 0)
             {

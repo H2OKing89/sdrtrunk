@@ -122,8 +122,9 @@ public class PlaylistService
         mPlaylistManager.createEmptyPlaylist(newPath);
 
         // Register the new file in the playlist list
+        Path normalizedNew = newPath.normalize();
         List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
-        if(!list.contains(newPath))
+        if(list.stream().noneMatch(p -> p.normalize().equals(normalizedNew)))
         {
             list.add(newPath);
             mUserPreferences.getPlaylistPreference().setPlaylistList(list);
@@ -146,8 +147,8 @@ public class PlaylistService
             throw new IllegalArgumentException("name must not be blank");
         }
 
-        // First save any pending changes so the clone captures the latest state
-        mPlaylistManager.schedulePlaylistSave();
+        // Flush any pending changes to disk so the clone captures the latest state
+        mPlaylistManager.saveNow();
 
         String filename = newName.endsWith(".xml") ? newName : newName + ".xml";
         Path active = mUserPreferences.getPlaylistPreference().getPlaylist();

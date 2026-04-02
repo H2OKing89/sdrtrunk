@@ -234,11 +234,10 @@ public class Alias
 
     public void setUuid(String uuid)
     {
-        if(uuid == null)
+        if(uuid != null)
         {
-            throw new NullPointerException("uuid must not be null");
+            UUID.fromString(uuid); // throws IllegalArgumentException for malformed UUIDs
         }
-        UUID.fromString(uuid); // throws IllegalArgumentException for malformed UUIDs
         mUuid = uuid;
     }
 

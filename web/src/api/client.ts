@@ -66,6 +66,11 @@ export interface ChannelDTO {
   frequencyList: number[]
   enabled: boolean
   processing: boolean
+  autoStart: boolean
+  decoderConfig: Record<string, unknown> | null
+  auxiliaryDecoders: string[]
+  recordingTypes: string[]
+  eventLogTypes: string[]
 }
 
 export interface ChannelRequest {
@@ -74,6 +79,12 @@ export interface ChannelRequest {
   site?: string
   aliasListName?: string
   frequencyHz?: number
+  decoderType?: string
+  decoderConfig?: Record<string, unknown>
+  auxiliaryDecoders?: string[]
+  recordingTypes?: string[]
+  eventLogTypes?: string[]
+  autoStart?: boolean
 }
 
 export interface TunerDTO {
@@ -83,7 +94,7 @@ export interface TunerDTO {
   centerFrequencyHz: number
   sampleRate: number
   enabled: boolean
-  status: 'ENABLED' | 'ERROR' | 'DISABLED'
+  status: 'ENABLED' | 'ERROR' | 'DISABLED' | 'REMOVED'
 }
 
 export const systemApi = {

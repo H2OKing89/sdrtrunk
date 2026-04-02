@@ -316,6 +316,10 @@ public class WebServerPreference extends Preference
             }
             validOrigins.add(origin);
         }
+        if(validOrigins.isEmpty())
+        {
+            throw new IllegalArgumentException("No valid CORS origins remained after filtering");
+        }
         mPreferences.put(PREF_CORS_ALLOWED_ORIGINS, String.join(",", validOrigins));
         notifyPreferenceUpdated();
     }

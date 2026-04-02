@@ -119,20 +119,8 @@ public class ChannelMapService
             return;
         }
         List<ChannelRange> ranges = rangeDTOs.stream()
-                .map(r -> {
-                    if(r.getBaseFrequencyHz() < Integer.MIN_VALUE || r.getBaseFrequencyHz() > Integer.MAX_VALUE)
-                    {
-                        throw new IllegalArgumentException(
-                                "baseFrequencyHz out of int range: " + r.getBaseFrequencyHz());
-                    }
-                    if(r.getStepSizeHz() < Integer.MIN_VALUE || r.getStepSizeHz() > Integer.MAX_VALUE)
-                    {
-                        throw new IllegalArgumentException(
-                                "stepSizeHz out of int range: " + r.getStepSizeHz());
-                    }
-                    return new ChannelRange(r.getFirst(), r.getLast(),
-                            (int) r.getBaseFrequencyHz(), (int) r.getStepSizeHz());
-                })
+                .map(r -> new ChannelRange(r.getFirst(), r.getLast(),
+                        Math.toIntExact(r.getBaseFrequencyHz()), Math.toIntExact(r.getStepSizeHz())))
                 .collect(Collectors.toList());
         map.setRanges(ranges);
     }

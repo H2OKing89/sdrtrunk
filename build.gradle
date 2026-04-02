@@ -205,6 +205,7 @@ application {
 }
 
 test {
+    useJUnitPlatform()
     if(os.isWindows()) {
         // ByteBuddy (used by Mockito) does not officially support Java 25 yet — experimental
         // mode allows mocking concrete classes without needing interfaces.

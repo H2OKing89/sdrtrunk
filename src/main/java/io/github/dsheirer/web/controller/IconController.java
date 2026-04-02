@@ -22,6 +22,8 @@ package io.github.dsheirer.web.controller;
 import io.github.dsheirer.web.dto.IconDTO;
 import io.github.dsheirer.web.service.IconService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -69,6 +71,11 @@ public class IconController
 
     @PutMapping("/{name}/default")
     @Operation(summary = "Set an icon as the default alias icon")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Icon set as default"),
+        @ApiResponse(responseCode = "404", description = "Icon not found"),
+        @ApiResponse(responseCode = "409", description = "Icon cannot be set as default")
+    })
     public ResponseEntity<IconDTO> setDefaultIcon(@PathVariable String name)
     {
         return ResponseEntity.ok(mIconService.setDefaultIcon(name));
@@ -76,6 +83,11 @@ public class IconController
 
     @DeleteMapping("/{name}")
     @Operation(summary = "Delete an icon — rejected if it is standard or the current default")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Icon deleted"),
+        @ApiResponse(responseCode = "404", description = "Icon not found"),
+        @ApiResponse(responseCode = "409", description = "Icon is standard or default and cannot be deleted")
+    })
     public ResponseEntity<Void> deleteIcon(@PathVariable String name)
     {
         mIconService.deleteIcon(name);

@@ -26,7 +26,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
 import java.util.List;
-import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -66,13 +65,22 @@ public class PlaylistController
     @Operation(summary = "Get the currently active playlist")
     public ResponseEntity<PlaylistFileDTO> getActivePlaylist()
     {
-        return ResponseEntity.ok(mPlaylistService.getActivePlaylist());
+        PlaylistFileDTO active = mPlaylistService.getActivePlaylist();
+        if(active == null)
+        {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(active);
     }
 
     @PostMapping("/active")
     @Operation(summary = "Switch to a different playlist (triggers full reload)")
     public ResponseEntity<?> switchActivePlaylist(@RequestBody NameRequest req)
     {
+        if(req.name() == null || req.name().isBlank())
+        {
+            return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
+        }
         try
         {
             return ResponseEntity.ok(mPlaylistService.switchActivePlaylist(req.name()));
@@ -88,6 +96,10 @@ public class PlaylistController
     @Operation(summary = "Create a new empty playlist file")
     public ResponseEntity<?> createPlaylist(@RequestBody NameRequest req)
     {
+        if(req.name() == null || req.name().isBlank())
+        {
+            return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
+        }
         try
         {
             PlaylistFileDTO created = mPlaylistService.createPlaylist(req.name());
@@ -104,6 +116,10 @@ public class PlaylistController
     @Operation(summary = "Clone the active playlist to a new file")
     public ResponseEntity<?> clonePlaylist(@RequestBody NameRequest req)
     {
+        if(req.name() == null || req.name().isBlank())
+        {
+            return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
+        }
         try
         {
             PlaylistFileDTO cloned = mPlaylistService.clonePlaylist(req.name());

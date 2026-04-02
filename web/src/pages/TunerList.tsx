@@ -34,6 +34,7 @@ const STATUS_COLOR: Record<TunerDTO['status'], string> = {
   ENABLED: 'text-green-400',
   ERROR: 'text-red-400',
   DISABLED: 'text-gray-500',
+  REMOVED: 'text-yellow-500',
 }
 
 function TunerCard({ tuner: t }: { tuner: TunerDTO }) {

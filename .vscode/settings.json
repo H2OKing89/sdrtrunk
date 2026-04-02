@@ -1,3 +1,8 @@
+// VS Code workspace settings for sdrtrunk.
+// "updateBuildConfiguration: automatic" keeps the Java language server in sync with build.gradle changes.
+// "nullAnalysis: automatic" enables @Nullable/@NonNull flow analysis in the editor.
 {
-    "java.configuration.updateBuildConfiguration": "automatic"
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "java.compile.nullAnalysis.mode": "automatic",
+    "java.debug.settings.onBuildFailureProceed": true
 }

@@ -26,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,7 +40,7 @@ public class JmbeService
 
     public JmbeService(UserPreferences userPreferences)
     {
-        mUserPreferences = userPreferences;
+        mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
     }
 
     /** Returns current JMBE installation status. */

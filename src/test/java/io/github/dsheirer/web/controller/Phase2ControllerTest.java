@@ -248,7 +248,7 @@ class Phase2ControllerTest
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value("bc-001"))
                 .andExpect(jsonPath("$[0].type").value("BROADCASTIFY_CALL"))
-                .andExpect(jsonPath("$[0].apiKey").value("secret-key-abc"))
+                .andExpect(jsonPath("$[0].apiKey").doesNotExist())
                 .andExpect(jsonPath("$[0].systemId").value(12345));
     }
 
@@ -273,7 +273,7 @@ class Phase2ControllerTest
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].type").value("ICECAST_HTTP"))
                 .andExpect(jsonPath("$[0].mountPoint").value("/radio"))
-                .andExpect(jsonPath("$[0].password").value("stream-pw"))
+                .andExpect(jsonPath("$[0].password").doesNotExist())
                 .andExpect(jsonPath("$[0].genre").value("Scanner"))
                 .andExpect(jsonPath("$[0].bitRate").value(128));
     }

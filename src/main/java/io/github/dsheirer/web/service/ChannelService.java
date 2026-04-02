@@ -23,12 +23,35 @@ import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.controller.channel.ChannelEvent;
 import io.github.dsheirer.controller.channel.ChannelException;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
+import io.github.dsheirer.message.MessageDirection;
+import io.github.dsheirer.module.decode.am.DecodeConfigAM;
+import io.github.dsheirer.module.decode.analog.DecodeConfigAnalog;
+import io.github.dsheirer.module.decode.config.AuxDecodeConfiguration;
+import io.github.dsheirer.module.decode.config.DecodeConfiguration;
+import io.github.dsheirer.module.decode.dmr.DecodeConfigDMR;
+import io.github.dsheirer.module.decode.ltrnet.DecodeConfigLTRNet;
+import io.github.dsheirer.module.decode.ltrstandard.DecodeConfigLTRStandard;
+import io.github.dsheirer.module.decode.mpt1327.DecodeConfigMPT1327;
+import io.github.dsheirer.module.decode.mpt1327.Sync;
+import io.github.dsheirer.module.decode.nbfm.DecodeConfigNBFM;
+import io.github.dsheirer.module.decode.p25.phase1.DecodeConfigP25Phase1;
+import io.github.dsheirer.module.decode.p25.phase1.Modulation;
+import io.github.dsheirer.module.decode.p25.phase2.DecodeConfigP25Phase2;
+import io.github.dsheirer.module.decode.passport.DecodeConfigPassport;
+import io.github.dsheirer.module.log.EventLogType;
+import io.github.dsheirer.module.log.config.EventLogConfiguration;
 import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.record.RecorderType;
+import io.github.dsheirer.record.config.RecordConfiguration;
 import io.github.dsheirer.source.config.SourceConfigTuner;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.ChannelDTO;
 import io.github.dsheirer.web.dto.ChannelRequestDTO;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -256,6 +279,176 @@ public class ChannelService
                 channel.setSourceConfiguration(src);
             }
         }
+        if(req.getAutoStart() != null)
+        {
+            channel.setAutoStart(req.getAutoStart());
+        }
+        if(req.getDecoderType() != null)
+        {
+            applyDecoderConfig(channel, req);
+        }
+        if(req.getAuxiliaryDecoders() != null)
+        {
+            AuxDecodeConfiguration aux = channel.getAuxDecodeConfiguration();
+            aux.clearAuxDecoders();
+            List<String> badAux = new ArrayList<>();
+            for(String name : req.getAuxiliaryDecoders())
+            {
+                try
+                {
+                    aux.addAuxDecoder(io.github.dsheirer.module.decode.DecoderType.valueOf(name));
+                }
+                catch(IllegalArgumentException e) { badAux.add(name); }
+            }
+            if(!badAux.isEmpty())
+            {
+                throw new IllegalArgumentException("Unknown auxiliary decoder type(s): " + badAux);
+            }
+        }
+        if(req.getRecordingTypes() != null)
+        {
+            RecordConfiguration rec = channel.getRecordConfiguration();
+            rec.clearRecorders();
+            List<String> badRec = new ArrayList<>();
+            for(String name : req.getRecordingTypes())
+            {
+                try
+                {
+                    rec.addRecorder(RecorderType.valueOf(name));
+                }
+                catch(IllegalArgumentException e) { badRec.add(name); }
+            }
+            if(!badRec.isEmpty())
+            {
+                throw new IllegalArgumentException("Unknown recording type(s): " + badRec);
+            }
+        }
+        if(req.getEventLogTypes() != null)
+        {
+            EventLogConfiguration evl = channel.getEventLogConfiguration();
+            evl.clear();
+            List<String> badEvl = new ArrayList<>();
+            for(String name : req.getEventLogTypes())
+            {
+                try
+                {
+                    evl.addLogger(EventLogType.valueOf(name));
+                }
+                catch(IllegalArgumentException e) { badEvl.add(name); }
+            }
+            if(!badEvl.isEmpty())
+            {
+                throw new IllegalArgumentException("Unknown event log type(s): " + badEvl);
+            }
+        }
+    }
+
+    private void applyDecoderConfig(Channel channel, ChannelRequestDTO req)
+    {
+        Map<String, Object> cfg = req.getDecoderConfig() != null ? req.getDecoderConfig() : Collections.emptyMap();
+        DecodeConfiguration decode = switch(req.getDecoderType())
+        {
+            case "P25_PHASE1" -> {
+                DecodeConfigP25Phase1 c = new DecodeConfigP25Phase1();
+                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize()));
+                c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls()));
+                String mod = getStr(cfg, "modulation", null);
+                if(mod != null)
+                {
+                    try { c.setModulation(Modulation.valueOf(mod)); } catch(IllegalArgumentException ignored) {}
+                }
+                yield c;
+            }
+            case "P25_PHASE2" -> {
+                DecodeConfigP25Phase2 c = new DecodeConfigP25Phase2();
+                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize()));
+                c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls()));
+                c.setAutoDetectScrambleParameters(getBool(cfg, "autoDetectScrambleParameters", c.isAutoDetectScrambleParameters()));
+                yield c;
+            }
+            case "DMR" -> {
+                DecodeConfigDMR c = new DecodeConfigDMR();
+                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize()));
+                c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls()));
+                c.setIgnoreCRCChecksums(getBool(cfg, "ignoreCRCChecksums", c.getIgnoreCRCChecksums()));
+                c.setUseCompressedTalkgroups(getBool(cfg, "useCompressedTalkgroups", c.isUseCompressedTalkgroups()));
+                yield c;
+            }
+            case "MPT1327" -> {
+                DecodeConfigMPT1327 c = new DecodeConfigMPT1327();
+                c.setChannelMapName(getStr(cfg, "channelMapName", c.getChannelMapName()));
+                c.setCallTimeoutSeconds(getInt(cfg, "callTimeoutSeconds", c.getCallTimeoutSeconds()));
+                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize()));
+                String sync = getStr(cfg, "sync", null);
+                if(sync != null)
+                {
+                    try { c.setSync(Sync.valueOf(sync)); } catch(IllegalArgumentException ignored) {}
+                }
+                yield c;
+            }
+            case "LTR" -> {
+                DecodeConfigLTRStandard c = new DecodeConfigLTRStandard();
+                String dir = getStr(cfg, "messageDirection", null);
+                if(dir != null)
+                {
+                    try { c.setMessageDirection(MessageDirection.valueOf(dir)); } catch(IllegalArgumentException ignored) {}
+                }
+                yield c;
+            }
+            case "LTR_NET" -> {
+                DecodeConfigLTRNet c = new DecodeConfigLTRNet();
+                String dir = getStr(cfg, "messageDirection", null);
+                if(dir != null)
+                {
+                    try { c.setMessageDirection(MessageDirection.valueOf(dir)); } catch(IllegalArgumentException ignored) {}
+                }
+                yield c;
+            }
+            case "NBFM" -> {
+                DecodeConfigNBFM c = new DecodeConfigNBFM();
+                String bw = getStr(cfg, "bandwidth", null);
+                if(bw != null)
+                {
+                    try { c.setBandwidth(DecodeConfigAnalog.Bandwidth.valueOf(bw)); } catch(IllegalArgumentException ignored) {}
+                }
+                c.setTalkgroup(getInt(cfg, "talkgroup", c.getTalkgroup()));
+                c.setAudioFilter(getBool(cfg, "audioFilter", c.isAudioFilter()));
+                yield c;
+            }
+            case "AM" -> {
+                DecodeConfigAM c = new DecodeConfigAM();
+                String bw = getStr(cfg, "bandwidth", null);
+                if(bw != null)
+                {
+                    try { c.setBandwidth(DecodeConfigAnalog.Bandwidth.valueOf(bw)); } catch(IllegalArgumentException ignored) {}
+                }
+                c.setTalkgroup(getInt(cfg, "talkgroup", c.getTalkgroup()));
+                c.setSquelchThreshold(getInt(cfg, "squelchThreshold", c.getSquelchThreshold()));
+                c.setSquelchAutoTrack(getBool(cfg, "squelchAutoTrack", c.isSquelchAutoTrack()));
+                yield c;
+            }
+            case "PASSPORT" -> new DecodeConfigPassport();
+            default -> throw new IllegalArgumentException("Unknown decoder type: " + req.getDecoderType());
+        };
+        channel.setDecodeConfiguration(decode);
+    }
+
+    private static int getInt(Map<String, Object> m, String key, int def)
+    {
+        Object v = m.get(key);
+        return v instanceof Number n ? n.intValue() : def;
+    }
+
+    private static boolean getBool(Map<String, Object> m, String key, boolean def)
+    {
+        Object v = m.get(key);
+        return v instanceof Boolean b ? b : def;
+    }
+
+    private static String getStr(Map<String, Object> m, String key, String def)
+    {
+        Object v = m.get(key);
+        return v instanceof String s ? s : def;
     }
 
     // ── Mapping ───────────────────────────────────────────────────────────────
@@ -265,6 +458,17 @@ public class ChannelService
         String decoderType = channel.getDecodeConfiguration() != null
                 ? channel.getDecodeConfiguration().getDecoderType().name()
                 : null;
+
+        Map<String, Object> decoderConfig = toDecoderConfigMap(channel.getDecodeConfiguration());
+
+        List<String> auxDecoders = channel.getAuxDecodeConfiguration().getAuxDecoders()
+                .stream().map(Enum::name).collect(Collectors.toList());
+
+        List<String> recordingTypes = channel.getRecordConfiguration().getRecorders()
+                .stream().map(Enum::name).collect(Collectors.toList());
+
+        List<String> eventLogTypes = channel.getEventLogConfiguration().getLoggers()
+                .stream().map(Enum::name).collect(Collectors.toList());
 
         return new ChannelDTO(
                 channel.getChannelID(),
@@ -277,7 +481,69 @@ public class ChannelService
                 List.copyOf(channel.getFrequencyList()),
                 // enabled = true means this is a user-managed channel (not an auto-created traffic channel)
                 !channel.isTrafficChannel(),
-                channel.isProcessing()
+                channel.isProcessing(),
+                channel.isAutoStart(),
+                decoderConfig,
+                auxDecoders,
+                recordingTypes,
+                eventLogTypes
         );
+    }
+
+    private Map<String, Object> toDecoderConfigMap(DecodeConfiguration config)
+    {
+        if(config == null)
+        {
+            return Collections.emptyMap();
+        }
+        Map<String, Object> map = new LinkedHashMap<>();
+        if(config instanceof DecodeConfigP25Phase1 c)
+        {
+            map.put("trafficChannelPoolSize", c.getTrafficChannelPoolSize());
+            map.put("ignoreDataCalls", c.getIgnoreDataCalls());
+            map.put("modulation", c.getModulation().name());
+        }
+        else if(config instanceof DecodeConfigP25Phase2 c)
+        {
+            map.put("trafficChannelPoolSize", c.getTrafficChannelPoolSize());
+            map.put("ignoreDataCalls", c.getIgnoreDataCalls());
+            map.put("autoDetectScrambleParameters", c.isAutoDetectScrambleParameters());
+        }
+        else if(config instanceof DecodeConfigDMR c)
+        {
+            map.put("trafficChannelPoolSize", c.getTrafficChannelPoolSize());
+            map.put("ignoreDataCalls", c.getIgnoreDataCalls());
+            map.put("ignoreCRCChecksums", c.getIgnoreCRCChecksums());
+            map.put("useCompressedTalkgroups", c.isUseCompressedTalkgroups());
+        }
+        else if(config instanceof DecodeConfigMPT1327 c)
+        {
+            map.put("channelMapName", c.getChannelMapName());
+            map.put("callTimeoutSeconds", c.getCallTimeoutSeconds());
+            map.put("trafficChannelPoolSize", c.getTrafficChannelPoolSize());
+            map.put("sync", c.getSync().name());
+        }
+        else if(config instanceof DecodeConfigLTRStandard c)
+        {
+            map.put("messageDirection", c.getMessageDirection().name());
+        }
+        else if(config instanceof DecodeConfigLTRNet c)
+        {
+            map.put("messageDirection", c.getMessageDirection().name());
+        }
+        else if(config instanceof DecodeConfigNBFM c)
+        {
+            map.put("bandwidth", c.getBandwidth() != null ? c.getBandwidth().name() : null);
+            map.put("talkgroup", c.getTalkgroup());
+            map.put("audioFilter", c.isAudioFilter());
+        }
+        else if(config instanceof DecodeConfigAM c)
+        {
+            map.put("bandwidth", c.getBandwidth() != null ? c.getBandwidth().name() : null);
+            map.put("talkgroup", c.getTalkgroup());
+            map.put("squelchThreshold", c.getSquelchThreshold());
+            map.put("squelchAutoTrack", c.isSquelchAutoTrack());
+        }
+        return map;
     }
 }

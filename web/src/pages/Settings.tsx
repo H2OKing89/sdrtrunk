@@ -201,7 +201,7 @@ function ApplicationSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
       />
     </div>
   )
@@ -246,8 +246,10 @@ function WebSection() {
 
   const str  = (key: keyof WebForm) => (e: ChangeEvent<HTMLInputElement>) =>
     setForm(f => f && { ...f, [key]: e.target.value })
-  const num  = (key: keyof WebForm) => (e: ChangeEvent<HTMLInputElement>) =>
-    setForm(f => f && { ...f, [key]: parseInt(e.target.value) || 0 })
+  const num  = (key: keyof WebForm) => (e: ChangeEvent<HTMLInputElement>) => {
+    const parsed = parseInt(e.target.value, 10)
+    if (!Number.isNaN(parsed)) setForm(f => f && { ...f, [key]: parsed })
+  }
   const bool = (key: keyof WebForm) => (v: boolean) =>
     setForm(f => f && { ...f, [key]: v })
 
@@ -290,7 +292,7 @@ function WebSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
       />
     </div>
   )
@@ -357,7 +359,7 @@ function DirectoriesSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
       />
       {sysPaths && (
         <details className="text-xs text-gray-500">
@@ -492,7 +494,7 @@ function CallsSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
       />
     </div>
   )
@@ -589,7 +591,7 @@ function Mp3Section() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
       />
     </div>
   )
@@ -642,7 +644,7 @@ function TunersSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
       />
     </div>
   )
@@ -689,7 +691,7 @@ function AudioSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
       />
     </div>
   )
@@ -772,7 +774,7 @@ function TalkgroupsSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
       />
     </div>
   )

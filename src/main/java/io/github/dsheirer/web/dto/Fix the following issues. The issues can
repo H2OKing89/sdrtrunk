@@ -1,0 +1,181 @@
+Fix the following issues. The issues can be from different files or can overlap on same lines in one file.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @.vscode/settings.json around lines 1 - 4, The VS Code Java settings use "automatic" for java.configuration.updateBuildConfiguration and java.compile.nullAnalysis.mode which can cause heavy background updates and unexpected null-safety warnings; add a brief explanatory comment in this settings file (referencing the keys java.configuration.updateBuildConfiguration and java.compile.nullAnalysis.mode) or add a short note to the project README explaining why "automatic" was chosen, the potential impact on large projects, and guidance for team members (e.g., switching to "interactive" or manual updates and how to disable/opt-in null analysis).
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @build.gradle around lines 207 - 216, The build script has two separate test task blocks (one calling useJUnitPlatform() and another setting jvmArgs with jvmArgsWindows/jvmArgsLinux and the ByteBuddy flag); merge them into a single test { ... } block so both useJUnitPlatform() and the conditional jvmArgs logic coexist. Locate the test task definitions (references: test, useJUnitPlatform(), jvmArgs, jvmArgsWindows, jvmArgsLinux) and combine the contents—keeping the OS conditional for jvmArgs and the existing useJUnitPlatform() call—so the test configuration is defined once for clarity.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/alias/Alias.java around lines 237 - 242, The setUuid method in class Alias currently throws a NullPointerException and calls UUID.fromString(uuid) unconditionally, which breaks Jackson deserialization for legacy playlists that omit the uuid attribute; change setUuid to allow null by removing the NPE and only perform UUID.fromString validation when uuid != null (i.e., if (uuid != null) { UUID.fromString(uuid); }) or alternatively annotate the setter with @JsonSetter(nulls = Nulls.SKIP) so Jackson skips setting nulls, ensuring backward-compatible deserialization and preserving the existing backfillUuids() behavior.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/preference/web/WebServerPreference.java around lines 284 - 319, The loop that builds validOrigins in WebServerPreference currently allows storing an empty string into PREF_CORS_ALLOWED_ORIGINS when every supplied origins entry is rejected; after the for-loop and before mPreferences.put(...), add a guard that checks if validOrigins.isEmpty() and throw a new IllegalArgumentException indicating no valid CORS origins were provided (referencing the origins input and PREF_CORS_ALLOWED_ORIGINS) so callers cannot silently persist an empty allowed-origins value.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/FxThreadHelper.java around lines 107 - 116, The exception message check in FxThreadHelper's IllegalStateException handler is brittle; replace the e.getMessage().contains check with an explicit headless detection and/or unconditional fallback when sHeadless is true: when catching IllegalStateException in the block that currently tests sHeadless || e.getMessage()..., use java.awt.GraphicsEnvironment.isHeadless() (or equivalent explicit startup detection) OR simply treat any IllegalStateException as a fallback if sHeadless is set; if headless is detected call task.run() and return, otherwise rethrow the exception. Ensure FxThreadHelper imports GraphicsEnvironment if used and keep the handling tied to the catch(IllegalStateException e) and task.run() paths.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/WebConfiguration.java around lines 216 - 228, The webEventBridgeService bean construction can NPE when userPreferences.getWebServerPreference() is null; update the webEventBridgeService method to defensively obtain the eventBatchMs by first checking userPreferences.getWebServerPreference() for null (or catching exceptions) and falling back to DEFAULT_EVENT_BATCH_MS, logging a warning via LOGGER that includes the null/missing case and the fallback value; ensure you still validate batchMs <= 0 after retrieval and use DEFAULT_EVENT_BATCH_MS if invalid, then construct new WebEventBridgeService(channelProcessingManager, messaging, batchMs).
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/bridge/WebEventBridgeService.java around lines 100 - 107, The shutdown routine in WebEventBridgeService.stop() currently calls mScheduler.shutdownNow(), which discards pending decode events (mPendingEvents); modify stop() to flush pending events before forcing shutdown by either calling flushEvents() (to send mPendingEvents) immediately prior to mScheduler.shutdownNow(), or replace shutdownNow() with mScheduler.shutdown() followed by mScheduler.awaitTermination(timeout, unit) to allow flushEvents() to run and drain pending work; ensure you still remove listeners via mChannelProcessingManager.removeChannelEventListener(...) and mChannelProcessingManager.removeDecodeEventListener(...) but perform flushEvents() (or await termination) first so queued events are delivered.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/controller/IconController.java around lines 70 - 83, Add OpenAPI response docs for invalid or protected icon names on IconController methods: annotate deleteIcon (and setDefaultIcon) with @ApiResponses describing 204/200 success, 404 when the given name isn't found, and 409 when the icon cannot be changed/deleted because it's a standard or current default; ensure the annotations reference the existing method names (deleteIcon, setDefaultIcon) and reflect the actual behavior of mIconService.deleteIcon and mIconService.setDefaultIcon so API consumers see 404 and 409 responses.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/controller/PlaylistController.java at line 29, Remove the unused import java.util.NoSuchElementException from the PlaylistController class: open PlaylistController.java and delete the import line for NoSuchElementException (or run your IDE's "Organize Imports"/"Optimize Imports") so the file no longer imports an unused symbol.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/controller/PlaylistController.java around lines 87 - 101, createPlaylist and clonePlaylist currently accept NameRequest without validating req.name(); add consistent input validation for NameRequest.name() (e.g., null/empty/blank check and any length or character constraints your app requires) and return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorDTO("...")) on invalid input. Implement the check inside createPlaylist (which calls mPlaylistService.createPlaylist) and clonePlaylist (the method that calls mPlaylistService.clonePlaylist) or factor the logic into a small private helper like validateName(String name) and call it from both endpoints before invoking the service.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/controller/PlaylistController.java around lines 72 - 85, The switchActivePlaylist controller currently forwards NameRequest.name() directly to mPlaylistService.switchActivePlaylist without validation; add null/blank input validation in switchActivePlaylist to return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorDTO("name is required")) when req is null or req.name() is null/blank, otherwise call mPlaylistService.switchActivePlaylist(req.name()) inside the try/catch as before so only valid names reach the service.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/controller/PlaylistController.java around lines 65 - 70, The getActivePlaylist endpoint in PlaylistController currently returns 200 OK even when mPlaylistService.getActivePlaylist() is null; update getActivePlaylist() to check the returned value and return ResponseEntity.notFound().build() (404) when null, otherwise return ResponseEntity.ok(playlist); reference the existing method names getActivePlaylist (controller) and mPlaylistService.getActivePlaylist() to locate the change and ensure the response type remains PlaylistFileDTO.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/controller/PreferenceController.java around lines 65 - 71, The controller method getPreferences currently has no OpenAPI responses for unknown categories—update the method to declare expected error behavior: either add an @ApiResponse(responseCode = "404", description = "Category not found") (inside @ApiResponses) if mPreferenceService.getPreferences(category) can fail/not exist, or explicitly document via @ApiResponse(responseCode = "200", description = "Returns empty map when category not found") if the service returns an empty map; if the service may return null/throw, adjust getPreferences to translate that into ResponseEntity.notFound() and then add the corresponding @ApiResponse for 404 so API consumers see the correct contract.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/dto/BroadcastConfigDTO.java around lines 132 - 133, The getter/setter for aliasListNames expose internal state allowing external mutation; update setAliasListNames(List<String> aliasListNames) to defensively copy the incoming list (e.g., set this.aliasListNames = aliasListNames == null ? null : new ArrayList<>(aliasListNames)) and consider returning a copy from getAliasListNames() (or an unmodifiable view) to preserve encapsulation of aliasListNames in BroadcastConfigDTO.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/dto/BroadcastConfigDTO.java at line 52, The apiKey field in BroadcastConfigDTO is a secret and must be write-only to avoid leaking credentials; update the BroadcastConfigDTO class to annotate the apiKey field with @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) so it is accepted on input but never serialized in GET/response payloads, ensuring the import for com.fasterxml.jackson.annotation.JsonProperty is present if needed.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/dto/BroadcastConfigDTO.java around lines 46 - 49, The port field in BroadcastConfigDTO is currently a primitive int which defaults to 0 and cannot represent "unset"; change the field declaration for port from int to Integer (class type) in BroadcastConfigDTO so null represents "not set", update any associated getter/setter signatures to use Integer, and—if a valid TCP/UDP port is required for certain types—add validation annotations (@Min(1) and @Max(65535)) on the port field (or enforce validation in the validator that reads BroadcastConfigDTO) so invalid values are rejected during deserialization/validation.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/dto/BroadcastConfigDTO.java at line 57, The BroadcastConfigDTO currently exposes a mutable String field named password; update the DTO to prevent leaking credentials by making the password write-only—add the Jackson annotation on the field or its getter: @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) on the password field in class BroadcastConfigDTO (or alternatively split into separate request and response DTO classes and remove password from the response DTO); after the change run/adjust tests to verify GET /broadcasts/{id} responses no longer include the password.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/dto/ChannelRequestDTO.java around lines 36 - 41, Add brief Javadoc to the untyped/enum-list fields documenting validation and expectations: for decoderConfig, note that it is a decoder-specific Map<String, Object> with keys/allowed values dependent on decoderType and that validation is performed in ChannelService.applyRequest(); for auxiliaryDecoders, recordingTypes, and eventLogTypes, state they expect enum constant names (strings) and are validated by ChannelService.applyRequest(). Reference the decoderType field in the decoderConfig javadoc and mention ChannelService.applyRequest() as the validation location so clients and maintainers know where runtime checks occur.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/AliasService.java around lines 190 - 196, In the AliasService catch(NumberFormatException e) block, remove the redundant mLog.warn(...) call and rely on throwing the IllegalArgumentException with the descriptive message (keep the existing throw statement that uses req.getColorHex()); this avoids duplicate logging while preserving the error detail; locate the catch block in AliasService where mLog.warn is called with req.getColorHex() and alias.getName() and delete that warn invocation.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/BroadcastService.java around lines 378 - 389, In BroadcastService's toDTO() mapping for the BROADCASTIFY / ICECAST_HTTP / ICECAST_TCP branch (the block that casts to IcecastConfiguration and sets mountPoint/genre/description/bitRate and optionally feedId), stop copying plain passwords into the DTO: either set the DTO password field to null or a fixed masked placeholder (e.g. "******") instead of returning the real value; leave apiKey behavior unchanged if intentional. Update only the read/mapping logic in the toDTO() path (and any helper methods used by it) so write operations still accept and persist passwords but GET/DTO conversions never expose them.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/BroadcastService.java around lines 199 - 234, The FX-thread mutations posted via FxThreadHelper.runOnFxThread(...) can complete after the calling thread runs mPlaylistManager.schedulePlaylistSave() and returns getAliasListsForBroadcast(uuid), causing stale state; to fix, ensure the save/return happens after mutations by either using a synchronous FX dispatch or moving mPlaylistManager.schedulePlaylistSave() and the return of alias list inside the Runnable passed to FxThreadHelper.runOnFxThread so that Alias.addAliasID/removeAliasID have finished before invoking schedulePlaylistSave() and getAliasListsForBroadcast(uuid).
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/ChannelMapService.java around lines 67 - 70, The call schedules addChannelMap on the FX thread asynchronously, so mPlaylistManager.schedulePlaylistSave() and return toDTO(map) may run before the FX mutation completes; fix by moving the save (mPlaylistManager.schedulePlaylistSave()) and the DTO creation/return logic to execute after addChannelMap completes on the FX thread (i.e., call schedulePlaylistSave() inside the Runnable passed to FxThreadHelper.runOnFxThread or use an FX-completion mechanism to await the runnable before calling toDTO(map)), referencing FxThreadHelper.runOnFxThread, mPlaylistManager.getChannelMapModel().addChannelMap, mPlaylistManager.schedulePlaylistSave, and toDTO(map).
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/ChannelMapService.java around lines 122 - 135, The current manual overflow checks in the mapping lambda inside ChannelMapService (the block that reads r.getBaseFrequencyHz(), r.getStepSizeHz() and returns new ChannelRange(... (int) r.getBaseFrequencyHz(), (int) r.getStepSizeHz())) are redundant and verbose; replace the explicit comparisons with Math.toIntExact() when converting r.getBaseFrequencyHz() and r.getStepSizeHz() to int so an ArithmeticException is thrown on overflow and you can remove the explicit range checks—apply this to the conversion used for the ChannelRange constructor arguments.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/ChannelMapService.java around lines 99 - 102, The call to mPlaylistManager.schedulePlaylistSave() races with the FX-thread removal; wrap the save scheduling inside the FxThreadHelper.runOnFxThread lambda so that mPlaylistManager.getChannelMapModel().removeChannelMap(match.get()) completes on the FX thread before calling mPlaylistManager.schedulePlaylistSave(), i.e., move the schedulePlaylistSave() invocation into the same Runnable passed to FxThreadHelper.runOnFxThread.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/ChannelService.java around lines 289 - 327, The code currently swallows IllegalArgumentException when converting incoming enum names for auxiliaryDecoders, recordingTypes, and eventLogTypes; update ChannelService (the block handling req.getAuxiliaryDecoders(), req.getRecordingTypes(), req.getEventLogTypes()) to validate inputs, collect any invalid names per list (e.g., collect invalidAuxDecoders, invalidRecordingTypes, invalidEventLogTypes) instead of ignoring them, and then either (preferred) return a 422 Unprocessable Entity response listing the invalid values or include them in a warnings array in the response; implement this by attempting Enum.valueOf(...) inside the existing try/catch, pushing the bad name to the appropriate invalid list in the catch, and after all three sections if any invalid lists are non-empty throw or return a 422 response containing the aggregated invalid entries and clear instructions to the caller.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/ChannelService.java around lines 153 - 159, The code currently calls toDTO(channel) outside the FxThreadHelper.runOnFxThread() runnable, risking stale reads if runOnFxThread is async; fix by ensuring DTO is created after applyRequest and event notification on the FX thread: either use a synchronous/blocking FX dispatch (e.g., a runOnFxThreadAndWait or similar) so applyRequest(...) and mPlaylistManager.getChannelModel().receive(...) complete before calling toDTO(channel), or move the toDTO(channel) call inside the runnable (create the DTO after applyRequest and ChannelEvent notification) and return that DTO to the caller (e.g., via a thread-safe holder or by switching to a blocking dispatch).
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/ChannelService.java around lines 414 - 420, The switch over req.getDecoderType() currently returns null for unknown values (default -> null) which causes channel.setDecodeConfiguration(...) to be silently skipped; update the default branch to fail fast or warn: either throw new IllegalArgumentException("Unknown decoder type: " + req.getDecoderType()) to reject invalid requests, or log a warning via the service logger with the unknown req.getDecoderType() and then keep current behavior; ensure this change is made in the switch that constructs DecodeConfigPassport and that channel.setDecodeConfiguration(...) no longer silently ignores invalid decoder types.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/JmbeService.java around lines 40 - 43, Constructor JmbeService assigns userPreferences to mUserPreferences without validation; update the JmbeService(UserPreferences userPreferences) constructor to perform a fail-fast null check (e.g., use Objects.requireNonNull) on the userPreferences parameter and assign the validated value to mUserPreferences so passing null throws a clear NPE at construction time.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/PlaylistService.java around lines 149 - 161, The clone operation in PlaylistService uses mPlaylistManager.schedulePlaylistSave() which is asynchronous, so Files.copy(...) may run before the save finishes and produce a stale clone; fix by invoking a synchronous/blocking save before copying (e.g., add or call a savePlaylistNow()/saveAndWait() on mPlaylistManager or otherwise wait for the scheduled save to complete) and only perform the Files.copy(active, cloned, ...) after that blocking call completes to ensure the cloned file contains the latest in-memory changes.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/PlaylistService.java around lines 124 - 130, PlaylistService currently checks list.contains(newPath) using Path.equals which can miss duplicates due to differing normalization; convert newPath and the existing entries to a canonical absolute form (preferably Files.readAttributes/newPath.toRealPath() or at minimum newPath.toAbsolutePath().normalize()) before comparing or storing. Update the block that builds "list" from mUserPreferences.getPlaylistPreference().getPlaylistList() to map each Path to its normalized/absolute (or real) form and compare against newPath normalized/absolute form, handle checked IOExceptions from toRealPath(), and store the normalized Path(s) back via getPlaylistPreference().setPlaylistList(list) to ensure consistent representation. Ensure references: PlaylistService, mUserPreferences, getPlaylistPreference(), getPlaylistList(), setPlaylistList(), and newPath are adjusted accordingly.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/PreferenceService.java around lines 200 - 230, getWebPreferences exposes fxDispatchTimeoutMs but applyWebUpdates lacks a handler to update it; add an update handler in applyWebUpdates for the "fxDispatchTimeoutMs" key that parses and validates the integer (e.g. must be > 0) and calls the corresponding setter on the WebServerPreference instance (match other handlers style, e.g. web::setFxDispatchTimeoutMs or web.setFxDispatchTimeoutMs(v)); alternatively, if it should be read-only, document in getWebPreferences that fxDispatchTimeoutMs is not updatable and do not add the handler.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/service/TunerService.java around lines 217 - 220, Remove the redundant catch block that simply re-throws the same IllegalArgumentException in class TunerService (the catch(IllegalArgumentException e) { throw e; } block); let the exception propagate naturally (or, if specific handling/logging is desired, replace it with that logic) so delete the no-op catch in the method where that block appears.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/test/java/io/github/dsheirer/web/controller/WebControllerTest.java around lines 140 - 158, The test getAllChannels_returnsChannelList is brittle because it constructs ChannelDTO with a 10-arg constructor directly; if ChannelDTO's signature changes tests will break—replace the inline construction with a centralized test factory or builder (e.g., a ChannelDTOTestBuilder or ChannelTestFactory) and use it in the test and others that call mMockChannelService.getAllChannels(), returning List.of(builder.build()), so the test references ChannelDTO only via the builder's fluent API and mChannelMvc assertions remain unchanged.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/api/client.ts at line 97, The TunerDTO.status union is missing the backend enum value REMOVED; update the TunerDTO.type declaration for status to include 'REMOVED' so it matches the backend TunerStatus enum (ensure the union in the TunerDTO/status field includes 'ENABLED' | 'ERROR' | 'DISABLED' | 'REMOVED' to prevent unrecognized backend values).
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/pages/AliasList.tsx around lines 5 - 6, COLOR_HEX_RE currently never matches because Alias.getColorHex() returns values with a leading '#' (e.g., "#RRGGBB"); update the validation by either normalizing the value before testing or allowing a '#' in the regex: adjust the code that uses COLOR_HEX_RE (refer to COLOR_HEX_RE itself and where Alias.getColorHex() is validated, e.g., the component that sets borderLeft) to strip a leading '#' from Alias.getColorHex() prior to testing or change COLOR_HEX_RE to accept an optional leading '#' so valid colors trigger the borderLeft styling.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/pages/Broadcasts.tsx around lines 69 - 75, The onSave handler currently logs and returns when isValidBroadcastRequest(req) fails, causing silent failure for users; either consolidate validation into BroadcastForm.handleSubmit so onSave only receives validated BroadcastRequest, or keep shared validation by calling isValidBroadcastRequest inside BroadcastForm.before submit and surface errors to the user (e.g., set form error state or trigger a toast) instead of console.warn. Concretely: remove the duplicate check from onSave (so createMutation.mutate(req) always runs with validated data), or update BroadcastForm.handleSubmit to call isValidBroadcastRequest and call onSave only when it passes, and ensure failures call the form's setError / showValidationToast; reference BroadcastForm.handleSubmit, isValidBroadcastRequest, onSave and createMutation.mutate when making the change.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/pages/ChannelList.tsx around lines 153 - 171, The Decoder Type <select> in ChannelList.tsx currently hardcodes option strings (see form.decoderType and setForm usage), which will drift if the backend DecoderType enum changes; update this by sourcing decoder types from a single source of truth: either import a shared DecoderType constant/enum from the API client or call an endpoint like /api/decoder-types in a useEffect, store the list in component state (e.g., decoderOptions) and map that list to <option> elements instead of the hardcoded values, preserving the current value handling via form.decoderType and setForm.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/pages/ChannelMaps.tsx around lines 178 - 181, The updateRange function clamps values to >=0 which still allows a zero step size; modify updateRange (used to set ranges via setRanges) so when field === 'stepSizeHz' it clamps to a minimum of 1 (e.g., Math.max(1, value)) to prevent zero step sizes, and additionally add validation in handleSubmit to reject or show an error for any ChannelMapRangeDTO entries with stepSizeHz <= 0 before submitting; update any UI error messaging accordingly.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/pages/IconManager.tsx around lines 66 - 72, The Set Default buttons are all disabled because setDefaultMutation.isPending is global; change to track the row being mutated by adding local state (e.g., const [pendingDefault, setPendingDefault] = useState<string | null>(null)) and update it when starting/finishing the mutation: in the button onClick setPendingDefault(icon.name) then call setDefaultMutation.mutate(icon.name, { onSettled: () => setPendingDefault(null) }); finally, change the button disabled check from icon.defaultIcon || setDefaultMutation.isPending to icon.defaultIcon || pendingDefault === icon.name so only the clicked row is disabled while its mutation runs (referencing setDefaultMutation.mutate, setDefaultMutation.isPending, and icon.name).
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/pages/NowPlaying.tsx around lines 46 - 56, The update to setActiveChannels silently ignores ChannelStateDTOs missing state.uuid; modify the updater (the setActiveChannels callback in NowPlaying.tsx) to detect when state.uuid is falsy and emit a warning (e.g., console.warn or the app's logger.warn) including the received state payload so malformed backend messages are visible, then return the previous Map unchanged; keep the existing behavior for truthy uuids (next.set / next.delete).
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/pages/NowPlaying.tsx around lines 85 - 93, The map over activeList can produce a React key of undefined when both ch.uuid and ch.name are missing; update the rendering to ensure a stable key by using a fallback (e.g., a generated id or the array index) or filter out channels without identifiers: locate the activeList.map(...) block and change the key expression from key={ch.uuid ?? ch.name} to a deterministic fallback such as key={ch.uuid ?? ch.name ?? `channel-${index}`} or pre-filter the list to remove items where both ch.uuid and ch.name are falsy before mapping.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/pages/Settings.tsx around lines 247 - 252, The numeric input handler num should avoid converting empty/invalid strings to 0; update num(key: keyof WebForm) to accept an optional min (e.g. num(key, min?: number)) and implement the handler so it reads raw = e.target.value, and if raw === '' or parseInt(raw) is NaN it preserves the previous value from setForm's updater (return f unchanged), otherwise parse the int and clamp it to the provided min (if any) before calling setForm; then use the new signature for the port field (onChange={num('port', 1)}) so clearing the field doesn't set port to 0 and values are clamped to >=1.
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/store/stompStore.ts around lines 29 - 35, The disconnect handler currently swallows errors from client.deactivate() via .catch(() => {}); update disconnect (referencing disconnect, get, set, and client.deactivate) to surface the error instead of ignoring it—catch the error and log it at debug/warn level (e.g., console.warn or your app logger) so deactivate failures are visible during cleanup, then proceed to set({ client: null, connected: false }).
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @web/src/utils/encoding.ts around lines 6 - 12, The utf8ToBase64 function uses Array.prototype.reduce with string concatenation which is O(n²); replace the byte-to-string conversion in utf8ToBase64 (currently using new TextEncoder().encode(...).reduce(...)) with a more efficient pattern such as using String.fromCharCode applied to the whole byte array or Array.from(bytes, b => String.fromCharCode(b)).join('') to build the string in linear time; ensure the new approach handles arbitrary byte arrays safely (use the join/Array.from variant if avoiding call-stack/argument limits).
+
+- Verify each finding against the current code and only fix it if needed.
+
+In @src/main/java/io/github/dsheirer/web/dto/ChannelDTO.java around lines 84 - 87, The getters getDecoderConfig, getAuxiliaryDecoders, getRecordingTypes, and getEventLogTypes currently return internal mutable references; make them consistent with the frequencyList getter by returning null-safe unmodifiable views (e.g., return Collections.unmodifiableMap/Collections.unmodifiableList or an empty collection when null) so callers cannot mutate internal state—update each getter (getDecoderConfig, getAuxiliaryDecoders, getRecordingTypes, getEventLogTypes) to wrap the underlying field in the same null-check + Collections.unmodifiable... pattern used by frequencyList.

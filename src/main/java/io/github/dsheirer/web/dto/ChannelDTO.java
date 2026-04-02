@@ -21,12 +21,10 @@ package io.github.dsheirer.web.dto;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Channel representation returned by the REST API.
- *
- * Note: {@code id} is the integer channel-ID used in Phase 1.  UUID backfill (Phase 2) will
- * add a stable string UUID field alongside this.
  */
 public class ChannelDTO
 {
@@ -40,12 +38,29 @@ public class ChannelDTO
     private List<Long> frequencyList;
     private boolean enabled;
     private boolean processing;
+    private boolean autoStart;
+    private Map<String, Object> decoderConfig;
+    private List<String> auxiliaryDecoders;
+    private List<String> recordingTypes;
+    private List<String> eventLogTypes;
 
     public ChannelDTO() {}
 
+    /** Convenience constructor for tests — new fields default to null/false. */
     public ChannelDTO(int id, String uuid, String name, String system, String site,
                        String aliasListName, String decoderType,
                        List<Long> frequencyList, boolean enabled, boolean processing)
+    {
+        this(id, uuid, name, system, site, aliasListName, decoderType,
+                frequencyList, enabled, processing, false, null, null, null, null);
+    }
+
+    public ChannelDTO(int id, String uuid, String name, String system, String site,
+                       String aliasListName, String decoderType,
+                       List<Long> frequencyList, boolean enabled, boolean processing,
+                       boolean autoStart, Map<String, Object> decoderConfig,
+                       List<String> auxiliaryDecoders, List<String> recordingTypes,
+                       List<String> eventLogTypes)
     {
         this.id = id;
         this.uuid = uuid;
@@ -57,6 +72,11 @@ public class ChannelDTO
         this.frequencyList = frequencyList;
         this.enabled = enabled;
         this.processing = processing;
+        this.autoStart = autoStart;
+        this.decoderConfig = decoderConfig;
+        this.auxiliaryDecoders = auxiliaryDecoders;
+        this.recordingTypes = recordingTypes;
+        this.eventLogTypes = eventLogTypes;
     }
 
     public int getId() { return id; }
@@ -69,4 +89,9 @@ public class ChannelDTO
     public List<Long> getFrequencyList() { return frequencyList != null ? Collections.unmodifiableList(frequencyList) : Collections.emptyList(); }
     public boolean isEnabled() { return enabled; }
     public boolean isProcessing() { return processing; }
+    public boolean isAutoStart() { return autoStart; }
+    public Map<String, Object> getDecoderConfig() { return decoderConfig != null ? Collections.unmodifiableMap(decoderConfig) : Collections.emptyMap(); }
+    public List<String> getAuxiliaryDecoders() { return auxiliaryDecoders != null ? Collections.unmodifiableList(auxiliaryDecoders) : Collections.emptyList(); }
+    public List<String> getRecordingTypes() { return recordingTypes != null ? Collections.unmodifiableList(recordingTypes) : Collections.emptyList(); }
+    public List<String> getEventLogTypes() { return eventLogTypes != null ? Collections.unmodifiableList(eventLogTypes) : Collections.emptyList(); }
 }

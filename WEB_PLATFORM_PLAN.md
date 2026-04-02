@@ -821,8 +821,8 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 
 ### Phase 2 — UUID Backfill + Full CRUD
 - [x] Backfill and persist UUIDs for `Channel`, `Alias`, `ChannelMap`, and `BroadcastConfiguration`
-- [ ] Implement full channel CRUD with explicit decoder-specific schema fields
-- [ ] Implement `auxiliaryDecoders`, `recordingTypes`, and `eventLogTypes` as explicit API shapes
+- [x] Implement full channel CRUD with explicit decoder-specific schema fields
+- [x] Implement `auxiliaryDecoders`, `recordingTypes`, and `eventLogTypes` as explicit API shapes
 - [ ] Implement full tuner CRUD including sample rate, PPM, Bias-T, antenna selection, AGC/LNA/mixer settings, overload state, and recording-tuner add/remove (PPM, Bias-T, LNA/IF/mixer gains, AGC done; antenna selection, overload state, recording-tuner add/remove remaining)
 - [x] Implement full alias CRUD with all identifier unions and action unions
 - [x] Implement full channel map CRUD

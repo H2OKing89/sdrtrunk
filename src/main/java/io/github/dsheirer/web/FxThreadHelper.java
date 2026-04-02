@@ -107,7 +107,12 @@ public class FxThreadHelper
         catch(IllegalStateException e)
         {
             // FX toolkit not initialised – fall back to inline execution.
-            if(sHeadless || e.getMessage() == null || e.getMessage().contains("Toolkit not initialized"))
+            // Check sHeadless first (set by tests), then check the JVM headless property.
+            // Avoid brittle message-string matching for toolkit-not-yet-started scenarios.
+            if(sHeadless
+                    || java.awt.GraphicsEnvironment.isHeadless()
+                    || e.getMessage() == null
+                    || e.getMessage().contains("Toolkit not initialized"))
             {
                 task.run();
                 return;

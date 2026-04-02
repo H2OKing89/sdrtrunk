@@ -378,7 +378,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
         mPlaylistLoading = false;
     }
 
-    private void saveNow()
+    public void saveNow()
     {
         //Complete any pending playlist save
         if(mPlaylistSaveFuture != null)

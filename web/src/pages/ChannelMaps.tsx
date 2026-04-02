@@ -176,7 +176,8 @@ function ChannelMapForm({
     ])
 
   const updateRange = (i: number, field: keyof ChannelMapRangeDTO, value: number) => {
-    const clamped = Math.max(0, value)
+    const min = field === 'stepSizeHz' ? 1 : 0
+    const clamped = Math.max(min, value)
     setRanges(rs => rs.map((r, idx) => (idx === i ? { ...r, [field]: clamped } : r)))
   }
 
@@ -186,9 +187,9 @@ function ChannelMapForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
-    const invalidRange = ranges.some(r => r.first < 0 || r.last < 0 || r.first > r.last)
+    const invalidRange = ranges.some(r => r.first < 0 || r.last < 0 || r.first > r.last || r.stepSizeHz < 1)
     if (invalidRange) {
-      setRangeError('Invalid range: first and last must be ≥ 0, and first must be ≤ last.')
+      setRangeError('Invalid range: first and last must be ≥ 0, first must be ≤ last, and step size must be ≥ 1.')
       return
     }
     setRangeError(null)

@@ -21,6 +21,8 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.service.PreferenceService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Map;
 import java.util.Set;
@@ -65,15 +67,28 @@ public class PreferenceController
     @GetMapping("/{category}")
     @Operation(summary = "Get preferences by category",
                description = "Returns a key-value map of preferences for the specified category.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Preferences for the category"),
+        @ApiResponse(responseCode = "404", description = "Unknown preference category")
+    })
     public ResponseEntity<Map<String, Object>> getPreferences(@PathVariable String category)
     {
-        return ResponseEntity.ok(mPreferenceService.getPreferences(category));
+        Map<String, Object> prefs = mPreferenceService.getPreferences(category);
+        if(prefs == null)
+        {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(prefs);
     }
 
     @PutMapping("/{category}")
     @Operation(summary = "Update preferences by category",
                description = "Applies the provided key-value updates to the specified category and "
                        + "returns the full updated preference map.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Updated preferences for the category"),
+        @ApiResponse(responseCode = "404", description = "Unknown preference category")
+    })
     public ResponseEntity<Map<String, Object>> updatePreferences(@PathVariable String category,
                                                                   @RequestBody Map<String, Object> updates)
     {

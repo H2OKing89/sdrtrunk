@@ -29,7 +29,7 @@ export const useStompStore = create<StompState>((set, get) => ({
   disconnect: () => {
     const client = get().client
     if (client) {
-      client.deactivate().catch(() => {})
+      client.deactivate().catch(err => console.warn('STOMP deactivate error:', err))
     }
     set({ client: null, connected: false })
   },

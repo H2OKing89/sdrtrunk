@@ -5,8 +5,6 @@
  */
 export function utf8ToBase64(str: string): string {
   return btoa(
-    new TextEncoder().encode(str).reduce(
-      (acc, byte) => acc + String.fromCharCode(byte), ''
-    )
+    Array.from(new TextEncoder().encode(str), byte => String.fromCharCode(byte)).join('')
   )
 }

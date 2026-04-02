@@ -102,6 +102,7 @@ public class WebEventBridgeService
     {
         mChannelProcessingManager.removeChannelEventListener(mChannelEventListener);
         mChannelProcessingManager.removeDecodeEventListener(mDecodeEventListener);
+        flushEvents();
         mScheduler.shutdownNow();
         LOGGER.info("WebEventBridgeService stopped");
     }

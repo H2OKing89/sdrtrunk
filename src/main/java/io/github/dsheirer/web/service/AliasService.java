@@ -189,8 +189,6 @@ public class AliasService
             }
             catch(NumberFormatException e)
             {
-                mLog.warn("Invalid colorHex value '{}' for alias '{}' — ignoring colour change",
-                        req.getColorHex(), alias.getName(), e);
                 throw new IllegalArgumentException("Invalid colorHex: '" + req.getColorHex() +
                         "' — expected 6 or 8 hex digits, optionally prefixed with '#'");
             }

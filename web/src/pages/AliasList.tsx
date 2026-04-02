@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { aliasesApi, type AliasDTO } from '../api/client'
 
-const COLOR_HEX_RE = /^[0-9A-Fa-f]{3}$|^[0-9A-Fa-f]{6}$|^[0-9A-Fa-f]{8}$/
+const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
 
 export function AliasList() {
   const [selectedList, setSelectedList] = useState<string | null>(null)
@@ -97,7 +97,7 @@ export function AliasList() {
 
 function AliasRow({ alias }: { alias: AliasDTO }) {
   const colorStyle = alias.colorHex && COLOR_HEX_RE.test(alias.colorHex)
-    ? { borderLeft: `4px solid #${alias.colorHex}` }
+    ? { borderLeft: `4px solid ${alias.colorHex}` }
     : {}
   const identifiers = alias.identifiers ?? []
 

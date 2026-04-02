@@ -102,7 +102,7 @@ public class BroadcastService
         {
             config.setHost(req.getHost());
         }
-        if(req.getPort() >= 1 && req.getPort() <= 65535)
+        if(req.getPort() != null && req.getPort() >= 1 && req.getPort() <= 65535)
         {
             config.setPort(req.getPort());
         }
@@ -132,7 +132,7 @@ public class BroadcastService
         {
             config.setHost(req.getHost());
         }
-        if(req.getPort() >= 1 && req.getPort() <= 65535)
+        if(req.getPort() != null && req.getPort() >= 1 && req.getPort() <= 65535)
         {
             config.setPort(req.getPort());
         }

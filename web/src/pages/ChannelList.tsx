@@ -124,6 +124,7 @@ function CreateChannelForm({
     site: '',
     aliasListName: '',
     frequencyHz: undefined,
+    decoderType: undefined,
   })
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -148,6 +149,25 @@ function CreateChannelForm({
             onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
+        </div>
+        <div>
+          <label className="block text-xs text-gray-400 mb-1">Decoder Type</label>
+          <select
+            value={form.decoderType ?? ''}
+            onChange={e => setForm(f => ({ ...f, decoderType: e.target.value || undefined }))}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          >
+            <option value="">— None —</option>
+            <option value="AM">AM</option>
+            <option value="DMR">DMR</option>
+            <option value="LTR">LTR</option>
+            <option value="LTR_NET">LTR Net</option>
+            <option value="MPT1327">MPT-1327</option>
+            <option value="NBFM">NBFM</option>
+            <option value="PASSPORT">Passport</option>
+            <option value="P25_PHASE1">P25 Phase 1</option>
+            <option value="P25_PHASE2">P25 Phase 2</option>
+          </select>
         </div>
         <div>
           <label className="block text-xs text-gray-400 mb-1">Frequency (Hz)</label>

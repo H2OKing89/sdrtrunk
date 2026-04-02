@@ -19,6 +19,8 @@
 package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Request body for channel create and update operations.
@@ -31,6 +33,12 @@ public class ChannelRequestDTO
     private String site;
     private String aliasListName;
     private Long frequencyHz;
+    private String decoderType;
+    private Map<String, Object> decoderConfig;
+    private List<String> auxiliaryDecoders;
+    private List<String> recordingTypes;
+    private List<String> eventLogTypes;
+    private Boolean autoStart;
 
     // ── Getters / Setters ─────────────────────────────────────────────────────
 
@@ -49,4 +57,27 @@ public class ChannelRequestDTO
     /** Frequency in Hz. May be null for channels without a tuner source configured. */
     public Long getFrequencyHz() { return frequencyHz; }
     public void setFrequencyHz(Long frequencyHz) { this.frequencyHz = frequencyHz; }
+
+    /** Decoder type enum name (e.g. "P25_PHASE1", "DMR"). See {@code ChannelService.applyRequest()} for supported values. */
+    public String getDecoderType() { return decoderType; }
+    public void setDecoderType(String decoderType) { this.decoderType = decoderType; }
+
+    /** Decoder-specific configuration parameters. Keys and value types are decoder-specific; see {@code ChannelService.applyDecoderConfig()}. */
+    public Map<String, Object> getDecoderConfig() { return decoderConfig; }
+    public void setDecoderConfig(Map<String, Object> decoderConfig) { this.decoderConfig = decoderConfig; }
+
+    /** List of auxiliary decoder type enum names (e.g. "APCO25_P1"). Unknown names are silently ignored. */
+    public List<String> getAuxiliaryDecoders() { return auxiliaryDecoders; }
+    public void setAuxiliaryDecoders(List<String> auxiliaryDecoders) { this.auxiliaryDecoders = auxiliaryDecoders; }
+
+    /** List of recorder type enum names (e.g. \"BASEBAND_AUDIO\"). Unknown names are silently ignored. */
+    public List<String> getRecordingTypes() { return recordingTypes; }
+    public void setRecordingTypes(List<String> recordingTypes) { this.recordingTypes = recordingTypes; }
+
+    /** List of event log type enum names (e.g. \"CALL_EVENT\"). Unknown names are silently ignored. */
+    public List<String> getEventLogTypes() { return eventLogTypes; }
+    public void setEventLogTypes(List<String> eventLogTypes) { this.eventLogTypes = eventLogTypes; }
+
+    public Boolean getAutoStart() { return autoStart; }
+    public void setAutoStart(Boolean autoStart) { this.autoStart = autoStart; }
 }
