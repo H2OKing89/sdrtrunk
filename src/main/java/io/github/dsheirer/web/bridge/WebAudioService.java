@@ -27,6 +27,7 @@ import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.controller.channel.ChannelEvent;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
 import io.github.dsheirer.module.ProcessingChain;
+import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.sample.Listener;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -37,6 +38,7 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -78,6 +80,7 @@ public class WebAudioService
     private static final long ORPHAN_THRESHOLD_MS = 60_000L;
 
     private final ChannelProcessingManager mChannelProcessingManager;
+    private final UserPreferences mUserPreferences;
 
     /** Per-chain registration: chain → (channel, per-chain audio listener). */
     private final Map<ProcessingChain, ChainRegistration> mChainRegistrations = new IdentityHashMap<>();
@@ -107,9 +110,10 @@ public class WebAudioService
     /** Channel-event listener that triggers resync whenever a channel starts or stops. */
     private final Listener<ChannelEvent> mChannelEventListener = event -> syncProcessingChainListeners();
 
-    public WebAudioService(ChannelProcessingManager channelProcessingManager)
+    public WebAudioService(ChannelProcessingManager channelProcessingManager, UserPreferences userPreferences)
     {
         mChannelProcessingManager = channelProcessingManager;
+        mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences");
         mSilentMp3 = generateSilentMp3();
     }
 
@@ -331,7 +335,8 @@ public class WebAudioService
 
         try
         {
-            MP3AudioConverter encoder = new MP3AudioConverter(InputAudioFormat.SR_8000, MP3Setting.CBR_16, false);
+            MP3Setting mp3Setting = mUserPreferences.getMP3Preference().getMP3Setting();
+            MP3AudioConverter encoder = new MP3AudioConverter(InputAudioFormat.SR_8000, mp3Setting, false);
             List<byte[]> frames = encoder.convert(new ArrayList<>(segment.getAudioBuffers()));
             frames.addAll(encoder.flush());
 
@@ -378,14 +383,16 @@ public class WebAudioService
     }
 
     /**
-     * Generates approximately 0.5 seconds of silent MP3 audio for use as a keepalive payload.
+     * Generates approximately 0.5 seconds of silent MP3 audio for use as a keepalive payload,
+     * using the currently configured MP3 setting.
      */
-    private static byte[] generateSilentMp3()
+    private byte[] generateSilentMp3()
     {
         try
         {
             float[] silence = new float[4_000]; // 0.5 s @ 8 kHz
-            MP3AudioConverter encoder = new MP3AudioConverter(InputAudioFormat.SR_8000, MP3Setting.CBR_16, false);
+            MP3Setting mp3Setting = mUserPreferences.getMP3Preference().getMP3Setting();
+            MP3AudioConverter encoder = new MP3AudioConverter(InputAudioFormat.SR_8000, mp3Setting, false);
             List<byte[]> frames = encoder.convert(List.of(silence));
             frames.addAll(encoder.flush());
             return concatenate(frames);
@@ -454,14 +461,23 @@ public class WebAudioService
         }
 
         /**
-         * Non-blocking offer.  Drops the chunk silently if the queue is full (writer back-pressure).
+         * Non-blocking offer.  Drops the chunk if the queue is full (writer back-pressure) and
+         * logs a debug message with remaining capacity so the operator can tune queue sizing.
          */
         void offer(byte[] data)
         {
             if(!mClosed && data != null && data.length > 0)
             {
-                mQueue.offer(data);
-                mLastActivityMs = System.currentTimeMillis();
+                if(mQueue.offer(data))
+                {
+                    mLastActivityMs = System.currentTimeMillis();
+                }
+                else
+                {
+                    WebAudioService.mLog.debug(
+                            "WebAudioService: dropped audio packet for consumer id={} remainingCapacity={} lastActivityMs={}",
+                            mId, mQueue.remainingCapacity(), mLastActivityMs);
+                }
             }
         }
 

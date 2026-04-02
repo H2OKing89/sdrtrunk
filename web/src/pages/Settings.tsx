@@ -675,6 +675,7 @@ function AudioSection() {
   const { data, isLoading, error, mutation } = usePrefSection('audio')
   const [form, setForm] = useState<AudioForm | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const [deviceError, setDeviceError] = useState<string | null>(null)
 
   // Device management
   const { data: devices } = useQuery({
@@ -684,7 +685,17 @@ function AudioSection() {
   })
   const deviceMutation = useMutation({
     mutationFn: (name: string) => audioApi.setActiveDevice(name),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['audio', 'devices'] }),
+    onSuccess: () => {
+      setDeviceError(null)
+      queryClient.invalidateQueries({ queryKey: ['audio', 'devices'] })
+    },
+    onError: (e: unknown) => {
+      const msg =
+        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Failed to set audio device.'
+      setDeviceError(msg)
+      queryClient.invalidateQueries({ queryKey: ['audio', 'devices'] })
+    },
   })
 
   useEffect(() => {
@@ -725,6 +736,9 @@ function AudioSection() {
       <p className="text-sm text-gray-400">
         Select the Java Sound output device used for local audio playback.
       </p>
+      {deviceError && (
+        <p className="text-sm text-red-400">{deviceError}</p>
+      )}
       <Card>
         {devices && devices.length > 0 ? (
           <div className="space-y-2">

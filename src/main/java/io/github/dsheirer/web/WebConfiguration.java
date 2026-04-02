@@ -260,9 +260,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public WebAudioService webAudioService(ChannelProcessingManager channelProcessingManager)
+    public WebAudioService webAudioService(ChannelProcessingManager channelProcessingManager,
+                                           UserPreferences userPreferences)
     {
-        return new WebAudioService(channelProcessingManager);
+        return new WebAudioService(channelProcessingManager, userPreferences);
     }
 
     // ── Exception handler ─────────────────────────────────────────────────────

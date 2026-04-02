@@ -111,7 +111,6 @@ public class AudioService
         {
             return false;
         }
-        return active.getMixerInfo().getName().equals(candidate.getMixerInfo().getName())
-                && active.getAudioFormat().getChannels() == candidate.getAudioFormat().getChannels();
+        return active.getMixerInfo().getName().equals(candidate.getMixerInfo().getName());
     }
 }

@@ -7,8 +7,8 @@ import { useAudioStream } from '../../hooks/useAudioStream'
  *
  * Wires together:
  * - audioStore (play/stop/volume/mute state)
- * - useAudioStream (authenticated MediaSource streaming)
- * - A hidden <audio> element that the Web Audio API gain node drives
+ * - useAudioStream (authenticated fetch → MediaSource → hidden \<audio\> element)
+ * - A hidden \<audio\> element driven directly by the stream URL
  */
 export function AudioPlayer() {
   const channelUuid = useAudioStore(s => s.channelUuid)
@@ -51,7 +51,7 @@ export function AudioPlayer() {
           if (playing) {
             stop()
           } else {
-            // Resume with the last channel (or all if never set)
+            // Start streaming all channels (or the channel set by play() from NowPlaying)
             play(channelUuid ?? null)
           }
         }}
@@ -59,10 +59,9 @@ export function AudioPlayer() {
         title={playing ? 'Stop' : 'Play'}
       >
         {playing ? (
-          // Stop icon (two rectangles)
+          // Stop icon (square)
           <svg viewBox="0 0 16 16" className="w-4 h-4 fill-current">
-            <rect x="3" y="3" width="4" height="10" />
-            <rect x="9" y="3" width="4" height="10" />
+            <rect x="3" y="3" width="10" height="10" />
           </svg>
         ) : (
           // Play icon (triangle)

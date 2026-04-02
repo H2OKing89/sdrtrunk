@@ -171,9 +171,11 @@ export function Dashboard() {
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-            {activeList.map((channel) => (
+            {activeList.map((channel, index) => {
+              const key = channel.uuid ?? `channel-${index}`
+              return (
               <Link
-                key={channel.uuid!}
+                key={key}
                 to={channel.uuid ? `/channels/${channel.uuid}` : '/channels'}
                 className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-900 to-gray-950 p-4 transition hover:border-blue-700 hover:bg-gray-900"
               >
@@ -186,7 +188,8 @@ export function Dashboard() {
                 </div>
                 <div className="text-xs text-gray-500">{(channel.event ?? '').replace(/^NOTIFICATION_/, '').replaceAll('_', ' ')}</div>
               </Link>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>
