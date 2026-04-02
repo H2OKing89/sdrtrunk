@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode, type ChangeEvent } from 'react'
+import { useState, useEffect, Fragment, type ReactNode, type ChangeEvent } from 'react'
 import { NavLink, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { preferencesApi, jmbeApi, systemApi } from '../api/client'
@@ -15,6 +15,7 @@ const SECTIONS = [
   { key: 'mp3',         label: 'MP3' },
   { key: 'tuners',      label: 'Tuners' },
   { key: 'audio',       label: 'Audio' },
+  { key: 'talkgroups',  label: 'Talkgroups' },
   { key: 'jmbe',        label: 'JMBE' },
 ]
 
@@ -56,6 +57,7 @@ export function Settings() {
         {active === 'mp3'         && <Mp3Section />}
         {active === 'tuners'      && <TunersSection />}
         {active === 'audio'       && <AudioSection />}
+        {active === 'talkgroups'  && <TalkgroupsSection />}
         {active === 'jmbe'        && <JmbeSection />}
       </div>
     </div>
@@ -684,6 +686,89 @@ function AudioSection() {
           checked={form.useAudioSegmentDropTone}
           onChange={v => setForm(f => f && { ...f, useAudioSegmentDropTone: v })}
         />
+      </Card>
+      <SaveBtn
+        isPending={mutation.isPending}
+        onClick={() => { reset(); mutation.mutate(form as Record<string, unknown>, { onSuccess, onError }) }}
+      />
+    </div>
+  )
+}
+
+// ── Talkgroups section ────────────────────────────────────────────────────────
+
+interface ProtocolEntry {
+  format: string
+  fixedWidth: boolean
+  availableFormats: string[]
+}
+
+type TalkgroupsForm = Record<string, ProtocolEntry>
+
+function TalkgroupsSection() {
+  const { data, isLoading, error, mutation } = usePrefSection('talkgroups')
+  const [form, setForm] = useState<TalkgroupsForm | null>(null)
+  const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    if (!data) return
+    const next: TalkgroupsForm = {}
+    for (const proto of Object.keys(data)) {
+      const raw = data[proto] as Record<string, unknown> | undefined
+      if (raw && typeof raw === 'object') {
+        next[proto] = {
+          format:           (raw.format as string)           ?? 'DECIMAL',
+          fixedWidth:       (raw.fixedWidth as boolean)      ?? true,
+          availableFormats: (raw.availableFormats as string[]) ?? ['DECIMAL'],
+        }
+      }
+    }
+    setForm(next)
+  }, [data])
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
+  if (!form)     return null
+
+  const setFormat    = (proto: string, v: string)  => setForm(f => f && { ...f, [proto]: { ...f[proto], format: v } })
+  const setFixedWidth = (proto: string, v: boolean) => setForm(f => f && { ...f, [proto]: { ...f[proto], fixedWidth: v } })
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Talkgroups</h1>
+      <p className="text-sm text-gray-400">Configure how talkgroup and radio ID values are displayed for each protocol.</p>
+      <FeedbackRow error={saveError} saved={saved} />
+      <Card>
+        <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-2 items-center">
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Protocol</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Format</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Fixed Width</span>
+          {Object.keys(form).map(proto => {
+            const entry = form[proto]
+            return (
+              <Fragment key={proto}>
+                <span className="text-sm text-gray-300">{proto}</span>
+                <select
+                  value={entry.format}
+                  onChange={e => setFormat(proto, e.target.value)}
+                  className="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm focus:outline-none focus:border-blue-500"
+                >
+                  {entry.availableFormats.map(f => (
+                    <option key={f} value={f}>{f}</option>
+                  ))}
+                </select>
+                <div className="flex justify-center">
+                  <input
+                    type="checkbox"
+                    checked={entry.fixedWidth}
+                    onChange={e => setFixedWidth(proto, e.target.checked)}
+                    className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-blue-500 focus:ring-0"
+                  />
+                </div>
+              </Fragment>
+            )
+          })}
+        </div>
       </Card>
       <SaveBtn
         isPending={mutation.isPending}

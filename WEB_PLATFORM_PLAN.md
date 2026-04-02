@@ -831,11 +831,11 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [x] Implement playlist list/switch/create/clone/delete endpoints and `PlaylistManager` page
 - [x] Implement icon list/upload/delete/set-default endpoints and `IconManager` page
 - [x] Implement preferences endpoints for application, audio, display, talkgroups, calls, directories, recording, MP3, tuners, and web settings
-- [ ] Implement preferences frontend pages for application, audio, display, talkgroups, calls, directories, recording, MP3, tuners, and web settings
+- [x] Implement preferences frontend pages for application, audio, display, talkgroups, calls, directories, recording, MP3, tuners, and web settings
 - [x] Implement JMBE status/path endpoints
-- [ ] Implement `JmbeSettings` frontend page
+- [x] Implement `JmbeSettings` frontend page
 - [x] Implement `GET /system/paths` endpoint
-- [ ] Surface streaming path in `DirectorySettings` frontend page (add `streaming` to `/api/v1/system/paths` response)
+- [x] Surface streaming path in `DirectorySettings` frontend page (add `streaming` to `/api/v1/system/paths` response)
 - [ ] Verify CRUD changes reflect immediately in the Swing application and persist correctly
 
 ### Phase 3 — Real-Time Events

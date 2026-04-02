@@ -26,6 +26,8 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.directory.DirectoryPreference;
 import io.github.dsheirer.preference.duplicate.CallManagementPreference;
 import io.github.dsheirer.preference.event.DecodeEventPreference;
+import io.github.dsheirer.preference.identifier.IntegerFormat;
+import io.github.dsheirer.preference.identifier.TalkgroupFormatPreference;
 import io.github.dsheirer.preference.mp3.MP3Preference;
 import io.github.dsheirer.preference.playback.PlaybackPreference;
 import io.github.dsheirer.preference.record.RecordPreference;
@@ -33,11 +35,13 @@ import io.github.dsheirer.preference.source.ChannelizerType;
 import io.github.dsheirer.preference.source.TunerPreference;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import io.github.dsheirer.gui.preference.tuner.RspDuoSelectionMode;
+import io.github.dsheirer.protocol.Protocol;
 import io.github.dsheirer.record.RecordFormat;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -51,7 +55,8 @@ import org.slf4j.LoggerFactory;
  * {@code PUT /api/v1/preferences/{category}}.
  *
  * <p>Supported categories: {@code directories}, {@code web}, {@code application},
- * {@code display}, {@code calls}, {@code recording}, {@code mp3}, {@code tuners}, {@code audio}.
+ * {@code display}, {@code calls}, {@code recording}, {@code mp3}, {@code tuners}, {@code audio},
+ * {@code talkgroups}.
  */
 public class PreferenceService
 {
@@ -59,7 +64,7 @@ public class PreferenceService
 
     private static final Set<String> SUPPORTED_CATEGORIES = Set.of(
             "directories", "web", "application",
-            "display", "calls", "recording", "mp3", "tuners", "audio"
+            "display", "calls", "recording", "mp3", "tuners", "audio", "talkgroups"
     );
 
     private final UserPreferences mUserPreferences;
@@ -93,6 +98,7 @@ public class PreferenceService
             case "mp3"         -> getMp3Preferences();
             case "tuners"      -> getTunersPreferences();
             case "audio"       -> getAudioPreferences();
+            case "talkgroups"  -> getTalkgroupsPreferences();
             default -> throw new NoSuchElementException("Unknown preference category: " + category);
         };
     }
@@ -116,6 +122,7 @@ public class PreferenceService
             case "mp3"         -> applyMp3Updates(updates);
             case "tuners"      -> applyTunersUpdates(updates);
             case "audio"       -> applyAudioUpdates(updates);
+            case "talkgroups"  -> applyTalkgroupsUpdates(updates);
             default -> throw new NoSuchElementException("Unknown preference category: " + category);
         }
         return getPreferences(category);
@@ -287,6 +294,22 @@ public class PreferenceService
         return map;
     }
 
+    private Map<String, Object> getTalkgroupsPreferences()
+    {
+        TalkgroupFormatPreference p = mUserPreferences.getTalkgroupFormatPreference();
+        Map<String, Object> map = new LinkedHashMap<>();
+        for(Protocol protocol : Protocol.TALKGROUP_PROTOCOLS)
+        {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("format",           p.getTalkgroupFormat(protocol).name());
+            entry.put("fixedWidth",        p.isTalkgroupFixedWidth(protocol));
+            entry.put("availableFormats",  TalkgroupFormatPreference.getFormats(protocol).stream()
+                    .map(Enum::name).toList());
+            map.put(protocol.name(), entry);
+        }
+        return map;
+    }
+
     // ── New category writers ──────────────────────────────────────────────────
 
     private void applyDisplayUpdates(Map<String, Object> updates)
@@ -330,6 +353,31 @@ public class PreferenceService
         PlaybackPreference p = mUserPreferences.getPlaybackPreference();
         applyBoolean(updates, "useAudioSegmentStartTone", p::setUseAudioSegmentStartTone);
         applyBoolean(updates, "useAudioSegmentDropTone",  p::setUseAudioSegmentDropTone);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void applyTalkgroupsUpdates(Map<String, Object> updates)
+    {
+        TalkgroupFormatPreference p = mUserPreferences.getTalkgroupFormatPreference();
+        for(Protocol protocol : Protocol.TALKGROUP_PROTOCOLS)
+        {
+            Object entry = updates.get(protocol.name());
+            if(!(entry instanceof Map<?, ?> m))
+            {
+                continue;
+            }
+            Object fmt = m.get("format");
+            if(fmt != null)
+            {
+                p.setTalkgroupFormat(protocol,
+                        parseEnum(IntegerFormat.class, fmt.toString(), "format"));
+            }
+            Object fw = m.get("fixedWidth");
+            if(fw instanceof Boolean fixedWidth)
+            {
+                p.setTalkgroupFixedWidth(protocol, fixedWidth);
+            }
+        }
     }
 
     /** Parses an enum from a string value, throwing a descriptive {@link IllegalArgumentException} on failure. */
