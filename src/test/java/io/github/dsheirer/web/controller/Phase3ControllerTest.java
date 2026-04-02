@@ -132,7 +132,9 @@ class Phase3ControllerTest
                 .thenThrow(new NoSuchElementException("Channel not found: missing-uuid"));
 
         mMvc.perform(get("/api/v1/channels/missing-uuid/events").accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Channel not found: missing-uuid"))
+                .andExpect(jsonPath("$.type").value("urn:sdrtrunk:error:not-found"));
     }
 
     @Test
@@ -142,6 +144,8 @@ class Phase3ControllerTest
                 .thenThrow(new NoSuchElementException("Channel not found: missing-uuid"));
 
         mMvc.perform(get("/api/v1/channels/missing-uuid/messages").accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Channel not found: missing-uuid"))
+                .andExpect(jsonPath("$.type").value("urn:sdrtrunk:error:not-found"));
     }
 }

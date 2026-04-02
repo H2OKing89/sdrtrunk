@@ -171,9 +171,9 @@ export function Dashboard() {
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-            {activeList.map((channel, index) => (
+            {activeList.map((channel) => (
               <Link
-                key={channel.uuid ?? `${channel.name}-${index}`}
+                key={channel.uuid!}
                 to={channel.uuid ? `/channels/${channel.uuid}` : '/channels'}
                 className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-900 to-gray-950 p-4 transition hover:border-blue-700 hover:bg-gray-900"
               >

@@ -33,6 +33,7 @@ import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.source.tuner.ui.DiscoveredTunerModel;
 import io.github.dsheirer.web.WebDtoMapper;
 import io.github.dsheirer.web.dto.BroadcastStateDTO;
+import io.github.dsheirer.web.dto.ChannelStateDTO;
 import io.github.dsheirer.web.dto.DecodeEventDTO;
 import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
@@ -157,7 +158,11 @@ public class WebEventBridgeService
     {
         try
         {
-            mMessaging.convertAndSend(TOPIC_CHANNEL_STATE, WebDtoMapper.toChannelStateDTO(event));
+            ChannelStateDTO dto = WebDtoMapper.toChannelStateDTO(event);
+            if(dto != null)
+            {
+                mMessaging.convertAndSend(TOPIC_CHANNEL_STATE, dto);
+            }
         }
         catch(Exception e)
         {

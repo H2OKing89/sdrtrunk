@@ -52,6 +52,12 @@ public final class WebDtoMapper
         return channel.getUuid() != null ? channel.getUuid() : String.valueOf(channel.getChannelID());
     }
 
+    /**
+     * Maps a {@link ChannelEvent} to a {@link ChannelStateDTO}.
+     *
+     * @return the mapped DTO, or {@code null} if {@code event} or its channel is {@code null}.
+     */
+    @jakarta.annotation.Nullable
     public static ChannelStateDTO toChannelStateDTO(ChannelEvent event)
     {
         if(event == null || event.getChannel() == null)
