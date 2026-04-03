@@ -27,6 +27,7 @@ import io.github.dsheirer.web.service.MapEntityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -111,7 +112,7 @@ public class MapController
 
     @PutMapping("/view")
     @Operation(summary = "Persist the default center and zoom for the map view")
-    public ResponseEntity<MapViewSettingsDTO> updateView(@RequestBody MapViewSettingsDTO request,
+    public ResponseEntity<MapViewSettingsDTO> updateView(@Valid @RequestBody MapViewSettingsDTO request,
                                                          HttpServletRequest servletRequest)
     {
         if(!mMutationRateLimiter.tryAcquire(servletRequest))

@@ -267,7 +267,8 @@ export function NowPlaying() {
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
             {keyedCalls.map(({ call, stableKey }) => {
-              const ended = call.event === 'call.ended'
+              const callEvent = typeof call.event === 'string' ? call.event : ''
+              const ended = callEvent === 'call.ended'
               return (
                 <button
                   key={stableKey}
@@ -295,7 +296,7 @@ export function NowPlaying() {
                         ended ? 'bg-gray-800 text-gray-400' : 'bg-blue-900 text-blue-300'
                       }`}
                     >
-                      {call.event.replace('call.', '')}
+                      {callEvent.replace('call.', '') || 'unknown'}
                     </span>
                   </div>
 

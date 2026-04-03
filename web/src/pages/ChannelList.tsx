@@ -175,7 +175,7 @@ function CreateChannelForm({
           />
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Decoder Type</label>
+          <label className="block text-xs text-gray-400 mb-1">Decoder Type *</label>
           <select
             value={form.decoderType ?? ''}
             onChange={e => { setForm(f => ({ ...f, decoderType: e.target.value || undefined })); setFormError(null) }}
@@ -194,9 +194,10 @@ function CreateChannelForm({
           </select>
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Frequency (Hz)</label>
+          <label className="block text-xs text-gray-400 mb-1">Frequency (Hz) *</label>
           <input
             type="number"
+            aria-required="true"
             value={form.frequencyHz ?? ''}
             onChange={e => { setForm(f => ({ ...f, frequencyHz: e.target.value === '' ? undefined : Number(e.target.value) })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"

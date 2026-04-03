@@ -166,9 +166,9 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public JmbeService jmbeService(UserPreferences userPreferences)
+    public JmbeService jmbeService(UserPreferences userPreferences, SimpMessagingTemplate messaging)
     {
-        return new JmbeService(userPreferences);
+        return new JmbeService(userPreferences, messaging);
     }
 
     @Bean
@@ -307,10 +307,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public JmbeController jmbeController(JmbeService jmbeService, SimpMessagingTemplate messaging,
+    public JmbeController jmbeController(JmbeService jmbeService,
                                          MutationRateLimiter mutationRateLimiter)
     {
-        return new JmbeController(jmbeService, messaging, mutationRateLimiter);
+        return new JmbeController(jmbeService, mutationRateLimiter);
     }
 
     @Bean
@@ -327,9 +327,9 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public IconController iconController(IconService iconService)
+    public IconController iconController(IconService iconService, MutationRateLimiter mutationRateLimiter)
     {
-        return new IconController(iconService);
+        return new IconController(iconService, mutationRateLimiter);
     }
 
     @Bean

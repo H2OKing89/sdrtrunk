@@ -892,7 +892,7 @@ function JmbeSection() {
 
   // Sync build status from initial query data
   useEffect(() => {
-    if (data?.building) setBuildStatus(data)
+    if (data?.building || data?.buildError) setBuildStatus(data)
   }, [data])
 
   // STOMP: live build progress
@@ -936,6 +936,7 @@ function JmbeSection() {
   }
 
   const isBuilding = buildStatus?.building ?? data?.building ?? false
+  const buildOutput = buildStatus?.buildError ?? buildStatus?.buildLog ?? (isBuilding ? 'Starting…' : 'Build complete.')
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -1020,12 +1021,16 @@ function JmbeSection() {
           </div>
         )}
 
+        {buildStatus?.buildError && (
+          <p className="mt-3 text-sm text-red-400">{buildStatus.buildError}</p>
+        )}
+
         {/* Build log */}
         {(buildStatus?.buildLog || (!isBuilding && buildStatus)) && (
           <div className="mt-3">
             <p className="text-xs text-gray-400 mb-1">Build log</p>
-            <pre className="bg-gray-900 text-gray-300 text-xs rounded p-3 max-h-48 overflow-y-auto whitespace-pre-wrap break-words">
-              {buildStatus?.buildLog ?? (isBuilding ? 'Starting…' : 'Build complete.')}
+            <pre className="bg-gray-900 text-gray-300 text-xs rounded p-3 max-h-48 overflow-y-auto whitespace-pre-wrap wrap-break-word">
+              {buildOutput}
             </pre>
           </div>
         )}

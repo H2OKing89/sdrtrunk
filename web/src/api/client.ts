@@ -78,8 +78,8 @@ export interface MapTrackPointDTO {
 export interface MapEntityDTO {
   id: string
   label: string
-  latitude: number
-  longitude: number
+  latitude: number | null
+  longitude: number | null
   lastSeen: number
   protocol: string | null
   aliasColor: string | null
@@ -158,9 +158,9 @@ export const channelsApi = {
   getDecoderDefaults: (decoderType: string) =>
     apiClient.get<Record<string, unknown>>(`/channels/decoder-defaults/${encodeURIComponent(decoderType)}`).then(r => r.data),
   getEventHistory: (uuid: string) =>
-    apiClient.get<DecodeEventDTO[]>(`/channels/${uuid}/events`).then(r => r.data),
+    apiClient.get<DecodeEventDTO[]>(`/channels/uuid/${uuid}/events`).then(r => r.data),
   getMessageHistory: (uuid: string) =>
-    apiClient.get<MessageHistoryDTO[]>(`/channels/${uuid}/messages`).then(r => r.data),
+    apiClient.get<MessageHistoryDTO[]>(`/channels/uuid/${uuid}/messages`).then(r => r.data),
   create: (req: ChannelRequest) =>
     apiClient.post<ChannelDTO>('/channels', req).then(r => r.data),
   update: (uuid: string, req: ChannelRequest) =>
@@ -225,6 +225,16 @@ export interface BroadcastConfigDTO {
   host: string
   port: number
   enabled: boolean
+  apiKey?: string | null
+  systemId?: number | null
+  mountPoint?: string | null
+  genre?: string | null
+  bitRate?: number | null
+  feedId?: number | null
+  systemName?: string | null
+  streamId?: number | null
+  userId?: string | null
+  aliasListNames?: string[] | null
 }
 
 export type BroadcastRequest = Omit<BroadcastConfigDTO, 'id'>
@@ -479,6 +489,7 @@ export interface JmbeStatusDTO {
   building: boolean
   buildProgress: number
   buildLog: string | null
+  buildError: string | null
   latestVersion: string | null
 }
 

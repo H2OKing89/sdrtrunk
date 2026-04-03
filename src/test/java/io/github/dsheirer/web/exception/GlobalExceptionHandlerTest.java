@@ -22,6 +22,7 @@ package io.github.dsheirer.web.exception;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
@@ -31,6 +32,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -43,29 +45,34 @@ class GlobalExceptionHandlerTest
         GlobalExceptionHandler handler = new GlobalExceptionHandler();
         BeanPropertyBindingResult bindingResult = new BeanPropertyBindingResult(new Object(), "request");
         bindingResult.addError(new FieldError("request", "apiKey", "abcdef", false, null, null, "too long"));
-        bindingResult.addError(new FieldError("request", "key", "abcdef", false, null, null, "too long"));
+        bindingResult.addError(new FieldError("request", "privateKey", "abcdef", false, null, null, "too long"));
         bindingResult.addError(new FieldError("request", "pin", "123456", false, null, null, "too long"));
         bindingResult.addError(new FieldError("request", "ssn", "123456789", false, null, null, "too long"));
         bindingResult.addError(new FieldError("request", "socialSecurityNumber", "123-45-6789", false, null,
                 null, "too long"));
+        bindingResult.addError(new FieldError("request", "key", "plain-value", false, null, null, "too long"));
+        bindingResult.addError(new FieldError("request", "keyboardLayout", "us", false, null, null, "too long"));
 
         Method method = GlobalExceptionHandlerTest.class.getDeclaredMethod("acceptRequest", Object.class);
-        MethodParameter parameter = new MethodParameter(method, 0);
+        MethodParameter parameter = new MethodParameter(Objects.requireNonNull(method), 0);
         MethodArgumentNotValidException exception = new MethodArgumentNotValidException(parameter, bindingResult);
 
         ProblemDetail detail = handler.handleValidation(exception);
 
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY.value(), detail.getStatus());
 
-        Object errorsProperty = detail.getProperties().get("errors");
+        Map<String, Object> properties = Objects.requireNonNull(detail.getProperties());
+        Object errorsProperty = properties.get("errors");
         assertNotNull(errorsProperty);
 
         List<?> errors = assertInstanceOf(List.class, errorsProperty);
         assertRedacted(errors, "apiKey");
-        assertRedacted(errors, "key");
+        assertRedacted(errors, "privateKey");
         assertRedacted(errors, "pin");
         assertRedacted(errors, "ssn");
         assertRedacted(errors, "socialSecurityNumber");
+        assertVisible(errors, "key", "plain-value");
+        assertVisible(errors, "keyboardLayout", "us");
     }
 
     private static void assertRedacted(List<?> errors, String fieldName)
@@ -88,6 +95,15 @@ class GlobalExceptionHandlerTest
         throw new AssertionError("Missing field in errors payload: " + fieldName);
     }
 
+    private static void assertVisible(List<?> errors, String fieldName, Object expectedValue)
+    {
+        Object rejectedValue = findRejectedValue(errors, fieldName);
+        assertEquals(expectedValue, rejectedValue);
+        assertFalse(String.valueOf(rejectedValue).contains("REDACTED"),
+                () -> "Expected rejected value to remain visible for field: " + fieldName);
+    }
+
+    @SuppressWarnings("unused")
     private static void acceptRequest(Object request)
     {
     }

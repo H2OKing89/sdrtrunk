@@ -77,8 +77,16 @@ public class CalibrationController
     public ResponseEntity<CalibrationStatusDTO> run()
     {
         mLog.info("Calibration run requested via REST API");
-        mCalibrationService.startCalibration(mMessaging);
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(mCalibrationService.getStatus());
+        try
+        {
+            mCalibrationService.startCalibration(mMessaging);
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(mCalibrationService.getStatus());
+        }
+        catch(IllegalStateException e)
+        {
+            mLog.warn("Calibration run request rejected: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(mCalibrationService.getStatus());
+        }
     }
 
     @PostMapping("/reset")
@@ -93,7 +101,7 @@ public class CalibrationController
     @Operation(summary = "Update vectorEnabled and/or hideDialog preferences")
     public ResponseEntity<CalibrationStatusDTO> updatePreferences(@RequestBody PreferencesRequest req)
     {
-        CalibrationStatusDTO status = mCalibrationService.getStatus();
+        CalibrationStatusDTO status = null;
 
         if(req.vectorEnabled() != null)
         {
@@ -102,6 +110,11 @@ public class CalibrationController
         if(req.hideDialog() != null)
         {
             status = mCalibrationService.setHideDialog(req.hideDialog());
+        }
+
+        if(status == null)
+        {
+            status = mCalibrationService.getStatus();
         }
 
         return ResponseEntity.ok(status);

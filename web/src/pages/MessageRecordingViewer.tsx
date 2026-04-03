@@ -31,10 +31,10 @@ function formatMessageTimestamp(timestampMs: number) {
   }
 
   const timestamp = new Date(timestampMs)
-  const hours = String(timestamp.getHours()).padStart(2, '0')
-  const minutes = String(timestamp.getMinutes()).padStart(2, '0')
-  const seconds = String(timestamp.getSeconds()).padStart(2, '0')
-  const millis = String(timestamp.getMilliseconds()).padStart(3, '0')
+  const hours = String(timestamp.getUTCHours()).padStart(2, '0')
+  const minutes = String(timestamp.getUTCMinutes()).padStart(2, '0')
+  const seconds = String(timestamp.getUTCSeconds()).padStart(2, '0')
+  const millis = String(timestamp.getUTCMilliseconds()).padStart(3, '0')
   return `${hours}:${minutes}:${seconds}.${millis}`
 }
 

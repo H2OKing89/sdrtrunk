@@ -36,13 +36,14 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.lang.NonNull;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
@@ -108,7 +109,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
     // ── WebSocketHandler ─────────────────────────────────────────────────────
 
     @Override
-    public void afterConnectionEstablished(WebSocketSession session) throws Exception
+    public void afterConnectionEstablished(@NonNull WebSocketSession session) throws Exception
     {
         String tunerId = resolveTunerId(session.getUri());
 
@@ -140,13 +141,13 @@ public class WebSpectralService extends AbstractWebSocketHandler
     }
 
     @Override
-    public void afterConnectionClosed(WebSocketSession session, CloseStatus status)
+    public void afterConnectionClosed(@NonNull WebSocketSession session, @NonNull CloseStatus status)
     {
         removeSession(session);
     }
 
     @Override
-    public void handleTransportError(WebSocketSession session, Throwable exception)
+    public void handleTransportError(@NonNull WebSocketSession session, @NonNull Throwable exception)
     {
         LOGGER.debug("Spectrum WebSocket transport error on session {}: {}", session.getId(), exception.getMessage());
         removeSession(session);
@@ -355,7 +356,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
                 buf.putFloat(db);
             }
 
-            BinaryMessage message = new BinaryMessage(Arrays.copyOf(buf.array(), totalBytes));
+            BinaryMessage message = new BinaryMessage(Objects.requireNonNull(buf.array()));
 
             for(WebSocketSession session : mSessions)
             {

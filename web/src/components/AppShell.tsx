@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { useStompStore } from '../store/stompStore'
@@ -24,8 +24,6 @@ const navItems = [
 export function AppShell({ children }: { children: ReactNode }) {
   const logout = useAuthStore(s => s.logout)
   const username = useAuthStore(s => s.username)
-  const [isLoggingOut, setIsLoggingOut] = useState(false)
-  const [logoutError, setLogoutError] = useState<string | null>(null)
   const connect = useStompStore(s => s.connect)
   const disconnect = useStompStore(s => s.disconnect)
   const connected = useStompStore(s => s.connected)
@@ -79,18 +77,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="p-4 border-t border-gray-800 text-xs text-gray-500">
           <div className="mb-1">{username ?? 'Guest'}</div>
           <button
-            onClick={() => {
-              setIsLoggingOut(true)
-              setLogoutError(null)
-              logout()
-              setIsLoggingOut(false)
-            }}
-            disabled={isLoggingOut}
-            className="text-gray-400 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            onClick={logout}
+            className="text-gray-400 hover:text-white transition-colors"
           >
-            {isLoggingOut ? 'Signing out…' : 'Sign out'}
+            Sign out
           </button>
-          {logoutError && <p className="mt-2 text-[11px] text-red-400">{logoutError}</p>}
         </div>
       </aside>
 

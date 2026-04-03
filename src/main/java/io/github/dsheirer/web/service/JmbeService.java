@@ -34,6 +34,7 @@ import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.lang.NonNull;
@@ -48,13 +49,16 @@ public class JmbeService
     private static final String JMBE_STATUS_TOPIC = "/topic/jmbe/status";
 
     private final UserPreferences mUserPreferences;
+    private final SimpMessagingTemplate mMessaging;
     private final AtomicBoolean mBuilding = new AtomicBoolean(false);
     private volatile String mBuildLog = null;
+    private volatile String mBuildError = null;
     private volatile int mBuildProgress = 0;
 
-    public JmbeService(UserPreferences userPreferences)
+    public JmbeService(UserPreferences userPreferences, SimpMessagingTemplate messaging)
     {
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
+        mMessaging = Objects.requireNonNull(messaging, "messaging must not be null");
     }
 
     /** Returns current JMBE installation status. */
@@ -69,6 +73,7 @@ public class JmbeService
         dto.setBuilding(mBuilding.get());
         dto.setBuildProgress(mBuildProgress);
         dto.setBuildLog(mBuildLog);
+        dto.setBuildError(mBuildError);
         return dto;
     }
 
@@ -98,6 +103,7 @@ public class JmbeService
             throw new IllegalArgumentException("JMBE file not found: " + path);
         }
         mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(jmbePath);
+        mBuildError = null;
         mLog.info("JMBE library path updated to '{}'", jmbePath);
         return getStatus();
     }
@@ -116,10 +122,9 @@ public class JmbeService
      * Starts an async JMBE download-and-build task.  Only one build may run at a time.
      * Progress is sent as STOMP messages to {@code /topic/jmbe/status}.
      *
-     * @param messaging STOMP template for real-time progress updates
      * @throws IllegalStateException if a build is already in progress
      */
-    public void startDownload(SimpMessagingTemplate messaging)
+    public void startDownload()
     {
         if(!mBuilding.compareAndSet(false, true))
         {
@@ -144,19 +149,14 @@ public class JmbeService
         Path libraryPath = libraryDir.resolve(jarName);
 
         mBuildLog = null;
+        mBuildError = null;
         mBuildProgress = 0;
         StringBuilder log = new StringBuilder();
         AtomicBoolean successCalled = new AtomicBoolean(false);
 
-        JmbeDownloadTask task = new JmbeDownloadTask(release, libraryPath, line -> {
-            log.append(line).append("\n");
-            mBuildLog = log.toString();
-            mBuildProgress = computeProgress(log.toString());
-            if(messaging != null)
-            {
-                JmbeStatusDTO update = getStatus();
-                messaging.convertAndSend(JMBE_STATUS_TOPIC, nonNullPayload(update));
-            }
+        Runnable task = createBuildTask(release, libraryPath, line -> {
+            recordBuildProgress(line, log);
+            publishStatus();
         }, () -> {
             // Success callback — save path in preferences
             successCalled.set(true);
@@ -165,30 +165,74 @@ public class JmbeService
                 mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(libraryPath);
                 mLog.info("JMBE library installed at '{}'", libraryPath);
             }
+            mBuildError = null;
             mBuildProgress = 100;
-            if(messaging != null)
-            {
-                JmbeStatusDTO update = getStatus();
-                messaging.convertAndSend(JMBE_STATUS_TOPIC, nonNullPayload(update));
-            }
+            publishStatus();
         });
 
-        ThreadPool.CACHED.execute(() -> {
+        executeBuildTask(() -> {
             try
             {
                 task.run();
             }
+            catch(Throwable t)
+            {
+                mBuildError = formatBuildError(t);
+                log.append(mBuildError).append("\n");
+                mBuildLog = log.toString();
+                mLog.error("JMBE build task failed", t);
+            }
             finally
             {
-                // Ensure building flag is cleared if task ends without calling onSuccess
+                // Publish a terminal status after clearing the building flag so the UI sees
+                // completion for both success and failure paths.
                 mBuilding.set(false);
-                if(!successCalled.get() && messaging != null)
-                {
-                    JmbeStatusDTO update = getStatus();
-                    messaging.convertAndSend(JMBE_STATUS_TOPIC, nonNullPayload(update));
-                }
+                publishStatus();
             }
         });
+    }
+
+    protected Runnable createBuildTask(Release release, Path libraryPath, Consumer<String> progressCallback,
+                                       Runnable onSuccess)
+    {
+        return new JmbeDownloadTask(release, libraryPath, progressCallback, onSuccess);
+    }
+
+    protected void executeBuildTask(Runnable task)
+    {
+        ThreadPool.CACHED.execute(task);
+    }
+
+    private void recordBuildProgress(String line, StringBuilder log)
+    {
+        log.append(line).append("\n");
+        mBuildLog = log.toString();
+        mBuildProgress = computeProgress(log.toString());
+
+        if(line != null)
+        {
+            String trimmed = line.trim();
+            if(trimmed.regionMatches(true, 0, "Failed:", 0, "Failed:".length()))
+            {
+                mBuildError = trimmed;
+            }
+        }
+    }
+
+    private void publishStatus()
+    {
+        JmbeStatusDTO update = getStatus();
+        mMessaging.convertAndSend(JMBE_STATUS_TOPIC, nonNullPayload(update));
+    }
+
+    private static String formatBuildError(Throwable throwable)
+    {
+        String message = throwable == null ? null : throwable.getMessage();
+        if(message == null || message.isBlank())
+        {
+            message = throwable == null ? "Unexpected JMBE build failure" : throwable.getClass().getSimpleName();
+        }
+        return "Failed: " + message.trim();
     }
 
     /** Rough progress estimate based on key milestone strings in the build log. */

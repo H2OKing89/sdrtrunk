@@ -118,14 +118,13 @@ public class ChannelMap
 
     public void setUuid(String uuid)
     {
-        if(uuid == null)
-        {
-            mUuid = null;
-            return;
-        }
-
         try
         {
+            if(uuid == null)
+            {
+                throw new IllegalArgumentException("uuid must not be null");
+            }
+
             UUID.fromString(uuid);
             mUuid = uuid;
         }

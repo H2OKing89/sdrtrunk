@@ -89,14 +89,19 @@ public class AliasService
         return List.copyOf(mPlaylistManager.getAliasModel().aliasListNames());
     }
 
-    /** Returns all aliases belonging to the specified alias list. */
-    public List<AliasDTO> getAliasesByList(String listName)
+    /** Returns all aliases belonging to the specified alias list, if the list exists. */
+    public Optional<List<AliasDTO>> getAliasesByList(String listName)
     {
-        return List.copyOf(mPlaylistManager.getAliasModel().getAliases())
+        if(listName == null || !mPlaylistManager.getAliasModel().aliasListNames().contains(listName))
+        {
+            return Optional.empty();
+        }
+
+        return Optional.of(List.copyOf(mPlaylistManager.getAliasModel().getAliases())
                 .stream()
                 .filter(a -> Objects.equals(listName, a.getAliasListName()))
                 .map(this::toDTO)
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
     }
 
     // ── Writes ────────────────────────────────────────────────────────────────

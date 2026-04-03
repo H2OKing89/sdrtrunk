@@ -19,6 +19,7 @@
 package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import java.util.List;
 import java.util.Map;
 
@@ -32,6 +33,7 @@ public class ChannelRequestDTO
     private String system;
     private String site;
     private String aliasListName;
+    @Positive(message = "frequencyHz must be > 0")
     private Long frequencyHz;
     private String decoderType;
     private Map<String, Object> decoderConfig;

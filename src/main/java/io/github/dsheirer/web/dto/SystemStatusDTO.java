@@ -19,38 +19,23 @@
 
 package io.github.dsheirer.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * System status snapshot returned by {@code GET /api/v1/system/status}.
  */
-public class SystemStatusDTO
+public record SystemStatusDTO(
+        @JsonProperty("uptimeSeconds") long uptimeSeconds,
+        @JsonProperty("cpuPercent") double cpuPercent,
+        @JsonProperty("heapUsedMb") long heapUsedMb,
+        @JsonProperty("heapTotalMb") long heapTotalMb,
+        @JsonProperty("threadCount") int threadCount,
+        @JsonProperty("activeChannels") int activeChannels,
+        @JsonProperty("activeTuners") int activeTuners)
 {
-    private long uptimeSeconds;
-    private double cpuPercent;
-    private long heapUsedMb;
-    private long heapTotalMb;
-    private int threadCount;
-    private int activeChannels;
-    private int activeTuners;
-
-    public SystemStatusDTO() {}
-
-    public SystemStatusDTO(long uptimeSeconds, double cpuPercent, long heapUsedMb,
-                            long heapTotalMb, int threadCount, int activeChannels, int activeTuners)
+    @JsonCreator
+    public SystemStatusDTO
     {
-        this.uptimeSeconds = uptimeSeconds;
-        this.cpuPercent = cpuPercent;
-        this.heapUsedMb = heapUsedMb;
-        this.heapTotalMb = heapTotalMb;
-        this.threadCount = threadCount;
-        this.activeChannels = activeChannels;
-        this.activeTuners = activeTuners;
     }
-
-    public long getUptimeSeconds() { return uptimeSeconds; }
-    public double getCpuPercent() { return cpuPercent; }
-    public long getHeapUsedMb() { return heapUsedMb; }
-    public long getHeapTotalMb() { return heapTotalMb; }
-    public int getThreadCount() { return threadCount; }
-    public int getActiveChannels() { return activeChannels; }
-    public int getActiveTuners() { return activeTuners; }
 }

@@ -70,7 +70,7 @@ class Phase3ControllerTest
 
         when(mMockChannelService.getDecodeEventHistory("channel-1")).thenReturn(List.of(dto));
 
-        mMvc.perform(get("/api/v1/channels/channel-1/events").accept(MediaType.APPLICATION_JSON))
+        mMvc.perform(get("/api/v1/channels/uuid/channel-1/events").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].channelUuid").value("channel-1"))
                 .andExpect(jsonPath("$[0].channelName").value("Dispatch"))
@@ -94,7 +94,7 @@ class Phase3ControllerTest
 
         when(mMockChannelService.getMessageHistory("channel-1")).thenReturn(List.of(dto));
 
-        mMvc.perform(get("/api/v1/channels/channel-1/messages").accept(MediaType.APPLICATION_JSON))
+        mMvc.perform(get("/api/v1/channels/uuid/channel-1/messages").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].protocol").value("APCO25"))
                 .andExpect(jsonPath("$[0].valid").value(true))
@@ -109,7 +109,7 @@ class Phase3ControllerTest
     {
         when(mMockChannelService.getDecodeEventHistory("channel-1")).thenReturn(List.of());
 
-        mMvc.perform(get("/api/v1/channels/channel-1/events").accept(MediaType.APPLICATION_JSON))
+        mMvc.perform(get("/api/v1/channels/uuid/channel-1/events").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$").isEmpty());
@@ -120,7 +120,7 @@ class Phase3ControllerTest
     {
         when(mMockChannelService.getMessageHistory("channel-1")).thenReturn(List.of());
 
-        mMvc.perform(get("/api/v1/channels/channel-1/messages").accept(MediaType.APPLICATION_JSON))
+        mMvc.perform(get("/api/v1/channels/uuid/channel-1/messages").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$").isEmpty());
@@ -132,7 +132,7 @@ class Phase3ControllerTest
         when(mMockChannelService.getDecodeEventHistory("missing-uuid"))
                 .thenThrow(new NoSuchElementException("Channel not found: missing-uuid"));
 
-        mMvc.perform(get("/api/v1/channels/missing-uuid/events").accept(MediaType.APPLICATION_JSON))
+        mMvc.perform(get("/api/v1/channels/uuid/missing-uuid/events").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Channel not found: missing-uuid"))
                 .andExpect(jsonPath("$.type").value("urn:sdrtrunk:error:not-found"));
@@ -144,7 +144,7 @@ class Phase3ControllerTest
         when(mMockChannelService.getMessageHistory("missing-uuid"))
                 .thenThrow(new NoSuchElementException("Channel not found: missing-uuid"));
 
-        mMvc.perform(get("/api/v1/channels/missing-uuid/messages").accept(MediaType.APPLICATION_JSON))
+        mMvc.perform(get("/api/v1/channels/uuid/missing-uuid/messages").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Channel not found: missing-uuid"))
                 .andExpect(jsonPath("$.type").value("urn:sdrtrunk:error:not-found"));

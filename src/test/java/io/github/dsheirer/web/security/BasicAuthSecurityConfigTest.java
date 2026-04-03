@@ -1,0 +1,105 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.security;
+
+import io.github.dsheirer.preference.UserPreferences;
+import io.github.dsheirer.preference.web.WebServerPreference;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class BasicAuthSecurityConfigTest
+{
+    @Test
+    void userDetailsService_throwsClearExceptionWhenAuthEnabledAndHashMissing()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        WebServerPreference prefs = mock(WebServerPreference.class);
+        when(userPreferences.getWebServerPreference()).thenReturn(prefs);
+        when(prefs.getUsername()).thenReturn("admin");
+        when(prefs.getPasswordHash()).thenReturn("");
+        when(prefs.isAuthEnabled()).thenReturn(true);
+
+        BasicAuthSecurityConfig config = newConfig(userPreferences, null);
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> config.userDetailsService(config.passwordEncoder()));
+
+        assertTrue(exception.getMessage().contains("WebServerPreference"));
+        assertTrue(exception.getMessage().contains("admin"));
+    }
+
+    @Test
+    void userDetailsService_usesPasswordOverrideWhenPresent()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        WebServerPreference prefs = mock(WebServerPreference.class);
+        when(userPreferences.getWebServerPreference()).thenReturn(prefs);
+        when(prefs.getUsername()).thenReturn("admin");
+        when(prefs.getPasswordHash()).thenReturn("");
+
+        BasicAuthSecurityConfig config = newConfig(userPreferences, "ci-password");
+        PasswordEncoder encoder = config.passwordEncoder();
+
+        UserDetailsService userDetailsService = config.userDetailsService(encoder);
+        String encodedPassword = userDetailsService.loadUserByUsername("admin").getPassword();
+
+        assertTrue(encoder.matches("ci-password", encodedPassword));
+    }
+
+    @Test
+    void userDetailsService_generatesTemporaryPasswordWhenAuthDisabledAndHashMissing()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        WebServerPreference prefs = mock(WebServerPreference.class);
+        when(userPreferences.getWebServerPreference()).thenReturn(prefs);
+        when(prefs.getUsername()).thenReturn("admin");
+        when(prefs.getPasswordHash()).thenReturn("");
+        when(prefs.isAuthEnabled()).thenReturn(false);
+
+        BasicAuthSecurityConfig config = newConfig(userPreferences, null);
+
+        UserDetailsService userDetailsService = config.userDetailsService(config.passwordEncoder());
+        String encodedPassword = userDetailsService.loadUserByUsername("admin").getPassword();
+
+        assertNotNull(encodedPassword);
+        assertFalse(encodedPassword.isBlank());
+        assertTrue(encodedPassword.startsWith("$2"));
+    }
+
+    private static BasicAuthSecurityConfig newConfig(UserPreferences userPreferences, String passwordOverride)
+    {
+        return new BasicAuthSecurityConfig(userPreferences)
+        {
+            @Override
+            String getPasswordOverride()
+            {
+                return passwordOverride;
+            }
+        };
+    }
+}

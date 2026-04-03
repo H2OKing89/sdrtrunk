@@ -29,7 +29,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -46,17 +45,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class JmbeController
 {
     private final JmbeService mJmbeService;
-    private final SimpMessagingTemplate mMessaging;
     private final MutationRateLimiter mMutationRateLimiter;
 
     /** Request body for the set-path endpoint. */
     private record PathRequest(String path) {}
 
-    public JmbeController(JmbeService jmbeService, SimpMessagingTemplate messaging,
-                          MutationRateLimiter mutationRateLimiter)
+    public JmbeController(JmbeService jmbeService, MutationRateLimiter mutationRateLimiter)
     {
         mJmbeService = jmbeService;
-        mMessaging = messaging;
         mMutationRateLimiter = mutationRateLimiter;
     }
 
@@ -105,7 +101,7 @@ public class JmbeController
         {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
-        mJmbeService.startDownload(mMessaging);
+        mJmbeService.startDownload();
         return ResponseEntity.accepted().body(mJmbeService.getStatus());
     }
 }

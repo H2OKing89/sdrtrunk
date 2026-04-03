@@ -19,19 +19,27 @@
 
 package io.github.dsheirer.web.security;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import io.github.dsheirer.preference.UserPreferences;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Lightweight per-client token-bucket limiter for REST mutation endpoints.
  */
 public class MutationRateLimiter
 {
+    private static final long BUCKET_EXPIRE_AFTER_ACCESS_MINUTES = 30L;
+    private static final long BUCKET_MAX_SIZE = 10_000L;
+
     private final UserPreferences mUserPreferences;
-    private final ConcurrentMap<String, TokenBucket> mBuckets = new ConcurrentHashMap<>();
+    private final Cache<String, TokenBucket> mBuckets = CacheBuilder.newBuilder()
+            .expireAfterAccess(BUCKET_EXPIRE_AFTER_ACCESS_MINUTES, TimeUnit.MINUTES)
+            .maximumSize(BUCKET_MAX_SIZE)
+            .build();
 
     public MutationRateLimiter(UserPreferences userPreferences)
     {
@@ -46,7 +54,17 @@ public class MutationRateLimiter
     boolean tryAcquire(String clientKey)
     {
         int tokensPerSecond = mUserPreferences.getWebServerPreference().getMutationRateLimitRps();
-        return mBuckets.computeIfAbsent(clientKey, ignored -> new TokenBucket()).tryAcquire(tokensPerSecond);
+        String normalizedClientKey = (clientKey == null || clientKey.isBlank()) ? "unknown" : clientKey;
+
+        try
+        {
+            return mBuckets.get(normalizedClientKey, TokenBucket::new).tryAcquire(tokensPerSecond);
+        }
+        catch(ExecutionException e)
+        {
+            throw new IllegalStateException("Unable to create mutation rate limit bucket for client: " +
+                    normalizedClientKey, e);
+        }
     }
 
     private static String resolveClientKey(HttpServletRequest request)

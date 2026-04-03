@@ -24,6 +24,8 @@ export function SpectrumControls({
 }: Props) {
   const minFloor = -196
   const maxCeiling = 0
+  // Preserve the invariant min < max with at least a 1 dB gap: minDbMax keeps the adjusted
+  // minimum below maxDb - 1, and maxDbMin keeps the adjusted maximum above minDb + 1.
   const minDbMax = Math.max(minFloor, Math.min(maxCeiling - 1, maxDb - 1))
   const maxDbMin = Math.min(maxCeiling, Math.max(minFloor + 1, minDb + 1))
   const safeMinDb = Math.min(minDb, minDbMax)

@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -54,8 +55,8 @@ public class AliasDTO
         this.recordable = recordable;
         this.streamable = streamable;
         this.priority = priority;
-        this.identifiers = identifiers;
-        this.actions = actions;
+        this.identifiers = identifiers != null ? new ArrayList<>(identifiers) : null;
+        this.actions = actions != null ? new ArrayList<>(actions) : null;
     }
 
     public String getUuid() { return uuid; }

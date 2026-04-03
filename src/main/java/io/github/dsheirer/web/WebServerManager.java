@@ -29,6 +29,7 @@ import io.github.dsheirer.settings.SettingsManager;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.security.BasicAuthSecurityConfig;
 import java.security.SecureRandom;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -78,13 +79,13 @@ public class WebServerManager
                              MapService mapService,
                              SettingsManager settingsManager)
     {
-        mPlaylistManager = playlistManager;
-        mTunerManager = tunerManager;
-        mUserPreferences = userPreferences;
-        mResourceMonitor = resourceMonitor;
-        mIconModel = iconModel;
-        mMapService = mapService;
-        mSettingsManager = settingsManager;
+        mPlaylistManager = Objects.requireNonNull(playlistManager, "playlistManager must not be null");
+        mTunerManager = Objects.requireNonNull(tunerManager, "tunerManager must not be null");
+        mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
+        mResourceMonitor = Objects.requireNonNull(resourceMonitor, "resourceMonitor must not be null");
+        mIconModel = Objects.requireNonNull(iconModel, "iconModel must not be null");
+        mMapService = Objects.requireNonNull(mapService, "mapService must not be null");
+        mSettingsManager = Objects.requireNonNull(settingsManager, "settingsManager must not be null");
     }
 
     /**

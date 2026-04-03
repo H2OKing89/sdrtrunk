@@ -35,43 +35,13 @@ export function SpectrumCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const smoothedRef = useRef<Float32Array | null>(null)
   const rafRef = useRef<number | null>(null)
+  const renderRef = useRef<() => void>(() => {
+    rafRef.current = null
+  })
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 })
   const smoothingFactor = Math.max(0, Math.min(0.999, smoothing))
   const latestFrame = useSpectrumStore((s) => s.latestFrame)
   const latestFrameRef = useRef(latestFrame)
-
-  // Keep ref in sync without triggering re-renders
-  useEffect(() => {
-    latestFrameRef.current = latestFrame
-  }, [latestFrame])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-
-    const updateSize = () => {
-      const rect = canvas.getBoundingClientRect()
-      const dpr = window.devicePixelRatio || 1
-      const width = Math.max(0, Math.round(rect.width * dpr))
-      const height = Math.max(0, Math.round(rect.height * dpr))
-
-      sizeRef.current = { width, height, dpr }
-
-      if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
-        canvas.width = width
-        canvas.height = height
-        smoothedRef.current = null
-      }
-    }
-
-    updateSize()
-    const observer = new ResizeObserver(updateSize)
-    observer.observe(canvas)
-
-    return () => {
-      observer.disconnect()
-    }
-  }, [])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -80,8 +50,14 @@ export function SpectrumCanvas({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
+    const scheduleRender = () => {
+      if (rafRef.current === null) {
+        rafRef.current = requestAnimationFrame(render)
+      }
+    }
+
     const render = () => {
-      rafRef.current = requestAnimationFrame(render)
+      rafRef.current = null
 
       const frame = latestFrameRef.current
       if (!frame) return
@@ -153,14 +129,65 @@ export function SpectrumCanvas({
       ctx.fillStyle = lineColor
       ctx.fill()
       ctx.globalAlpha = 1
+
+      scheduleRender()
     }
 
-    rafRef.current = requestAnimationFrame(render)
+    renderRef.current = render
+    scheduleRender()
 
     return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+      renderRef.current = () => {
+        rafRef.current = null
+      }
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
     }
   }, [minDb, maxDb, lineColor, bgColor, gridColor, smoothingFactor])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const updateSize = () => {
+      const rect = canvas.getBoundingClientRect()
+      const dpr = window.devicePixelRatio || 1
+      const width = Math.max(0, Math.round(rect.width * dpr))
+      const height = Math.max(0, Math.round(rect.height * dpr))
+
+      sizeRef.current = { width, height, dpr }
+
+      if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
+        canvas.width = width
+        canvas.height = height
+        smoothedRef.current = null
+      }
+
+      if (width > 0 && height > 0 && rafRef.current === null) {
+        rafRef.current = requestAnimationFrame(renderRef.current)
+      }
+    }
+
+    updateSize()
+    const observer = new ResizeObserver(updateSize)
+    observer.observe(canvas)
+
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+
+  // Keep ref in sync without triggering re-renders, and restart the loop when a new frame arrives
+  // after an earlier guard exit stopped scheduling RAF callbacks.
+  useEffect(() => {
+    latestFrameRef.current = latestFrame
+
+    if (latestFrame && rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(renderRef.current)
+    }
+  }, [latestFrame])
 
   return <canvas ref={canvasRef} className={className} style={{ width: '100%', height: '100%' }} />
 }

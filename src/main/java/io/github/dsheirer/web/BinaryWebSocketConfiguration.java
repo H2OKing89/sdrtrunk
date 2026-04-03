@@ -20,8 +20,12 @@
 package io.github.dsheirer.web;
 
 import io.github.dsheirer.web.bridge.WebSpectralService;
+import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.lang.NonNull;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
@@ -38,18 +42,20 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 @EnableWebSocket
 public class BinaryWebSocketConfiguration implements WebSocketConfigurer
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(BinaryWebSocketConfiguration.class);
+
     @Value("${web.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
     private String mCorsAllowedOrigins;
 
-    private final WebSpectralService mWebSpectralService;
+    private final @NonNull WebSpectralService mWebSpectralService;
 
     public BinaryWebSocketConfiguration(WebSpectralService webSpectralService)
     {
-        mWebSpectralService = webSpectralService;
+        mWebSpectralService = Objects.requireNonNull(webSpectralService, "webSpectralService must not be null");
     }
 
     @Override
-    public void registerWebSocketHandlers(WebSocketHandlerRegistry registry)
+    public void registerWebSocketHandlers(@NonNull WebSocketHandlerRegistry registry)
     {
         String[] origins = java.util.Arrays.stream(mCorsAllowedOrigins.split(","))
                 .map(String::trim)
@@ -60,8 +66,7 @@ public class BinaryWebSocketConfiguration implements WebSocketConfigurer
         {
             // Empty origin list — log a warning and fall through; Spring will reject all CORS
             // requests rather than silently allowing everything.
-            org.slf4j.LoggerFactory.getLogger(BinaryWebSocketConfiguration.class)
-                    .warn("BinaryWebSocketConfiguration: no CORS allowed-origins configured — spectrum WebSocket CORS requests will be denied.");
+            LOGGER.warn("BinaryWebSocketConfiguration: no CORS allowed-origins configured — spectrum WebSocket CORS requests will be denied.");
         }
 
         registry.addHandler(mWebSpectralService, "/ws/spectrum")

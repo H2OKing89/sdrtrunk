@@ -89,14 +89,23 @@ public class SpectrumController
     {
         Long centerHz = null;
         Double sampleRate = null;
+
         try
         {
             centerHz = tuner.getTunerController().getFrequency();
+        }
+        catch(Exception e)
+        {
+            LOGGER.warn("Spectrum: could not read center frequency for '{}': {}", tunerId, e.getMessage());
+        }
+
+        try
+        {
             sampleRate = tuner.getTunerController().getSampleRate();
         }
         catch(Exception e)
         {
-            LOGGER.warn("Spectrum: could not read tuner metadata for '{}': {}", tunerId, e.getMessage());
+            LOGGER.warn("Spectrum: could not read sample rate for '{}': {}", tunerId, e.getMessage());
         }
 
         return new TunerSpectralInfoDTO(

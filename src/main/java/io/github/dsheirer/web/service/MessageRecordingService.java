@@ -105,15 +105,8 @@ public class MessageRecordingService
         }
         finally
         {
-            framer.stop();
-            try
-            {
-                processor.removeMessageListener();
-            }
-            catch(Exception e)
-            {
-                mLog.warn("Error removing P25P1 message listener for {}", path, e);
-            }
+            runCleanup("stop P25P1 framer", path, framer::stop);
+            runCleanup("dispose P25P1 message processor", path, processor::dispose);
         }
 
         return messages;
@@ -144,8 +137,8 @@ public class MessageRecordingService
         }
         finally
         {
-            framer.setListener(null);
-            processor.dispose();
+            runCleanup("detach P25P2 framer listener", path, () -> framer.setListener(null));
+            runCleanup("dispose P25P2 message processor", path, processor::dispose);
         }
 
         return messages;
@@ -180,15 +173,8 @@ public class MessageRecordingService
         }
         finally
         {
-            framer.stop();
-            try
-            {
-                processor.removeMessageListener();
-            }
-            catch(Exception e)
-            {
-                mLog.warn("Error removing DMR message listener for {}", path, e);
-            }
+            runCleanup("stop DMR framer", path, framer::stop);
+            runCleanup("dispose DMR message processor", path, processor::dispose);
         }
 
         return messages;
@@ -199,5 +185,17 @@ public class MessageRecordingService
     private static DecodedMessageDTO toDTO(String protocol, IMessage message)
     {
         return new DecodedMessageDTO(protocol, message.getTimestamp(), message.isValid(), message.toString());
+    }
+
+    private void runCleanup(String action, Path path, Runnable cleanup)
+    {
+        try
+        {
+            cleanup.run();
+        }
+        catch(Exception e)
+        {
+            mLog.warn("Error attempting to {} for {}", action, path, e);
+        }
     }
 }

@@ -29,6 +29,7 @@ public class JmbeStatusDTO
     private boolean building;
     private int buildProgress;
     private String buildLog;
+    private String buildError;
     private String latestVersion;
 
     public JmbeStatusDTO() {}
@@ -44,6 +45,7 @@ public class JmbeStatusDTO
     public boolean isBuilding() { return building; }
     public int getBuildProgress() { return buildProgress; }
     public String getBuildLog() { return buildLog; }
+    public String getBuildError() { return buildError; }
     public String getLatestVersion() { return latestVersion; }
 
     public void setInstalled(boolean installed) { this.installed = installed; }
@@ -51,5 +53,6 @@ public class JmbeStatusDTO
     public void setBuilding(boolean building) { this.building = building; }
     public void setBuildProgress(int buildProgress) { this.buildProgress = buildProgress; }
     public void setBuildLog(String buildLog) { this.buildLog = buildLog; }
+    public void setBuildError(String buildError) { this.buildError = buildError; }
     public void setLatestVersion(String latestVersion) { this.latestVersion = latestVersion; }
 }

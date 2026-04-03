@@ -33,8 +33,8 @@ export function Login() {
       }
 
       login(username, password)
-    } catch (err) {
-      console.warn('Login: failed to reach sdrtrunk server', err)
+    } catch {
+      console.warn('Login: failed to reach sdrtrunk server')
       setPassword('')
       setError('Cannot reach sdrtrunk server — is it running?')
     } finally {

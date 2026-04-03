@@ -21,12 +21,12 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
 import io.github.dsheirer.web.security.MutationRateLimiter;
+import io.github.dsheirer.web.service.IconService;
 import io.github.dsheirer.web.service.JmbeService;
 import io.github.dsheirer.web.service.PreferenceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -42,18 +42,19 @@ class MutationRateLimitedControllerTest
 {
     private PreferenceService mMockPreferenceService;
     private JmbeService mMockJmbeService;
-    private SimpMessagingTemplate mMockMessaging;
+    private IconService mMockIconService;
     private MutationRateLimiter mMockMutationRateLimiter;
 
     private MockMvc mPreferenceMvc;
     private MockMvc mJmbeMvc;
+    private MockMvc mIconMvc;
 
     @BeforeEach
     void setUp()
     {
         mMockPreferenceService = mock(PreferenceService.class);
         mMockJmbeService = mock(JmbeService.class);
-        mMockMessaging = mock(SimpMessagingTemplate.class);
+        mMockIconService = mock(IconService.class);
         mMockMutationRateLimiter = mock(MutationRateLimiter.class);
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
@@ -65,7 +66,12 @@ class MutationRateLimitedControllerTest
                 .build();
 
         mJmbeMvc = MockMvcBuilders
-                .standaloneSetup(new JmbeController(mMockJmbeService, mMockMessaging, mMockMutationRateLimiter))
+            .standaloneSetup(new JmbeController(mMockJmbeService, mMockMutationRateLimiter))
+            .setControllerAdvice(exceptionHandler)
+            .build();
+
+        mIconMvc = MockMvcBuilders
+            .standaloneSetup(new IconController(mMockIconService, mMockMutationRateLimiter))
                 .setControllerAdvice(exceptionHandler)
                 .build();
     }
@@ -103,5 +109,23 @@ class MutationRateLimitedControllerTest
                 .andExpect(status().isTooManyRequests());
 
         verifyNoInteractions(mMockJmbeService);
+    }
+
+    @Test
+    void setDefaultIcon_returns429_whenRateLimited() throws Exception
+    {
+        mIconMvc.perform(put("/api/v1/icons/test/default"))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockIconService);
+    }
+
+    @Test
+    void deleteIcon_returns429_whenRateLimited() throws Exception
+    {
+        mIconMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/icons/test"))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockIconService);
     }
 }

@@ -26,7 +26,6 @@ import io.github.dsheirer.web.dto.IconDTO;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 /**
  * Service facade over {@link IconModel}.
@@ -48,7 +47,7 @@ public class IconService
         return List.copyOf(mIconModel.iconsProperty())
                 .stream()
                 .map(this::toDTO)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     /** Returns the current default icon. */

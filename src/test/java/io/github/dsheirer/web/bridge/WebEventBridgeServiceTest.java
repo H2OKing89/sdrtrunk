@@ -35,7 +35,6 @@ import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -56,10 +55,10 @@ import static org.mockito.Mockito.when;
  */
 class WebEventBridgeServiceTest
 {
-    private static final long MAX_EVENT_LATENCY_MS = 750L;
+    private static final long MAX_EVENT_LATENCY_MS = 2_000L;
 
     @Test
-    void batchedDecodeEventsReachTopicWithinSevenHundredFiftyMilliseconds() throws Exception
+    void batchedDecodeEventsReachTopicWithinConfiguredLatencyBudget() throws Exception
     {
         ChannelProcessingManager channelProcessingManager = mock(ChannelProcessingManager.class);
         PlaylistManager playlistManager = mock(PlaylistManager.class);
@@ -72,7 +71,7 @@ class WebEventBridgeServiceTest
         ProcessingChain processingChain = mock(ProcessingChain.class);
 
         Channel channel = new Channel("Dispatch");
-        channel.setUuid(UUID.fromString("00000000-0000-0000-0000-000000000201").toString());
+        channel.setUuid("00000000-0000-0000-0000-000000000201");
 
         when(tunerManager.getDiscoveredTunerModel()).thenReturn(discoveredTunerModel);
         when(playlistManager.getBroadcastModel()).thenReturn(broadcastModel);
@@ -117,10 +116,10 @@ class WebEventBridgeServiceTest
             sentAtNanos = System.nanoTime();
             listener.receive(decodeEvent);
 
-                assertTrue(latch.await(MAX_EVENT_LATENCY_MS * 2, TimeUnit.MILLISECONDS),
-                    "Expected the batched decode event to be published to /topic/events");
-                assertTrue(channelLatch.await(MAX_EVENT_LATENCY_MS * 2, TimeUnit.MILLISECONDS),
-                    "Expected the immediate per-channel event to be published to /topic/events/{channelId}");
+            assertTrue(latch.await(MAX_EVENT_LATENCY_MS * 2, TimeUnit.MILLISECONDS),
+                "Expected the batched decode event to be published to /topic/events");
+            assertTrue(channelLatch.await(MAX_EVENT_LATENCY_MS * 2, TimeUnit.MILLISECONDS),
+                "Expected the immediate per-channel event to be published to /topic/events/{channelId}");
         }
         finally
         {

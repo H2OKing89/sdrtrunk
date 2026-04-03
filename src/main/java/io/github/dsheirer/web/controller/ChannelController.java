@@ -114,14 +114,14 @@ public class ChannelController
                 .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
     }
 
-    @GetMapping("/{uuid}/events")
+    @GetMapping("/uuid/{uuid}/events")
     @Operation(summary = "Get the retained decode-event history for a channel")
     public ResponseEntity<List<DecodeEventDTO>> getDecodeEventHistory(@PathVariable String uuid)
     {
         return ResponseEntity.ok(mChannelService.getDecodeEventHistory(uuid));
     }
 
-    @GetMapping("/{uuid}/messages")
+    @GetMapping("/uuid/{uuid}/messages")
     @Operation(summary = "Get the retained message history for a channel")
     public ResponseEntity<List<MessageHistoryDTO>> getMessageHistory(@PathVariable String uuid)
     {

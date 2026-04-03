@@ -181,17 +181,25 @@ public class GlobalExceptionHandler
                 || normalized.contains("token")
                 || normalized.contains("credential")
                 || normalized.equals("authorization")
-                || normalized.contains("apikey")
-                || normalized.contains("api_key")
-            || normalized.contains("key")
+                || containsSensitiveKeyFieldName(normalized)
                 || normalized.contains("pin")
-            || normalized.contains("ssn")
-            || normalized.contains("social"))
+                || normalized.contains("ssn")
+                || normalized.contains("social"))
         {
             return REDACTED;
         }
 
         return rejectedValue;
+    }
+
+    private static boolean containsSensitiveKeyFieldName(String normalized)
+    {
+        return normalized.contains("apikey")
+                || normalized.contains("api_key")
+                || normalized.contains("secretkey")
+                || normalized.contains("secret_key")
+                || normalized.contains("privatekey")
+                || normalized.contains("private_key");
     }
 
     private static @NonNull URI errorType(String value)

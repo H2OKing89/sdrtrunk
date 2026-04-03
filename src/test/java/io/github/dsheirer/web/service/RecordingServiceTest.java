@@ -25,8 +25,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -49,5 +52,24 @@ class RecordingServiceTest
         RecordingService service = new RecordingService(userPreferences);
 
         assertEquals(recordingFile.toAbsolutePath().normalize(), service.getRecordingPath("sample.wav"));
+    }
+
+    @Test
+    void getRecordingPath_rejectsTraversalSequences() throws Exception
+    {
+        Path recordingDir = Files.createDirectories(mTempDir.resolve("recordings"));
+
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        DirectoryPreference directoryPreference = mock(DirectoryPreference.class);
+        when(userPreferences.getDirectoryPreference()).thenReturn(directoryPreference);
+        when(directoryPreference.getDirectoryRecording()).thenReturn(recordingDir);
+
+        RecordingService service = new RecordingService(userPreferences);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+            () -> service.getRecordingPath("../../outside.wav"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Invalid file name: ../../outside.wav", exception.getReason());
     }
 }

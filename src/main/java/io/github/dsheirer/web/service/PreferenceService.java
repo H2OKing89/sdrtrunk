@@ -454,7 +454,12 @@ public class PreferenceService
             Object val = updates.get(key);
             if(val instanceof Number n)
             {
-                consumer.accept(n.intValue());
+                long longValue = n.longValue();
+                if(longValue < Integer.MIN_VALUE || longValue > Integer.MAX_VALUE)
+                {
+                    throw new IllegalArgumentException("Value for '" + key + "' is out of integer range: " + val);
+                }
+                consumer.accept((int)longValue);
             }
             else
             {

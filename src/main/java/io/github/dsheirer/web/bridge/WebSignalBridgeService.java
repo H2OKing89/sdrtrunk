@@ -298,6 +298,7 @@ public class WebSignalBridgeService
         double mPeakPowerDb = -120.0;
         double mSquelchThresholdDb = -78.0;
         boolean mSquelchAutoTrack = false;
+        // Access only while synchronized on this ChannelSignalState instance.
         boolean mDirty = false;
     }
 

@@ -25,7 +25,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -36,15 +35,15 @@ public class ChannelMapDTO
     private String id;
     @NotBlank(message = "name is required")
     private String name;
-    private List<@Valid RangeDTO> ranges;
+    private List<@Valid RangeDTO> ranges = List.of();
 
-    public ChannelMapDTO() { this.ranges = new ArrayList<>(); }
+    public ChannelMapDTO() {}
 
     public ChannelMapDTO(String id, String name, List<RangeDTO> ranges)
     {
         this.id = id;
         this.name = name;
-        this.ranges = ranges;
+        setRanges(ranges);
     }
 
     public String getId() { return id; }
@@ -52,7 +51,10 @@ public class ChannelMapDTO
     public List<RangeDTO> getRanges() { return ranges; }
     public void setId(String id) { this.id = id; }
     public void setName(String name) { this.name = name; }
-    public void setRanges(List<RangeDTO> ranges) { this.ranges = ranges; }
+    public void setRanges(List<RangeDTO> ranges)
+    {
+        this.ranges = ranges == null ? List.of() : List.copyOf(ranges);
+    }
 
     // ── Nested range ──────────────────────────────────────────────────────────
 

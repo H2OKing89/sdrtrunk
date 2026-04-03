@@ -22,6 +22,9 @@ package io.github.dsheirer.web.security;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -47,6 +50,8 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class BasicAuthSecurityConfig
 {
+    private static final Logger mLog = LoggerFactory.getLogger(BasicAuthSecurityConfig.class);
+
     private final UserPreferences mUserPreferences;
 
     public BasicAuthSecurityConfig(UserPreferences userPreferences)
@@ -64,20 +69,56 @@ public class BasicAuthSecurityConfig
     public UserDetailsService userDetailsService(PasswordEncoder encoder)
     {
         WebServerPreference prefs = mUserPreferences.getWebServerPreference();
-        String passwordOverride = System.getenv("SDRTRUNK_WEB_PASSWORD");
-        String password = (passwordOverride != null && !passwordOverride.isBlank())
-            ? encoder.encode(passwordOverride)   // env-provided plaintext — encode it
-            : prefs.getPasswordHash();           // already a BCrypt hash from stored preferences
+        String username = prefs.getUsername();
+        if(username == null || username.isBlank())
+        {
+            throw new IllegalStateException("Missing WebServerPreference username for userDetailsService");
+        }
+
+        String storedPasswordHash = prefs.getPasswordHash();
+        String passwordOverride = getPasswordOverride();
+        String password;
+
+        if(passwordOverride != null && !passwordOverride.isBlank())
+        {
+            password = encoder.encode(passwordOverride);
+        }
+        else if(storedPasswordHash != null && !storedPasswordHash.isBlank())
+        {
+            password = storedPasswordHash;
+        }
+        else if(prefs.isAuthEnabled())
+        {
+            throw new IllegalStateException("Missing WebServerPreference credentials for userDetailsService: " +
+                    "no password hash configured for username '" + username + "'. Set SDRTRUNK_WEB_PASSWORD " +
+                    "or configure Web Server credentials before creating the InMemoryUserDetailsManager.");
+        }
+        else
+        {
+            password = encoder.encode(UUID.randomUUID().toString());
+            mLog.debug("Generated temporary in-memory password for disabled web auth user '{}'", username);
+        }
+
+        if(password == null || password.isBlank())
+        {
+            throw new IllegalStateException("Resolved password was blank in userDetailsService for username '" +
+                    username + "'");
+        }
 
         // SDRTRUNK_WEB_PASSWORD (env var) supplies a plaintext password for CI/development use.
         // In production the password is stored as a BCrypt hash in WebServerPreference and read
-        // directly.  WebServerManager generates a random password + hash on first launch if
-        // neither is configured.
+        // directly. If auth is enabled and neither source is populated, fail fast with a clear
+        // configuration error instead of constructing a user with a blank password.
         return new InMemoryUserDetailsManager(
-                User.withUsername(prefs.getUsername())
-                .password(password)
+                User.withUsername(username)
+                    .password(password)
                     .roles("ADMIN")
                     .build());
+    }
+
+    String getPasswordOverride()
+    {
+        return System.getenv("SDRTRUNK_WEB_PASSWORD");
     }
 
     @Bean

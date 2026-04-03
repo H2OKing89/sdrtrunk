@@ -197,6 +197,12 @@ public class WebServerPreference extends Preference
      */
     public String getPasswordHash()
     {
+        String envVar = System.getenv("SDRTRUNK_WEB_PASSWORD_HASH");
+        if(envVar != null && !envVar.isBlank())
+        {
+            return envVar;
+        }
+
         return mPreferences.get(PREF_PASSWORD_HASH, "");
     }
 

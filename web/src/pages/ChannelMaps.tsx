@@ -56,7 +56,6 @@ export function ChannelMaps() {
       setShowCreate(false)
     },
     onError: (error: unknown) => {
-      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
       setMutationError(getApiErrorMessage(error, 'Save failed — check values and try again.'))
     },
   })
@@ -70,7 +69,6 @@ export function ChannelMaps() {
       setEditing(null)
     },
     onError: (error: unknown) => {
-      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
       setMutationError(getApiErrorMessage(error, 'Save failed — check values and try again.'))
     },
   })
@@ -80,7 +78,6 @@ export function ChannelMaps() {
     onMutate: () => setMutationError(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channel-maps'] }),
     onError: (error: unknown) => {
-      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
       setMutationError(getApiErrorMessage(error, 'Delete failed.'))
     },
   })
@@ -189,7 +186,11 @@ function ChannelMapCard({
               <tr key={`${map.id}:${index}`}>
                 <td className="py-1">{r.first}</td>
                 <td className="py-1">{r.last}</td>
-                <td className="py-1">{(r.baseFrequencyHz / 1_000_000).toFixed(4)}</td>
+                <td className="py-1">
+                  {typeof r.baseFrequencyHz === 'number' && Number.isFinite(r.baseFrequencyHz)
+                    ? (r.baseFrequencyHz / 1_000_000).toFixed(4)
+                    : '—'}
+                </td>
                 <td className="py-1">{r.stepSizeHz}</td>
               </tr>
             ))}

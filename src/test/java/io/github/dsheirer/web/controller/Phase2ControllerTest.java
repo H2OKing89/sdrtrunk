@@ -215,8 +215,7 @@ class Phase2ControllerTest
         AliasDTO alias = new AliasDTO("uuid-5", "Unit 1", "EMS", "",
                 "#FFFFFF", false, false, 100, Collections.emptyList(), Collections.emptyList());
 
-        when(mMockAliasService.getAliasListNames()).thenReturn(List.of("Public Safety", "EMS", "Fire"));
-        when(mMockAliasService.getAliasesByList("EMS")).thenReturn(List.of(alias));
+        when(mMockAliasService.getAliasesByList("EMS")).thenReturn(Optional.of(List.of(alias)));
 
         mAliasMvc.perform(get("/api/v1/aliases/lists/EMS").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -226,7 +225,7 @@ class Phase2ControllerTest
         @Test
         void getAliasesByList_returns404_whenListMissing() throws Exception
         {
-                when(mMockAliasService.getAliasListNames()).thenReturn(List.of("Public Safety", "EMS", "Fire"));
+                when(mMockAliasService.getAliasesByList("Utilities")).thenReturn(Optional.empty());
 
                 mAliasMvc.perform(get("/api/v1/aliases/lists/Utilities").accept(MediaType.APPLICATION_JSON))
                                 .andExpect(status().isNotFound());

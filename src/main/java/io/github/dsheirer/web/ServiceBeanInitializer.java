@@ -49,13 +49,13 @@ public class ServiceBeanInitializer implements ApplicationContextInitializer<Con
     private static final String BEAN_MAP_SERVICE = "mapService";
     private static final String BEAN_SETTINGS_MANAGER = "settingsManager";
 
-    private final PlaylistManager mPlaylistManager;
-    private final TunerManager mTunerManager;
-    private final UserPreferences mUserPreferences;
-    private final ResourceMonitor mResourceMonitor;
-    private final IconModel mIconModel;
-    private final MapService mMapService;
-    private final SettingsManager mSettingsManager;
+    private final @NonNull PlaylistManager mPlaylistManager;
+    private final @NonNull TunerManager mTunerManager;
+    private final @NonNull UserPreferences mUserPreferences;
+    private final @NonNull ResourceMonitor mResourceMonitor;
+    private final @NonNull IconModel mIconModel;
+    private final @NonNull MapService mMapService;
+    private final @NonNull SettingsManager mSettingsManager;
 
     public ServiceBeanInitializer(PlaylistManager playlistManager,
                                   TunerManager tunerManager,
@@ -82,12 +82,12 @@ public class ServiceBeanInitializer implements ApplicationContextInitializer<Con
             throw new IllegalStateException("Expected DefaultListableBeanFactory, got: " +
                     ctx.getBeanFactory().getClass().getName());
         }
-        bf.registerSingleton(BEAN_PLAYLIST_MANAGER, Objects.requireNonNull(mPlaylistManager));
-        bf.registerSingleton(BEAN_TUNER_MANAGER, Objects.requireNonNull(mTunerManager));
-        bf.registerSingleton(BEAN_USER_PREFERENCES, Objects.requireNonNull(mUserPreferences));
-        bf.registerSingleton(BEAN_RESOURCE_MONITOR, Objects.requireNonNull(mResourceMonitor));
-        bf.registerSingleton(BEAN_ICON_MODEL, Objects.requireNonNull(mIconModel));
-        bf.registerSingleton(BEAN_MAP_SERVICE, Objects.requireNonNull(mMapService));
-        bf.registerSingleton(BEAN_SETTINGS_MANAGER, Objects.requireNonNull(mSettingsManager));
+        bf.registerSingleton(BEAN_PLAYLIST_MANAGER, mPlaylistManager);
+        bf.registerSingleton(BEAN_TUNER_MANAGER, mTunerManager);
+        bf.registerSingleton(BEAN_USER_PREFERENCES, mUserPreferences);
+        bf.registerSingleton(BEAN_RESOURCE_MONITOR, mResourceMonitor);
+        bf.registerSingleton(BEAN_ICON_MODEL, mIconModel);
+        bf.registerSingleton(BEAN_MAP_SERVICE, mMapService);
+        bf.registerSingleton(BEAN_SETTINGS_MANAGER, mSettingsManager);
     }
 }

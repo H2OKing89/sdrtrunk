@@ -190,7 +190,7 @@ public class PlaylistController
     @Operation(summary = "Delete a named playlist file (rejected if it is the active playlist)")
     public ResponseEntity<?> deletePlaylist(@RequestParam String name)
     {
-        if(name == null || name.isBlank())
+        if(name.isBlank())
         {
             return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
         }

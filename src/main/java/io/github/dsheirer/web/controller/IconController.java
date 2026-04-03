@@ -20,14 +20,18 @@
 package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.IconDTO;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.IconService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.regex.Pattern;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,10 +57,12 @@ public class IconController
     private static final Pattern SAFE_ICON_NAME = Pattern.compile("^[^/\\\\\\p{Cntrl}]+$");
 
     private final IconService mIconService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
-    public IconController(IconService iconService)
+    public IconController(IconService iconService, MutationRateLimiter mutationRateLimiter)
     {
         mIconService = iconService;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @GetMapping
@@ -82,8 +88,13 @@ public class IconController
         @ApiResponse(responseCode = "404", description = "Icon not found"),
         @ApiResponse(responseCode = "409", description = "Icon cannot be set as default")
     })
-    public ResponseEntity<IconDTO> setDefaultIcon(@PathVariable String name)
+    public ResponseEntity<IconDTO> setDefaultIcon(@PathVariable String name, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         return ResponseEntity.ok(mIconService.setDefaultIcon(decodeAndValidateName(name)));
     }
 
@@ -94,15 +105,20 @@ public class IconController
         @ApiResponse(responseCode = "404", description = "Icon not found"),
         @ApiResponse(responseCode = "409", description = "Icon is standard or default and cannot be deleted")
     })
-    public ResponseEntity<Void> deleteIcon(@PathVariable String name)
+    public ResponseEntity<Void> deleteIcon(@PathVariable String name, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         mIconService.deleteIcon(decodeAndValidateName(name));
         return ResponseEntity.noContent().build();
     }
 
     private static String decodeAndValidateName(String rawName)
     {
-        String decoded = UriUtils.decode(rawName, UTF_8);
+        String decoded = UriUtils.decode(Objects.requireNonNull(rawName), Objects.requireNonNull(UTF_8));
         if(decoded == null || decoded.isBlank() || decoded.contains("..")
                 || !SAFE_ICON_NAME.matcher(decoded).matches())
         {

@@ -70,6 +70,7 @@ import org.slf4j.LoggerFactory;
 public class WebAudioService
 {
     private static final Logger mLog = LoggerFactory.getLogger(WebAudioService.class);
+    private static final int MAX_DRAIN_ITERATIONS = 1024;
 
     /** Bounded queue capacity per consumer — older chunks are dropped when a writer falls behind. */
     private static final int CONSUMER_QUEUE_CAPACITY = 200;
@@ -164,8 +165,9 @@ public class WebAudioService
     private void drainQueuedSegments()
     {
         PendingAudioSegment pendingAudioSegment;
+        int remainingIterations = MAX_DRAIN_ITERATIONS;
 
-        do
+        while(remainingIterations-- > 0)
         {
             while((pendingAudioSegment = mIncoming.poll()) != null)
             {
@@ -180,8 +182,32 @@ public class WebAudioService
                 }
                 mPending.clear();
             }
+
+            if(mIncoming.isEmpty() && mPending.isEmpty())
+            {
+                return;
+            }
         }
-        while(!mIncoming.isEmpty() || !mPending.isEmpty());
+
+        if(!mIncoming.isEmpty() || !mPending.isEmpty())
+        {
+            mLog.warn("WebAudioService: drainQueuedSegments exceeded {} iterations during shutdown; force-clearing remaining queued audio segments",
+                    MAX_DRAIN_ITERATIONS);
+
+            while((pendingAudioSegment = mIncoming.poll()) != null)
+            {
+                pendingAudioSegment.segment().decrementConsumerCount();
+            }
+
+            if(!mPending.isEmpty())
+            {
+                for(PendingAudioSegment pending : mPending)
+                {
+                    pending.segment().decrementConsumerCount();
+                }
+                mPending.clear();
+            }
+        }
     }
 
     // ── Consumer registration ─────────────────────────────────────────────────

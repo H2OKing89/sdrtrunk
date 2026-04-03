@@ -77,11 +77,9 @@ public class AliasController
     @Operation(summary = "Get aliases in a specific alias list")
     public ResponseEntity<List<AliasDTO>> getAliasesByList(@PathVariable String name)
     {
-        if(!mAliasService.getAliasListNames().contains(name))
-        {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(mAliasService.getAliasesByList(name));
+        return mAliasService.getAliasesByList(name)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     // ── Writes ────────────────────────────────────────────────────────────────

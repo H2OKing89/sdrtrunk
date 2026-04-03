@@ -103,6 +103,8 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
     {
         Runnable action = () ->
         {
+            int removedCount = 0;
+
             for(PlottableEntityHistory track : tracksToDelete)
             {
                 int index = mEntityHistories.indexOf(track);
@@ -111,6 +113,7 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
                     mEntityHistories.remove(track);
                     mEntityHistoryMap.entrySet().removeIf(entry -> entry.getValue() == track);
                     fireTableRowsDeleted(index, index);
+                    removedCount++;
 
                     for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
                     {
@@ -119,7 +122,7 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
                 }
             }
 
-            if(!tracksToDelete.isEmpty())
+            if(removedCount > 0)
             {
                 for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
                 {

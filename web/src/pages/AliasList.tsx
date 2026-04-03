@@ -3,6 +3,26 @@ import { useQuery } from '@tanstack/react-query'
 import { aliasesApi, type AliasDTO } from '../api/client'
 
 const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
+const warnedAliasFallbackKeys = new Set<string>()
+
+function getAliasRowKey(alias: AliasDTO): string {
+  if (alias.uuid) {
+    return alias.uuid
+  }
+
+  const fallbackKey = `${alias.aliasListName ?? ''}:${alias.name ?? ''}:${[...(alias.identifiers ?? [])].map(String).sort().join('|')}`
+
+  if (!warnedAliasFallbackKeys.has(fallbackKey)) {
+    warnedAliasFallbackKeys.add(fallbackKey)
+    console.warn('AliasList: missing alias uuid, using fallback row key', {
+      name: alias.name,
+      aliasListName: alias.aliasListName,
+      fallbackKey,
+    })
+  }
+
+  return fallbackKey
+}
 
 export function AliasList() {
   const navigate = useNavigate()
@@ -80,7 +100,7 @@ export function AliasList() {
               <tbody className="divide-y divide-gray-800">
                 {aliases.map(alias => (
                   <AliasRow
-                    key={alias.uuid ?? `${alias.aliasListName ?? ''}:${alias.name ?? ''}:${[...(alias.identifiers ?? [])].map(String).sort().join('|')}`}
+                    key={getAliasRowKey(alias)}
                     alias={alias}
                   />
                 ))}

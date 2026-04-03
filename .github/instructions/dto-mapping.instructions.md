@@ -144,20 +144,22 @@ Never serialize the ordinal. When deserializing from a request DTO, use `Enum.va
 
 ## DTO Class Structure
 
-Use plain Java classes (not records) for DTOs that need Jackson deserialization from request bodies — records do not have no-arg constructors by default, which breaks Jackson's default deserializer. Use records only for read-only response shapes where you control serialization entirely.
+Use plain Java classes for request DTOs that need setter-based partial binding or optional-field semantics, and use records for simple immutable DTOs when that shape is a better fit. Jackson 2.12+ can deserialize records such as `SystemStatusDTO` through the canonical constructor when parameter names match the JSON field names, or when `jackson-module-parameter-names` or `@JsonProperty` annotations provide the mapping explicitly. Mutable plain classes are still preferred for request DTOs such as `ChannelRequestDTO` where `null` means "leave unchanged" and callers rely on partial updates through setters.
 
 ```java
-// Response-only DTO — record is fine
+// Response-only DTO — record is fine when the full shape is always supplied
 public record SystemStatusDTO(long uptimeSeconds, double cpuPercent, long heapUsedMb,
                                long heapTotalMb, int threadCount, int activeChannels, int activeTuners) {}
 
-// Request DTO with optional fields — plain class required
+// Request DTO with optional fields / partial updates — plain class preferred
 public class ChannelRequestDTO {
     private String name;        // nullable = "leave unchanged"
     private Long frequencyHz;
     // ... getters + setters
 }
 ```
+
+Choose records for immutable response shapes or request bodies that are always fully specified and map cleanly to a canonical constructor. Choose plain classes for PATCH-like or partial-update semantics, optional request fields, and any DTO where setter-based binding is clearer than constructor-based deserialization.
 
 ## Type Safety for Numeric Frequencies
 

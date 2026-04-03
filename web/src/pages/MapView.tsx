@@ -19,6 +19,20 @@ function viewKey(view: MapViewSettingsDTO) {
   return `${view.latitude.toFixed(6)}:${view.longitude.toFixed(6)}:${view.zoom}`
 }
 
+type PositionedMapEntity = MapEntityDTO & { latitude: number; longitude: number }
+
+function hasCoordinates(entity: MapEntityDTO): entity is PositionedMapEntity {
+  return entity.latitude !== null && entity.longitude !== null
+}
+
+function getEntityCoordinates(entity: MapEntityDTO): L.LatLngTuple | null {
+  if (!hasCoordinates(entity)) {
+    return null
+  }
+
+  return [entity.latitude, entity.longitude]
+}
+
 function formatTimestamp(timestampMs: number) {
   const date = new Date(timestampMs)
   if (Number.isNaN(date.getTime())) {
@@ -233,6 +247,7 @@ export function MapView() {
         .slice(0, Math.max(1, trackHistoryLength))
         .reverse()
         .map((point) => [point.latitude, point.longitude] as L.LatLngExpression)
+      const coordinates = getEntityCoordinates(entity)
 
       if (history.length > 1) {
         L.polyline(history, {
@@ -242,7 +257,11 @@ export function MapView() {
         }).addTo(layerGroup)
       }
 
-      const marker = L.circleMarker([entity.latitude, entity.longitude], {
+      if (!coordinates) {
+        continue
+      }
+
+      const marker = L.circleMarker(coordinates, {
         radius: isSelected ? 9 : 7,
         color: isSelected ? '#f8fafc' : color,
         weight: isSelected ? 3 : 2,
@@ -254,7 +273,7 @@ export function MapView() {
       marker.on('click', () => {
         setSelectedId(entity.id)
         if (centerOnSelection) {
-          map.panTo([entity.latitude, entity.longitude])
+          map.panTo(coordinates)
         }
       })
       marker.addTo(layerGroup)
@@ -267,8 +286,9 @@ export function MapView() {
     }
 
     const followed = entities.find((entity) => entity.id === followId)
-    if (followed && mapRef.current) {
-      mapRef.current.panTo([followed.latitude, followed.longitude])
+    const coordinates = followed ? getEntityCoordinates(followed) : null
+    if (coordinates && mapRef.current) {
+      mapRef.current.panTo(coordinates)
     }
   }, [entities, followId])
 
@@ -326,7 +346,7 @@ export function MapView() {
         <button
           type="button"
           onClick={() => setFollowId((current) => current === selectedId ? null : selectedId)}
-          disabled={!selectedId}
+          disabled={!selectedEntity || !hasCoordinates(selectedEntity)}
           className="rounded bg-blue-600 px-3 py-1.5 font-medium text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {followId && followId === selectedId ? 'Unfollow Selected' : 'Follow Selected'}
@@ -378,14 +398,16 @@ export function MapView() {
                 {entities.map((entity) => {
                   const isSelected = entity.id === selectedId
                   const isFollowed = entity.id === followId
+                  const trackPointCount = entity.trackHistory?.length ?? 0
                   return (
                     <button
                       key={entity.id}
                       type="button"
                       onClick={() => {
                         setSelectedId(entity.id)
-                        if (centerOnSelection && mapRef.current) {
-                          mapRef.current.panTo([entity.latitude, entity.longitude])
+                        const coordinates = getEntityCoordinates(entity)
+                        if (centerOnSelection && mapRef.current && coordinates) {
+                          mapRef.current.panTo(coordinates)
                         }
                       }}
                       className={`w-full rounded-xl border px-3 py-3 text-left transition ${
@@ -406,9 +428,10 @@ export function MapView() {
                         />
                       </div>
                       <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-gray-500">
-                        <span>{entity.trackHistory.length} points</span>
+                        <span>{trackPointCount} points</span>
                         <span>{formatTimestamp(entity.lastSeen)}</span>
                         {isFollowed && <span className="text-blue-300">Following</span>}
+                        {!hasCoordinates(entity) && <span className="text-amber-300">Coordinates unavailable</span>}
                       </div>
                     </button>
                   )
@@ -438,9 +461,13 @@ export function MapView() {
                 </div>
                 <div>
                   <div className="text-xs uppercase tracking-wide text-gray-500">Coordinates</div>
-                  <div className="text-white">
-                    {selectedEntity.latitude.toFixed(5)}, {selectedEntity.longitude.toFixed(5)}
-                  </div>
+                  {hasCoordinates(selectedEntity) ? (
+                    <div className="text-white">
+                      {selectedEntity.latitude.toFixed(5)}, {selectedEntity.longitude.toFixed(5)}
+                    </div>
+                  ) : (
+                    <div className="text-amber-300">Unavailable</div>
+                  )}
                 </div>
                 <div>
                   <div className="text-xs uppercase tracking-wide text-gray-500">Last Seen</div>
@@ -448,7 +475,7 @@ export function MapView() {
                 </div>
                 <div>
                   <div className="text-xs uppercase tracking-wide text-gray-500">History</div>
-                  <div className="text-white">{selectedEntity.trackHistory.length} recorded points</div>
+                  <div className="text-white">{selectedEntity.trackHistory?.length ?? 0} recorded points</div>
                 </div>
                 {selectedEntity.aliasIcon && (
                   <div>

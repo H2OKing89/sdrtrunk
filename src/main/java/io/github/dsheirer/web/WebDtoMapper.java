@@ -75,7 +75,15 @@ public final class WebDtoMapper
         return dto;
     }
 
-    public static DecodeEventDTO toDecodeEventDTO(Channel channel, IDecodeEvent event)
+    /**
+     * Maps an {@link IDecodeEvent} to a {@link DecodeEventDTO}.
+     *
+     * @param channel optional channel associated with the event; when {@code null},
+     * {@link #channelKey(Channel)} returns {@code null} and {@link DecodeEventDTO#getChannelUuid()}
+     * is left {@code null}
+     * @param event decode event to map; must not be {@code null}
+     */
+    public static DecodeEventDTO toDecodeEventDTO(@jakarta.annotation.Nullable Channel channel, IDecodeEvent event)
     {
         Objects.requireNonNull(event, "event must not be null");
 

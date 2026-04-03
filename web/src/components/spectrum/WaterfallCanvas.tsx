@@ -106,11 +106,44 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
 
       const offscreen = offscreenRef.current
       if (!offscreen) return
-      if (offscreen.width !== w || offscreen.height !== rows || offscreenContextRef.current === null) {
+      const offscreenSizeChanged = offscreen.width !== w || offscreen.height !== rows
+      if (offscreenSizeChanged || offscreenContextRef.current === null) {
+        let restoreCanvas: HTMLCanvasElement | null = null
+
+        if (offscreenSizeChanged && offscreen.width > 0 && offscreen.height > 0) {
+          restoreCanvas = document.createElement('canvas')
+          restoreCanvas.width = offscreen.width
+          restoreCanvas.height = offscreen.height
+          const restoreContext = restoreCanvas.getContext('2d')
+          if (restoreContext) {
+            restoreContext.drawImage(offscreen, 0, 0)
+          } else {
+            restoreCanvas = null
+          }
+        }
+
         offscreen.width = w
         offscreen.height = rows
         offscreenContextRef.current = offscreen.getContext('2d')
         if (!offscreenContextRef.current) return
+
+        if (restoreCanvas) {
+          offscreenContextRef.current.clearRect(0, 0, w, rows)
+          offscreenContextRef.current.drawImage(
+            restoreCanvas,
+            0,
+            0,
+            restoreCanvas.width,
+            restoreCanvas.height,
+            0,
+            0,
+            w,
+            rows,
+          )
+          restoreCanvas.width = 0
+          restoreCanvas.height = 0
+          restoreCanvas = null
+        }
       }
 
       // Build the new top row as an ImageData

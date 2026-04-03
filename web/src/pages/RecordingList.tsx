@@ -210,7 +210,6 @@ export function RecordingList() {
               <button
                 ref={cancelButtonRef}
                 onClick={closeDeleteModal}
-                disabled={deleteMutation.isPending}
                 className="flex-1 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-md text-sm font-medium"
               >
                 Cancel

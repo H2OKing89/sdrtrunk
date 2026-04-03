@@ -14,6 +14,7 @@ const Broadcasts = lazy(() => import('./pages/Broadcasts').then(module => ({ def
 const Diagnostics = lazy(() => import('./pages/Diagnostics').then(module => ({ default: module.Diagnostics })))
 const NowPlaying = lazy(() => import('./pages/NowPlaying').then(module => ({ default: module.NowPlaying })))
 const Login = lazy(() => import('./pages/Login').then(module => ({ default: module.Login })))
+const NotFound = lazy(() => import('./pages/NotFound').then(module => ({ default: module.NotFound })))
 const PlaylistManager = lazy(() => import('./pages/PlaylistManager').then(module => ({ default: module.PlaylistManager })))
 const IconManager = lazy(() => import('./pages/IconManager').then(module => ({ default: module.IconManager })))
 const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })))
@@ -56,7 +57,7 @@ export default function App() {
               <Route path="/recordings" element={<RecordingList />} />
               <Route path="/recordings/viewer" element={<MessageRecordingViewer />} />
               <Route path="/login" element={<Navigate to="/dashboard" replace />} />
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </AppShell>
         ) : (
