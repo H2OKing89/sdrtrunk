@@ -1,13 +1,25 @@
 import { useState, type FormEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { utf8ToBase64 } from '../utils/encoding'
 
+function sanitizeRedirectPath(path: string | null) {
+  if (!path || !path.startsWith('/') || path.startsWith('//')) {
+    return '/dashboard'
+  }
+
+  return path
+}
+
 export function Login() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const login = useAuthStore(s => s.login)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const redirectTarget = sanitizeRedirectPath(new URLSearchParams(location.search).get('redirect'))
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -33,6 +45,7 @@ export function Login() {
       }
 
       login(username, password)
+      navigate(redirectTarget, { replace: true })
     } catch {
       console.warn('Login: failed to reach sdrtrunk server')
       setPassword('')

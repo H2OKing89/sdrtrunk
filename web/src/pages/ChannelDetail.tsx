@@ -175,15 +175,6 @@ export function ChannelDetail() {
     onError: (e) => setMutationError(e instanceof Error ? e.message : 'Delete failed'),
   })
 
-  if (isLoading) return <p className="text-gray-400">Loading…</p>
-  if (error || !channel) return <p className="text-red-400">Channel not found</p>
-
-  const freqMhz = channel.frequencyList.length > 0
-    ? (channel.frequencyList[0] / 1_000_000).toFixed(4) + ' MHz'
-    : '—'
-  const uuid = channel.uuid ?? ''
-  const supportsUuidActions = uuid.length > 0
-
   const keyedMessages = useMemo(() => {
     const seen = new Map<string, number>()
     return [...messageHistory].reverse().map(message => {
@@ -196,6 +187,15 @@ export function ChannelDetail() {
       }
     })
   }, [messageHistory])
+
+  if (isLoading) return <p className="text-gray-400">Loading…</p>
+  if (error || !channel) return <p className="text-red-400">Channel not found</p>
+
+  const freqMhz = channel.frequencyList.length > 0
+    ? (channel.frequencyList[0] / 1_000_000).toFixed(4) + ' MHz'
+    : '—'
+  const uuid = channel.uuid ?? ''
+  const supportsUuidActions = uuid.length > 0
 
   return (
     <div className="max-w-6xl space-y-6">

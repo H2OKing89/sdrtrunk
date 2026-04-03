@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { useAuthStore } from './store/authStore'
 
@@ -21,6 +21,30 @@ const Settings = lazy(() => import('./pages/Settings').then(module => ({ default
 const SpectrumView = lazy(() => import('./pages/SpectrumView').then(module => ({ default: module.SpectrumView })))
 const RecordingList = lazy(() => import('./pages/RecordingList').then(module => ({ default: module.RecordingList })))
 const MessageRecordingViewer = lazy(() => import('./pages/MessageRecordingViewer').then(module => ({ default: module.MessageRecordingViewer })))
+
+function sanitizeRedirectPath(path: string | null) {
+  if (!path || !path.startsWith('/') || path.startsWith('//')) {
+    return '/dashboard'
+  }
+
+  return path
+}
+
+function LoginRedirect() {
+  const location = useLocation()
+  const attemptedPath = `${location.pathname}${location.search}${location.hash}`
+  const redirectTarget = sanitizeRedirectPath(attemptedPath === '/login' ? null : attemptedPath)
+
+  return <Navigate to={`/login?redirect=${encodeURIComponent(redirectTarget)}`} replace />
+}
+
+function AuthenticatedLoginRedirect() {
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  const redirectTarget = sanitizeRedirectPath(params.get('redirect'))
+
+  return <Navigate to={redirectTarget} replace />
+}
 
 export default function App() {
   const isAuthenticated = useAuthStore(s => s.isAuthenticated)
@@ -56,14 +80,14 @@ export default function App() {
               <Route path="/diagnostics" element={<Diagnostics />} />
               <Route path="/recordings" element={<RecordingList />} />
               <Route path="/recordings/viewer" element={<MessageRecordingViewer />} />
-              <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/login" element={<AuthenticatedLoginRedirect />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </AppShell>
         ) : (
           <Routes>
             <Route path="/login" element={<Login />} />
-            <Route path="*" element={<Navigate to="/login" replace />} />
+            <Route path="*" element={<LoginRedirect />} />
           </Routes>
         )}
       </Suspense>
