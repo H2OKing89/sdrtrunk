@@ -885,7 +885,7 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [ ] Implement `WebMapBridgeService` and `/topic/map/entities`
 - [x] Implement `WebSignalBridgeService`, `/topic/channels/signal`, and the signal-quality panel in `ChannelDetail`
 - [ ] Implement RadioReference login, browsing, and import workflows in the web UI
-- [ ] Implement `CalibrationController`, `/topic/calibration/status`, and `CalibrationSettings` with run/reset/progress/hide-dialog controls
+- [x] Implement `CalibrationController`, `/topic/calibration/status`, and `CalibrationSettings` with run/reset/progress/hide-dialog controls
 - [x] Implement `CaptureViewButton` and client-side PNG export for key pages
 - [ ] Replace HTTP Basic auth with JWT access-token plus `httpOnly` refresh-cookie auth
 - [ ] Add reverse-proxy base-path support, browser notifications, keyboard shortcuts, responsive layouts, theme toggle, and E2E coverage

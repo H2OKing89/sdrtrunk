@@ -1,7 +1,7 @@
 import { useState, useEffect, Fragment, type ReactNode, type ChangeEvent } from 'react'
 import { NavLink, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { preferencesApi, jmbeApi, systemApi, audioApi, type JmbeStatusDTO } from '../api/client'
+import { preferencesApi, jmbeApi, systemApi, audioApi, calibrationApi, type JmbeStatusDTO, type CalibrationStatusDTO } from '../api/client'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 
 // ── Section registry ──────────────────────────────────────────────────────────
@@ -18,6 +18,7 @@ const SECTIONS = [
   { key: 'audio',       label: 'Audio' },
   { key: 'talkgroups',  label: 'Talkgroups' },
   { key: 'jmbe',        label: 'JMBE' },
+  { key: 'calibration', label: 'Calibration' },
 ]
 
 // ── Layout ────────────────────────────────────────────────────────────────────
@@ -60,6 +61,7 @@ export function Settings() {
         {active === 'audio'       && <AudioSection />}
         {active === 'talkgroups'  && <TalkgroupsSection />}
         {active === 'jmbe'        && <JmbeSection />}
+        {active === 'calibration' && <CalibrationSection />}
       </div>
     </div>
   )
@@ -1012,6 +1014,164 @@ function JmbeSection() {
               {buildStatus?.buildLog ?? (isBuilding ? 'Starting…' : 'Build complete.')}
             </pre>
           </div>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+// ── Calibration section ────────────────────────────────────────────────────────
+
+function CalibrationSection() {
+  const queryClient = useQueryClient()
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['calibration'],
+    queryFn:  calibrationApi.getStatus,
+  })
+  const [liveStatus, setLiveStatus] = useState<CalibrationStatusDTO | null>(null)
+
+  // STOMP: live progress during calibration run
+  useStompSubscription('/topic/calibration/status', (msg) => {
+    try {
+      const update: CalibrationStatusDTO = JSON.parse(msg.body)
+      setLiveStatus(update)
+      if (!update.running) {
+        queryClient.invalidateQueries({ queryKey: ['calibration'] })
+      }
+    } catch (err) {
+      console.warn('Failed to parse calibration status STOMP message', err, msg.body)
+    }
+  })
+
+  const runMutation = useMutation({
+    mutationFn: calibrationApi.run,
+    onSuccess: (d) => setLiveStatus(d),
+  })
+
+  const resetMutation = useMutation({
+    mutationFn: calibrationApi.reset,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['calibration'] }),
+  })
+
+  const vectorMutation = useMutation({
+    mutationFn: (enabled: boolean) => calibrationApi.updatePreferences({ vectorEnabled: enabled }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['calibration'] }),
+  })
+
+  const hideMutation = useMutation({
+    mutationFn: (hide: boolean) => calibrationApi.updatePreferences({ hideDialog: hide }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['calibration'] }),
+  })
+
+  const status = liveStatus ?? data
+  const isRunning = status?.running ?? false
+  const pendingCount = status?.pendingCount ?? 0
+  const totalCount = status?.totalCount ?? 0
+  const percentComplete = status?.percentComplete ?? 0
+
+  if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (error)     return <p className="text-red-400 text-sm">Failed to load calibration status.</p>
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Calibration</h1>
+
+      <Card>
+        <h2 className="text-sm font-semibold text-gray-200 mb-3">CPU Vector SIMD Preferences</h2>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-200">Enable SIMD Vector Operations</p>
+              <p className="text-xs text-gray-500">Allow sdrtrunk to use optimized vector operations when supported by your CPU.</p>
+            </div>
+            <button
+              role="switch"
+              aria-checked={status?.vectorEnabled ?? true}
+              onClick={() => vectorMutation.mutate(!(status?.vectorEnabled ?? true))}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                (status?.vectorEnabled ?? true) ? 'bg-blue-600' : 'bg-gray-600'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  (status?.vectorEnabled ?? true) ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-200">Hide Calibration Dialog</p>
+              <p className="text-xs text-gray-500">Don't show the dialog when new calibrations are available at startup.</p>
+            </div>
+            <button
+              role="switch"
+              aria-checked={status?.hideDialog ?? false}
+              onClick={() => hideMutation.mutate(!(status?.hideDialog ?? false))}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                (status?.hideDialog ?? false) ? 'bg-blue-600' : 'bg-gray-600'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  (status?.hideDialog ?? false) ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <h2 className="text-sm font-semibold text-gray-200 mb-3">Calibration Status</h2>
+        <div className="flex items-center gap-4 mb-4">
+          <span className="text-sm text-gray-400">Pending:</span>
+          <span className="text-sm text-white font-medium">{pendingCount} / {totalCount}</span>
+          {pendingCount === 0 && (
+            <span className="px-2 py-0.5 bg-green-900 text-green-300 text-xs rounded-full font-medium">All calibrated</span>
+          )}
+        </div>
+
+        <div className="flex gap-3 flex-wrap">
+          <button
+            onClick={() => runMutation.mutate()}
+            disabled={isRunning || pendingCount === 0 || runMutation.isPending}
+            className="px-3 py-1.5 text-sm bg-blue-700 hover:bg-blue-600 disabled:opacity-50 text-white rounded-md transition-colors"
+          >
+            {isRunning ? 'Calibrating…' : 'Run Calibration'}
+          </button>
+          <button
+            onClick={() => resetMutation.mutate()}
+            disabled={isRunning || pendingCount === totalCount || resetMutation.isPending}
+            className="px-3 py-1.5 text-sm bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-white rounded-md transition-colors"
+          >
+            Reset All
+          </button>
+        </div>
+
+        {isRunning && (
+          <div className="mt-4 space-y-2">
+            {status?.currentCalibration && (
+              <p className="text-xs text-gray-400">
+                Calibrating: <span className="text-gray-200">{status.currentCalibration}</span>
+              </p>
+            )}
+            <div className="flex justify-between text-xs text-gray-400">
+              <span>Progress</span>
+              <span>{percentComplete}%</span>
+            </div>
+            <div className="w-full bg-gray-700 rounded-full h-2">
+              <div
+                className="bg-blue-500 h-2 rounded-full transition-all duration-300"
+                style={{ width: `${percentComplete}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {!isRunning && liveStatus && liveStatus.pendingCount === 0 && (
+          <p className="mt-3 text-xs text-green-400">Calibration complete. Restart sdrtrunk to apply new settings.</p>
         )}
       </Card>
     </div>

@@ -452,3 +452,26 @@ export const jmbeApi = {
   startDownload: () =>
     apiClient.post<JmbeStatusDTO>('/jmbe/download').then(r => r.data),
 }
+
+// ── Calibration ───────────────────────────────────────────────────────────────
+
+export interface CalibrationStatusDTO {
+  vectorEnabled: boolean
+  hideDialog: boolean
+  running: boolean
+  pendingCount: number
+  totalCount: number
+  currentCalibration: string | null
+  percentComplete: number
+}
+
+export const calibrationApi = {
+  getStatus: () =>
+    apiClient.get<CalibrationStatusDTO>('/calibration/status').then(r => r.data),
+  run: () =>
+    apiClient.post<CalibrationStatusDTO>('/calibration/run').then(r => r.data),
+  reset: () =>
+    apiClient.post<CalibrationStatusDTO>('/calibration/reset').then(r => r.data),
+  updatePreferences: (prefs: { vectorEnabled?: boolean; hideDialog?: boolean }) =>
+    apiClient.put<CalibrationStatusDTO>('/calibration/preferences', prefs).then(r => r.data),
+}

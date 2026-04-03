@@ -31,6 +31,7 @@ import io.github.dsheirer.web.bridge.WebLogBuffer;
 import io.github.dsheirer.web.bridge.WebSignalBridgeService;
 import io.github.dsheirer.web.bridge.WebSpectralService;
 import io.github.dsheirer.web.controller.AliasController;
+import io.github.dsheirer.web.controller.CalibrationController;
 import io.github.dsheirer.web.controller.DiagnosticsController;
 import io.github.dsheirer.web.controller.RecordingController;
 import io.github.dsheirer.web.controller.SpectrumController;
@@ -46,6 +47,7 @@ import io.github.dsheirer.web.controller.SystemController;
 import io.github.dsheirer.web.controller.TunerController;
 import io.github.dsheirer.web.service.AliasService;
 import io.github.dsheirer.web.service.AudioService;
+import io.github.dsheirer.web.service.CalibrationService;
 import io.github.dsheirer.web.service.BroadcastService;
 import io.github.dsheirer.web.service.ChannelMapService;
 import io.github.dsheirer.web.service.ChannelService;
@@ -204,6 +206,12 @@ public class WebConfiguration implements WebMvcConfigurer
         return new AudioService(userPreferences);
     }
 
+    @Bean
+    public CalibrationService calibrationService(UserPreferences userPreferences)
+    {
+        return new CalibrationService(userPreferences);
+    }
+
     // ── REST controllers ──────────────────────────────────────────────────────
 
     @Bean
@@ -283,6 +291,13 @@ public class WebConfiguration implements WebMvcConfigurer
     public AudioController audioController(AudioService audioService, WebAudioService webAudioService)
     {
         return new AudioController(audioService, webAudioService);
+    }
+
+    @Bean
+    public CalibrationController calibrationController(CalibrationService calibrationService,
+                                                       SimpMessagingTemplate messaging)
+    {
+        return new CalibrationController(calibrationService, messaging);
     }
 
     // ── Real-time event bridge ─────────────────────────────────────────────────
