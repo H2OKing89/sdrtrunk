@@ -21,18 +21,22 @@ package io.github.dsheirer.web;
 
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
 import io.github.dsheirer.icon.IconModel;
+import io.github.dsheirer.map.MapService;
 import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
+import io.github.dsheirer.settings.SettingsManager;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.bridge.WebAudioService;
 import io.github.dsheirer.web.bridge.WebEventBridgeService;
 import io.github.dsheirer.web.bridge.WebLogBuffer;
+import io.github.dsheirer.web.bridge.WebMapBridgeService;
 import io.github.dsheirer.web.bridge.WebSignalBridgeService;
 import io.github.dsheirer.web.bridge.WebSpectralService;
 import io.github.dsheirer.web.controller.AliasController;
 import io.github.dsheirer.web.controller.CalibrationController;
 import io.github.dsheirer.web.controller.DiagnosticsController;
+import io.github.dsheirer.web.controller.MapController;
 import io.github.dsheirer.web.controller.RecordingController;
 import io.github.dsheirer.web.controller.SpectrumController;
 import io.github.dsheirer.web.controller.AudioController;
@@ -54,6 +58,7 @@ import io.github.dsheirer.web.service.ChannelService;
 import io.github.dsheirer.web.service.DiagnosticsService;
 import io.github.dsheirer.web.service.IconService;
 import io.github.dsheirer.web.service.JmbeService;
+import io.github.dsheirer.web.service.MapEntityService;
 import io.github.dsheirer.web.service.MessageRecordingService;
 import io.github.dsheirer.web.service.PlaylistService;
 import io.github.dsheirer.web.service.PreferenceService;
@@ -136,6 +141,15 @@ public class WebConfiguration implements WebMvcConfigurer
     public ChannelMapService channelMapService(PlaylistManager playlistManager)
     {
         return new ChannelMapService(playlistManager);
+    }
+
+    @Bean
+    public MapEntityService mapEntityService(MapService mapService,
+                                             PlaylistManager playlistManager,
+                                             IconModel iconModel,
+                                             SettingsManager settingsManager)
+    {
+        return new MapEntityService(mapService, playlistManager, iconModel, settingsManager);
     }
 
     @Bean
@@ -273,6 +287,14 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
+    public MapController mapController(MapEntityService mapEntityService,
+                                       MutationRateLimiter mutationRateLimiter,
+                                       WebMapBridgeService webMapBridgeService)
+    {
+        return new MapController(mapEntityService, mutationRateLimiter, webMapBridgeService);
+    }
+
+    @Bean
     public BroadcastController broadcastController(BroadcastService broadcastService)
     {
         return new BroadcastController(broadcastService);
@@ -382,6 +404,14 @@ public class WebConfiguration implements WebMvcConfigurer
                                                          SimpMessagingTemplate messaging)
     {
         return new WebSignalBridgeService(channelProcessingManager, messaging);
+    }
+
+    @Bean
+    public WebMapBridgeService webMapBridgeService(MapService mapService,
+                                                   MapEntityService mapEntityService,
+                                                   SimpMessagingTemplate messaging)
+    {
+        return new WebMapBridgeService(mapService, mapEntityService, messaging);
     }
 
     @Bean

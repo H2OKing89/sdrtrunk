@@ -7,6 +7,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ defau
 const ChannelList = lazy(() => import('./pages/ChannelList').then(module => ({ default: module.ChannelList })))
 const ChannelDetail = lazy(() => import('./pages/ChannelDetail').then(module => ({ default: module.ChannelDetail })))
 const TunerList = lazy(() => import('./pages/TunerList').then(module => ({ default: module.TunerList })))
+const MapView = lazy(() => import('./pages/MapView').then(module => ({ default: module.MapView })))
 const AliasList = lazy(() => import('./pages/AliasList').then(module => ({ default: module.AliasList })))
 const ChannelMaps = lazy(() => import('./pages/ChannelMaps').then(module => ({ default: module.ChannelMaps })))
 const Broadcasts = lazy(() => import('./pages/Broadcasts').then(module => ({ default: module.Broadcasts })))
@@ -40,6 +41,7 @@ export default function App() {
               <Route path="/channels" element={<ChannelList />} />
               <Route path="/channels/:id" element={<ChannelDetail />} />
               <Route path="/tuners" element={<TunerList />} />
+              <Route path="/map" element={<MapView />} />
               <Route path="/aliases" element={<AliasList />} />
               <Route path="/aliases/:listName" element={<AliasList />} />
               <Route path="/channel-maps" element={<ChannelMaps />} />

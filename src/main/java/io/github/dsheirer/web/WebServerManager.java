@@ -20,10 +20,12 @@
 package io.github.dsheirer.web;
 
 import io.github.dsheirer.icon.IconModel;
+import io.github.dsheirer.map.MapService;
 import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
+import io.github.dsheirer.settings.SettingsManager;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.security.BasicAuthSecurityConfig;
 import java.security.SecureRandom;
@@ -62,6 +64,8 @@ public class WebServerManager
     private final UserPreferences mUserPreferences;
     private final ResourceMonitor mResourceMonitor;
     private final IconModel mIconModel;
+    private final MapService mMapService;
+    private final SettingsManager mSettingsManager;
 
     private final AtomicReference<ConfigurableApplicationContext> mContextRef = new AtomicReference<>();
     private Thread mServerThread;
@@ -70,13 +74,17 @@ public class WebServerManager
                              TunerManager tunerManager,
                              UserPreferences userPreferences,
                              ResourceMonitor resourceMonitor,
-                             IconModel iconModel)
+                             IconModel iconModel,
+                             MapService mapService,
+                             SettingsManager settingsManager)
     {
         mPlaylistManager = playlistManager;
         mTunerManager = tunerManager;
         mUserPreferences = userPreferences;
         mResourceMonitor = resourceMonitor;
         mIconModel = iconModel;
+        mMapService = mapService;
+        mSettingsManager = settingsManager;
     }
 
     /**
@@ -102,7 +110,8 @@ public class WebServerManager
 
                 SpringApplication app = new SpringApplication(WebServerManager.class);
                 app.addInitializers(new ServiceBeanInitializer(
-                        mPlaylistManager, mTunerManager, mUserPreferences, mResourceMonitor, mIconModel));
+                    mPlaylistManager, mTunerManager, mUserPreferences, mResourceMonitor, mIconModel,
+                    mMapService, mSettingsManager));
                 app.setDefaultProperties(buildProperties(prefs));
 
                 mContextRef.set(app.run());

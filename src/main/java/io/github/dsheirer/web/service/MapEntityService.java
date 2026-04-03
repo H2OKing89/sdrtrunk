@@ -1,0 +1,287 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.service;
+
+import io.github.dsheirer.alias.Alias;
+import io.github.dsheirer.alias.AliasList;
+import io.github.dsheirer.icon.IconModel;
+import io.github.dsheirer.identifier.Identifier;
+import io.github.dsheirer.identifier.IdentifierCollection;
+import io.github.dsheirer.identifier.configuration.AliasListConfigurationIdentifier;
+import io.github.dsheirer.map.MapService;
+import io.github.dsheirer.map.PlottableEntityHistory;
+import io.github.dsheirer.map.TimestampedGeoPosition;
+import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.settings.MapViewSetting;
+import io.github.dsheirer.settings.SettingsManager;
+import io.github.dsheirer.web.dto.MapEntityDTO;
+import io.github.dsheirer.web.dto.MapTrackPointDTO;
+import io.github.dsheirer.web.dto.MapViewSettingsDTO;
+import java.awt.EventQueue;
+import java.lang.reflect.InvocationTargetException;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicReference;
+import org.jdesktop.swingx.mapviewer.GeoPosition;
+
+/**
+ * Service facade for the shared desktop/web map entity model and persisted map view state.
+ */
+public class MapEntityService
+{
+    private static final String DEFAULT_VIEW_NAME = "Default";
+    private static final GeoPosition DEFAULT_CENTER = new GeoPosition(43.048, -76.147);
+    private static final int MIN_ZOOM = 1;
+    private static final int MAX_ZOOM = 16;
+    private static final int DEFAULT_ZOOM = 7;
+    private static final String NO_ALIAS_LIST = "(no alias list)";
+
+    private final MapService mMapService;
+    private final PlaylistManager mPlaylistManager;
+    private final IconModel mIconModel;
+    private final SettingsManager mSettingsManager;
+
+    public MapEntityService(MapService mapService,
+                            PlaylistManager playlistManager,
+                            IconModel iconModel,
+                            SettingsManager settingsManager)
+    {
+        mMapService = Objects.requireNonNull(mapService, "mapService must not be null");
+        mPlaylistManager = Objects.requireNonNull(playlistManager, "playlistManager must not be null");
+        mIconModel = Objects.requireNonNull(iconModel, "iconModel must not be null");
+        mSettingsManager = Objects.requireNonNull(settingsManager, "settingsManager must not be null");
+    }
+
+    public List<MapEntityDTO> getEntities()
+    {
+        return runOnEdt(() -> mMapService.getPlottableEntityModel().getAll()
+                .stream()
+                .map(this::toDTO)
+                .filter(Objects::nonNull)
+                .toList());
+    }
+
+    public MapViewSettingsDTO getMapView()
+    {
+        return runOnEdt(() -> toViewDTO(mSettingsManager.getMapViewSetting(DEFAULT_VIEW_NAME,
+                DEFAULT_CENTER, DEFAULT_ZOOM)));
+    }
+
+    public MapViewSettingsDTO updateMapView(MapViewSettingsDTO request)
+    {
+        double latitude = requireLatitude(request);
+        double longitude = requireLongitude(request);
+        int zoom = requireZoom(request);
+
+        return runOnEdt(() -> {
+            mSettingsManager.setMapViewSetting(DEFAULT_VIEW_NAME, new GeoPosition(latitude, longitude), zoom);
+            return toViewDTO(mSettingsManager.getMapViewSetting(DEFAULT_VIEW_NAME, DEFAULT_CENTER, DEFAULT_ZOOM));
+        });
+    }
+
+    public boolean deleteEntity(String entityId)
+    {
+        if(entityId == null || entityId.isBlank())
+        {
+            throw new IllegalArgumentException("entityId must not be blank");
+        }
+
+        return runOnEdt(() -> {
+            List<PlottableEntityHistory> matches = mMapService.getPlottableEntityModel().getAll().stream()
+                    .filter(history -> entityId.equals(createEntityId(history)))
+                    .toList();
+
+            if(matches.isEmpty())
+            {
+                return false;
+            }
+
+            mMapService.getPlottableEntityModel().delete(matches);
+            return true;
+        });
+    }
+
+    public void deleteAllEntities()
+    {
+        runOnEdt(() -> {
+            mMapService.getPlottableEntityModel().deleteAllTracks();
+            return null;
+        });
+    }
+
+    private MapEntityDTO toDTO(PlottableEntityHistory entityHistory)
+    {
+        TimestampedGeoPosition latest = entityHistory.getLatestPosition();
+        if(latest == null)
+        {
+            return null;
+        }
+
+        Alias alias = resolvePrimaryAlias(entityHistory);
+
+        MapEntityDTO dto = new MapEntityDTO();
+        dto.setId(createEntityId(entityHistory));
+        dto.setLabel(alias != null && alias.getName() != null && !alias.getName().isBlank()
+                ? alias.getName() : String.valueOf(entityHistory.getIdentifier()));
+        dto.setLatitude(latest.getLatitude());
+        dto.setLongitude(latest.getLongitude());
+        dto.setLastSeen(latest.getTimestamp());
+        dto.setProtocol(entityHistory.getCurrentEvent().getProtocol() != null
+                ? entityHistory.getCurrentEvent().getProtocol().name() : null);
+        dto.setAliasColor(alias != null ? alias.getColorHex() : null);
+        dto.setAliasIcon(alias != null ? normalizeIconName(alias.getIconName()) : null);
+        dto.setTrackHistory(entityHistory.getTrackHistoryModel().getTrackHistory().stream()
+                .map(this::toTrackPointDTO)
+                .toList());
+        return dto;
+    }
+
+    private MapTrackPointDTO toTrackPointDTO(TimestampedGeoPosition position)
+    {
+        return new MapTrackPointDTO(position.getLatitude(), position.getLongitude(), position.getTimestamp());
+    }
+
+    private Alias resolvePrimaryAlias(PlottableEntityHistory entityHistory)
+    {
+        AliasList aliasList = mPlaylistManager.getAliasModel().getAliasList(entityHistory.getIdentifierCollection());
+        if(aliasList == null)
+        {
+            return null;
+        }
+
+        List<Alias> aliases = aliasList.getAliases(entityHistory.getIdentifier());
+        return aliases.isEmpty() ? null : aliases.getFirst();
+    }
+
+    private String normalizeIconName(String iconName)
+    {
+        if(iconName == null || iconName.isBlank())
+        {
+            return mIconModel.getDefaultIcon() != null ? mIconModel.getDefaultIcon().getName() : null;
+        }
+        return iconName;
+    }
+
+    public static String createEntityId(PlottableEntityHistory entityHistory)
+    {
+        IdentifierCollection identifierCollection = entityHistory.getIdentifierCollection();
+        AliasListConfigurationIdentifier aliasList = identifierCollection != null
+                ? identifierCollection.getAliasListConfiguration() : null;
+        Identifier<?> identifier = entityHistory.getIdentifier();
+        String aliasListName = aliasList != null && aliasList.isValid() ? aliasList.toString() : NO_ALIAS_LIST;
+        return aliasListName + "|" + identifier;
+    }
+
+    private MapViewSettingsDTO toViewDTO(MapViewSetting setting)
+    {
+        MapViewSettingsDTO dto = new MapViewSettingsDTO();
+        dto.setLatitude(setting.getLatitude());
+        dto.setLongitude(setting.getLongitude());
+        dto.setZoom(setting.getZoom());
+        return dto;
+    }
+
+    private static double requireLatitude(MapViewSettingsDTO request)
+    {
+        Double latitude = request != null ? request.getLatitude() : null;
+        if(latitude == null || latitude < -90.0 || latitude > 90.0)
+        {
+            throw new IllegalArgumentException("latitude must be between -90 and 90");
+        }
+        return latitude;
+    }
+
+    private static double requireLongitude(MapViewSettingsDTO request)
+    {
+        Double longitude = request != null ? request.getLongitude() : null;
+        if(longitude == null || longitude < -180.0 || longitude > 180.0)
+        {
+            throw new IllegalArgumentException("longitude must be between -180 and 180");
+        }
+        return longitude;
+    }
+
+    private static int requireZoom(MapViewSettingsDTO request)
+    {
+        Integer zoom = request != null ? request.getZoom() : null;
+        if(zoom == null || zoom < MIN_ZOOM || zoom > MAX_ZOOM)
+        {
+            throw new IllegalArgumentException("zoom must be between 1 and 16");
+        }
+        return zoom;
+    }
+
+    private static <T> T runOnEdt(Callable<T> callable)
+    {
+        if(EventQueue.isDispatchThread())
+        {
+            try
+            {
+                return callable.call();
+            }
+            catch(RuntimeException e)
+            {
+                throw e;
+            }
+            catch(Exception e)
+            {
+                throw new IllegalStateException("Failed to execute map operation on EDT", e);
+            }
+        }
+
+        AtomicReference<T> result = new AtomicReference<>();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+
+        try
+        {
+            EventQueue.invokeAndWait(() -> {
+                try
+                {
+                    result.set(callable.call());
+                }
+                catch(Throwable t)
+                {
+                    failure.set(t);
+                }
+            });
+        }
+        catch(InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for EDT map operation", e);
+        }
+        catch(InvocationTargetException e)
+        {
+            throw new IllegalStateException("Failed to execute map operation on EDT", e);
+        }
+
+        if(failure.get() != null)
+        {
+            if(failure.get() instanceof RuntimeException runtimeException)
+            {
+                throw runtimeException;
+            }
+            throw new IllegalStateException("Failed to execute map operation on EDT", failure.get());
+        }
+
+        return result.get();
+    }
+}

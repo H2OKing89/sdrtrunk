@@ -20,9 +20,11 @@
 package io.github.dsheirer.web;
 
 import io.github.dsheirer.icon.IconModel;
+import io.github.dsheirer.map.MapService;
 import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
+import io.github.dsheirer.settings.SettingsManager;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import java.util.Objects;
 import org.springframework.context.ApplicationContextInitializer;
@@ -44,24 +46,32 @@ public class ServiceBeanInitializer implements ApplicationContextInitializer<Con
     private static final String BEAN_USER_PREFERENCES = "userPreferences";
     private static final String BEAN_RESOURCE_MONITOR = "resourceMonitor";
     private static final String BEAN_ICON_MODEL = "iconModel";
+    private static final String BEAN_MAP_SERVICE = "mapService";
+    private static final String BEAN_SETTINGS_MANAGER = "settingsManager";
 
     private final PlaylistManager mPlaylistManager;
     private final TunerManager mTunerManager;
     private final UserPreferences mUserPreferences;
     private final ResourceMonitor mResourceMonitor;
     private final IconModel mIconModel;
+    private final MapService mMapService;
+    private final SettingsManager mSettingsManager;
 
     public ServiceBeanInitializer(PlaylistManager playlistManager,
                                   TunerManager tunerManager,
                                   UserPreferences userPreferences,
                                   ResourceMonitor resourceMonitor,
-                                  IconModel iconModel)
+                                  IconModel iconModel,
+                                  MapService mapService,
+                                  SettingsManager settingsManager)
     {
         mPlaylistManager = Objects.requireNonNull(playlistManager, "playlistManager must not be null");
         mTunerManager = Objects.requireNonNull(tunerManager, "tunerManager must not be null");
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
         mResourceMonitor = Objects.requireNonNull(resourceMonitor, "resourceMonitor must not be null");
         mIconModel = Objects.requireNonNull(iconModel, "iconModel must not be null");
+        mMapService = Objects.requireNonNull(mapService, "mapService must not be null");
+        mSettingsManager = Objects.requireNonNull(settingsManager, "settingsManager must not be null");
     }
 
     @Override
@@ -72,10 +82,12 @@ public class ServiceBeanInitializer implements ApplicationContextInitializer<Con
             throw new IllegalStateException("Expected DefaultListableBeanFactory, got: " +
                     ctx.getBeanFactory().getClass().getName());
         }
-        bf.registerSingleton(BEAN_PLAYLIST_MANAGER, mPlaylistManager);
-        bf.registerSingleton(BEAN_TUNER_MANAGER, mTunerManager);
-        bf.registerSingleton(BEAN_USER_PREFERENCES, mUserPreferences);
-        bf.registerSingleton(BEAN_RESOURCE_MONITOR, mResourceMonitor);
-        bf.registerSingleton(BEAN_ICON_MODEL, mIconModel);
+        bf.registerSingleton(BEAN_PLAYLIST_MANAGER, Objects.requireNonNull(mPlaylistManager));
+        bf.registerSingleton(BEAN_TUNER_MANAGER, Objects.requireNonNull(mTunerManager));
+        bf.registerSingleton(BEAN_USER_PREFERENCES, Objects.requireNonNull(mUserPreferences));
+        bf.registerSingleton(BEAN_RESOURCE_MONITOR, Objects.requireNonNull(mResourceMonitor));
+        bf.registerSingleton(BEAN_ICON_MODEL, Objects.requireNonNull(mIconModel));
+        bf.registerSingleton(BEAN_MAP_SERVICE, Objects.requireNonNull(mMapService));
+        bf.registerSingleton(BEAN_SETTINGS_MANAGER, Objects.requireNonNull(mSettingsManager));
     }
 }

@@ -32,8 +32,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import javax.swing.table.AbstractTableModel;
 
@@ -42,13 +40,12 @@ import javax.swing.table.AbstractTableModel;
  */
 public class PlottableEntityModel extends AbstractTableModel implements Listener<PlottableDecodeEvent>
 {
-    private final static Logger LOGGER = LoggerFactory.getLogger(PlottableEntityModel.class);
     private static final int COLUMN_ID = 0;
     private static final int COLUMN_ALIAS = 1;
     private static final int COLUMN_ALIAS_LIST = 2;
     private static final String[] COLUMN_NAMES = {"ID", "Alias", "List"};
     private static final String KEY_NO_ALIAS_LIST = "(no alias list)";
-    private Map<String,PlottableEntityHistory> mEntityHistoryMap = new HashMap();
+    private Map<String,PlottableEntityHistory> mEntityHistoryMap = new HashMap<>();
     private List<PlottableEntityHistory> mEntityHistories = new ArrayList<>();
     private List<IPlottableUpdateListener> mPlottableUpdateListeners = new ArrayList<>();
     private AliasModel mAliasModel;
@@ -67,16 +64,35 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
      */
     public void deleteAllTracks()
     {
-        EventQueue.invokeLater(() -> {
+        Runnable action = () -> {
             if(mEntityHistories.size() > 0)
             {
                 int firstRow = 0;
                 int lastRow = mEntityHistories.size() - 1;
+                List<PlottableEntityHistory> removed = new ArrayList<>(mEntityHistories);
                 mEntityHistoryMap.clear();
                 mEntityHistories.clear();
                 fireTableRowsDeleted(firstRow, lastRow);
+
+                for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
+                {
+                    for(PlottableEntityHistory entityHistory : removed)
+                    {
+                        listener.removePlottableEntity(entityHistory);
+                    }
+                    listener.entitiesUpdated();
+                }
             }
-        });
+        };
+
+        if(EventQueue.isDispatchThread())
+        {
+            action.run();
+        }
+        else
+        {
+            EventQueue.invokeLater(action);
+        }
     }
 
     /**
@@ -85,16 +101,41 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
      */
     public void delete(List<PlottableEntityHistory> tracksToDelete)
     {
-        EventQueue.invokeLater(() ->
+        Runnable action = () ->
         {
             for(PlottableEntityHistory track : tracksToDelete)
             {
                 int index = mEntityHistories.indexOf(track);
-                mEntityHistories.remove(track);
-                mEntityHistoryMap.entrySet().removeIf(entry -> entry.getValue() == track);
-                fireTableRowsDeleted(index, index);
+                if(index >= 0)
+                {
+                    mEntityHistories.remove(track);
+                    mEntityHistoryMap.entrySet().removeIf(entry -> entry.getValue() == track);
+                    fireTableRowsDeleted(index, index);
+
+                    for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
+                    {
+                        listener.removePlottableEntity(track);
+                    }
+                }
             }
-        });
+
+            if(!tracksToDelete.isEmpty())
+            {
+                for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
+                {
+                    listener.entitiesUpdated();
+                }
+            }
+        };
+
+        if(EventQueue.isDispatchThread())
+        {
+            action.run();
+        }
+        else
+        {
+            EventQueue.invokeLater(action);
+        }
     }
 
     @Override
@@ -104,7 +145,7 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
         {
             //Add or update the event on the swing event thread
             EventQueue.invokeLater(() -> {
-                Identifier from = plottableDecodeEvent.getIdentifierCollection().getFromIdentifier();
+                Identifier<?> from = plottableDecodeEvent.getIdentifierCollection().getFromIdentifier();
 
                 if(from != null && from.getForm() != Form.LOCATION)
                 {
@@ -197,7 +238,7 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
             switch(columnIndex)
             {
                 case COLUMN_ID:
-                    Identifier identifier = history.getIdentifier();
+                    Identifier<?> identifier = history.getIdentifier();
 
                     if(identifier != null)
                     {
@@ -208,7 +249,7 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
                         return "(no ID)";
                     }
                 case COLUMN_ALIAS:
-                    Identifier aliasListConfig = history.getIdentifierCollection().getAliasListConfiguration();
+                    Identifier<?> aliasListConfig = history.getIdentifierCollection().getAliasListConfiguration();
                     if(aliasListConfig != null)
                     {
                         AliasList al = mAliasModel.getAliasList(aliasListConfig.toString());
@@ -225,7 +266,7 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
                     }
                     break;
                 case COLUMN_ALIAS_LIST:
-                    Identifier aliasList = history.getIdentifierCollection().getAliasListConfiguration();
+                    Identifier<?> aliasList = history.getIdentifierCollection().getAliasListConfiguration();
                     if(aliasList != null)
                     {
                         return aliasList.toString();

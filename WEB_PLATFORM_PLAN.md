@@ -881,8 +881,8 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [ ] Verify recording playback, report downloads, and JMBE progress all work from the web UI
 
 ### Phase 7 — Integrations + Polish + Map + Calibration
-- [ ] Implement Leaflet-based `MapView` with marker popovers, side list, follow/unfollow, center-on-selection, track-history length, delete selected/all tracks, and persisted default center/zoom
-- [ ] Implement `WebMapBridgeService` and `/topic/map/entities`
+- [x] Implement Leaflet-based `MapView` with marker popovers, side list, follow/unfollow, center-on-selection, track-history length, delete selected/all tracks, and persisted default center/zoom
+- [x] Implement `WebMapBridgeService` and `/topic/map/entities`
 - [x] Implement `WebSignalBridgeService`, `/topic/channels/signal`, and the signal-quality panel in `ChannelDetail`
 - [ ] Implement RadioReference login, browsing, and import workflows in the web UI
 - [x] Implement `CalibrationController`, `/topic/calibration/status`, and `CalibrationSettings` with run/reset/progress/hide-dialog controls

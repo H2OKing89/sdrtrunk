@@ -69,6 +69,30 @@ export interface SystemPathsDTO {
   streaming: string
 }
 
+export interface MapTrackPointDTO {
+  latitude: number
+  longitude: number
+  timestampMs: number
+}
+
+export interface MapEntityDTO {
+  id: string
+  label: string
+  latitude: number
+  longitude: number
+  lastSeen: number
+  protocol: string | null
+  aliasColor: string | null
+  aliasIcon: string | null
+  trackHistory: MapTrackPointDTO[]
+}
+
+export interface MapViewSettingsDTO {
+  latitude: number
+  longitude: number
+  zoom: number
+}
+
 export interface ChannelDTO {
   id: number
   uuid: string | null
@@ -115,6 +139,15 @@ export const systemApi = {
   getStatus: () => apiClient.get<SystemStatusDTO>('/system/status').then(r => r.data),
   getInfo: () => apiClient.get<SystemInfoDTO>('/system/info').then(r => r.data),
   getPaths: () => apiClient.get<SystemPathsDTO>('/system/paths').then(r => r.data),
+}
+
+export const mapApi = {
+  getEntities: () => apiClient.get<MapEntityDTO[]>('/map/entities').then(r => r.data),
+  deleteEntity: (id: string) => apiClient.delete(`/map/entities/${encodeURIComponent(id)}`),
+  deleteAllEntities: () => apiClient.delete('/map/entities'),
+  getView: () => apiClient.get<MapViewSettingsDTO>('/map/view').then(r => r.data),
+  updateView: (view: MapViewSettingsDTO) =>
+    apiClient.put<MapViewSettingsDTO>('/map/view', view).then(r => r.data),
 }
 
 export const channelsApi = {

@@ -253,7 +253,8 @@ public class SDRTrunk implements Listener<TunerEvent>
 
         mPlaylistManager.init();
 
-        mWebServerManager = new WebServerManager(mPlaylistManager, mTunerManager, mUserPreferences, mResourceMonitor, mIconModel);
+        mWebServerManager = new WebServerManager(mPlaylistManager, mTunerManager, mUserPreferences,
+            mResourceMonitor, mIconModel, mapService, mSettingsManager);
         try
         {
             mWebServerManager.start();

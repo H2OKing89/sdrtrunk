@@ -30,12 +30,12 @@ public class PlottableEntityHistory
 {
     private final TrackHistoryModel mTrackHistoryModel = new TrackHistoryModel();
     private PlottableDecodeEvent mCurrentEvent;
-    private final Identifier mIdentifier;
+    private final Identifier<?> mIdentifier;
 
     /**
      * Constructs a plottable entity history
      */
-    public PlottableEntityHistory(Identifier identifier, PlottableDecodeEvent event)
+    public PlottableEntityHistory(Identifier<?> identifier, PlottableDecodeEvent event)
     {
         mIdentifier = identifier;
         mCurrentEvent = event;
@@ -61,7 +61,7 @@ public class PlottableEntityHistory
     /**
      * Identifier for this plottable
      */
-    public Identifier getIdentifier()
+    public Identifier<?> getIdentifier()
     {
         return mIdentifier;
     }
@@ -72,6 +72,14 @@ public class PlottableEntityHistory
     public IdentifierCollection getIdentifierCollection()
     {
         return mCurrentEvent.getIdentifierCollection();
+    }
+
+    /**
+     * Latest plottable decode event for this entity.
+     */
+    public PlottableDecodeEvent getCurrentEvent()
+    {
+        return mCurrentEvent;
     }
 
     /**

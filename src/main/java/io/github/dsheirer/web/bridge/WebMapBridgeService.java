@@ -1,0 +1,149 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.bridge;
+
+import io.github.dsheirer.map.IPlottableUpdateListener;
+import io.github.dsheirer.map.MapService;
+import io.github.dsheirer.map.PlottableEntityHistory;
+import io.github.dsheirer.web.service.MapEntityService;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+
+/**
+ * Bridges live map entity snapshots onto {@code /topic/map/entities}.
+ */
+public class WebMapBridgeService implements IPlottableUpdateListener
+{
+    private static final Logger LOGGER = LoggerFactory.getLogger(WebMapBridgeService.class);
+    private static final String TOPIC_MAP_ENTITIES = "/topic/map/entities";
+    private static final long SHUTDOWN_TIMEOUT_SECONDS = 5L;
+
+    private final MapService mMapService;
+    private final MapEntityService mMapEntityService;
+    private final SimpMessagingTemplate mMessaging;
+    private final ExecutorService mExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "web-map-bridge");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final AtomicBoolean mPublishQueued = new AtomicBoolean(false);
+    private final AtomicBoolean mRepublishRequested = new AtomicBoolean(false);
+
+    public WebMapBridgeService(MapService mapService,
+                               MapEntityService mapEntityService,
+                               SimpMessagingTemplate messaging)
+    {
+        mMapService = mapService;
+        mMapEntityService = mapEntityService;
+        mMessaging = messaging;
+    }
+
+    @PostConstruct
+    public void start()
+    {
+        mMapService.addListener(this);
+        publishSnapshotAsync();
+        LOGGER.info("WebMapBridgeService started");
+    }
+
+    @PreDestroy
+    public void stop()
+    {
+        mMapService.removeListener(this);
+        mExecutor.shutdown();
+
+        try
+        {
+            if(!mExecutor.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            {
+                LOGGER.warn("WebMapBridgeService executor did not terminate cleanly within {}s",
+                        SHUTDOWN_TIMEOUT_SECONDS);
+                mExecutor.shutdownNow();
+            }
+        }
+        catch(InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Interrupted while stopping WebMapBridgeService", e);
+            mExecutor.shutdownNow();
+        }
+
+        LOGGER.info("WebMapBridgeService stopped");
+    }
+
+    public void publishSnapshotAsync()
+    {
+        if(mPublishQueued.compareAndSet(false, true))
+        {
+            mExecutor.execute(this::publishSnapshotTask);
+        }
+        else
+        {
+            mRepublishRequested.set(true);
+        }
+    }
+
+    private void publishSnapshotTask()
+    {
+        try
+        {
+            Object payload = Objects.requireNonNull(mMapEntityService.getEntities());
+            mMessaging.convertAndSend(TOPIC_MAP_ENTITIES, payload);
+        }
+        catch(Exception e)
+        {
+            LOGGER.warn("Error publishing map entity snapshot", e);
+        }
+        finally
+        {
+            mPublishQueued.set(false);
+            if(mRepublishRequested.getAndSet(false))
+            {
+                publishSnapshotAsync();
+            }
+        }
+    }
+
+    @Override
+    public void entitiesUpdated()
+    {
+        publishSnapshotAsync();
+    }
+
+    @Override
+    public void addPlottableEntity(PlottableEntityHistory entity)
+    {
+        publishSnapshotAsync();
+    }
+
+    @Override
+    public void removePlottableEntity(PlottableEntityHistory entity)
+    {
+        publishSnapshotAsync();
+    }
+}
