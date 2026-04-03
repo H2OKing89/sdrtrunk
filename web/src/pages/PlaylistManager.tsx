@@ -12,6 +12,7 @@ export function PlaylistManager() {
   const [cloneError, setCloneError] = useState<string | null>(null)
   const [switchError, setSwitchError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [pendingSwitchName, setPendingSwitchName] = useState<string | null>(null)
 
   const { data: playlists = [], isLoading, error } = useQuery({
     queryKey: ['playlists'],
@@ -20,15 +21,20 @@ export function PlaylistManager() {
 
   const switchMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.switchActive(name),
-    onMutate: () => setSwitchError(null),
+    onMutate: (name: string) => {
+      setSwitchError(null)
+      setPendingSwitchName(name)
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
     onError: (err: unknown) => {
       setSwitchError(getApiErrorMessage(err, 'Failed to switch playlist.'))
     },
+    onSettled: () => setPendingSwitchName(null),
   })
 
   const createMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.create(name),
+    onMutate: () => setCreateError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['playlists'] })
       setNewName('')
@@ -41,6 +47,7 @@ export function PlaylistManager() {
   const cloneMutation = useMutation({
     mutationFn: ({ name, sourceName }: { name: string; sourceName?: string }) =>
       playlistsApi.clone(name, sourceName),
+    onMutate: () => setCloneError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['playlists'] })
       setCloneTarget(null)
@@ -182,10 +189,10 @@ export function PlaylistManager() {
                   <div className="flex justify-end gap-2">
                     <button
                       onClick={() => switchMutation.mutate(p.name)}
-                      disabled={p.active || switchMutation.isPending}
+                      disabled={p.active || (switchMutation.isPending && pendingSwitchName !== p.name)}
                       className="px-2 py-1 bg-green-900 hover:bg-green-800 text-white text-xs rounded disabled:opacity-40"
                     >
-                      Switch to
+                      {switchMutation.isPending && pendingSwitchName === p.name ? 'Switching…' : 'Switch to'}
                     </button>
                     <button
                       onClick={() => { setCloneTarget(p); setCloneName(''); setCloneError(null) }}

@@ -30,6 +30,9 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.apache.commons.io.FileUtils;
@@ -132,6 +135,19 @@ public class JmbeDownloadTask implements Runnable
                 return;
             }
 
+            if(osType.isLinux() || osType.isOsx())
+            {
+                try
+                {
+                    Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rwxr--r--");
+                    Files.setPosixFilePermissions(script, perms);
+                }
+                catch(UnsupportedOperationException ignored)
+                {
+                    // Not a POSIX filesystem — proceed without setting permissions.
+                }
+            }
+
             ProcessBuilder pb = new ProcessBuilder(script.toString(), mLibraryPath.toString());
             pb.redirectErrorStream(true);
             Process process = pb.start();
@@ -144,6 +160,9 @@ public class JmbeDownloadTask implements Runnable
                 progress("Failed: JMBE creator script timed out after " + PROCESS_TIMEOUT_MINUTES + " minutes");
                 mLog.error("JMBE creator script timed out after {} minutes", PROCESS_TIMEOUT_MINUTES);
                 process.destroy();
+
+                // Close the process input stream so the outputReader thread unblocks from readLine().
+                try { process.getInputStream().close(); } catch(IOException ignored) {}
 
                 if(!process.waitFor(PROCESS_SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                 {

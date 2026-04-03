@@ -252,8 +252,9 @@ public class TunerService
 
         if(controller instanceof RTL2832TunerController rtl)
         {
-            if(req.getBiasTEnabled() != null) rtl.setBiasT(req.getBiasTEnabled());
+            // Validate unsupported fields before applying any hardware state.
             rejectUnsupported(req, EnumSet.of(TunerField.LNA_MIXER_AGC, TunerField.ANTENNA_SELECTION));
+            if(req.getBiasTEnabled() != null) rtl.setBiasT(req.getBiasTEnabled());
         }
         else if(controller instanceof HydraSdrTunerController hydra)
         {

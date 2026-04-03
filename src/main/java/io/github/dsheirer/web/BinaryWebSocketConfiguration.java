@@ -58,7 +58,10 @@ public class BinaryWebSocketConfiguration implements WebSocketConfigurer
 
         if(origins.length == 0)
         {
-            origins = new String[]{"*"};
+            // Empty origin list — log a warning and fall through; Spring will reject all CORS
+            // requests rather than silently allowing everything.
+            org.slf4j.LoggerFactory.getLogger(BinaryWebSocketConfiguration.class)
+                    .warn("BinaryWebSocketConfiguration: no CORS allowed-origins configured — spectrum WebSocket CORS requests will be denied.");
         }
 
         registry.addHandler(mWebSpectralService, "/ws/spectrum")

@@ -144,6 +144,15 @@ public class FxThreadHelper
         }
     }
 
+    /**
+     * Best-effort check for JavaFX toolkit state.
+     * <p>
+     * Reflection against the internal {@code PlatformImpl} class is intentional because JavaFX
+     * does not expose a stable public API for this check. Failures are expected on headless or
+     * module-restricted runtimes and are handled by returning {@code false}. The catch-and-
+     * suppress behavior is deliberate so missing internal APIs do not produce noisy logs or crash
+     * web-thread dispatch fallbacks.
+     */
     private static boolean isFxToolkitInitialized()
     {
         try

@@ -70,6 +70,8 @@ public class WebEventBridgeService
     private static final String TOPIC_STREAMS = "/topic/streams";
 
     private static final int MAX_BATCH_SIZE = 500;
+    /** Maximum number of flush iterations per invocation to prevent an infinite loop if events arrive faster than they drain. */
+    private static final int MAX_FLUSH_ITERATIONS = 20;
     private static final long SYSTEM_STATUS_INTERVAL_MS = 2_000L;
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 5L;
 
@@ -242,6 +244,7 @@ public class WebEventBridgeService
 
         List<DecodeEventDTO> batch;
         DecodeEventDTO dto;
+        int iterations = 0;
 
         do
         {
@@ -255,8 +258,9 @@ public class WebEventBridgeService
             {
                 publishDecodeBatch(batch);
             }
+            iterations++;
         }
-        while(!batch.isEmpty());
+        while(!batch.isEmpty() && iterations < MAX_FLUSH_ITERATIONS);
     }
 
     private void publishDecodeBatch(List<DecodeEventDTO> batch)

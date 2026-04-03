@@ -197,7 +197,7 @@ public class PlaylistController
 
         try
         {
-            mPlaylistService.deletePlaylist(name);
+            mPlaylistService.deletePlaylist(normalizeRequiredName(name));
             return ResponseEntity.noContent().build();
         }
         catch(IOException e)

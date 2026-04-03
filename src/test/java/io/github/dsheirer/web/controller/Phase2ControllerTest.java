@@ -26,6 +26,7 @@ import io.github.dsheirer.web.dto.AliasIdentifierDTO;
 import io.github.dsheirer.web.dto.BroadcastConfigDTO;
 import io.github.dsheirer.web.dto.TunerDTO;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.AliasService;
 import io.github.dsheirer.web.service.BroadcastService;
 import io.github.dsheirer.web.service.TunerService;
@@ -57,6 +58,7 @@ class Phase2ControllerTest
     private AliasService mMockAliasService;
     private BroadcastService mMockBroadcastService;
     private TunerService mMockTunerService;
+        private MutationRateLimiter mMockMutationRateLimiter;
 
     private MockMvc mAliasMvc;
     private MockMvc mBroadcastMvc;
@@ -68,11 +70,13 @@ class Phase2ControllerTest
         mMockAliasService = mock(AliasService.class);
         mMockBroadcastService = mock(BroadcastService.class);
         mMockTunerService = mock(TunerService.class);
+        mMockMutationRateLimiter = mock(MutationRateLimiter.class);
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
 
         GlobalExceptionHandler exceptionHandler = new GlobalExceptionHandler();
 
         mAliasMvc = MockMvcBuilders
-                .standaloneSetup(new AliasController(mMockAliasService))
+                .standaloneSetup(new AliasController(mMockAliasService, mMockMutationRateLimiter))
                 .setControllerAdvice(exceptionHandler)
                 .build();
 
@@ -211,12 +215,35 @@ class Phase2ControllerTest
         AliasDTO alias = new AliasDTO("uuid-5", "Unit 1", "EMS", "",
                 "#FFFFFF", false, false, 100, Collections.emptyList(), Collections.emptyList());
 
+        when(mMockAliasService.getAliasListNames()).thenReturn(List.of("Public Safety", "EMS", "Fire"));
         when(mMockAliasService.getAliasesByList("EMS")).thenReturn(List.of(alias));
 
         mAliasMvc.perform(get("/api/v1/aliases/lists/EMS").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].aliasListName").value("EMS"));
     }
+
+        @Test
+        void getAliasesByList_returns404_whenListMissing() throws Exception
+        {
+                when(mMockAliasService.getAliasListNames()).thenReturn(List.of("Public Safety", "EMS", "Fire"));
+
+                mAliasMvc.perform(get("/api/v1/aliases/lists/Utilities").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void createAlias_returns429_whenMutationRateLimited() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mAliasMvc.perform(post("/api/v1/aliases")
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"name":"Ops"}
+                                                                """))
+                                .andExpect(status().isTooManyRequests());
+        }
 
     // =========================================================================
     // Broadcast — per-type fields

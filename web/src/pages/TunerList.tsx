@@ -1,6 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { tunersApi, type TunerDTO } from '../api/client'
 
+const STATUS_COLOR = {
+  ENABLED: 'text-green-400',
+  ERROR: 'text-red-400',
+  DISABLED: 'text-gray-500',
+  REMOVED: 'text-yellow-500',
+} satisfies Record<TunerDTO['status'], string>
+
 export function TunerList() {
   const { data: tuners = [], isLoading, error } = useQuery({
     queryKey: ['tuners'],
@@ -28,13 +35,6 @@ export function TunerList() {
       </div>
     </div>
   )
-}
-
-const STATUS_COLOR: Record<TunerDTO['status'], string> = {
-  ENABLED: 'text-green-400',
-  ERROR: 'text-red-400',
-  DISABLED: 'text-gray-500',
-  REMOVED: 'text-yellow-500',
 }
 
 function TunerCard({ tuner: t }: { tuner: TunerDTO }) {

@@ -1,29 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { apiClient } from '../api/client'
+import { spectrumApi } from '../api/client'
 import { CaptureViewButton } from '../components/common/CaptureViewButton'
 import { useSpectrumStore } from '../store/spectrumStore'
 import { useSpectrumStream } from '../hooks/useSpectrumStream'
 import { SpectrumCanvas } from '../components/spectrum/SpectrumCanvas'
 import { WaterfallCanvas } from '../components/spectrum/WaterfallCanvas'
 import { SpectrumControls } from '../components/spectrum/SpectrumControls'
-
-interface TunerSpectralInfoDTO {
-  tunerId: string
-  tunerName: string
-  centerFrequencyHz: number
-  sampleRateHz: number
-  binCount: number
-  frameRate: number
-}
-
-const spectrumApi = {
-  listTuners: () =>
-    apiClient.get<TunerSpectralInfoDTO[]>('/spectrum').then((r) => r.data),
-  getTuner: (tunerId: string) =>
-    apiClient.get<TunerSpectralInfoDTO>(`/spectrum/${tunerId}`).then((r) => r.data),
-}
 
 /** Stable module-scope selector — prevents creating a new arrow function on every render. */
 const selectSetMeta = (s: ReturnType<typeof useSpectrumStore.getState>) => s.setMeta

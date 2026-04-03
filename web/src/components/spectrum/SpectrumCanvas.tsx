@@ -138,6 +138,14 @@ export function SpectrumCanvas({
       ctx.stroke()
 
       // Fill below line
+      ctx.beginPath()
+      for (let i = 0; i < n; i++) {
+        const x = (i / denom) * w
+        const db = Math.max(minDb, Math.min(maxDb, smoothed[i]))
+        const y = ((maxDb - db) / dbRange) * h
+        if (i === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      }
       ctx.lineTo(w, h)
       ctx.lineTo(0, h)
       ctx.closePath()

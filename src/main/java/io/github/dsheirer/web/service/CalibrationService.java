@@ -45,8 +45,8 @@ public class CalibrationService
     private final UserPreferences mUserPreferences;
     private final AtomicBoolean mRunning = new AtomicBoolean(false);
     private volatile String mCurrentCalibration = null;
-    private volatile int mCompletedCount = 0;
-    private volatile int mTotalPending = 0;
+    private int mCompletedCount = 0;
+    private int mTotalPending = 0;
 
     public CalibrationService(UserPreferences userPreferences)
     {
@@ -64,9 +64,16 @@ public class CalibrationService
         int totalCount = manager.getCalibrationTypes().size();
         boolean running = mRunning.get();
         int percentComplete = 0;
-        if(running && mTotalPending > 0)
+        int completed;
+        int total;
+        synchronized(this)
         {
-            percentComplete = (int)Math.round(100.0 * mCompletedCount / mTotalPending);
+            completed = mCompletedCount;
+            total = mTotalPending;
+        }
+        if(running && total > 0)
+        {
+            percentComplete = (int)Math.round(100.0 * completed / total);
         }
         return new CalibrationStatusDTO(pref.isVectorEnabled(), pref.isHideCalibrationDialog(), running,
                 pendingCount, totalCount, mCurrentCalibration, percentComplete);
@@ -87,7 +94,11 @@ public class CalibrationService
         }
 
         mCurrentCalibration = null;
-        mCompletedCount = 0;
+        synchronized(this)
+        {
+            mCompletedCount = 0;
+            mTotalPending = 0;
+        }
 
         ThreadPool.CACHED.execute(() ->
         {
@@ -95,7 +106,10 @@ public class CalibrationService
             {
                 CalibrationManager manager = CalibrationManager.getInstance(mUserPreferences);
                 List<Calibration> pending = manager.getUncalibrated();
-                mTotalPending = pending.size();
+                synchronized(CalibrationService.this)
+                {
+                    mTotalPending = pending.size();
+                }
 
                 for(Calibration calibration : pending)
                 {
@@ -111,7 +125,10 @@ public class CalibrationService
                         mLog.error("Calibration error for {}", calibration.getType(), ce);
                     }
 
-                    mCompletedCount++;
+                    synchronized(CalibrationService.this)
+                    {
+                        mCompletedCount++;
+                    }
                     publish(messaging);
                 }
             }

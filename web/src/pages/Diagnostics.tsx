@@ -5,7 +5,7 @@ import { systemApi, diagnosticsApi } from '../api/client'
 const MAX_HISTORY = 60 // keep last 60 samples (~5 min at 5-second intervals)
 
 function formatPercent(value: number | null | undefined) {
-  return Number.isFinite(value) ? `${value!.toFixed(1)}%` : 'N/A'
+  return Number.isFinite(value) ? `${(value as number).toFixed(1)}%` : 'N/A'
 }
 
 interface Sample {
@@ -276,8 +276,10 @@ function LogViewer() {
         </button>
       </div>
 
-      {logLines.length === 0
-        ? <p className="text-gray-600 text-xs">No log lines (click Refresh to load)</p>
+      {isFetching
+        ? null
+        : logLines.length === 0
+          ? <p className="text-gray-600 text-xs">No log lines (click Refresh to load)</p>
         : (
           <pre className="text-xs text-gray-400 font-mono bg-black/30 rounded p-3 max-h-80 overflow-auto whitespace-pre-wrap break-all">
             {logLines.join('\n')}

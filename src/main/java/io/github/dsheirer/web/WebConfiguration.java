@@ -61,9 +61,11 @@ import io.github.dsheirer.web.service.RecordingService;
 import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.apache.catalina.connector.Connector;
+import org.springframework.lang.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
@@ -71,6 +73,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.CorsRegistration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -172,11 +175,30 @@ public class WebConfiguration implements WebMvcConfigurer
         WebLogBuffer buffer = new WebLogBuffer();
         buffer.setName("WebLogBuffer");
         buffer.start();
-        // Attach to root logger
+        // Attach to root logger so all application log output is captured.
         ch.qos.logback.classic.Logger rootLogger =
                 (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
         rootLogger.addAppender(buffer);
         return buffer;
+    }
+
+    /**
+     * Detaches the {@link WebLogBuffer} appender from the root Logback logger and stops it
+     * during Spring context shutdown to prevent log events from being dispatched to a
+     * stopped appender after the application context closes.
+     */
+    @jakarta.annotation.PreDestroy
+    public void detachWebLogBuffer()
+    {
+        // Look up the bean if the field is not directly accessible here
+        ch.qos.logback.classic.Logger rootLogger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        ch.qos.logback.core.Appender<?> appender = rootLogger.getAppender("WebLogBuffer");
+        if(appender != null)
+        {
+            rootLogger.detachAppender("WebLogBuffer");
+            appender.stop();
+        }
     }
 
     @Bean
@@ -233,9 +255,15 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public AliasController aliasController(AliasService aliasService)
+    public MutationRateLimiter mutationRateLimiter(UserPreferences userPreferences)
     {
-        return new AliasController(aliasService);
+        return new MutationRateLimiter(userPreferences);
+    }
+
+    @Bean
+    public AliasController aliasController(AliasService aliasService, MutationRateLimiter mutationRateLimiter)
+    {
+        return new AliasController(aliasService, mutationRateLimiter);
     }
 
     @Bean
@@ -257,9 +285,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public JmbeController jmbeController(JmbeService jmbeService, SimpMessagingTemplate messaging)
+    public JmbeController jmbeController(JmbeService jmbeService, SimpMessagingTemplate messaging,
+                                         MutationRateLimiter mutationRateLimiter)
     {
-        return new JmbeController(jmbeService, messaging);
+        return new JmbeController(jmbeService, messaging, mutationRateLimiter);
     }
 
     @Bean
@@ -282,9 +311,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public PreferenceController preferenceController(PreferenceService preferenceService)
+    public PreferenceController preferenceController(PreferenceService preferenceService,
+                                                    MutationRateLimiter mutationRateLimiter)
     {
-        return new PreferenceController(preferenceService);
+        return new PreferenceController(preferenceService, mutationRateLimiter);
     }
 
     @Bean
@@ -383,22 +413,28 @@ public class WebConfiguration implements WebMvcConfigurer
     // ── CORS ──────────────────────────────────────────────────────────────────
 
     @Override
-    public void addCorsMappings(CorsRegistry registry)
+        public void addCorsMappings(@NonNull CorsRegistry registry)
     {
         String[] origins = java.util.Arrays.stream(mCorsAllowedOrigins.split(","))
                 .map(String::trim)
+            .filter(origin -> !origin.isBlank())
                 .toArray(String[]::new);
-        registry.addMapping("/api/**")
-                .allowedOriginPatterns(origins)
-                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-                .allowedHeaders("*")
-                .allowCredentials(true);
+
+        CorsRegistration registration = registry.addMapping("/api/**")
+            .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+            .allowedHeaders("*")
+            .allowCredentials(true);
+
+        for(String origin : origins)
+        {
+            registration.allowedOriginPatterns(origin);
+        }
     }
 
     // ── Static files + SPA fallback ───────────────────────────────────────────
 
     @Override
-    public void addResourceHandlers(ResourceHandlerRegistry registry)
+    public void addResourceHandlers(@NonNull ResourceHandlerRegistry registry)
     {
         registry.addResourceHandler("/assets/**")
                 .addResourceLocations("classpath:/static/assets/");
@@ -422,7 +458,7 @@ public class WebConfiguration implements WebMvcConfigurer
      * (order 0 vs order 1), so /api/** routes are always handled by their @RestController.
      */
     @Override
-    public void addViewControllers(ViewControllerRegistry registry)
+    public void addViewControllers(@NonNull ViewControllerRegistry registry)
     {
         registry.addViewController("/").setViewName("forward:/index.html");
         // Regex: not api/assets/ws/swagger-ui AND no file extension (max 12 chars, excludes *.js, *.css, etc.)

@@ -27,6 +27,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.regex.Pattern;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +35,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriUtils;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * REST controller for icon listing, deletion, and default-icon management.
@@ -46,6 +50,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Icons", description = "Custom alias icon management")
 public class IconController
 {
+    private static final Pattern SAFE_ICON_NAME = Pattern.compile("^[^/\\\\\\p{Cntrl}]+$");
+
     private final IconService mIconService;
 
     public IconController(IconService iconService)
@@ -78,7 +84,7 @@ public class IconController
     })
     public ResponseEntity<IconDTO> setDefaultIcon(@PathVariable String name)
     {
-        return ResponseEntity.ok(mIconService.setDefaultIcon(name));
+        return ResponseEntity.ok(mIconService.setDefaultIcon(decodeAndValidateName(name)));
     }
 
     @DeleteMapping("/{name}")
@@ -90,7 +96,18 @@ public class IconController
     })
     public ResponseEntity<Void> deleteIcon(@PathVariable String name)
     {
-        mIconService.deleteIcon(name);
+        mIconService.deleteIcon(decodeAndValidateName(name));
         return ResponseEntity.noContent().build();
+    }
+
+    private static String decodeAndValidateName(String rawName)
+    {
+        String decoded = UriUtils.decode(rawName, UTF_8);
+        if(decoded == null || decoded.isBlank() || decoded.contains("..")
+                || !SAFE_ICON_NAME.matcher(decoded).matches())
+        {
+            throw new IllegalArgumentException("Invalid icon name");
+        }
+        return decoded;
     }
 }

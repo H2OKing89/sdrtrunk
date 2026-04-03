@@ -78,16 +78,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="p-4 border-t border-gray-800 text-xs text-gray-500">
           <div className="mb-1">{username ?? 'Guest'}</div>
           <button
-            onClick={async () => {
+            onClick={() => {
               setIsLoggingOut(true)
               setLogoutError(null)
-              try {
-                await logout()
-              } catch (error) {
-                setLogoutError(error instanceof Error ? error.message : 'Sign out failed.')
-              } finally {
-                setIsLoggingOut(false)
-              }
+              logout()
+              setIsLoggingOut(false)
             }}
             disabled={isLoggingOut}
             className="text-gray-400 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"

@@ -136,7 +136,7 @@ public class PlaylistService
         List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
         if(list.stream().noneMatch(p -> p.normalize().equals(normalizedNew)))
         {
-            list.add(newPath);
+            list.add(normalizedNew);
             mUserPreferences.getPlaylistPreference().setPlaylistList(list);
         }
 
@@ -194,7 +194,7 @@ public class PlaylistService
         Path normalizedCloned = cloned.normalize();
         if(list.stream().noneMatch(path -> path.normalize().equals(normalizedCloned)))
         {
-            list.add(cloned);
+            list.add(normalizedCloned);
             mUserPreferences.getPlaylistPreference().setPlaylistList(list);
         }
 
@@ -243,13 +243,31 @@ public class PlaylistService
         {
             throw new IllegalArgumentException("name must not be blank");
         }
+
+        List<Path> fileNameMatches = new ArrayList<>();
         for(Path p : mUserPreferences.getPlaylistPreference().getPlaylistList())
         {
-            if(p.getFileName().toString().equals(nameOrPath) || p.toAbsolutePath().toString().equals(nameOrPath))
+            if(p.toAbsolutePath().toString().equals(nameOrPath))
             {
                 return p;
             }
+
+            if(p.getFileName().toString().equals(nameOrPath))
+            {
+                fileNameMatches.add(p);
+            }
         }
+
+        if(fileNameMatches.size() > 1)
+        {
+            throw new IllegalStateException("Playlist name is ambiguous: " + nameOrPath
+                    + ". Supply the full absolute path instead.");
+        }
+        if(fileNameMatches.size() == 1)
+        {
+            return fileNameMatches.get(0);
+        }
+
         throw new NoSuchElementException("Playlist not found: " + nameOrPath);
     }
 }

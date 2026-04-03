@@ -21,9 +21,11 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.AliasDTO;
 import io.github.dsheirer.web.dto.AliasRequestDTO;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.AliasService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -47,10 +49,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AliasController
 {
     private final AliasService mAliasService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
-    public AliasController(AliasService aliasService)
+    public AliasController(AliasService aliasService, MutationRateLimiter mutationRateLimiter)
     {
         mAliasService = aliasService;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     // ── Reads ─────────────────────────────────────────────────────────────────
@@ -73,6 +77,10 @@ public class AliasController
     @Operation(summary = "Get aliases in a specific alias list")
     public ResponseEntity<List<AliasDTO>> getAliasesByList(@PathVariable String name)
     {
+        if(!mAliasService.getAliasListNames().contains(name))
+        {
+            return ResponseEntity.notFound().build();
+        }
         return ResponseEntity.ok(mAliasService.getAliasesByList(name));
     }
 
@@ -80,8 +88,13 @@ public class AliasController
 
     @PostMapping
     @Operation(summary = "Create a new alias")
-    public ResponseEntity<AliasDTO> createAlias(@Valid @RequestBody AliasRequestDTO req)
+    public ResponseEntity<AliasDTO> createAlias(@Valid @RequestBody AliasRequestDTO req,
+                                                HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         AliasDTO created = mAliasService.createAlias(req);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
@@ -89,8 +102,13 @@ public class AliasController
     @PutMapping("/{uuid}")
     @Operation(summary = "Update an alias by UUID")
     public ResponseEntity<AliasDTO> updateAlias(@PathVariable String uuid,
-                                                 @Valid @RequestBody AliasRequestDTO req)
+                                                 @Valid @RequestBody AliasRequestDTO req,
+                                                 HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return mAliasService.updateAlias(uuid, req)
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("Alias not found: " + uuid));
@@ -98,8 +116,12 @@ public class AliasController
 
     @DeleteMapping("/{uuid}")
     @Operation(summary = "Delete an alias by UUID")
-    public ResponseEntity<Void> deleteAlias(@PathVariable String uuid)
+    public ResponseEntity<Void> deleteAlias(@PathVariable String uuid, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         if(!mAliasService.deleteAlias(uuid))
         {
             throw new NoSuchElementException("Alias not found: " + uuid);

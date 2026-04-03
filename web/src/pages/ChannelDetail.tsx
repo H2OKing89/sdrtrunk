@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type DecodeEventDTO, type MessageHistoryDTO, type SignalQualityDTO } from '../api/client'
@@ -184,6 +184,19 @@ export function ChannelDetail() {
   const uuid = channel.uuid ?? ''
   const supportsUuidActions = uuid.length > 0
 
+  const keyedMessages = useMemo(() => {
+    const seen = new Map<string, number>()
+    return [...messageHistory].reverse().map(message => {
+      const baseKey = messageHistoryKey(message)
+      const occurrence = (seen.get(baseKey) ?? 0) + 1
+      seen.set(baseKey, occurrence)
+      return {
+        message,
+        stableKey: occurrence === 1 ? baseKey : `${baseKey}|${occurrence}`,
+      }
+    })
+  }, [messageHistory])
+
   return (
     <div className="max-w-6xl space-y-6">
       <div className="flex items-center justify-between">
@@ -357,27 +370,11 @@ export function ChannelDetail() {
           {messageHistory.length === 0 ? (
             <EmptyHistory message="No retained decoded messages for this channel yet." />
           ) : (
-            (() => {
-              const seen = new Map<string, number>()
-              const keyedMessages = [...messageHistory].reverse().map(message => {
-                const baseKey = messageHistoryKey(message)
-                const occurrence = (seen.get(baseKey) ?? 0) + 1
-                seen.set(baseKey, occurrence)
-
-                return {
-                  message,
-                  stableKey: occurrence === 1 ? baseKey : `${baseKey}|${occurrence}`,
-                }
-              })
-
-              return (
-                <div className="max-h-112 space-y-3 overflow-auto p-4">
-                  {keyedMessages.map(({ message, stableKey }) => (
-                    <MessageCard key={stableKey} message={message} />
-                  ))}
-                </div>
-              )
-            })()
+            <div className="max-h-112 space-y-3 overflow-auto p-4">
+              {keyedMessages.map(({ message, stableKey }) => (
+                <MessageCard key={stableKey} message={message} />
+              ))}
+            </div>
           )}
         </section>
 

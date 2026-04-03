@@ -65,8 +65,7 @@ export function useSpectrumStream(tunerId: string | null) {
         currentMeta.binCount !== binCount
       ) {
         const partial: Partial<SpectrumMeta> = { centerFrequencyHz, sampleRateHz, binCount }
-        const existing = useSpectrumStore.getState().meta
-        const base: SpectrumMeta = existing ?? { tunerId: '', tunerName: '', centerFrequencyHz: 0, sampleRateHz: 0, binCount: 0, frameRate: 0 }
+        const base: SpectrumMeta = currentMeta ?? { tunerId: '', tunerName: '', centerFrequencyHz: 0, sampleRateHz: 0, binCount: 0, frameRate: 0 }
         setMeta({ ...base, ...partial })
       }
     }
@@ -119,5 +118,5 @@ export function useSpectrumStream(tunerId: string | null) {
       if (ws) ws.close()
       reset()
     }
-  }, [tunerId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tunerId]) // eslint-disable-line react-hooks/exhaustive-deps -- useSpectrumStream intentionally re-runs only for tunerId; Zustand selectors used inside are stable.
 }

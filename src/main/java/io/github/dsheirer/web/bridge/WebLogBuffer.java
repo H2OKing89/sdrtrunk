@@ -30,6 +30,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
@@ -94,23 +95,20 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
     public List<String> getLines(int count, String filter)
     {
         String lowerFilter = (filter != null && !filter.isBlank()) ? filter.toLowerCase(Locale.ROOT) : null;
-        List<String> snapshot;
+        List<String> result = new ArrayList<>();
         synchronized(mBuffer)
         {
-            snapshot = new ArrayList<>(mBuffer);
-        }
-
-        List<String> result = new ArrayList<>();
-        // Iterate in reverse (newest first) and collect up to count
-        for(int i = snapshot.size() - 1; i >= 0 && result.size() < count; i--)
-        {
-            String line = snapshot.get(i);
-            if(lowerFilter == null || line.toLowerCase(Locale.ROOT).contains(lowerFilter))
+            Iterator<String> iterator = mBuffer.descendingIterator();
+            while(iterator.hasNext() && result.size() < count)
             {
-                result.add(line);
+                String line = iterator.next();
+                if(lowerFilter == null || line.toLowerCase(Locale.ROOT).contains(lowerFilter))
+                {
+                    result.add(line);
+                }
             }
         }
-        Collections.reverse(result);  // restore chronological order
+        Collections.reverse(result);
         return result;
     }
 }

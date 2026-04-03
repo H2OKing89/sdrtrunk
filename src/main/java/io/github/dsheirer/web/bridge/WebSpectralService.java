@@ -32,6 +32,8 @@ import io.github.dsheirer.spectrum.converter.ComplexDecibelConverter;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
@@ -223,7 +225,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
                 {
                     if(part.startsWith("tunerId="))
                     {
-                        String id = part.substring("tunerId=".length());
+                        String id = URLDecoder.decode(part.substring("tunerId=".length()), StandardCharsets.UTF_8);
                         if(!id.isBlank())
                         {
                             return id;
@@ -268,7 +270,6 @@ public class WebSpectralService extends AbstractWebSocketHandler
         private final ComplexDftProcessor<INativeBuffer> mProcessor;
         private final ComplexDecibelConverter mConverter;
         private final CopyOnWriteArrayList<WebSocketSession> mSessions = new CopyOnWriteArrayList<>();
-        private ByteBuffer mFrameBuffer;
 
         TunerSessionGroup(String tunerId, Tuner tuner)
         {
@@ -345,12 +346,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
 
             int binCount = results.length;
             int totalBytes = FRAME_HEADER_BYTES + binCount * Float.BYTES;
-            if(mFrameBuffer == null || mFrameBuffer.capacity() < totalBytes)
-            {
-                mFrameBuffer = ByteBuffer.allocate(totalBytes).order(ByteOrder.BIG_ENDIAN);
-            }
-            ByteBuffer buf = mFrameBuffer;
-            buf.clear();
+            ByteBuffer buf = ByteBuffer.allocate(totalBytes).order(ByteOrder.BIG_ENDIAN);
             buf.putLong(centerHz);
             buf.putFloat(sampleRate);
             buf.putChar((char) binCount);

@@ -87,8 +87,8 @@ public class SpectrumController
 
     private TunerSpectralInfoDTO toDTO(String tunerId, Tuner tuner)
     {
-        long centerHz = 0L;
-        double sampleRate = 0.0;
+        Long centerHz = null;
+        Double sampleRate = null;
         try
         {
             centerHz = tuner.getTunerController().getFrequency();

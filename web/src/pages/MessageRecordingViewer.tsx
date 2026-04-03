@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useMemo, useState, useRef } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { getApiErrorMessage, recordingsApi, type DecodedMessageDTO } from '../api/client'
 
@@ -30,7 +30,12 @@ function formatMessageTimestamp(timestampMs: number) {
     return '—'
   }
 
-  return new Date(timestampMs).toLocaleTimeString()
+  const timestamp = new Date(timestampMs)
+  const hours = String(timestamp.getHours()).padStart(2, '0')
+  const minutes = String(timestamp.getMinutes()).padStart(2, '0')
+  const seconds = String(timestamp.getSeconds()).padStart(2, '0')
+  const millis = String(timestamp.getMilliseconds()).padStart(3, '0')
+  return `${hours}:${minutes}:${seconds}.${millis}`
 }
 
 export function MessageRecordingViewer() {
@@ -65,13 +70,21 @@ export function MessageRecordingViewer() {
     decodeMutation.mutate({ file, proto: protocol })
   }
 
-  const messages = buildStableMessages(decodeMutation.data ?? [])
-  const filteredMessages = filter.trim()
-    ? messages.filter(m =>
-        m.summary.toLowerCase().includes(filter.toLowerCase()) ||
-        m.protocol.toLowerCase().includes(filter.toLowerCase())
-      )
-    : messages
+  const messages = useMemo(
+    () => buildStableMessages(decodeMutation.data ?? []),
+    [decodeMutation.data],
+  )
+  const filteredMessages = useMemo(() => {
+    const normalizedFilter = filter.trim().toLowerCase()
+    if (!normalizedFilter) {
+      return messages
+    }
+
+    return messages.filter(message =>
+      message.summary.toLowerCase().includes(normalizedFilter)
+      || message.protocol.toLowerCase().includes(normalizedFilter),
+    )
+  }, [messages, filter])
 
   return (
     <div className="space-y-6">

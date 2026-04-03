@@ -11,7 +11,7 @@ import { stampEvents, type StableEvent } from '../utils/stableEvents'
 const MAX_RECENT_EVENTS = 12
 
 function formatPercent(value: number | null | undefined) {
-  return Number.isFinite(value) ? `${value!.toFixed(1)}%` : 'N/A'
+  return Number.isFinite(value) ? `${(value as number).toFixed(1)}%` : 'N/A'
 }
 
 export function Dashboard() {

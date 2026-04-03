@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import javax.sound.sampled.Mixer;
 
 /**
  * Service facade for Java Sound audio output device enumeration and selection.
@@ -54,7 +55,7 @@ public class AudioService
 
         return AudioPlaybackDeviceManager.getAudioPlaybackDevices().stream()
                 .map(d -> new AudioDeviceDTO(
-                        d.getMixerInfo().getName(),
+                getDescriptorName(d),
                         d.toString(),
                         isDescriptorActive(d, active)))
                 .toList();
@@ -75,7 +76,7 @@ public class AudioService
         }
 
         return Optional.of(new AudioDeviceDTO(
-                active.getMixerInfo().getName(),
+            getDescriptorName(active),
                 active.toString(),
                 true));
     }
@@ -97,12 +98,12 @@ public class AudioService
 
         AudioPlaybackDeviceDescriptor target = AudioPlaybackDeviceManager.getAudioPlaybackDevices()
                 .stream()
-                .filter(d -> d.getMixerInfo().getName().equals(name))
+            .filter(d -> getDescriptorName(d).equals(name))
                 .findFirst()
                 .orElseThrow(() -> new NoSuchElementException("Audio device not found: " + name));
 
         mUserPreferences.getPlaybackPreference().setAudioPlaybackDevice(target);
-        return new AudioDeviceDTO(target.getMixerInfo().getName(), target.toString(), true);
+        return new AudioDeviceDTO(getDescriptorName(target), target.toString(), true);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -114,6 +115,17 @@ public class AudioService
         {
             return false;
         }
-        return active.getMixerInfo().getName().equals(candidate.getMixerInfo().getName());
+        return getDescriptorName(active).equals(getDescriptorName(candidate));
+    }
+
+    private static String getDescriptorName(AudioPlaybackDeviceDescriptor descriptor)
+    {
+        Mixer.Info mixerInfo = descriptor.getMixerInfo();
+        if(mixerInfo != null && mixerInfo.getName() != null && !mixerInfo.getName().isBlank())
+        {
+            return mixerInfo.getName();
+        }
+
+        return descriptor.toString();
     }
 }

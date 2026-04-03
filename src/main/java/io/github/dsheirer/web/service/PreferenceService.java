@@ -42,9 +42,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.NoSuchElementException;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import org.slf4j.Logger;
@@ -84,11 +84,15 @@ public class PreferenceService
     /**
      * Returns a key-value snapshot of the specified preference category.
      *
-     * @throws NoSuchElementException if the category is not supported
      */
-    public Map<String, Object> getPreferences(String category)
+    public Optional<Map<String, Object>> getPreferences(String category)
     {
-        return switch(category.toLowerCase())
+        if(category == null)
+        {
+            return Optional.empty();
+        }
+
+        return Optional.ofNullable(switch(category.toLowerCase(java.util.Locale.ROOT))
         {
             case "directories" -> getDirectoriesPreferences();
             case "web"         -> getWebPreferences();
@@ -100,19 +104,23 @@ public class PreferenceService
             case "tuners"      -> getTunersPreferences();
             case "audio"       -> getAudioPreferences();
             case "talkgroups"  -> getTalkgroupsPreferences();
-            default -> throw new NoSuchElementException("Unknown preference category: " + category);
-        };
+            default -> null;
+        });
     }
 
     /**
      * Applies a key-value map of updates to the specified preference category.
      *
-     * @throws NoSuchElementException if the category is not supported
      * @return the updated preference snapshot
      */
-    public Map<String, Object> updatePreferences(String category, Map<String, Object> updates)
+    public Optional<Map<String, Object>> updatePreferences(String category, Map<String, Object> updates)
     {
-        switch(category.toLowerCase())
+        if(category == null)
+        {
+            return Optional.empty();
+        }
+
+        switch(category.toLowerCase(java.util.Locale.ROOT))
         {
             case "directories" -> applyDirectoriesUpdates(updates);
             case "web"         -> applyWebUpdates(updates);
@@ -124,7 +132,9 @@ public class PreferenceService
             case "tuners"      -> applyTunersUpdates(updates);
             case "audio"       -> applyAudioUpdates(updates);
             case "talkgroups"  -> applyTalkgroupsUpdates(updates);
-            default -> throw new NoSuchElementException("Unknown preference category: " + category);
+            default -> {
+                return Optional.empty();
+            }
         }
         return getPreferences(category);
     }
@@ -399,12 +409,13 @@ public class PreferenceService
         }
     }
 
-    /** Parses an enum from a string value, throwing a descriptive {@link IllegalArgumentException} on failure. */
+    /** Parses an enum from a string value (case-insensitive), throwing a descriptive {@link IllegalArgumentException} on failure. */
     private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, String fieldName)
     {
+        String normalized = value == null ? null : value.trim().toUpperCase(java.util.Locale.ROOT);
         try
         {
-            return Enum.valueOf(type, value);
+            return Enum.valueOf(type, normalized);
         }
         catch(IllegalArgumentException | NullPointerException e)
         {

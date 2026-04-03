@@ -394,13 +394,24 @@ export const recordingsApi = {
   download: async (fileName: string): Promise<void> => {
     const response = await apiClient.get<Blob>(`/recordings/${encodeURIComponent(fileName)}`, { responseType: 'blob' })
     const url = URL.createObjectURL(response.data)
+    let revokeTimer: number | null = null
+    const cleanup = () => {
+      if (revokeTimer !== null) {
+        window.clearTimeout(revokeTimer)
+        revokeTimer = null
+      }
+      window.removeEventListener('unload', cleanup)
+      URL.revokeObjectURL(url)
+    }
+
+    window.addEventListener('unload', cleanup, { once: true })
     const a = document.createElement('a')
     a.href = url
     a.download = fileName
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    revokeTimer = window.setTimeout(cleanup, 30_000)
   },
   delete: (fileName: string) => apiClient.delete(`/recordings/${encodeURIComponent(fileName)}`),
   decode: (file: File, protocol: string) => {
@@ -474,4 +485,22 @@ export const calibrationApi = {
     apiClient.post<CalibrationStatusDTO>('/calibration/reset').then(r => r.data),
   updatePreferences: (prefs: { vectorEnabled?: boolean; hideDialog?: boolean }) =>
     apiClient.put<CalibrationStatusDTO>('/calibration/preferences', prefs).then(r => r.data),
+}
+
+// ── Spectrum ───────────────────────────────────────────────────────────────────
+
+export interface TunerSpectralInfoDTO {
+  tunerId: string
+  tunerName: string
+  centerFrequencyHz: number
+  sampleRateHz: number
+  binCount: number
+  frameRate: number
+}
+
+export const spectrumApi = {
+  listTuners: () =>
+    apiClient.get<TunerSpectralInfoDTO[]>('/spectrum').then((r) => r.data),
+  getTuner: (tunerId: string) =>
+    apiClient.get<TunerSpectralInfoDTO>(`/spectrum/${tunerId}`).then((r) => r.data),
 }

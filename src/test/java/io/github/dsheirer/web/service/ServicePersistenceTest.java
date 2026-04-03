@@ -53,7 +53,7 @@ import static org.mockito.Mockito.when;
 /**
  * Verifies that service facade mutation methods dispatch to the correct domain-model methods
  * and schedule a playlist save — confirming that REST CRUD changes are reflected in the
- * Swing-side observable models and will be persisted correctly.
+ * JavaFX-side observable models and will be persisted correctly.
  *
  * <p>{@link FxThreadHelper#setHeadless(boolean)} is used so that {@code runOnFxThread()}
  * executes inline without a running JavaFX toolkit.

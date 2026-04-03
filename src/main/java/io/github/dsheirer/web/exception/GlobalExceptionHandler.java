@@ -180,7 +180,13 @@ public class GlobalExceptionHandler
                 || normalized.contains("secret")
                 || normalized.contains("token")
                 || normalized.contains("credential")
-                || normalized.equals("authorization"))
+                || normalized.equals("authorization")
+                || normalized.contains("apikey")
+                || normalized.contains("api_key")
+            || normalized.contains("key")
+                || normalized.contains("pin")
+            || normalized.contains("ssn")
+            || normalized.contains("social"))
         {
             return REDACTED;
         }

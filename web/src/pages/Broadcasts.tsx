@@ -1,23 +1,6 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { aliasesApi, broadcastsApi, getApiErrorMessage, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
-
-function haveSameStringMembers(left: string[], right: string[]) {
-  if (left.length !== right.length) {
-    return false
-  }
-
-  const sortedLeft = [...left].sort()
-  const sortedRight = [...right].sort()
-
-  for (let index = 0; index < sortedLeft.length; index += 1) {
-    if (sortedLeft[index] !== sortedRight[index]) {
-      return false
-    }
-  }
-
-  return true
-}
 
 export function Broadcasts() {
   const queryClient = useQueryClient()
@@ -183,7 +166,7 @@ function isBroadcastRequest(req: Partial<BroadcastRequest>): req is BroadcastReq
     typeof req.name === 'string' && req.name.trim() !== '' &&
     typeof req.type === 'string' && req.type.trim() !== '' &&
     typeof req.host === 'string' && req.host.trim() !== '' &&
-    typeof req.port === 'number' && req.port > 0 &&
+    typeof req.port === 'number' && req.port > 0 && req.port <= 65535 &&
     typeof req.enabled === 'boolean'
   )
 }
@@ -225,7 +208,7 @@ function BroadcastForm({
     if (!form.name?.trim()) missing.push('Name')
     if (!initial && !form.type?.trim()) missing.push('Type')
     if (!form.host?.trim()) missing.push('Host')
-    if (!(Number.isInteger(form.port) && (form.port as number) > 0)) missing.push('Port')
+    if (!(Number.isInteger(form.port) && (form.port as number) > 0 && (form.port as number) <= 65535)) missing.push('Port')
     if (missing.length > 0) {
       setValidationError(`Required fields missing: ${missing.join(', ')}`)
       return
@@ -357,10 +340,14 @@ function AliasListPicker({ configId, onDone }: { configId: string; onDone: () =>
   })
 
   const [checked, setChecked] = useState<string[]>([])
+  const assignedKey = useMemo(() => [...assigned].sort().join('\u0000'), [assigned])
 
   useEffect(() => {
-    setChecked(prev => (haveSameStringMembers(prev, assigned) ? prev : assigned))
-  }, [assigned])
+    setChecked(prev => {
+      const previousKey = [...prev].sort().join('\u0000')
+      return previousKey === assignedKey ? prev : assigned
+    })
+  }, [assigned, assignedKey])
 
   const saveMutation = useMutation({
     mutationFn: (names: string[]) => broadcastsApi.setAliasLists(configId, names),

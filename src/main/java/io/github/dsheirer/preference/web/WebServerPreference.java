@@ -115,6 +115,10 @@ public class WebServerPreference extends Preference
         {
             throw new IllegalArgumentException("port must be between 0 and 65535, got: " + port);
         }
+        if(port > 0 && port < 1024)
+        {
+            LOGGER.warn("Web server port {} is a privileged port (< 1024); binding may require elevated privileges", port);
+        }
         mPreferences.putInt(PREF_PORT, port);
         notifyPreferenceUpdated();
     }

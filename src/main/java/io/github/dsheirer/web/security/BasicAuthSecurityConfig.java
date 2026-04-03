@@ -66,11 +66,13 @@ public class BasicAuthSecurityConfig
         WebServerPreference prefs = mUserPreferences.getWebServerPreference();
         String passwordOverride = System.getenv("SDRTRUNK_WEB_PASSWORD");
         String password = (passwordOverride != null && !passwordOverride.isBlank())
-            ? encoder.encode(passwordOverride)
-            : prefs.getPasswordHash();
+            ? encoder.encode(passwordOverride)   // env-provided plaintext — encode it
+            : prefs.getPasswordHash();           // already a BCrypt hash from stored preferences
 
-        // If no hash is stored yet WebServerManager will have already generated + stored one.
-        // Use the stored hash directly unless a plaintext development override was supplied.
+        // SDRTRUNK_WEB_PASSWORD (env var) supplies a plaintext password for CI/development use.
+        // In production the password is stored as a BCrypt hash in WebServerPreference and read
+        // directly.  WebServerManager generates a random password + hash on first launch if
+        // neither is configured.
         return new InMemoryUserDetailsManager(
                 User.withUsername(prefs.getUsername())
                 .password(password)
@@ -100,7 +102,7 @@ public class BasicAuthSecurityConfig
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authz -> authz
-                    // OpenAPI / Swagger and SPA static files are always public
+                    // OpenAPI / Swagger and static assets are always public.
                     .requestMatchers(
                         "/api/v1/swagger-ui/**",
                         "/api/v1/openapi.json",
@@ -111,11 +113,6 @@ public class BasicAuthSecurityConfig
                         "/*.js", "/*.css", "/*.ico", "/*.png", "/*.svg",
                         "/*.woff2", "/*.woff", "/*.ttf",
                         "/index.html", "/",
-                        "/login", "/dashboard", "/dashboard/**",
-                        "/channels", "/channels/**",
-                        "/tuners", "/tuners/**",
-                        "/aliases", "/aliases/**",
-                        "/diagnostics",
                         // STOMP/SockJS WebSocket endpoint — intentionally unauthenticated in the
                         // current LAN-only deployment model because SockJS polling does not carry
                         // the per-request Basic Auth header reliably enough for the existing setup.
@@ -123,7 +120,8 @@ public class BasicAuthSecurityConfig
                         // STOMP-level authentication interceptor or a stronger auth scheme.
                         "/ws/**"
                     ).permitAll()
-                    .anyRequest().authenticated()
+                    .requestMatchers("/api/**").authenticated()
+                    .anyRequest().permitAll()
                 )
                 .httpBasic(basic -> basic.authenticationEntryPoint(authenticationEntryPoint));
         }

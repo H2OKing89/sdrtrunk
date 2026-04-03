@@ -1,0 +1,94 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.exception;
+
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class GlobalExceptionHandlerTest
+{
+    @Test
+    void handleValidation_redactsSensitiveRejectedValues() throws Exception
+    {
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+        BeanPropertyBindingResult bindingResult = new BeanPropertyBindingResult(new Object(), "request");
+        bindingResult.addError(new FieldError("request", "apiKey", "abcdef", false, null, null, "too long"));
+        bindingResult.addError(new FieldError("request", "key", "abcdef", false, null, null, "too long"));
+        bindingResult.addError(new FieldError("request", "pin", "123456", false, null, null, "too long"));
+        bindingResult.addError(new FieldError("request", "ssn", "123456789", false, null, null, "too long"));
+        bindingResult.addError(new FieldError("request", "socialSecurityNumber", "123-45-6789", false, null,
+                null, "too long"));
+
+        Method method = GlobalExceptionHandlerTest.class.getDeclaredMethod("acceptRequest", Object.class);
+        MethodParameter parameter = new MethodParameter(method, 0);
+        MethodArgumentNotValidException exception = new MethodArgumentNotValidException(parameter, bindingResult);
+
+        ProblemDetail detail = handler.handleValidation(exception);
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY.value(), detail.getStatus());
+
+        Object errorsProperty = detail.getProperties().get("errors");
+        assertNotNull(errorsProperty);
+
+        List<?> errors = assertInstanceOf(List.class, errorsProperty);
+        assertRedacted(errors, "apiKey");
+        assertRedacted(errors, "key");
+        assertRedacted(errors, "pin");
+        assertRedacted(errors, "ssn");
+        assertRedacted(errors, "socialSecurityNumber");
+    }
+
+    private static void assertRedacted(List<?> errors, String fieldName)
+    {
+        assertTrue(String.valueOf(findRejectedValue(errors, fieldName)).contains("REDACTED"),
+                () -> "Expected rejected value to be redacted for field: " + fieldName);
+    }
+
+    private static Object findRejectedValue(List<?> errors, String fieldName)
+    {
+        for(Object error : errors)
+        {
+            Map<?, ?> details = assertInstanceOf(Map.class, error);
+            if(fieldName.equals(details.get("field")))
+            {
+                return details.get("rejectedValue");
+            }
+        }
+
+        throw new AssertionError("Missing field in errors payload: " + fieldName);
+    }
+
+    private static void acceptRequest(Object request)
+    {
+    }
+}

@@ -21,12 +21,12 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.jmbe.github.Release;
 import io.github.dsheirer.web.dto.JmbeStatusDTO;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.JmbeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -45,18 +45,19 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "JMBE", description = "JMBE codec library management")
 public class JmbeController
 {
-    private static final Logger mLog = LoggerFactory.getLogger(JmbeController.class);
-
     private final JmbeService mJmbeService;
     private final SimpMessagingTemplate mMessaging;
+    private final MutationRateLimiter mMutationRateLimiter;
 
     /** Request body for the set-path endpoint. */
     private record PathRequest(String path) {}
 
-    public JmbeController(JmbeService jmbeService, SimpMessagingTemplate messaging)
+    public JmbeController(JmbeService jmbeService, SimpMessagingTemplate messaging,
+                          MutationRateLimiter mutationRateLimiter)
     {
         mJmbeService = jmbeService;
         mMessaging = messaging;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @GetMapping
@@ -68,8 +69,12 @@ public class JmbeController
 
     @PutMapping("/path")
     @Operation(summary = "Set the JMBE library path")
-    public ResponseEntity<JmbeStatusDTO> setPath(@RequestBody PathRequest req)
+    public ResponseEntity<JmbeStatusDTO> setPath(@RequestBody PathRequest req, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         if(req.path() == null || req.path().isBlank())
         {
             throw new IllegalArgumentException("path must not be blank");
@@ -94,8 +99,12 @@ public class JmbeController
 
     @PostMapping("/download")
     @Operation(summary = "Start async JMBE download and build")
-    public ResponseEntity<JmbeStatusDTO> startDownload()
+    public ResponseEntity<JmbeStatusDTO> startDownload(HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         mJmbeService.startDownload(mMessaging);
         return ResponseEntity.accepted().body(mJmbeService.getStatus());
     }

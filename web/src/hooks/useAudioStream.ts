@@ -120,7 +120,6 @@ export function useAudioStream(
       }
 
       ms.addEventListener('sourceopen', async () => {
-        cleanupObjectUrl()
         let sb: SourceBuffer
         const scheduleRetry = (reason: string) => {
           if (abort.signal.aborted) return

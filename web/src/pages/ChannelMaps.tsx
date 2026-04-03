@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { channelMapsApi, type ChannelMapDTO, type ChannelMapRangeDTO, type ChannelMapRequest } from '../api/client'
+import { channelMapsApi, getApiErrorMessage, type ChannelMapDTO, type ChannelMapRangeDTO, type ChannelMapRequest } from '../api/client'
 
 interface EditableChannelMapRange extends ChannelMapRangeDTO {
   clientKey: string
@@ -40,6 +40,7 @@ export function ChannelMaps() {
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
   const [editing, setEditing] = useState<ChannelMapDTO | null>(null)
+  const [mutationError, setMutationError] = useState<string | null>(null)
 
   const { data: maps = [], isLoading, error } = useQuery({
     queryKey: ['channel-maps'],
@@ -49,24 +50,39 @@ export function ChannelMaps() {
 
   const createMutation = useMutation({
     mutationFn: (req: ChannelMapRequest) => channelMapsApi.create(req),
+    onMutate: () => setMutationError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
       setShowCreate(false)
+    },
+    onError: (error: unknown) => {
+      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
+      setMutationError(getApiErrorMessage(error, 'Save failed — check values and try again.'))
     },
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, req }: { id: string; req: ChannelMapRequest }) =>
       channelMapsApi.update(id, req),
+    onMutate: () => setMutationError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
       setEditing(null)
+    },
+    onError: (error: unknown) => {
+      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
+      setMutationError(getApiErrorMessage(error, 'Save failed — check values and try again.'))
     },
   })
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => channelMapsApi.delete(id),
+    onMutate: () => setMutationError(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channel-maps'] }),
+    onError: (error: unknown) => {
+      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
+      setMutationError(getApiErrorMessage(error, 'Delete failed.'))
+    },
   })
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
@@ -87,11 +103,13 @@ export function ChannelMaps() {
         </div>
       </div>
 
+      {mutationError && <p className="text-red-400 text-sm">{mutationError}</p>}
+
       {showCreate && (
         <ChannelMapForm
           onSave={req => createMutation.mutate(req)}
           isPending={createMutation.isPending}
-          saveError={createMutation.isError}
+          saveError={mutationError}
           onCancel={() => setShowCreate(false)}
         />
       )}
@@ -101,7 +119,7 @@ export function ChannelMaps() {
           initial={editing}
           onSave={req => { const id = editing.id; updateMutation.mutate({ id, req }) }}
           isPending={updateMutation.isPending}
-          saveError={updateMutation.isError}
+          saveError={mutationError}
           onCancel={() => setEditing(null)}
         />
       )}
@@ -167,8 +185,8 @@ function ChannelMapCard({
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-800">
-            {(map.ranges ?? []).map((r) => (
-              <tr key={`${map.id}:${r.first}:${r.last}:${r.baseFrequencyHz}:${r.stepSizeHz}`}>
+            {(map.ranges ?? []).map((r, index) => (
+              <tr key={`${map.id}:${index}`}>
                 <td className="py-1">{r.first}</td>
                 <td className="py-1">{r.last}</td>
                 <td className="py-1">{(r.baseFrequencyHz / 1_000_000).toFixed(4)}</td>
@@ -194,7 +212,7 @@ function ChannelMapForm({
   initial?: ChannelMapDTO
   onSave: (req: ChannelMapRequest) => void
   isPending: boolean
-  saveError: boolean
+  saveError: string | null
   onCancel: () => void
 }) {
   const [name, setName] = useState(initial?.name ?? '')
@@ -258,7 +276,7 @@ function ChannelMapForm({
       <h2 className="text-white font-semibold text-sm">
         {initial ? 'Edit Channel Map' : 'New Channel Map'}
       </h2>
-      {saveError && <p className="text-red-400 text-sm">Save failed — check values and try again.</p>}
+      {saveError && <p className="text-red-400 text-sm">{saveError}</p>}
       {rangeError && <p className="text-red-400 text-sm">{rangeError}</p>}
       <div>
         <label className="block text-xs text-gray-400 mb-1">Name *</label>

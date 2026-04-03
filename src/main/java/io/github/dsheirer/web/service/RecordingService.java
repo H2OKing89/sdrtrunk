@@ -99,8 +99,8 @@ public class RecordingService
     public Path getRecordingPath(String fileName)
     {
         validateFileName(fileName);
-        Path recordingDir = getRecordingDirectory();
-        Path resolved = recordingDir.resolve(fileName).normalize();
+        Path recordingDir = getRecordingDirectory().toAbsolutePath().normalize();
+        Path resolved = recordingDir.resolve(fileName).toAbsolutePath().normalize();
         if(!resolved.startsWith(recordingDir))
         {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file name");

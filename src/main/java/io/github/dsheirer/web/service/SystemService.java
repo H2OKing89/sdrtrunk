@@ -64,7 +64,7 @@ public class SystemService
         double cpuPercent = mResourceMonitor.cpuPercentageProperty().get();
         long heapUsedMb   = mResourceMonitor.memoryUsedProperty().get() / (1024L * 1024L);
         long heapTotalMb  = mResourceMonitor.memoryAllocatedProperty().get() / (1024L * 1024L);
-        int threadCount   = Thread.activeCount();
+        int threadCount   = java.lang.management.ManagementFactory.getThreadMXBean().getThreadCount();
 
         int activeChannels = (int) List.copyOf(mPlaylistManager.getChannelModel().channelList())
                 .stream()

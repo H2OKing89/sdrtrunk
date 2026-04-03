@@ -207,9 +207,12 @@ public abstract class BroadcastConfiguration
             if(mUuid == null || mUuid.isBlank())
             {
                 mUuid = UUID.randomUUID().toString();
+                mLog.warn("Invalid broadcast configuration UUID '{}' — no existing UUID, generated new '{}'.", uuid, mUuid);
             }
-
-            mLog.warn("Ignoring invalid broadcast configuration UUID '{}' and using '{}'", uuid, mUuid);
+            else
+            {
+                mLog.warn("Ignoring invalid broadcast configuration UUID '{}' — keeping existing '{}'.", uuid, mUuid);
+            }
         }
     }
 

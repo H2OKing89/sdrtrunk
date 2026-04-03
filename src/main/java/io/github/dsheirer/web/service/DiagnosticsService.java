@@ -34,6 +34,9 @@ import java.util.Objects;
  */
 public class DiagnosticsService
 {
+    private static final int MIN_LOG_LINES = 1;
+    private static final int MAX_LOG_LINES = 2000;
+
     private final DiagnosticMonitor mDiagnosticMonitor;
     private final WebLogBuffer mLogBuffer;
 
@@ -81,7 +84,7 @@ public class DiagnosticsService
      */
     public List<String> getLogLines(int count, String filter)
     {
-        int clamped = Math.max(1, Math.min(count, 2000));
+        int clamped = Math.max(MIN_LOG_LINES, Math.min(count, MAX_LOG_LINES));
         return mLogBuffer.getLines(clamped, filter);
     }
 }

@@ -125,7 +125,7 @@ public class WebServerManager
     public synchronized void stop()
     {
         ConfigurableApplicationContext ctx = mContextRef.getAndSet(null);
-        if(ctx != null && ctx.isRunning())
+        if(ctx != null)
         {
             mLog.info("Stopping web server ...");
             ctx.close();

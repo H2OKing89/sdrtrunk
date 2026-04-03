@@ -55,5 +55,8 @@ The embedded web console binds to localhost (`127.0.0.1`) by default.
 
 To allow LAN access, change the `web.server.bind.address` preference to a specific interface address or to `0.0.0.0`.
 
+> **Security warning:** Binding to `0.0.0.0` exposes the web console on every network interface. Ensure you have
+> authentication enabled and a firewall in place before doing this on untrusted networks.
+
 ## VS Code Debugging
 This repository does not set `java.debug.settings.onBuildFailureProceed` in workspace settings. Developers who want VS Code to allow debugging past local Java 25 incubating-module warnings should enable `java.debug.settings.onBuildFailureProceed: true` in their personal User Settings, not in the shared workspace settings.

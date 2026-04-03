@@ -49,6 +49,7 @@ class BroadcastConfigDTOTest
                 """, BroadcastConfigDTO.class);
 
         assertTrue(missing.getAliasListNames().isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> missing.getAliasListNames().add("x"));
         assertTrue(explicitEmpty.getAliasListNames().isEmpty());
         assertEquals(List.of(), explicitEmpty.getAliasListNames());
         assertThrows(UnsupportedOperationException.class, () -> explicitEmpty.getAliasListNames().add("Ops"));

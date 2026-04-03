@@ -4,7 +4,7 @@ import { type AudioDeviceDTO } from '../api/client'
 export type AudioStreamStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error'
 
 interface AudioState {
-  /** Channel UUID to stream. {@code null} = stream all channels. {@code undefined} = not playing. */
+  /** Channel UUID to stream. `null` = stream all channels. `undefined` = not playing. */
   channelUuid: string | null | undefined
   playing: boolean
   volume: number    // 0–1

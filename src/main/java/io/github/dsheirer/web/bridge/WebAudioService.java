@@ -137,6 +137,17 @@ public class WebAudioService
     {
         mChannelProcessingManager.removeChannelEventListener(mChannelEventListener);
         mScheduler.shutdownNow();
+        try
+        {
+            if(!mScheduler.awaitTermination(2, TimeUnit.SECONDS))
+            {
+                mLog.warn("WebAudioService scheduler did not terminate within 2 seconds");
+            }
+        }
+        catch(InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
         detachAllChainListeners();
 
         drainQueuedSegments();

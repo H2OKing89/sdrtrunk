@@ -27,8 +27,8 @@ public class TunerSpectralInfoDTO
 {
     private String tunerId;
     private String tunerName;
-    private long centerFrequencyHz;
-    private double sampleRateHz;
+    private Long centerFrequencyHz;
+    private Double sampleRateHz;
     private int binCount;
     private int frameRate;
 
@@ -36,8 +36,8 @@ public class TunerSpectralInfoDTO
     {
     }
 
-    public TunerSpectralInfoDTO(String tunerId, String tunerName, long centerFrequencyHz,
-                                 double sampleRateHz, int binCount, int frameRate)
+    public TunerSpectralInfoDTO(String tunerId, String tunerName, Long centerFrequencyHz,
+                                 Double sampleRateHz, int binCount, int frameRate)
     {
         this.tunerId = tunerId;
         this.tunerName = tunerName;
@@ -67,22 +67,22 @@ public class TunerSpectralInfoDTO
         this.tunerName = tunerName;
     }
 
-    public long getCenterFrequencyHz()
+    public Long getCenterFrequencyHz()
     {
         return centerFrequencyHz;
     }
 
-    public void setCenterFrequencyHz(long centerFrequencyHz)
+    public void setCenterFrequencyHz(Long centerFrequencyHz)
     {
         this.centerFrequencyHz = centerFrequencyHz;
     }
 
-    public double getSampleRateHz()
+    public Double getSampleRateHz()
     {
         return sampleRateHz;
     }
 
-    public void setSampleRateHz(double sampleRateHz)
+    public void setSampleRateHz(Double sampleRateHz)
     {
         this.sampleRateHz = sampleRateHz;
     }

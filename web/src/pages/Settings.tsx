@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment, type ReactNode, type ChangeEvent } from 'react'
+import { useState, useEffect, useRef, Fragment, type ReactNode, type ChangeEvent } from 'react'
 import { NavLink, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { preferencesApi, jmbeApi, systemApi, audioApi, calibrationApi, type JmbeStatusDTO, type CalibrationStatusDTO } from '../api/client'
@@ -91,12 +91,26 @@ function extractErrorMessage(e: unknown, fallback = 'An error occurred.'): strin
 function useSaveState() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saved, setSaved]         = useState(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
-  function onSuccess() { setSaved(true); setTimeout(() => setSaved(false), 3_000) }
+  useEffect(() => {
+    return () => { if (timerRef.current !== undefined) clearTimeout(timerRef.current) }
+  }, [])
+
+  function onSuccess() {
+    setSaved(true)
+    if (timerRef.current !== undefined) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => setSaved(false), 3_000)
+  }
   function onError(e: unknown) {
     setSaveError(extractErrorMessage(e, 'Save failed.'))
   }
-  function reset() { setSaveError(null); setSaved(false) }
+  function reset() {
+    if (timerRef.current !== undefined) clearTimeout(timerRef.current)
+    timerRef.current = undefined
+    setSaveError(null)
+    setSaved(false)
+  }
 
   return { saveError, saved, onSuccess, onError, reset }
 }
@@ -194,7 +208,7 @@ function ApplicationSection() {
         <Field label="Channel Auto-Start Timeout (seconds)" hint="Set to 0 to disable.">
           <input
             type="number" min={0} value={form.channelAutoStartTimeout}
-            onChange={e => setForm(f => f && { ...f, channelAutoStartTimeout: parseInt(e.target.value) || 0 })}
+            onChange={e => setForm(f => f && { ...f, channelAutoStartTimeout: parseInt(e.target.value, 10) || 0 })}
             className={inputClass}
           />
         </Field>

@@ -134,7 +134,13 @@ public class JmbeService
         }
 
         Path libraryDir = mUserPreferences.getDirectoryPreference().getDirectoryJmbe();
-        String jarName = release.getVersion().toString().replace(" ", "-") + ".jar";
+        String rawName = release.getVersion().toString().replace(" ", "-") + ".jar";
+        // Guard against path traversal characters injected via the remote version string.
+        String jarName = rawName.replaceAll("[/\\\\]", "-");
+        if(!jarName.equals(rawName))
+        {
+            mLog.warn("JMBE release version string contained path-separator characters; sanitised: '{}'", rawName);
+        }
         Path libraryPath = libraryDir.resolve(jarName);
 
         mBuildLog = null;

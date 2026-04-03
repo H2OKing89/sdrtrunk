@@ -1,60 +1,69 @@
+import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
-import { Dashboard } from './pages/Dashboard'
-import { ChannelList } from './pages/ChannelList'
-import { ChannelDetail } from './pages/ChannelDetail'
-import { TunerList } from './pages/TunerList'
-import { AliasList } from './pages/AliasList'
-import { ChannelMaps } from './pages/ChannelMaps'
-import { Broadcasts } from './pages/Broadcasts'
-import { Diagnostics } from './pages/Diagnostics'
-import { NowPlaying } from './pages/NowPlaying'
-import { Login } from './pages/Login'
-import { PlaylistManager } from './pages/PlaylistManager'
-import { IconManager } from './pages/IconManager'
-import { Settings } from './pages/Settings'
-import { SpectrumView } from './pages/SpectrumView'
-import { RecordingList } from './pages/RecordingList'
-import { MessageRecordingViewer } from './pages/MessageRecordingViewer'
 import { useAuthStore } from './store/authStore'
+
+const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })))
+const ChannelList = lazy(() => import('./pages/ChannelList').then(module => ({ default: module.ChannelList })))
+const ChannelDetail = lazy(() => import('./pages/ChannelDetail').then(module => ({ default: module.ChannelDetail })))
+const TunerList = lazy(() => import('./pages/TunerList').then(module => ({ default: module.TunerList })))
+const AliasList = lazy(() => import('./pages/AliasList').then(module => ({ default: module.AliasList })))
+const ChannelMaps = lazy(() => import('./pages/ChannelMaps').then(module => ({ default: module.ChannelMaps })))
+const Broadcasts = lazy(() => import('./pages/Broadcasts').then(module => ({ default: module.Broadcasts })))
+const Diagnostics = lazy(() => import('./pages/Diagnostics').then(module => ({ default: module.Diagnostics })))
+const NowPlaying = lazy(() => import('./pages/NowPlaying').then(module => ({ default: module.NowPlaying })))
+const Login = lazy(() => import('./pages/Login').then(module => ({ default: module.Login })))
+const PlaylistManager = lazy(() => import('./pages/PlaylistManager').then(module => ({ default: module.PlaylistManager })))
+const IconManager = lazy(() => import('./pages/IconManager').then(module => ({ default: module.IconManager })))
+const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })))
+const SpectrumView = lazy(() => import('./pages/SpectrumView').then(module => ({ default: module.SpectrumView })))
+const RecordingList = lazy(() => import('./pages/RecordingList').then(module => ({ default: module.RecordingList })))
+const MessageRecordingViewer = lazy(() => import('./pages/MessageRecordingViewer').then(module => ({ default: module.MessageRecordingViewer })))
 
 export default function App() {
   const isAuthenticated = useAuthStore(s => s.isAuthenticated)
+  const fallback = (
+    <div className="flex min-h-screen items-center justify-center text-sm text-gray-400">
+      Loading…
+    </div>
+  )
 
   return (
     <BrowserRouter>
-      {isAuthenticated ? (
-        <AppShell>
+      <Suspense fallback={fallback}>
+        {isAuthenticated ? (
+          <AppShell>
+            <Routes>
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/monitoring" element={<NowPlaying />} />
+              <Route path="/channels" element={<ChannelList />} />
+              <Route path="/channels/:id" element={<ChannelDetail />} />
+              <Route path="/tuners" element={<TunerList />} />
+              <Route path="/aliases" element={<AliasList />} />
+              <Route path="/aliases/:listName" element={<AliasList />} />
+              <Route path="/channel-maps" element={<ChannelMaps />} />
+              <Route path="/broadcasts" element={<Broadcasts />} />
+              <Route path="/playlists" element={<PlaylistManager />} />
+              <Route path="/icons" element={<IconManager />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/settings/:section" element={<Settings />} />
+              <Route path="/spectrum" element={<SpectrumView />} />
+              <Route path="/spectrum/:tunerId" element={<SpectrumView />} />
+              <Route path="/diagnostics" element={<Diagnostics />} />
+              <Route path="/recordings" element={<RecordingList />} />
+              <Route path="/recordings/viewer" element={<MessageRecordingViewer />} />
+              <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </AppShell>
+        ) : (
           <Routes>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/monitoring" element={<NowPlaying />} />
-            <Route path="/channels" element={<ChannelList />} />
-            <Route path="/channels/:id" element={<ChannelDetail />} />
-            <Route path="/tuners" element={<TunerList />} />
-            <Route path="/aliases" element={<AliasList />} />
-            <Route path="/aliases/:listName" element={<AliasList />} />
-            <Route path="/channel-maps" element={<ChannelMaps />} />
-            <Route path="/broadcasts" element={<Broadcasts />} />
-            <Route path="/playlists" element={<PlaylistManager />} />
-            <Route path="/icons" element={<IconManager />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/settings/:section" element={<Settings />} />
-            <Route path="/spectrum" element={<SpectrumView />} />
-            <Route path="/spectrum/:tunerId" element={<SpectrumView />} />
-            <Route path="/diagnostics" element={<Diagnostics />} />
-            <Route path="/recordings" element={<RecordingList />} />
-            <Route path="/recordings/viewer" element={<MessageRecordingViewer />} />
-            <Route path="/login" element={<Navigate to="/dashboard" replace />} />
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
-        </AppShell>
-      ) : (
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="*" element={<Navigate to="/login" replace />} />
-        </Routes>
-      )}
+        )}
+      </Suspense>
     </BrowserRouter>
   )
 }

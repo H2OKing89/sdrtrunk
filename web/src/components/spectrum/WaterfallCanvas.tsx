@@ -11,6 +11,25 @@ interface Props {
   className?: string
 }
 
+function dbToColor(db: number, minDb: number, maxDb: number): [number, number, number] {
+  const t = maxDb === minDb ? 0.5 : Math.max(0, Math.min(1, (db - minDb) / (maxDb - minDb)))
+  if (t < 0.25) {
+    const s = t / 0.25
+    return [0, Math.round(s * 100), Math.round(128 + s * 127)]
+  }
+  if (t < 0.5) {
+    const s = (t - 0.25) / 0.25
+    return [0, Math.round(100 + s * 155), 255]
+  }
+  if (t < 0.75) {
+    const s = (t - 0.5) / 0.25
+    return [Math.round(s * 255), 255, Math.round(255 - s * 255)]
+  }
+
+  const s = (t - 0.75) / 0.25
+  return [255, Math.round(255 - s * 255), 0]
+}
+
 /**
  * Canvas-based waterfall display.
  *
@@ -66,23 +85,6 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
       offscreenRef.current = document.createElement('canvas')
     }
 
-    const dbToColor = (db: number): [number, number, number] => {
-      const t = maxDb === minDb ? 0.5 : Math.max(0, Math.min(1, (db - minDb) / (maxDb - minDb)))
-      if (t < 0.25) {
-        const s = t / 0.25
-        return [0, Math.round(s * 100), Math.round(128 + s * 127)]
-      } else if (t < 0.5) {
-        const s = (t - 0.25) / 0.25
-        return [0, Math.round(100 + s * 155), 255]
-      } else if (t < 0.75) {
-        const s = (t - 0.5) / 0.25
-        return [Math.round(s * 255), 255, Math.round(255 - s * 255)]
-      } else {
-        const s = (t - 0.75) / 0.25
-        return [255, Math.round(255 - s * 255), 0]
-      }
-    }
-
     const render = () => {
       rafRef.current = requestAnimationFrame(render)
 
@@ -116,7 +118,7 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
       for (let x = 0; x < w; x++) {
         const binIdx = Math.min(n - 1, Math.floor((x / w) * n))
         const db = bins[binIdx] ?? minDb
-        const [r, g, b] = dbToColor(db)
+        const [r, g, b] = dbToColor(db, minDb, maxDb)
         const idx = x * 4
         rowData.data[idx] = r
         rowData.data[idx + 1] = g

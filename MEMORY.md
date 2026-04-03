@@ -1,1 +1,1 @@
-- [Web Platform Project](.claude/projects/-home-quentin-sdrtrunk/memory/web_platform_project.md) — Active project: adding React web frontend for headless SDR operation
+- Web Platform Project — Active project: adding React web frontend for headless SDR operation

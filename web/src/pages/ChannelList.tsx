@@ -89,7 +89,7 @@ export function ChannelList() {
 
 function ChannelRow({ channel: ch, onClick }: { channel: ChannelDTO; onClick: () => void }) {
   const freqMhz = Array.isArray(ch.frequencyList) && ch.frequencyList.length > 0
-    ? (ch.frequencyList[0] / 1_000_000).toFixed(4) + ' MHz'
+    ? `${(ch.frequencyList[0] / 1_000_000).toFixed(4)} MHz${ch.frequencyList.length > 1 ? ` (+${ch.frequencyList.length - 1})` : ''}`
     : '—'
 
   const systemSite = [ch.system, ch.site].filter(Boolean).join(' / ') || '—'
@@ -134,11 +134,26 @@ function CreateChannelForm({
     frequencyHz: undefined,
     decoderType: undefined,
   })
+  const [formError, setFormError] = useState<string | null>(null)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.name?.trim()) return
-    onCreate({ ...form, name: form.name.trim() })
+    const trimmedName = form.name?.trim() ?? ''
+    if (!trimmedName) {
+      setFormError('Name is required.')
+      return
+    }
+    if (!form.decoderType?.trim()) {
+      setFormError('Decoder Type is required.')
+      return
+    }
+    if (typeof form.frequencyHz !== 'number' || !Number.isFinite(form.frequencyHz) || form.frequencyHz <= 0) {
+      setFormError('Frequency must be a positive number.')
+      return
+    }
+
+    setFormError(null)
+    onCreate({ ...form, name: trimmedName })
   }
 
   return (
@@ -148,13 +163,14 @@ function CreateChannelForm({
     >
       <h2 className="text-white font-semibold text-sm">New Channel</h2>
       {error && <p className="text-red-400 text-sm">{error}</p>}
+      {formError && <p className="text-red-400 text-sm">{formError}</p>}
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-xs text-gray-400 mb-1">Name *</label>
           <input
             required
             value={form.name ?? ''}
-            onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+            onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
         </div>
@@ -162,7 +178,7 @@ function CreateChannelForm({
           <label className="block text-xs text-gray-400 mb-1">Decoder Type</label>
           <select
             value={form.decoderType ?? ''}
-            onChange={e => setForm(f => ({ ...f, decoderType: e.target.value || undefined }))}
+            onChange={e => { setForm(f => ({ ...f, decoderType: e.target.value || undefined })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           >
             <option value="">— None —</option>
@@ -182,7 +198,7 @@ function CreateChannelForm({
           <input
             type="number"
             value={form.frequencyHz ?? ''}
-            onChange={e => setForm(f => ({ ...f, frequencyHz: e.target.value === '' ? undefined : Number(e.target.value) }))}
+            onChange={e => { setForm(f => ({ ...f, frequencyHz: e.target.value === '' ? undefined : Number(e.target.value) })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
         </div>

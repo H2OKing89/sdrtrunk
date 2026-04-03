@@ -19,16 +19,19 @@
 
 package io.github.dsheirer.web.controller;
 
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.PreferenceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -53,28 +56,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class PreferenceController
 {
     private final PreferenceService mPreferenceService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
-    @SuppressWarnings("unused")
-    private static class PreferenceUpdateRequest
+    private record PreferenceUpdateRequest(
+            @NotNull(message = "updates must be provided")
+            @NotEmpty(message = "updates must not be empty")
+            Map<String, Object> updates)
     {
-        @NotNull(message = "updates must be provided")
-        @NotEmpty(message = "updates must not be empty")
-        private Map<String, Object> updates;
-
-        public Map<String, Object> getUpdates()
-        {
-            return updates;
-        }
-
-        public void setUpdates(Map<String, Object> updates)
-        {
-            this.updates = updates;
-        }
     }
 
-    public PreferenceController(PreferenceService preferenceService)
+    public PreferenceController(PreferenceService preferenceService, MutationRateLimiter mutationRateLimiter)
     {
         mPreferenceService = preferenceService;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @GetMapping
@@ -94,12 +88,9 @@ public class PreferenceController
     })
     public ResponseEntity<Map<String, Object>> getPreferences(@PathVariable String category)
     {
-        Map<String, Object> prefs = mPreferenceService.getPreferences(category);
-        if(prefs == null)
-        {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(prefs);
+        return mPreferenceService.getPreferences(category)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @PutMapping("/{category}")
@@ -108,17 +99,20 @@ public class PreferenceController
                        + "returns the full updated preference map.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Updated preferences for the category"),
-        @ApiResponse(responseCode = "404", description = "Unknown preference category")
+        @ApiResponse(responseCode = "404", description = "Unknown preference category"),
+        @ApiResponse(responseCode = "429", description = "Mutation rate limit exceeded")
     })
     public ResponseEntity<Map<String, Object>> updatePreferences(@PathVariable String category,
-                                                                  @Valid @RequestBody PreferenceUpdateRequest request)
+                                                                  @Valid @RequestBody PreferenceUpdateRequest request,
+                                                                  HttpServletRequest servletRequest)
     {
-        Map<String, Object> result = mPreferenceService.updatePreferences(category, request.getUpdates());
-        if(result == null)
+        if(!mMutationRateLimiter.tryAcquire(servletRequest))
         {
-            return ResponseEntity.notFound().build();
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
 
-        return ResponseEntity.ok(result);
+        return mPreferenceService.updatePreferences(category, request.updates())
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 }

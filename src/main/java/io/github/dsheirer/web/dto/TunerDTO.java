@@ -33,8 +33,8 @@ public class TunerDTO
     private String id;
     private String type;
     private String name;
-    private long centerFrequencyHz;
-    private double sampleRate;
+    private Long centerFrequencyHz;
+    private Double sampleRate;
     private boolean enabled;
     private String status;
 
@@ -85,11 +85,11 @@ public class TunerDTO
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
-    public long getCenterFrequencyHz() { return centerFrequencyHz; }
-    public void setCenterFrequencyHz(long centerFrequencyHz) { this.centerFrequencyHz = centerFrequencyHz; }
+    public Long getCenterFrequencyHz() { return centerFrequencyHz; }
+    public void setCenterFrequencyHz(Long centerFrequencyHz) { this.centerFrequencyHz = centerFrequencyHz; }
 
-    public double getSampleRate() { return sampleRate; }
-    public void setSampleRate(double sampleRate) { this.sampleRate = sampleRate; }
+    public Double getSampleRate() { return sampleRate; }
+    public void setSampleRate(Double sampleRate) { this.sampleRate = sampleRate; }
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }

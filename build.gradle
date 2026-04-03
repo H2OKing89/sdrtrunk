@@ -250,7 +250,7 @@ tasks.register('npmInstall', Exec) {
     workingDir webDir
     inputs.file("$webDir/package.json")
     outputs.dir("$webDir/node_modules")
-    commandLine npmExecutable, 'install', '--prefer-offline'
+    commandLine npmExecutable, 'install'
 }
 
 tasks.register('buildFrontend', Exec) {
