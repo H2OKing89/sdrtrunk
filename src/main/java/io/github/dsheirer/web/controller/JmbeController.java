@@ -19,33 +19,44 @@
 
 package io.github.dsheirer.web.controller;
 
+import io.github.dsheirer.jmbe.github.Release;
 import io.github.dsheirer.web.dto.JmbeStatusDTO;
 import io.github.dsheirer.web.service.JmbeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST controller for JMBE library status and path configuration.
+ * REST controller for JMBE library status, path configuration, and async download.
  */
 @RestController
 @RequestMapping("/api/v1/jmbe")
 @Tag(name = "JMBE", description = "JMBE codec library management")
 public class JmbeController
 {
+    private static final Logger mLog = LoggerFactory.getLogger(JmbeController.class);
+
     private final JmbeService mJmbeService;
+    private final SimpMessagingTemplate mMessaging;
 
     /** Request body for the set-path endpoint. */
     private record PathRequest(String path) {}
 
-    public JmbeController(JmbeService jmbeService)
+    public JmbeController(JmbeService jmbeService, SimpMessagingTemplate messaging)
     {
         mJmbeService = jmbeService;
+        mMessaging = messaging;
     }
 
     @GetMapping
@@ -64,5 +75,27 @@ public class JmbeController
             throw new IllegalArgumentException("path must not be blank");
         }
         return ResponseEntity.ok(mJmbeService.setLibraryPath(req.path()));
+    }
+
+    @GetMapping("/releases/latest")
+    @Operation(summary = "Fetch the latest JMBE release metadata from GitHub")
+    public ResponseEntity<Map<String, String>> getLatestRelease()
+    {
+        Release release = mJmbeService.getLatestRelease();
+        if(release == null)
+        {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        return ResponseEntity.ok(Map.of(
+                "version", release.getVersion().toString(),
+                "htmlUrl", release.getHtmlUrl() != null ? release.getHtmlUrl() : ""));
+    }
+
+    @PostMapping("/download")
+    @Operation(summary = "Start async JMBE download and build")
+    public ResponseEntity<JmbeStatusDTO> startDownload()
+    {
+        mJmbeService.startDownload(mMessaging);
+        return ResponseEntity.accepted().body(mJmbeService.getStatus());
     }
 }

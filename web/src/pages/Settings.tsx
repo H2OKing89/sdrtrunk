@@ -1,7 +1,8 @@
 import { useState, useEffect, Fragment, type ReactNode, type ChangeEvent } from 'react'
 import { NavLink, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { preferencesApi, jmbeApi, systemApi, audioApi } from '../api/client'
+import { preferencesApi, jmbeApi, systemApi, audioApi, type JmbeStatusDTO } from '../api/client'
+import { useStompSubscription } from '../hooks/useStompSubscription'
 
 // ── Section registry ──────────────────────────────────────────────────────────
 
@@ -863,13 +864,32 @@ function JmbeSection() {
     queryFn:  jmbeApi.getStatus,
   })
   const [libraryPath, setLibraryPath] = useState('')
+  const [latestRelease, setLatestRelease] = useState<{ version: string; htmlUrl: string } | null>(null)
+  const [releaseChecking, setReleaseChecking] = useState(false)
+  const [buildStatus, setBuildStatus] = useState<JmbeStatusDTO | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
 
   useEffect(() => {
     if (data) setLibraryPath(data.libraryPath ?? '')
   }, [data])
 
-  const mutation = useMutation({
+  // Sync build status from initial query data
+  useEffect(() => {
+    if (data?.building) setBuildStatus(data)
+  }, [data])
+
+  // STOMP: live build progress
+  useStompSubscription('/topic/jmbe/status', (msg) => {
+    try {
+      const update: JmbeStatusDTO = JSON.parse(msg.body)
+      setBuildStatus(update)
+      if (!update.building) {
+        queryClient.invalidateQueries({ queryKey: ['jmbe'] })
+      }
+    } catch { /* ignore parse errors */ }
+  })
+
+  const saveMutation = useMutation({
     mutationFn: (path: string) => jmbeApi.setPath(path),
     onSuccess:  () => {
       queryClient.invalidateQueries({ queryKey: ['jmbe'] })
@@ -877,6 +897,22 @@ function JmbeSection() {
     },
     onError,
   })
+
+  const downloadMutation = useMutation({
+    mutationFn: jmbeApi.startDownload,
+    onSuccess: (d) => setBuildStatus(d),
+  })
+
+  async function checkLatest() {
+    setReleaseChecking(true)
+    try {
+      const r = await jmbeApi.getLatestRelease()
+      setLatestRelease(r)
+    } catch { /* ignore */ }
+    finally { setReleaseChecking(false) }
+  }
+
+  const isBuilding = buildStatus?.building ?? data?.building ?? false
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -904,9 +940,72 @@ function JmbeSection() {
         </Field>
       </Card>
       <SaveBtn
-        isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(libraryPath) }}
+        isPending={saveMutation.isPending}
+        onClick={() => { reset(); saveMutation.mutate(libraryPath) }}
       />
+
+      {/* Download & Build */}
+      <Card>
+        <h2 className="text-sm font-semibold text-gray-200 mb-3">Download &amp; Build JMBE</h2>
+        <p className="text-xs text-gray-400 mb-4">
+          Automatically download the latest JMBE release from GitHub and build the library jar.
+        </p>
+        <div className="flex gap-3 flex-wrap items-center">
+          <button
+            onClick={checkLatest}
+            disabled={releaseChecking}
+            className="px-3 py-1.5 text-sm bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-white rounded-md transition-colors"
+          >
+            {releaseChecking ? 'Checking…' : 'Check Latest Version'}
+          </button>
+          {latestRelease && (
+            <span className="text-sm text-gray-300">
+              Latest:{' '}
+              <a
+                href={latestRelease.htmlUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-400 hover:underline"
+              >
+                {latestRelease.version}
+              </a>
+            </span>
+          )}
+          <button
+            onClick={() => downloadMutation.mutate()}
+            disabled={isBuilding || downloadMutation.isPending}
+            className="px-3 py-1.5 text-sm bg-blue-700 hover:bg-blue-600 disabled:opacity-50 text-white rounded-md transition-colors"
+          >
+            {isBuilding ? 'Building…' : 'Download &amp; Build'}
+          </button>
+        </div>
+
+        {/* Progress bar */}
+        {isBuilding && (
+          <div className="mt-4 space-y-2">
+            <div className="flex justify-between text-xs text-gray-400">
+              <span>Build progress</span>
+              <span>{buildStatus?.buildProgress ?? 0}%</span>
+            </div>
+            <div className="w-full bg-gray-700 rounded-full h-2">
+              <div
+                className="bg-blue-500 h-2 rounded-full transition-all duration-300"
+                style={{ width: `${buildStatus?.buildProgress ?? 0}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Build log */}
+        {(buildStatus?.buildLog || (!isBuilding && buildStatus)) && (
+          <div className="mt-3">
+            <p className="text-xs text-gray-400 mb-1">Build log</p>
+            <pre className="bg-gray-900 text-gray-300 text-xs rounded p-3 max-h-48 overflow-y-auto whitespace-pre-wrap break-words">
+              {buildStatus?.buildLog ?? (isBuilding ? 'Starting…' : 'Build complete.')}
+            </pre>
+          </div>
+        )}
+      </Card>
     </div>
   )
 }

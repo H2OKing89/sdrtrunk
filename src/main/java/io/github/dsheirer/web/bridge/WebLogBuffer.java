@@ -1,0 +1,84 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.bridge;
+
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.AppenderBase;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+
+/**
+ * In-memory circular log buffer that stores the last {@value #CAPACITY} log lines.
+ * <p>
+ * Registered programmatically with the root logback logger when the web server starts.
+ * Access recent log lines via {@link #getLines(int, String)}.
+ */
+public class WebLogBuffer extends AppenderBase<ILoggingEvent>
+{
+    private static final int CAPACITY = 2000;
+
+    private final Deque<String> mBuffer = new ArrayDeque<>(CAPACITY);
+
+    @Override
+    protected void append(ILoggingEvent event)
+    {
+        String line = event.getFormattedMessage();
+        synchronized(mBuffer)
+        {
+            if(mBuffer.size() >= CAPACITY)
+            {
+                mBuffer.pollFirst();
+            }
+            mBuffer.addLast(line);
+        }
+    }
+
+    /**
+     * Returns the last {@code count} log lines that contain {@code filter} (case-insensitive).
+     * If {@code filter} is null or empty, all lines up to {@code count} are returned.
+     *
+     * @param count  maximum number of lines to return
+     * @param filter optional substring filter
+     * @return matching log lines, oldest first
+     */
+    public List<String> getLines(int count, String filter)
+    {
+        String lowerFilter = (filter != null && !filter.isBlank()) ? filter.toLowerCase() : null;
+        List<String> snapshot;
+        synchronized(mBuffer)
+        {
+            snapshot = new ArrayList<>(mBuffer);
+        }
+
+        List<String> result = new ArrayList<>();
+        // Iterate in reverse (newest first) and collect up to count
+        for(int i = snapshot.size() - 1; i >= 0 && result.size() < count; i--)
+        {
+            String line = snapshot.get(i);
+            if(lowerFilter == null || line.toLowerCase().contains(lowerFilter))
+            {
+                result.add(0, line);  // re-insert at front to restore chronological order
+            }
+        }
+        return result;
+    }
+}

@@ -1,0 +1,150 @@
+import { useState, useRef } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { recordingsApi } from '../api/client'
+
+const PROTOCOLS = ['P25P1', 'P25P2', 'DMR'] as const
+type Protocol = typeof PROTOCOLS[number]
+
+export function MessageRecordingViewer() {
+  const [protocol, setProtocol] = useState<Protocol>('P25P1')
+  const [filter, setFilter] = useState('')
+  const [dragOver, setDragOver] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const decodeMutation = useMutation({
+    mutationFn: ({ file, proto }: { file: File; proto: string }) =>
+      recordingsApi.decode(file, proto),
+  })
+
+  function handleFiles(files: FileList | null) {
+    if (!files || files.length === 0) return
+    const file = files[0]
+    decodeMutation.mutate({ file, proto: protocol })
+  }
+
+  const messages = decodeMutation.data ?? []
+  const filteredMessages = filter.trim()
+    ? messages.filter(m =>
+        m.summary.toLowerCase().includes(filter.toLowerCase()) ||
+        m.protocol.toLowerCase().includes(filter.toLowerCase())
+      )
+    : messages
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-xl font-bold text-white">Binary Recording Viewer</h1>
+
+      {/* Protocol selector */}
+      <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 space-y-3">
+        <p className="text-sm font-medium text-gray-300">Protocol</p>
+        <div className="flex gap-4">
+          {PROTOCOLS.map(p => (
+            <label key={p} className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="protocol"
+                value={p}
+                checked={protocol === p}
+                onChange={() => setProtocol(p)}
+                className="accent-blue-500"
+              />
+              <span className="text-sm text-gray-300">{p}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Drop zone */}
+      <div
+        onClick={() => fileInputRef.current?.click()}
+        onDragOver={e => { e.preventDefault(); setDragOver(true) }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={e => {
+          e.preventDefault()
+          setDragOver(false)
+          handleFiles(e.dataTransfer.files)
+        }}
+        className={`
+          border-2 border-dashed rounded-lg p-10 text-center cursor-pointer transition-colors
+          ${dragOver ? 'border-blue-400 bg-blue-900/20' : 'border-gray-700 hover:border-gray-500'}
+        `}
+      >
+        <p className="text-gray-400">
+          {decodeMutation.isPending
+            ? 'Decoding…'
+            : 'Drop a .bits file here, or click to select'}
+        </p>
+        <p className="text-gray-600 text-xs mt-1">Protocol: {protocol}</p>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".bits"
+          className="hidden"
+          onChange={e => handleFiles(e.target.files)}
+        />
+      </div>
+
+      {decodeMutation.isError && (
+        <p className="text-red-400 text-sm">
+          Failed to decode file.{' '}
+          {(decodeMutation.error as Error)?.message ?? 'Unknown error'}
+        </p>
+      )}
+
+      {/* Results */}
+      {messages.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-4">
+            <p className="text-sm text-gray-400">
+              {messages.length} messages decoded
+              {filteredMessages.length !== messages.length && ` (${filteredMessages.length} shown)`}
+            </p>
+            <input
+              type="text"
+              value={filter}
+              onChange={e => setFilter(e.target.value)}
+              placeholder="Filter messages…"
+              className="flex-1 max-w-xs bg-gray-800 border border-gray-700 text-gray-200 text-sm rounded px-3 py-1.5 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-auto max-h-[60vh]">
+            <table className="w-full text-xs font-mono">
+              <thead className="sticky top-0 bg-gray-900 border-b border-gray-800">
+                <tr className="text-gray-500 uppercase text-left">
+                  <th className="px-3 py-2 w-6">✓</th>
+                  <th className="px-3 py-2 w-32">Timestamp</th>
+                  <th className="px-3 py-2 w-16">Protocol</th>
+                  <th className="px-3 py-2">Message</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredMessages.map((msg, idx) => (
+                  <tr
+                    key={idx}
+                    className={`border-b border-gray-800 last:border-0 ${
+                      msg.valid ? 'text-gray-300' : 'text-gray-600'
+                    }`}
+                  >
+                    <td className="px-3 py-1">
+                      <span className={msg.valid ? 'text-green-400' : 'text-red-600'}>
+                        {msg.valid ? '✓' : '✗'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-1 whitespace-nowrap text-gray-500">
+                      {new Date(msg.timestampMs).toLocaleTimeString()}
+                    </td>
+                    <td className="px-3 py-1 whitespace-nowrap text-blue-400">
+                      {msg.protocol}
+                    </td>
+                    <td className="px-3 py-1 break-all">{msg.summary}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,129 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.controller;
+
+import io.github.dsheirer.web.service.DiagnosticsService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+
+/**
+ * REST endpoints for diagnostic report generation and log access.
+ */
+@RestController
+@RequestMapping("/api/v1/diagnostics")
+@Tag(name = "Diagnostics", description = "Diagnostic report generation and log access")
+public class DiagnosticsController
+{
+    private static final Logger mLog = LoggerFactory.getLogger(DiagnosticsController.class);
+
+    private final DiagnosticsService mDiagnosticsService;
+
+    public DiagnosticsController(DiagnosticsService diagnosticsService)
+    {
+        mDiagnosticsService = diagnosticsService;
+    }
+
+    @PostMapping("/reports/processing")
+    @Operation(summary = "Generate and download a processing-state diagnostic report")
+    public ResponseEntity<StreamingResponseBody> generateProcessingReport()
+    {
+        Path reportPath;
+        try
+        {
+            reportPath = mDiagnosticsService.generateProcessingReport();
+        }
+        catch(IOException e)
+        {
+            mLog.error("Failed to generate processing report", e);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Failed to generate processing report: " + e.getMessage());
+        }
+        return buildFileDownloadResponse(reportPath);
+    }
+
+    @PostMapping("/reports/thread-dump")
+    @Operation(summary = "Generate and download a thread-dump report")
+    public ResponseEntity<StreamingResponseBody> generateThreadDumpReport()
+    {
+        Path reportPath;
+        try
+        {
+            reportPath = mDiagnosticsService.generateThreadDumpReport();
+        }
+        catch(IOException e)
+        {
+            mLog.error("Failed to generate thread-dump report", e);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Failed to generate thread-dump: " + e.getMessage());
+        }
+        return buildFileDownloadResponse(reportPath);
+    }
+
+    @GetMapping("/logs")
+    @Operation(summary = "Return recent in-memory log lines with optional substring filter")
+    public List<String> getLogs(
+            @RequestParam(value = "lines", defaultValue = "200") int lines,
+            @RequestParam(value = "filter", required = false) String filter)
+    {
+        return mDiagnosticsService.getLogLines(lines, filter);
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static ResponseEntity<StreamingResponseBody> buildFileDownloadResponse(Path reportPath)
+    {
+        String fileName = reportPath.getFileName().toString();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.TEXT_PLAIN);
+        headers.setContentDisposition(ContentDisposition.attachment().filename(fileName).build());
+
+        StreamingResponseBody body = (OutputStream out) -> {
+            try
+            {
+                Files.copy(reportPath, out);
+            }
+            catch(IOException e)
+            {
+                mLog.warn("Error streaming report '{}': {}", fileName, e.getMessage());
+            }
+        };
+
+        return ResponseEntity.ok().headers(headers).body(body);
+    }
+}

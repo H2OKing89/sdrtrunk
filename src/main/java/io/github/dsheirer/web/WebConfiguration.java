@@ -27,8 +27,11 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.bridge.WebAudioService;
 import io.github.dsheirer.web.bridge.WebEventBridgeService;
+import io.github.dsheirer.web.bridge.WebLogBuffer;
 import io.github.dsheirer.web.bridge.WebSpectralService;
 import io.github.dsheirer.web.controller.AliasController;
+import io.github.dsheirer.web.controller.DiagnosticsController;
+import io.github.dsheirer.web.controller.RecordingController;
 import io.github.dsheirer.web.controller.SpectrumController;
 import io.github.dsheirer.web.controller.AudioController;
 import io.github.dsheirer.web.controller.BroadcastController;
@@ -45,16 +48,22 @@ import io.github.dsheirer.web.service.AudioService;
 import io.github.dsheirer.web.service.BroadcastService;
 import io.github.dsheirer.web.service.ChannelMapService;
 import io.github.dsheirer.web.service.ChannelService;
+import io.github.dsheirer.web.service.DiagnosticsService;
 import io.github.dsheirer.web.service.IconService;
 import io.github.dsheirer.web.service.JmbeService;
+import io.github.dsheirer.web.service.MessageRecordingService;
 import io.github.dsheirer.web.service.PlaylistService;
 import io.github.dsheirer.web.service.PreferenceService;
+import io.github.dsheirer.web.service.RecordingService;
 import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.apache.catalina.connector.Connector;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -143,6 +152,40 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
+    public RecordingService recordingService(UserPreferences userPreferences)
+    {
+        return new RecordingService(userPreferences);
+    }
+
+    @Bean
+    public MessageRecordingService messageRecordingService()
+    {
+        return new MessageRecordingService();
+    }
+
+    @Bean
+    public WebLogBuffer webLogBuffer()
+    {
+        WebLogBuffer buffer = new WebLogBuffer();
+        buffer.setName("WebLogBuffer");
+        buffer.start();
+        // Attach to root logger
+        ch.qos.logback.classic.Logger rootLogger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        rootLogger.addAppender(buffer);
+        return buffer;
+    }
+
+    @Bean
+    public DiagnosticsService diagnosticsService(UserPreferences userPreferences,
+                                                  ChannelProcessingManager channelProcessingManager,
+                                                  TunerManager tunerManager,
+                                                  WebLogBuffer webLogBuffer)
+    {
+        return new DiagnosticsService(userPreferences, channelProcessingManager, tunerManager, webLogBuffer);
+    }
+
+    @Bean
     public IconService iconService(IconModel iconModel)
     {
         return new IconService(iconModel);
@@ -205,9 +248,22 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public JmbeController jmbeController(JmbeService jmbeService)
+    public JmbeController jmbeController(JmbeService jmbeService, SimpMessagingTemplate messaging)
     {
-        return new JmbeController(jmbeService);
+        return new JmbeController(jmbeService, messaging);
+    }
+
+    @Bean
+    public RecordingController recordingController(RecordingService recordingService,
+                                                    MessageRecordingService messageRecordingService)
+    {
+        return new RecordingController(recordingService, messageRecordingService);
+    }
+
+    @Bean
+    public DiagnosticsController diagnosticsController(DiagnosticsService diagnosticsService)
+    {
+        return new DiagnosticsController(diagnosticsService);
     }
 
     @Bean
@@ -286,6 +342,18 @@ public class WebConfiguration implements WebMvcConfigurer
     public GlobalExceptionHandler globalExceptionHandler()
     {
         return new GlobalExceptionHandler();
+    }
+
+    // ── Tomcat connector — allow percent-encoded slashes in path variables ────
+    // Tuner IDs contain literal '/' (e.g. "RTL-2832/R828D 00000001"); without this
+    // Tomcat 10 rejects the %2F-encoded form with HTTP 400 before Spring sees the request.
+
+    @Bean
+    public WebServerFactoryCustomizer<TomcatServletWebServerFactory> tomcatEncodedSlashCustomizer()
+    {
+        return factory -> factory.addConnectorCustomizers(
+                (Connector connector) -> connector.setEncodedSolidusHandling("passthrough")
+        );
     }
 
     // ── CORS ──────────────────────────────────────────────────────────────────

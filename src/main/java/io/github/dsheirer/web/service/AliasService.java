@@ -25,6 +25,7 @@ import io.github.dsheirer.alias.action.AliasActionType;
 import io.github.dsheirer.alias.action.clip.ClipAction;
 import io.github.dsheirer.alias.action.script.ScriptAction;
 import io.github.dsheirer.alias.id.AliasID;
+import io.github.dsheirer.alias.id.AliasIDType;
 import io.github.dsheirer.alias.id.broadcast.BroadcastChannel;
 import io.github.dsheirer.alias.id.dcs.Dcs;
 import io.github.dsheirer.alias.id.esn.Esn;
@@ -39,11 +40,13 @@ import io.github.dsheirer.alias.id.talkgroup.P25FullyQualifiedTalkgroup;
 import io.github.dsheirer.alias.id.talkgroup.Talkgroup;
 import io.github.dsheirer.alias.id.talkgroup.TalkgroupRange;
 import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.protocol.Protocol;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.AliasActionDTO;
 import io.github.dsheirer.web.dto.AliasDTO;
 import io.github.dsheirer.web.dto.AliasIdentifierDTO;
 import io.github.dsheirer.web.dto.AliasRequestDTO;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -193,6 +196,28 @@ public class AliasService
                         "' — expected 6 or 8 hex digits, optionally prefixed with '#'");
             }
         }
+        if(req.getIdentifiers() != null)
+        {
+            // Remove all existing user identifiers (keep PRIORITY and RECORD which are managed via other fields)
+            List<AliasID> toRemove = new ArrayList<>();
+            for(AliasID id : alias.getAliasIdentifiers())
+            {
+                AliasIDType t = id.getType();
+                if(t != AliasIDType.PRIORITY && t != AliasIDType.RECORD && t != AliasIDType.NON_RECORDABLE)
+                {
+                    toRemove.add(id);
+                }
+            }
+            toRemove.forEach(alias::removeAliasID);
+            for(AliasIdentifierDTO idDTO : req.getIdentifiers())
+            {
+                AliasID newId = fromIdentifierDTO(idDTO);
+                if(newId != null)
+                {
+                    alias.addAliasID(newId);
+                }
+            }
+        }
     }
 
     // ── Mapping ───────────────────────────────────────────────────────────────
@@ -221,6 +246,89 @@ public class AliasService
                 identifiers,
                 actions
         );
+    }
+
+    private AliasID fromIdentifierDTO(AliasIdentifierDTO dto)
+    {
+        if(dto == null || dto.getType() == null)
+        {
+            return null;
+        }
+        AliasIDType type;
+        try
+        {
+            type = AliasIDType.valueOf(dto.getType());
+        }
+        catch(IllegalArgumentException e)
+        {
+            mLog.warn("Unknown AliasIDType '{}' — skipping identifier", dto.getType());
+            return null;
+        }
+
+        Protocol protocol = null;
+        if(dto.getProtocol() != null)
+        {
+            try
+            {
+                protocol = Protocol.valueOf(dto.getProtocol());
+            }
+            catch(IllegalArgumentException e)
+            {
+                mLog.warn("Unknown Protocol '{}' — skipping identifier", dto.getProtocol());
+                return null;
+            }
+        }
+
+        return switch(type)
+        {
+            case TALKGROUP ->
+            {
+                if(protocol == null || dto.getValue() == null) yield null;
+                yield new Talkgroup(protocol, dto.getValue());
+            }
+            case TALKGROUP_RANGE ->
+            {
+                if(protocol == null || dto.getMinValue() == null || dto.getMaxValue() == null) yield null;
+                yield new TalkgroupRange(protocol, dto.getMinValue(), dto.getMaxValue());
+            }
+            case RADIO_ID ->
+            {
+                if(protocol == null || dto.getValue() == null) yield null;
+                yield new Radio(protocol, dto.getValue());
+            }
+            case RADIO_ID_RANGE ->
+            {
+                if(protocol == null || dto.getMinValue() == null || dto.getMaxValue() == null) yield null;
+                yield new RadioRange(protocol, dto.getMinValue(), dto.getMaxValue());
+            }
+            case P25_FULLY_QUALIFIED_TALKGROUP ->
+            {
+                if(dto.getWacn() == null || dto.getSystem() == null || dto.getValue() == null) yield null;
+                yield new P25FullyQualifiedTalkgroup(dto.getWacn(), dto.getSystem(), dto.getValue());
+            }
+            case P25_FULLY_QUALIFIED_RADIO_ID ->
+            {
+                if(dto.getWacn() == null || dto.getSystem() == null || dto.getValue() == null) yield null;
+                yield new P25FullyQualifiedRadio(dto.getWacn(), dto.getSystem(), dto.getValue());
+            }
+            case ESN ->
+            {
+                if(dto.getEsn() == null) yield null;
+                Esn esn = new Esn();
+                esn.setEsn(dto.getEsn());
+                yield esn;
+            }
+            case BROADCAST_CHANNEL ->
+            {
+                if(dto.getChannelName() == null) yield null;
+                yield new BroadcastChannel(dto.getChannelName());
+            }
+            default ->
+            {
+                mLog.warn("Unsupported AliasIDType for write: '{}' — skipping", type);
+                yield null;
+            }
+        };
     }
 
     private AliasIdentifierDTO toIdentifierDTO(AliasID id)

@@ -167,19 +167,6 @@ export const preferencesApi = {
     apiClient.put<Record<string, unknown>>(`/preferences/${category}`, updates).then(r => r.data),
 }
 
-// ── JMBE ──────────────────────────────────────────────────────────────────────
-
-export interface JmbeStatusDTO {
-  installed: boolean
-  libraryPath: string | null
-}
-
-export const jmbeApi = {
-  getStatus: () => apiClient.get<JmbeStatusDTO>('/jmbe').then(r => r.data),
-  setPath: (path: string) =>
-    apiClient.put<JmbeStatusDTO>('/jmbe/path', { path }).then(r => r.data),
-}
-
 // ── Broadcasts ────────────────────────────────────────────────────────────────
 
 export interface BroadcastConfigDTO {
@@ -358,4 +345,75 @@ export const audioApi = {
   /** Build the streaming URL (no fetch needed — used as audio src for MediaSource feed). */
   streamUrl: (channelUuid: string | null) =>
     channelUuid ? `/api/v1/audio/stream/${channelUuid}` : '/api/v1/audio/stream/all',
+}
+
+// ── Recordings ────────────────────────────────────────────────────────────────
+
+export interface RecordingDTO {
+  fileName: string
+  sizeBytes: number
+  lastModifiedMs: number
+}
+
+export interface DecodedMessageDTO {
+  protocol: string
+  timestampMs: number
+  valid: boolean
+  summary: string
+}
+
+export const recordingsApi = {
+  getAll: () => apiClient.get<RecordingDTO[]>('/recordings').then(r => r.data),
+  downloadUrl: (fileName: string) => `/api/v1/recordings/${encodeURIComponent(fileName)}`,
+  delete: (fileName: string) => apiClient.delete(`/recordings/${encodeURIComponent(fileName)}`),
+  decode: (file: File, protocol: string) => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('protocol', protocol)
+    return apiClient.post<DecodedMessageDTO[]>('/recordings/decode', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then(r => r.data)
+  },
+}
+
+// ── Diagnostics ───────────────────────────────────────────────────────────────
+
+export const diagnosticsApi = {
+  /** POST triggers report generation; response is the file download stream. */
+  downloadProcessingReport: () =>
+    apiClient.post('/diagnostics/reports/processing', null, { responseType: 'blob' })
+      .then(r => r.data as Blob),
+  downloadThreadDump: () =>
+    apiClient.post('/diagnostics/reports/thread-dump', null, { responseType: 'blob' })
+      .then(r => r.data as Blob),
+  getLogs: (lines = 200, filter?: string) =>
+    apiClient.get<string[]>('/diagnostics/logs', {
+      params: { lines, ...(filter ? { filter } : {}) },
+    }).then(r => r.data),
+}
+
+// ── JMBE (extended) ───────────────────────────────────────────────────────────
+
+export interface JmbeStatusDTO {
+  installed: boolean
+  libraryPath: string | null
+  building: boolean
+  buildProgress: number
+  buildLog: string | null
+  latestVersion: string | null
+}
+
+export interface JmbeReleaseDTO {
+  version: string
+  htmlUrl: string
+}
+
+export const jmbeApi = {
+  getStatus: () => apiClient.get<JmbeStatusDTO>('/jmbe').then(r => r.data),
+  setPath: (path: string) =>
+    apiClient.put<JmbeStatusDTO>('/jmbe/path', { path }).then(r => r.data),
+  getLatestRelease: () =>
+    apiClient.get<JmbeReleaseDTO>('/jmbe/releases/latest').then(r => r.data),
+  startDownload: () =>
+    apiClient.post<JmbeStatusDTO>('/jmbe/download').then(r => r.data),
 }

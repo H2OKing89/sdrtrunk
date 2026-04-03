@@ -20,12 +20,16 @@
 package io.github.dsheirer.web.dto;
 
 /**
- * JMBE library status returned by {@code GET /api/v1/jmbe}.
+ * JMBE library status returned by {@code GET /api/v1/jmbe} and pushed via {@code /topic/jmbe/status}.
  */
 public class JmbeStatusDTO
 {
     private boolean installed;
     private String libraryPath;
+    private boolean building;
+    private int buildProgress;
+    private String buildLog;
+    private String latestVersion;
 
     public JmbeStatusDTO() {}
 
@@ -37,4 +41,13 @@ public class JmbeStatusDTO
 
     public boolean isInstalled() { return installed; }
     public String getLibraryPath() { return libraryPath; }
+    public boolean isBuilding() { return building; }
+    public int getBuildProgress() { return buildProgress; }
+    public String getBuildLog() { return buildLog; }
+    public String getLatestVersion() { return latestVersion; }
+
+    public void setBuilding(boolean building) { this.building = building; }
+    public void setBuildProgress(int buildProgress) { this.buildProgress = buildProgress; }
+    public void setBuildLog(String buildLog) { this.buildLog = buildLog; }
+    public void setLatestVersion(String latestVersion) { this.latestVersion = latestVersion; }
 }

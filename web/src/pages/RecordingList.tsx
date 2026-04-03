@@ -1,0 +1,215 @@
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { recordingsApi, RecordingDTO } from '../api/client'
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function formatDate(ms: number): string {
+  return new Date(ms).toLocaleString()
+}
+
+export function RecordingList() {
+  const queryClient = useQueryClient()
+  const [playingFile, setPlayingFile] = useState<string | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
+
+  const { data: recordings = [], isLoading, error } = useQuery({
+    queryKey: ['recordings'],
+    queryFn: recordingsApi.getAll,
+    refetchInterval: 15_000,
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (fileName: string) => recordingsApi.delete(fileName),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['recordings'] })
+      setDeleteConfirm(null)
+    },
+  })
+
+  const audioFiles = recordings.filter(r =>
+    r.fileName.toLowerCase().endsWith('.mp3') || r.fileName.toLowerCase().endsWith('.wav')
+  )
+  const bitsFiles = recordings.filter(r => r.fileName.toLowerCase().endsWith('.bits'))
+
+  if (isLoading) return <p className="text-gray-400">Loading recordings…</p>
+  if (error) return <p className="text-red-400">Failed to load recordings</p>
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-bold text-white">Recordings</h1>
+        <a
+          href="/recordings/viewer"
+          className="text-sm text-blue-400 hover:text-blue-300 underline"
+        >
+          Open Binary Viewer →
+        </a>
+      </div>
+
+      {recordings.length === 0 && (
+        <p className="text-gray-500 text-sm">No recordings found in the recordings directory.</p>
+      )}
+
+      {audioFiles.length > 0 && (
+        <section>
+          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">
+            Audio ({audioFiles.length})
+          </h2>
+          <div className="bg-gray-900 rounded-lg border border-gray-800 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-800 text-gray-500 text-xs uppercase">
+                  <th className="px-4 py-2 text-left">File name</th>
+                  <th className="px-4 py-2 text-right">Size</th>
+                  <th className="px-4 py-2 text-right">Modified</th>
+                  <th className="px-4 py-2 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {audioFiles.map(rec => (
+                  <RecordingRow
+                    key={rec.fileName}
+                    rec={rec}
+                    isPlaying={playingFile === rec.fileName}
+                    onPlay={() => setPlayingFile(playingFile === rec.fileName ? null : rec.fileName)}
+                    onDelete={() => setDeleteConfirm(rec.fileName)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {playingFile && (
+            <div className="mt-3 bg-gray-900 border border-gray-800 rounded-lg p-3">
+              <p className="text-xs text-gray-500 mb-2">Playing: {playingFile}</p>
+              <audio
+                key={playingFile}
+                src={recordingsApi.downloadUrl(playingFile)}
+                controls
+                autoPlay
+                className="w-full"
+                onEnded={() => setPlayingFile(null)}
+              />
+            </div>
+          )}
+        </section>
+      )}
+
+      {bitsFiles.length > 0 && (
+        <section>
+          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">
+            Binary (.bits) ({bitsFiles.length})
+          </h2>
+          <div className="bg-gray-900 rounded-lg border border-gray-800 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-800 text-gray-500 text-xs uppercase">
+                  <th className="px-4 py-2 text-left">File name</th>
+                  <th className="px-4 py-2 text-right">Size</th>
+                  <th className="px-4 py-2 text-right">Modified</th>
+                  <th className="px-4 py-2 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bitsFiles.map(rec => (
+                  <RecordingRow
+                    key={rec.fileName}
+                    rec={rec}
+                    isPlaying={false}
+                    onPlay={null}
+                    onDelete={() => setDeleteConfirm(rec.fileName)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Delete confirmation modal */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6 max-w-sm w-full mx-4">
+            <p className="text-white mb-1">Delete recording?</p>
+            <p className="text-gray-400 text-sm mb-4 break-all">{deleteConfirm}</p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => deleteMutation.mutate(deleteConfirm)}
+                disabled={deleteMutation.isPending}
+                className="flex-1 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-md text-sm font-medium"
+              >
+                {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
+              </button>
+              <button
+                onClick={() => setDeleteConfirm(null)}
+                className="flex-1 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-md text-sm font-medium"
+              >
+                Cancel
+              </button>
+            </div>
+            {deleteMutation.isError && (
+              <p className="text-red-400 text-xs mt-2">Failed to delete recording</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function RecordingRow({
+  rec,
+  isPlaying,
+  onPlay,
+  onDelete,
+}: {
+  rec: RecordingDTO
+  isPlaying: boolean
+  onPlay: (() => void) | null
+  onDelete: () => void
+}) {
+  return (
+    <tr className="border-b border-gray-800 last:border-0 hover:bg-gray-800/50 text-gray-300">
+      <td className="px-4 py-2 font-mono text-xs break-all">{rec.fileName}</td>
+      <td className="px-4 py-2 text-right whitespace-nowrap text-gray-400">
+        {formatBytes(rec.sizeBytes)}
+      </td>
+      <td className="px-4 py-2 text-right whitespace-nowrap text-gray-400 text-xs">
+        {formatDate(rec.lastModifiedMs)}
+      </td>
+      <td className="px-4 py-2">
+        <div className="flex items-center justify-center gap-2">
+          {onPlay && (
+            <button
+              onClick={onPlay}
+              className={`px-2 py-1 rounded text-xs font-medium ${
+                isPlaying
+                  ? 'bg-yellow-600 hover:bg-yellow-500 text-white'
+                  : 'bg-green-700 hover:bg-green-600 text-white'
+              }`}
+            >
+              {isPlaying ? 'Stop' : 'Play'}
+            </button>
+          )}
+          <a
+            href={recordingsApi.downloadUrl(rec.fileName)}
+            download={rec.fileName}
+            className="px-2 py-1 bg-blue-700 hover:bg-blue-600 text-white rounded text-xs font-medium"
+          >
+            Download
+          </a>
+          <button
+            onClick={onDelete}
+            className="px-2 py-1 bg-red-800 hover:bg-red-700 text-white rounded text-xs font-medium"
+          >
+            Delete
+          </button>
+        </div>
+      </td>
+    </tr>
+  )
+}

@@ -871,12 +871,12 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [x] Verify processor lifecycle cleanup when clients disconnect
 
 ### Phase 6 — Recordings + Diagnostics + JMBE Download
-- [ ] Implement recording list, metadata, download, and delete flows
-- [ ] Build `RecordingList` and `RecordingPlayer`
-- [ ] Implement `POST /recordings/decode` and `MessageRecordingViewer` for `.bits` inspection
-- [ ] Implement diagnostics status, filtered log viewing, and report downloads
-- [ ] Build `DiagnosticsPage`, `LogViewer`, and `ReportDownload`
-- [ ] Implement async JMBE download/build with `/topic/jmbe/status` progress
+- [x] Implement recording list, metadata, download, and delete flows
+- [x] Build `RecordingList` and `RecordingPlayer`
+- [x] Implement `POST /recordings/decode` and `MessageRecordingViewer` for `.bits` inspection
+- [x] Implement diagnostics status, filtered log viewing, and report downloads
+- [x] Build `DiagnosticsPage`, `LogViewer`, and `ReportDownload`
+- [x] Implement async JMBE download/build with `/topic/jmbe/status` progress
 - [ ] Verify recording playback, report downloads, and JMBE progress all work from the web UI
 
 ### Phase 7 — Integrations + Polish + Map + Calibration

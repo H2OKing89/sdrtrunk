@@ -14,6 +14,8 @@ import { PlaylistManager } from './pages/PlaylistManager'
 import { IconManager } from './pages/IconManager'
 import { Settings } from './pages/Settings'
 import { SpectrumView } from './pages/SpectrumView'
+import { RecordingList } from './pages/RecordingList'
+import { MessageRecordingViewer } from './pages/MessageRecordingViewer'
 import { useAuthStore } from './store/authStore'
 
 export default function App() {
@@ -41,6 +43,8 @@ export default function App() {
             <Route path="/spectrum" element={<SpectrumView />} />
             <Route path="/spectrum/:tunerId" element={<SpectrumView />} />
             <Route path="/diagnostics" element={<Diagnostics />} />
+            <Route path="/recordings" element={<RecordingList />} />
+            <Route path="/recordings/viewer" element={<MessageRecordingViewer />} />
             <Route path="/login" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

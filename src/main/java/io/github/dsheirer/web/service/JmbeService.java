@@ -19,24 +19,36 @@
 
 package io.github.dsheirer.web.service;
 
+import io.github.dsheirer.jmbe.JmbeDownloadTask;
+import io.github.dsheirer.jmbe.JmbeCreator;
+import io.github.dsheirer.jmbe.github.GitHub;
+import io.github.dsheirer.jmbe.github.Release;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.decoder.JmbeLibraryPreference;
+import io.github.dsheirer.util.ThreadPool;
 import io.github.dsheirer.web.dto.JmbeStatusDTO;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 /**
- * Service facade for JMBE library status and path configuration.
+ * Service facade for JMBE library status, path configuration, and async download.
  */
 public class JmbeService
 {
     private static final Logger mLog = LoggerFactory.getLogger(JmbeService.class);
+    private static final String JMBE_STATUS_TOPIC = "/topic/jmbe/status";
+
     private final UserPreferences mUserPreferences;
+    private final AtomicBoolean mBuilding = new AtomicBoolean(false);
+    private volatile String mBuildLog = null;
+    private volatile int mBuildProgress = 0;
 
     public JmbeService(UserPreferences userPreferences)
     {
@@ -50,7 +62,12 @@ public class JmbeService
         Path path = prefs.getPathJmbeLibrary();
         boolean installed = path != null && Files.exists(path);
         String pathStr = path != null ? path.toAbsolutePath().toString() : null;
-        return new JmbeStatusDTO(installed, pathStr);
+
+        JmbeStatusDTO dto = new JmbeStatusDTO(installed, pathStr);
+        dto.setBuilding(mBuilding.get());
+        dto.setBuildProgress(mBuildProgress);
+        dto.setBuildLog(mBuildLog);
+        return dto;
     }
 
     /**
@@ -81,5 +98,95 @@ public class JmbeService
         mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(jmbePath);
         mLog.info("JMBE library path updated to '{}'", jmbePath);
         return getStatus();
+    }
+
+    /**
+     * Fetches the latest JMBE release metadata from GitHub.
+     *
+     * @return the release, or {@code null} if unreachable
+     */
+    public Release getLatestRelease()
+    {
+        return GitHub.getLatestRelease(JmbeCreator.GITHUB_JMBE_RELEASES_URL);
+    }
+
+    /**
+     * Starts an async JMBE download-and-build task.  Only one build may run at a time.
+     * Progress is sent as STOMP messages to {@code /topic/jmbe/status}.
+     *
+     * @param messaging STOMP template for real-time progress updates
+     * @throws IllegalStateException if a build is already in progress
+     */
+    public void startDownload(SimpMessagingTemplate messaging)
+    {
+        if(!mBuilding.compareAndSet(false, true))
+        {
+            throw new IllegalStateException("A JMBE build is already in progress");
+        }
+
+        Release release = getLatestRelease();
+        if(release == null)
+        {
+            mBuilding.set(false);
+            throw new IllegalStateException("Could not fetch latest JMBE release from GitHub");
+        }
+
+        Path libraryDir = mUserPreferences.getDirectoryPreference().getDirectoryJmbe();
+        String jarName = release.getVersion().toString().replace(" ", "-") + ".jar";
+        Path libraryPath = libraryDir.resolve(jarName);
+
+        mBuildLog = null;
+        mBuildProgress = 0;
+        StringBuilder log = new StringBuilder();
+
+        JmbeDownloadTask task = new JmbeDownloadTask(release, libraryPath, line -> {
+            log.append(line).append("\n");
+            mBuildLog = log.toString();
+            mBuildProgress = computeProgress(log.toString());
+            if(messaging != null)
+            {
+                JmbeStatusDTO update = getStatus();
+                messaging.convertAndSend(JMBE_STATUS_TOPIC, update);
+            }
+        }, () -> {
+            // Success callback — save path in preferences
+            if(Files.exists(libraryPath))
+            {
+                mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(libraryPath);
+                mLog.info("JMBE library installed at '{}'", libraryPath);
+            }
+            mBuilding.set(false);
+            mBuildProgress = 100;
+            if(messaging != null)
+            {
+                messaging.convertAndSend(JMBE_STATUS_TOPIC, getStatus());
+            }
+        });
+
+        ThreadPool.CACHED.execute(() -> {
+            try
+            {
+                task.run();
+            }
+            finally
+            {
+                // Ensure building flag is cleared if task ends without calling onSuccess
+                mBuilding.set(false);
+                if(messaging != null)
+                {
+                    messaging.convertAndSend(JMBE_STATUS_TOPIC, getStatus());
+                }
+            }
+        });
+    }
+
+    /** Rough progress estimate based on key milestone strings in the build log. */
+    private static int computeProgress(String log)
+    {
+        if(log.contains("successfully"))    return 95;
+        if(log.contains("Extracted"))       return 60;
+        if(log.contains("Downloaded"))      return 40;
+        if(log.contains("Downloading"))     return 10;
+        return 5;
     }
 }

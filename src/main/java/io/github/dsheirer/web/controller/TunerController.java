@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -52,6 +53,9 @@ public class TunerController
 
     /** Typed request body for the set-frequency endpoint. */
     private record FrequencyRequest(Long frequencyHz) {}
+
+    /** Typed request body for the set-frequency-by-name endpoint (avoids encoded-slash issue in path). */
+    private record FrequencyByNameRequest(String tunerId, Long frequencyHz) {}
 
     /** Typed request body for the set-enabled endpoint. */
     private record EnabledRequest(Boolean enabled) {}
@@ -95,6 +99,31 @@ public class TunerController
             return mTunerService.setFrequency(id, frequencyHz)
                     .map(ResponseEntity::ok)
                     .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + id));
+        }
+        catch(SourceException e)
+        {
+            throw new IllegalArgumentException("Frequency rejected: " + e.getMessage());
+        }
+    }
+
+    @PutMapping("/frequency")
+    @Operation(summary = "Retune by name (tunerId in body — avoids %2F path encoding issues)")
+    public ResponseEntity<TunerDTO> setFrequencyByName(@RequestBody FrequencyByNameRequest request)
+    {
+        if(request.tunerId() == null || request.tunerId().isBlank())
+        {
+            throw new IllegalArgumentException("tunerId is required");
+        }
+        Long frequencyHz = request.frequencyHz();
+        if(frequencyHz == null || frequencyHz <= 0)
+        {
+            throw new IllegalArgumentException("frequencyHz must be a positive integer");
+        }
+        try
+        {
+            return mTunerService.setFrequency(request.tunerId(), frequencyHz)
+                    .map(ResponseEntity::ok)
+                    .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + request.tunerId()));
         }
         catch(SourceException e)
         {

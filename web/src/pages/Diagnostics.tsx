@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { systemApi } from '../api/client'
+import { systemApi, diagnosticsApi } from '../api/client'
 
 const MAX_HISTORY = 60 // keep last 60 samples (~5 min at 5-second intervals)
 
@@ -86,6 +86,12 @@ export function Diagnostics() {
           </div>
         </div>
       )}
+
+      {/* Report downloads */}
+      <ReportDownloads />
+
+      {/* Log viewer */}
+      <LogViewer />
     </div>
   )
 }
@@ -144,6 +150,128 @@ function Sparkline({ values, max, color }: { values: number[]; max: number; colo
       <div className="absolute right-0 top-0 text-xs font-mono" style={{ color }}>
         {latestVal.toFixed(1)}%
       </div>
+    </div>
+  )
+}
+
+// ── Report Downloads ──────────────────────────────────────────────────────────
+
+function ReportDownloads() {
+  const [processingBusy, setProcessingBusy] = useState(false)
+  const [threadBusy, setThreadBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  function triggerDownload(blob: Blob, prefix: string) {
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${prefix}-${Date.now()}.log`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function downloadProcessing() {
+    setErr(null)
+    setProcessingBusy(true)
+    try {
+      const blob = await diagnosticsApi.downloadProcessingReport()
+      triggerDownload(blob, 'processing-report')
+    } catch {
+      setErr('Failed to generate processing report')
+    } finally {
+      setProcessingBusy(false)
+    }
+  }
+
+  async function downloadThreadDump() {
+    setErr(null)
+    setThreadBusy(true)
+    try {
+      const blob = await diagnosticsApi.downloadThreadDump()
+      triggerDownload(blob, 'thread-dump')
+    } catch {
+      setErr('Failed to generate thread dump')
+    } finally {
+      setThreadBusy(false)
+    }
+  }
+
+  return (
+    <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 space-y-3">
+      <p className="text-sm font-semibold text-gray-300">Diagnostic Reports</p>
+      <div className="flex gap-3 flex-wrap">
+        <button
+          onClick={downloadProcessing}
+          disabled={processingBusy}
+          className="px-4 py-2 bg-blue-700 hover:bg-blue-600 disabled:opacity-50 text-white text-sm rounded-md font-medium"
+        >
+          {processingBusy ? 'Generating…' : 'Download Processing Report'}
+        </button>
+        <button
+          onClick={downloadThreadDump}
+          disabled={threadBusy}
+          className="px-4 py-2 bg-purple-700 hover:bg-purple-600 disabled:opacity-50 text-white text-sm rounded-md font-medium"
+        >
+          {threadBusy ? 'Generating…' : 'Download Thread Dump'}
+        </button>
+      </div>
+      {err && <p className="text-red-400 text-xs">{err}</p>}
+    </div>
+  )
+}
+
+// ── Log Viewer ────────────────────────────────────────────────────────────────
+
+function LogViewer() {
+  const [filter, setFilter] = useState('')
+  const [lines, setLines] = useState(200)
+
+  const { data: logLines = [], refetch, isFetching } = useQuery({
+    queryKey: ['diagnostics', 'logs', lines, filter],
+    queryFn: () => diagnosticsApi.getLogs(lines, filter || undefined),
+    refetchInterval: false,
+    staleTime: Infinity,
+  })
+
+  const refresh = useCallback(() => { refetch() }, [refetch])
+
+  return (
+    <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 space-y-3">
+      <div className="flex items-center gap-3 flex-wrap">
+        <p className="text-sm font-semibold text-gray-300">Log Viewer</p>
+        <input
+          type="text"
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+          placeholder="Filter…"
+          className="flex-1 min-w-[10rem] max-w-xs bg-gray-800 border border-gray-700 text-gray-200 text-sm rounded px-3 py-1 focus:outline-none focus:border-blue-500"
+        />
+        <select
+          value={lines}
+          onChange={e => setLines(Number(e.target.value))}
+          className="bg-gray-800 border border-gray-700 text-gray-300 text-sm rounded px-2 py-1"
+        >
+          {[50, 100, 200, 500].map(n => (
+            <option key={n} value={n}>{n} lines</option>
+          ))}
+        </select>
+        <button
+          onClick={refresh}
+          disabled={isFetching}
+          className="px-3 py-1 bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-white text-sm rounded font-medium"
+        >
+          {isFetching ? 'Loading…' : 'Refresh'}
+        </button>
+      </div>
+
+      {logLines.length === 0
+        ? <p className="text-gray-600 text-xs">No log lines (click Refresh to load)</p>
+        : (
+          <pre className="text-xs text-gray-400 font-mono bg-black/30 rounded p-3 max-h-80 overflow-auto whitespace-pre-wrap break-all">
+            {logLines.join('\n')}
+          </pre>
+        )
+      }
     </div>
   )
 }

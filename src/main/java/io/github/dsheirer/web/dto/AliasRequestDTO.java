@@ -20,6 +20,7 @@ package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import java.util.List;
 
 /**
  * Request body for alias create and update operations.
@@ -34,6 +35,8 @@ public class AliasRequestDTO
     @Pattern(regexp = "^#?[A-Fa-f0-9]{6}([A-Fa-f0-9]{2})?$",
              message = "colorHex must be a 6- or 8-digit hex string, optionally prefixed with '#'")
     private String colorHex;
+    /** Identifiers to associate with this alias (TALKGROUP, RADIO_ID, etc.). When non-null, replaces all existing user identifiers. */
+    private List<AliasIdentifierDTO> identifiers;
 
     // ── Getters / Setters ─────────────────────────────────────────────────────
 
@@ -48,4 +51,7 @@ public class AliasRequestDTO
 
     public String getColorHex() { return colorHex; }
     public void setColorHex(String colorHex) { this.colorHex = colorHex; }
+
+    public List<AliasIdentifierDTO> getIdentifiers() { return identifiers; }
+    public void setIdentifiers(List<AliasIdentifierDTO> identifiers) { this.identifiers = identifiers; }
 }
