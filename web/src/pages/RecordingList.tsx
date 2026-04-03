@@ -177,6 +177,21 @@ function RecordingRow({
   onPlay: (() => void) | null
   onDelete: () => void
 }) {
+  const [isDownloading, setIsDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
+
+  async function handleDownload() {
+    setIsDownloading(true)
+    setDownloadError(null)
+    try {
+      await recordingsApi.download(rec.fileName)
+    } catch {
+      setDownloadError('Download failed')
+    } finally {
+      setIsDownloading(false)
+    }
+  }
+
   return (
     <tr className="border-b border-gray-800 last:border-0 hover:bg-gray-800/50 text-gray-300">
       <td className="px-4 py-2 font-mono text-xs break-all">{rec.fileName}</td>
@@ -201,10 +216,11 @@ function RecordingRow({
             </button>
           )}
           <button
-            onClick={() => recordingsApi.download(rec.fileName)}
-            className="px-2 py-1 bg-blue-700 hover:bg-blue-600 text-white rounded text-xs font-medium"
+            onClick={handleDownload}
+            disabled={isDownloading}
+            className="px-2 py-1 bg-blue-700 hover:bg-blue-600 disabled:opacity-50 text-white rounded text-xs font-medium"
           >
-            Download
+            {isDownloading ? 'Downloading…' : 'Download'}
           </button>
           <button
             onClick={onDelete}
@@ -213,6 +229,7 @@ function RecordingRow({
             Delete
           </button>
         </div>
+        {downloadError && <p className="text-red-400 text-xs mt-1 text-center">{downloadError}</p>}
       </td>
     </tr>
   )

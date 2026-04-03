@@ -289,7 +289,12 @@ public class AliasService
             case TALKGROUP_RANGE ->
             {
                 if(protocol == null || dto.getMinValue() == null || dto.getMaxValue() == null) yield null;
-                if(dto.getMinValue() > dto.getMaxValue()) yield null;
+                if(dto.getMinValue() > dto.getMaxValue())
+                {
+                    mLog.warn("TALKGROUP_RANGE has invalid bounds — min {} > max {} — skipping identifier",
+                            dto.getMinValue(), dto.getMaxValue());
+                    yield null;
+                }
                 yield new TalkgroupRange(protocol, dto.getMinValue(), dto.getMaxValue());
             }
             case RADIO_ID ->
@@ -300,7 +305,12 @@ public class AliasService
             case RADIO_ID_RANGE ->
             {
                 if(protocol == null || dto.getMinValue() == null || dto.getMaxValue() == null) yield null;
-                if(dto.getMinValue() > dto.getMaxValue()) yield null;
+                if(dto.getMinValue() > dto.getMaxValue())
+                {
+                    mLog.warn("RADIO_ID_RANGE has invalid bounds — min {} > max {} — skipping identifier",
+                            dto.getMinValue(), dto.getMaxValue());
+                    yield null;
+                }
                 yield new RadioRange(protocol, dto.getMinValue(), dto.getMaxValue());
             }
             case P25_FULLY_QUALIFIED_TALKGROUP ->

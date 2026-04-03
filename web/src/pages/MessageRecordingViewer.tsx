@@ -9,6 +9,7 @@ export function MessageRecordingViewer() {
   const [protocol, setProtocol] = useState<Protocol>('P25P1')
   const [filter, setFilter] = useState('')
   const [dragOver, setDragOver] = useState(false)
+  const [fileError, setFileError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const decodeMutation = useMutation({
@@ -20,9 +21,11 @@ export function MessageRecordingViewer() {
     if (!files || files.length === 0) return
     const file = files[0]
     if (!file.name.toLowerCase().endsWith('.bits')) {
+      setFileError('Only .bits files are accepted')
       decodeMutation.reset()
       return
     }
+    setFileError(null)
     decodeMutation.mutate({ file, proto: protocol })
   }
 
@@ -87,6 +90,10 @@ export function MessageRecordingViewer() {
           onChange={e => handleFiles(e.target.files)}
         />
       </div>
+
+      {fileError && (
+        <p className="text-red-400 text-sm">{fileError}</p>
+      )}
 
       {decodeMutation.isError && (
         <p className="text-red-400 text-sm">

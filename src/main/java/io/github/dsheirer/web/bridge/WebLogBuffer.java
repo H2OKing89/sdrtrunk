@@ -21,6 +21,9 @@ package io.github.dsheirer.web.bridge;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -36,14 +39,15 @@ import java.util.List;
 public class WebLogBuffer extends AppenderBase<ILoggingEvent>
 {
     private static final int CAPACITY = 2000;
+    private static final DateTimeFormatter FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault());
 
     private final Deque<String> mBuffer = new ArrayDeque<>(CAPACITY);
 
     @Override
     protected void append(ILoggingEvent event)
     {
-        String line = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(
-                new java.util.Date(event.getTimeStamp())) +
+        String line = FORMATTER.format(Instant.ofEpochMilli(event.getTimeStamp())) +
                 " [" + event.getLevel() + "] " + event.getLoggerName() + " - " + event.getFormattedMessage();
         synchronized(mBuffer)
         {

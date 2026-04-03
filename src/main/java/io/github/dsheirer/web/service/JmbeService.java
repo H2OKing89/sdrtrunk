@@ -31,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
@@ -185,7 +186,7 @@ public class JmbeService
     /** Rough progress estimate based on key milestone strings in the build log. */
     private static int computeProgress(String log)
     {
-        String lower = log.toLowerCase();
+        String lower = log.toLowerCase(Locale.ROOT);
         if(lower.contains("successfully"))  return 95;
         if(lower.contains("extracted"))     return 60;
         if(lower.contains("downloaded"))    return 40;

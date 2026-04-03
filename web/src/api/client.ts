@@ -368,14 +368,13 @@ export const recordingsApi = {
   download: async (fileName: string): Promise<void> => {
     const response = await apiClient.get<Blob>(`/recordings/${encodeURIComponent(fileName)}`, { responseType: 'blob' })
     const url = URL.createObjectURL(response.data)
-    try {
-      const a = document.createElement('a')
-      a.href = url
-      a.download = fileName
-      a.click()
-    } finally {
-      URL.revokeObjectURL(url)
-    }
+    const a = document.createElement('a')
+    a.href = url
+    a.download = fileName
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   },
   delete: (fileName: string) => apiClient.delete(`/recordings/${encodeURIComponent(fileName)}`),
   decode: (file: File, protocol: string) => {
