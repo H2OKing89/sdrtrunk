@@ -19,6 +19,10 @@ export function MessageRecordingViewer() {
   function handleFiles(files: FileList | null) {
     if (!files || files.length === 0) return
     const file = files[0]
+    if (!file.name.toLowerCase().endsWith('.bits')) {
+      decodeMutation.reset()
+      return
+    }
     decodeMutation.mutate({ file, proto: protocol })
   }
 

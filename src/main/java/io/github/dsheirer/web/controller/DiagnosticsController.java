@@ -118,9 +118,16 @@ public class DiagnosticsController
             {
                 Files.copy(reportPath, out);
             }
-            catch(IOException e)
+            finally
             {
-                mLog.warn("Error streaming report '{}': {}", fileName, e.getMessage());
+                try
+                {
+                    Files.deleteIfExists(reportPath);
+                }
+                catch(IOException deleteEx)
+                {
+                    mLog.warn("Failed to delete temp report '{}': {}", fileName, deleteEx.getMessage());
+                }
             }
         };
 

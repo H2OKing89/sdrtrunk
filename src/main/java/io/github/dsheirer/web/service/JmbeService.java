@@ -138,6 +138,7 @@ public class JmbeService
         mBuildLog = null;
         mBuildProgress = 0;
         StringBuilder log = new StringBuilder();
+        AtomicBoolean successCalled = new AtomicBoolean(false);
 
         JmbeDownloadTask task = new JmbeDownloadTask(release, libraryPath, line -> {
             log.append(line).append("\n");
@@ -150,6 +151,7 @@ public class JmbeService
             }
         }, () -> {
             // Success callback — save path in preferences
+            successCalled.set(true);
             if(Files.exists(libraryPath))
             {
                 mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(libraryPath);
@@ -172,7 +174,7 @@ public class JmbeService
             {
                 // Ensure building flag is cleared if task ends without calling onSuccess
                 mBuilding.set(false);
-                if(messaging != null)
+                if(!successCalled.get() && messaging != null)
                 {
                     messaging.convertAndSend(JMBE_STATUS_TOPIC, getStatus());
                 }
@@ -183,10 +185,11 @@ public class JmbeService
     /** Rough progress estimate based on key milestone strings in the build log. */
     private static int computeProgress(String log)
     {
-        if(log.contains("successfully"))    return 95;
-        if(log.contains("Extracted"))       return 60;
-        if(log.contains("Downloaded"))      return 40;
-        if(log.contains("Downloading"))     return 10;
+        String lower = log.toLowerCase();
+        if(lower.contains("successfully"))  return 95;
+        if(lower.contains("extracted"))     return 60;
+        if(lower.contains("downloaded"))    return 40;
+        if(lower.contains("downloading"))   return 10;
         return 5;
     }
 }

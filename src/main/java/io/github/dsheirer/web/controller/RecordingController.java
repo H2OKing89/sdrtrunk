@@ -30,8 +30,6 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -54,8 +52,6 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 @Tag(name = "Recordings", description = "Audio recording file management and binary decode")
 public class RecordingController
 {
-    private static final Logger mLog = LoggerFactory.getLogger(RecordingController.class);
-
     private final RecordingService mRecordingService;
     private final MessageRecordingService mMessageRecordingService;
 
@@ -83,16 +79,7 @@ public class RecordingController
         headers.setContentDisposition(ContentDisposition.attachment().filename(fileName).build());
         headers.setContentType(MediaType.parseMediaType(contentType));
 
-        StreamingResponseBody body = (OutputStream out) -> {
-            try
-            {
-                Files.copy(path, out);
-            }
-            catch(IOException e)
-            {
-                mLog.warn("Error streaming recording '{}': {}", fileName, e.getMessage());
-            }
-        };
+        StreamingResponseBody body = (OutputStream out) -> Files.copy(path, out);
 
         return ResponseEntity.ok().headers(headers).body(body);
     }

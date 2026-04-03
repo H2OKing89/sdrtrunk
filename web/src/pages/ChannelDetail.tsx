@@ -271,7 +271,7 @@ export function ChannelDetail() {
           ) : (
             <div className="max-h-[28rem] space-y-3 overflow-auto p-4">
               {[...messageHistory].reverse().map((message, index) => (
-                <MessageCard key={`${message.timestamp}:${message.timeslot}:${index}`} message={message} />
+                <MessageCard key={`${message.timestamp}:${message.timeslot}:${message.summary}:${index}`} message={message} />
               ))}
             </div>
           )}

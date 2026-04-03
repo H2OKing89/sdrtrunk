@@ -50,7 +50,7 @@ public class RecordingService
     }
 
     /**
-     * Lists all MP3 and WAV recordings in the recordings directory, sorted newest-first.
+     * Lists all MP3, WAV, and .bits recordings in the recordings directory, sorted newest-first.
      */
     public List<RecordingDTO> listRecordings()
     {
@@ -63,7 +63,7 @@ public class RecordingService
         List<RecordingDTO> results = new ArrayList<>();
         try(Stream<Path> files = Files.list(dir))
         {
-            files.filter(p -> isAudioFile(p.getFileName().toString()))
+            files.filter(p -> isSupportedRecordingFile(p.getFileName().toString()))
                     .forEach(p -> {
                         try
                         {
@@ -140,7 +140,7 @@ public class RecordingService
         return mUserPreferences.getDirectoryPreference().getDirectoryRecording();
     }
 
-    private static boolean isAudioFile(String name)
+    private static boolean isSupportedRecordingFile(String name)
     {
         String lower = name.toLowerCase();
         return lower.endsWith(".mp3") || lower.endsWith(".wav") || lower.endsWith(".bits");

@@ -886,7 +886,9 @@ function JmbeSection() {
       if (!update.building) {
         queryClient.invalidateQueries({ queryKey: ['jmbe'] })
       }
-    } catch { /* ignore parse errors */ }
+    } catch (err) {
+      console.warn('Failed to parse STOMP message', err, msg.body)
+    }
   })
 
   const saveMutation = useMutation({
@@ -976,7 +978,7 @@ function JmbeSection() {
             disabled={isBuilding || downloadMutation.isPending}
             className="px-3 py-1.5 text-sm bg-blue-700 hover:bg-blue-600 disabled:opacity-50 text-white rounded-md transition-colors"
           >
-            {isBuilding ? 'Building…' : 'Download &amp; Build'}
+            {isBuilding ? 'Building…' : 'Download & Build'}
           </button>
         </div>
 

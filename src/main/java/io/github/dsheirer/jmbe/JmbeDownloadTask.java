@@ -110,10 +110,15 @@ public class JmbeDownloadTask implements Runnable
             {
                 script = FileUtil.findFile(unzipped, JmbeCreator.CREATOR_SCRIPT_WINDOWS);
             }
+            else
+            {
+                progress("Failed: Unsupported OS: " + osType.name());
+                return;
+            }
 
             if(script == null)
             {
-                progress("Failed: Unable to find JMBE creator launch script for this OS");
+                progress("Failed: Unable to find JMBE creator launch script for OS: " + osType.name());
                 return;
             }
 

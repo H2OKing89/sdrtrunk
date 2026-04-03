@@ -22,25 +22,6 @@ package io.github.dsheirer.web.dto;
 /**
  * A single decoded message returned by {@code POST /api/v1/recordings/decode}.
  */
-public class DecodedMessageDTO
+public record DecodedMessageDTO(String protocol, long timestampMs, boolean valid, String summary)
 {
-    private String protocol;
-    private long timestampMs;
-    private boolean valid;
-    private String summary;
-
-    public DecodedMessageDTO() {}
-
-    public DecodedMessageDTO(String protocol, long timestampMs, boolean valid, String summary)
-    {
-        this.protocol = protocol;
-        this.timestampMs = timestampMs;
-        this.valid = valid;
-        this.summary = summary;
-    }
-
-    public String getProtocol() { return protocol; }
-    public long getTimestampMs() { return timestampMs; }
-    public boolean isValid() { return valid; }
-    public String getSummary() { return summary; }
 }

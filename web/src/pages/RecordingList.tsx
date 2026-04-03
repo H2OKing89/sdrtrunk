@@ -31,6 +31,11 @@ export function RecordingList() {
     },
   })
 
+  function closeDeleteModal() {
+    deleteMutation.reset()
+    setDeleteConfirm(null)
+  }
+
   const audioFiles = recordings.filter(r =>
     r.fileName.toLowerCase().endsWith('.mp3') || r.fileName.toLowerCase().endsWith('.wav')
   )
@@ -145,7 +150,7 @@ export function RecordingList() {
                 {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
               </button>
               <button
-                onClick={() => setDeleteConfirm(null)}
+                onClick={closeDeleteModal}
                 className="flex-1 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-md text-sm font-medium"
               >
                 Cancel
@@ -195,13 +200,12 @@ function RecordingRow({
               {isPlaying ? 'Stop' : 'Play'}
             </button>
           )}
-          <a
-            href={recordingsApi.downloadUrl(rec.fileName)}
-            download={rec.fileName}
+          <button
+            onClick={() => recordingsApi.download(rec.fileName)}
             className="px-2 py-1 bg-blue-700 hover:bg-blue-600 text-white rounded text-xs font-medium"
           >
             Download
-          </a>
+          </button>
           <button
             onClick={onDelete}
             className="px-2 py-1 bg-red-800 hover:bg-red-700 text-white rounded text-xs font-medium"

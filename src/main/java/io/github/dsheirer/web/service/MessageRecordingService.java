@@ -101,6 +101,9 @@ public class MessageRecordingService
         catch(Exception ioe)
         {
             mLog.error("Error reading P25P1 bits file: {}", path, ioe);
+            framer.stop();
+            processor.removeMessageListener();
+            throw new RuntimeException("Failed to decode P25P1 recording: " + path, ioe);
         }
 
         framer.stop();
@@ -131,7 +134,7 @@ public class MessageRecordingService
             mLog.error("Error reading P25P2 bits file: {}", path, ioe);
         }
 
-        processor.setMessageListener(null);
+        processor.removeMessageListener();
         return messages;
     }
 
@@ -160,6 +163,10 @@ public class MessageRecordingService
         catch(Exception ioe)
         {
             mLog.error("Error reading DMR bits file: {}", path, ioe);
+        }
+        finally
+        {
+            framer.stop();
         }
 
         processor.removeMessageListener();

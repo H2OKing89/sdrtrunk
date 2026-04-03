@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { systemApi, diagnosticsApi } from '../api/client'
 
@@ -233,8 +233,6 @@ function LogViewer() {
     staleTime: Infinity,
   })
 
-  const refresh = useCallback(() => { refetch() }, [refetch])
-
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 space-y-3">
       <div className="flex items-center gap-3 flex-wrap">
@@ -256,7 +254,7 @@ function LogViewer() {
           ))}
         </select>
         <button
-          onClick={refresh}
+          onClick={() => refetch()}
           disabled={isFetching}
           className="px-3 py-1 bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-white text-sm rounded font-medium"
         >

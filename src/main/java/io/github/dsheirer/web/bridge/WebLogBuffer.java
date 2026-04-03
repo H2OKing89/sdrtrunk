@@ -23,6 +23,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
 
@@ -41,7 +42,9 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
     @Override
     protected void append(ILoggingEvent event)
     {
-        String line = event.getFormattedMessage();
+        String line = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(
+                new java.util.Date(event.getTimeStamp())) +
+                " [" + event.getLevel() + "] " + event.getLoggerName() + " - " + event.getFormattedMessage();
         synchronized(mBuffer)
         {
             if(mBuffer.size() >= CAPACITY)
@@ -76,9 +79,10 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
             String line = snapshot.get(i);
             if(lowerFilter == null || line.toLowerCase().contains(lowerFilter))
             {
-                result.add(0, line);  // re-insert at front to restore chronological order
+                result.add(line);
             }
         }
+        Collections.reverse(result);  // restore chronological order
         return result;
     }
 }

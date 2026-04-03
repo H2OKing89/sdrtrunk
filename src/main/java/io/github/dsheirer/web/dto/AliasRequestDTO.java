@@ -18,6 +18,7 @@
  */
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import java.util.List;
@@ -36,6 +37,7 @@ public class AliasRequestDTO
              message = "colorHex must be a 6- or 8-digit hex string, optionally prefixed with '#'")
     private String colorHex;
     /** Identifiers to associate with this alias (TALKGROUP, RADIO_ID, etc.). When non-null, replaces all existing user identifiers. */
+    @Valid
     private List<AliasIdentifierDTO> identifiers;
 
     // ── Getters / Setters ─────────────────────────────────────────────────────

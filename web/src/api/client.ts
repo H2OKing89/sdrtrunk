@@ -365,14 +365,24 @@ export interface DecodedMessageDTO {
 export const recordingsApi = {
   getAll: () => apiClient.get<RecordingDTO[]>('/recordings').then(r => r.data),
   downloadUrl: (fileName: string) => `/api/v1/recordings/${encodeURIComponent(fileName)}`,
+  download: async (fileName: string): Promise<void> => {
+    const response = await apiClient.get<Blob>(`/recordings/${encodeURIComponent(fileName)}`, { responseType: 'blob' })
+    const url = URL.createObjectURL(response.data)
+    try {
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      a.click()
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  },
   delete: (fileName: string) => apiClient.delete(`/recordings/${encodeURIComponent(fileName)}`),
   decode: (file: File, protocol: string) => {
     const form = new FormData()
     form.append('file', file)
     form.append('protocol', protocol)
-    return apiClient.post<DecodedMessageDTO[]>('/recordings/decode', form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }).then(r => r.data)
+    return apiClient.post<DecodedMessageDTO[]>('/recordings/decode', form).then(r => r.data)
   },
 }
 
