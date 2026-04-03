@@ -5,7 +5,8 @@ import { recordingsApi, RecordingDTO } from '../api/client'
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
 }
 
 function formatDate(ms: number): string {
@@ -151,6 +152,7 @@ export function RecordingList() {
               </button>
               <button
                 onClick={closeDeleteModal}
+                disabled={deleteMutation.isPending}
                 className="flex-1 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-md text-sm font-medium"
               >
                 Cancel

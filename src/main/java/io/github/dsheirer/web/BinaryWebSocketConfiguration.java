@@ -56,6 +56,11 @@ public class BinaryWebSocketConfiguration implements WebSocketConfigurer
                 .filter(s -> !s.isBlank())
                 .toArray(String[]::new);
 
+        if(origins.length == 0)
+        {
+            origins = new String[]{"*"};
+        }
+
         registry.addHandler(mWebSpectralService, "/ws/spectrum")
                 .setAllowedOrigins(origins);
     }

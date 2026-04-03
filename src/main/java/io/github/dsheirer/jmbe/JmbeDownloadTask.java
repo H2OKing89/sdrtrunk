@@ -27,8 +27,10 @@ import io.github.dsheirer.util.OSType;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.apache.commons.io.FileUtils;
 import org.rauschig.jarchivelib.ArchiveFormat;
@@ -46,6 +48,14 @@ import org.slf4j.LoggerFactory;
 public class JmbeDownloadTask implements Runnable
 {
     private static final Logger mLog = LoggerFactory.getLogger(JmbeDownloadTask.class);
+    private static final long PROCESS_TIMEOUT_MINUTES = 10L;
+    private static final long PROCESS_SHUTDOWN_TIMEOUT_SECONDS = 10L;
+
+    public static final String STATUS_CREATED_TEMP_DIRECTORY = "Created temporary directory:";
+    public static final String STATUS_DOWNLOADING = "Downloading:";
+    public static final String STATUS_DOWNLOADED = "Downloaded:";
+    public static final String STATUS_EXTRACTED = "Extracted archive to:";
+    public static final String STATUS_SUCCESS = "JMBE library created successfully at:";
 
     private final Release mRelease;
     private final Path mLibraryPath;
@@ -84,8 +94,8 @@ public class JmbeDownloadTask implements Runnable
         try
         {
             tempDirectory = Files.createTempDirectory("sdrtrunk-jmbe-creator");
-            progress("Created temporary directory: " + tempDirectory);
-            progress("Downloading: " + asset);
+            progress(STATUS_CREATED_TEMP_DIRECTORY + " " + tempDirectory);
+            progress(STATUS_DOWNLOADING + " " + asset);
             Path creator = GitHub.downloadArtifact(asset.getDownloadUrl(), tempDirectory);
 
             if(creator == null)
@@ -94,11 +104,11 @@ public class JmbeDownloadTask implements Runnable
                 return;
             }
 
-            progress("Downloaded: " + creator);
+            progress(STATUS_DOWNLOADED + " " + creator);
             Path unzipped = creator.getParent();
             Archiver archiver = ArchiverFactory.createArchiver(ArchiveFormat.ZIP);
             archiver.extract(creator.toFile(), unzipped.toFile());
-            progress("Extracted archive to: " + unzipped);
+            progress(STATUS_EXTRACTED + " " + unzipped);
 
             OSType osType = OSType.getCurrentOSType();
             Path script = null;
@@ -125,20 +135,32 @@ public class JmbeDownloadTask implements Runnable
             ProcessBuilder pb = new ProcessBuilder(script.toString(), mLibraryPath.toString());
             pb.redirectErrorStream(true);
             Process process = pb.start();
+            Thread outputReader = new Thread(() -> streamProcessOutput(process), "jmbe-creator-output");
+            outputReader.setDaemon(true);
+            outputReader.start();
 
-            try(BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream())))
+            if(!process.waitFor(PROCESS_TIMEOUT_MINUTES, TimeUnit.MINUTES))
             {
-                String line;
-                while((line = reader.readLine()) != null)
+                progress("Failed: JMBE creator script timed out after " + PROCESS_TIMEOUT_MINUTES + " minutes");
+                mLog.error("JMBE creator script timed out after {} minutes", PROCESS_TIMEOUT_MINUTES);
+                process.destroy();
+
+                if(!process.waitFor(PROCESS_SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                 {
-                    progress(line);
+                    process.destroyForcibly();
+                    process.waitFor(PROCESS_SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
                 }
+
+                outputReader.join(TimeUnit.SECONDS.toMillis(PROCESS_SHUTDOWN_TIMEOUT_SECONDS));
+                return;
             }
 
-            int exitCode = process.waitFor();
+            outputReader.join(TimeUnit.SECONDS.toMillis(PROCESS_SHUTDOWN_TIMEOUT_SECONDS));
+
+            int exitCode = process.exitValue();
             if(exitCode == 0)
             {
-                progress("JMBE library created successfully at: " + mLibraryPath);
+                progress(STATUS_SUCCESS + " " + mLibraryPath);
                 if(mOnSuccess != null)
                 {
                     mOnSuccess.run();
@@ -182,6 +204,23 @@ public class JmbeDownloadTask implements Runnable
         if(mProgressCallback != null)
         {
             mProgressCallback.accept(message);
+        }
+    }
+
+    private void streamProcessOutput(Process process)
+    {
+        try(BufferedReader reader = new BufferedReader(
+                new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8)))
+        {
+            String line;
+            while((line = reader.readLine()) != null)
+            {
+                progress(line);
+            }
+        }
+        catch(IOException e)
+        {
+            mLog.warn("Error reading JMBE creator process output", e);
         }
     }
 }

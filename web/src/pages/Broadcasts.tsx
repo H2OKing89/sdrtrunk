@@ -1,6 +1,23 @@
-import { useState, useEffect, Fragment } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { broadcastsApi, aliasesApi, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
+import { aliasesApi, broadcastsApi, getApiErrorMessage, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
+
+function haveSameStringMembers(left: string[], right: string[]) {
+  if (left.length !== right.length) {
+    return false
+  }
+
+  const sortedLeft = [...left].sort()
+  const sortedRight = [...right].sort()
+
+  for (let index = 0; index < sortedLeft.length; index += 1) {
+    if (sortedLeft[index] !== sortedRight[index]) {
+      return false
+    }
+  }
+
+  return true
+}
 
 export function Broadcasts() {
   const queryClient = useQueryClient()
@@ -36,13 +53,7 @@ export function Broadcasts() {
     mutationFn: (id: string) => broadcastsApi.delete(id),
     onMutate: () => setDeleteError(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['broadcasts'] }),
-    onError: (err: unknown) => {
-      const message =
-        (err as { response?: { data?: { detail?: string; message?: string } } })?.response?.data?.detail ??
-        (err as { response?: { data?: { detail?: string; message?: string } } })?.response?.data?.message ??
-        (err instanceof Error ? err.message : 'Delete failed.')
-      setDeleteError(message)
-    },
+    onError: (err: unknown) => setDeleteError(getApiErrorMessage(err, 'Delete failed.')),
   })
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
@@ -267,7 +278,7 @@ function BroadcastForm({
         </Field>
       )}
 
-      <Field label="Host">
+      <Field label="Host *">
         <input
           value={form.host ?? ''}
           onChange={e => set('host', e.target.value)}
@@ -348,10 +359,7 @@ function AliasListPicker({ configId, onDone }: { configId: string; onDone: () =>
   const [checked, setChecked] = useState<string[]>([])
 
   useEffect(() => {
-    const key = JSON.stringify([...assigned].sort())
-    setChecked(prev =>
-      JSON.stringify([...prev].sort()) === key ? prev : assigned
-    )
+    setChecked(prev => (haveSameStringMembers(prev, assigned) ? prev : assigned))
   }, [assigned])
 
   const saveMutation = useMutation({

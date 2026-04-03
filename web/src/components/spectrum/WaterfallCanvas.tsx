@@ -23,6 +23,8 @@ interface Props {
  */
 export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const offscreenRef = useRef<HTMLCanvasElement | null>(null)
+  const offscreenContextRef = useRef<CanvasRenderingContext2D | null>(null)
   const rafRef = useRef<number | null>(null)
   const sizeRef = useRef({ width: 0, height: 0 })
   const latestFrame = useSpectrumStore((s) => s.latestFrame)
@@ -62,10 +64,9 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    // Offscreen buffer holding the current waterfall image rows
-    let offscreen: HTMLCanvasElement = document.createElement('canvas')
-    let offCtx = offscreen.getContext('2d')
-    if (!offCtx) return
+    if (!offscreenRef.current) {
+      offscreenRef.current = document.createElement('canvas')
+    }
 
     const dbToColor = (db: number): [number, number, number] => {
       const t = maxDb === minDb ? 0.5 : Math.max(0, Math.min(1, (db - minDb) / (maxDb - minDb)))
@@ -101,10 +102,15 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w
         canvas.height = h
+      }
+
+      const offscreen = offscreenRef.current
+      if (!offscreen) return
+      if (offscreen.width !== w || offscreen.height !== rows || offscreenContextRef.current === null) {
         offscreen.width = w
         offscreen.height = rows
-        offCtx = offscreen.getContext('2d')
-        if (!offCtx) return
+        offscreenContextRef.current = offscreen.getContext('2d')
+        if (!offscreenContextRef.current) return
       }
 
       // Build the new top row as an ImageData
@@ -121,7 +127,7 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
       }
 
       // Scroll existing waterfall down by one row (GPU blit — avoids getImageData/putImageData round-trip)
-      const bufferContext = offCtx
+      const bufferContext = offscreenContextRef.current
       if (!bufferContext) return
       bufferContext.drawImage(offscreen, 0, 0, w, rows - 1, 0, 1, w, rows - 1)
       bufferContext.putImageData(rowData, 0, 0)

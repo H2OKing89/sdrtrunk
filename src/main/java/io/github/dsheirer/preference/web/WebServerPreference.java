@@ -19,11 +19,10 @@
 
 package io.github.dsheirer.preference.web;
 
+import com.google.common.net.InetAddresses;
 import io.github.dsheirer.preference.Preference;
 import io.github.dsheirer.preference.PreferenceType;
 import io.github.dsheirer.sample.Listener;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.prefs.Preferences;
@@ -133,16 +132,18 @@ public class WebServerPreference extends Preference
             throw new IllegalArgumentException("Bind address must not be blank");
         }
 
+        String literalAddress = bindAddress.trim();
+
         try
         {
-            InetAddress.getByName(bindAddress);
+            InetAddresses.forString(literalAddress);
         }
-        catch(UnknownHostException e)
+        catch(IllegalArgumentException e)
         {
-            throw new IllegalArgumentException("Invalid bind address: " + bindAddress, e);
+            throw new IllegalArgumentException("Invalid literal IP bind address: " + bindAddress, e);
         }
 
-        mPreferences.put(PREF_BIND_ADDRESS, bindAddress);
+        mPreferences.put(PREF_BIND_ADDRESS, literalAddress);
         notifyPreferenceUpdated();
     }
 

@@ -40,6 +40,10 @@ function messageHistoryKey(message: MessageHistoryDTO) {
   ].join('|')
 }
 
+function isUuid(value: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+}
+
 export function ChannelDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -50,33 +54,46 @@ export function ChannelDetail() {
   const [signal, setSignal] = useState<SignalQualityDTO | null>(null)
   const [historySeeded, setHistorySeeded] = useState(false)
   const handoffCall = (location.state as { handoffCall?: CallDTO } | null)?.handoffCall
+  const channelIdentifier = id ?? null
+  const routeUsesUuid = channelIdentifier !== null && isUuid(channelIdentifier)
 
   const { data: channel, isLoading, error } = useQuery({
-    queryKey: ['channels', id],
+    queryKey: ['channels', 'detail', channelIdentifier],
     queryFn: () => {
-      if (!id) throw new Error('No id')
-      return channelsApi.getByUuid(id)
+      if (!channelIdentifier) throw new Error('No id')
+      if (routeUsesUuid) {
+        return channelsApi.getByUuid(channelIdentifier)
+      }
+
+      const numericId = Number(channelIdentifier)
+      if (!Number.isInteger(numericId)) {
+        throw new Error(`Invalid channel id: ${channelIdentifier}`)
+      }
+
+      return channelsApi.getById(numericId)
     },
-    enabled: !!id,
+    enabled: !!channelIdentifier,
     refetchInterval: 5_000,
   })
 
+  const channelUuid = channel?.uuid ?? (routeUsesUuid ? channelIdentifier : null)
+
   const { data: eventHistory = [] } = useQuery({
-    queryKey: ['channels', id, 'events'],
+    queryKey: ['channels', channelUuid, 'events'],
     queryFn: () => {
-      if (!id) throw new Error('No id')
-      return channelsApi.getEventHistory(id)
+      if (!channelUuid) throw new Error('No uuid')
+      return channelsApi.getEventHistory(channelUuid)
     },
-    enabled: !!id,
+    enabled: !!channelUuid,
   })
 
   const { data: messageHistory = [] } = useQuery({
-    queryKey: ['channels', id, 'messages'],
+    queryKey: ['channels', channelUuid, 'messages'],
     queryFn: () => {
-      if (!id) throw new Error('No id')
-      return channelsApi.getMessageHistory(id)
+      if (!channelUuid) throw new Error('No uuid')
+      return channelsApi.getMessageHistory(channelUuid)
     },
-    enabled: !!id,
+    enabled: !!channelUuid,
     refetchInterval: 5_000,
   })
 
@@ -84,7 +101,7 @@ export function ChannelDetail() {
     setLiveEvents([])
     setSignal(null)
     setHistorySeeded(false)
-  }, [id])
+  }, [channelIdentifier])
 
   useEffect(() => {
     if (eventHistory.length === 0 || historySeeded) {
@@ -104,12 +121,12 @@ export function ChannelDetail() {
     setHistorySeeded(true)
   }, [eventHistory, historySeeded])
 
-  useStompSubscription(`/topic/events/${id}`, msg => {
+  useStompSubscription(channelUuid ? `/topic/events/${channelUuid}` : '/topic/events/unavailable', msg => {
     let event: DecodeEventDTO
     try {
       event = JSON.parse(msg.body)
     } catch {
-      console.warn(`ChannelDetail: malformed STOMP message on /topic/events/${id}:`, msg.body)
+      console.warn(`ChannelDetail: malformed STOMP message on /topic/events/${channelUuid ?? 'unavailable'}:`, msg.body)
       return
     }
 
@@ -119,18 +136,18 @@ export function ChannelDetail() {
         return next.length > 200 ? next.slice(0, 200) : next
       })
     })
-  }, !!id)
+  }, !!channelUuid)
 
   const onSignalMessage = useCallback((msg: { body: string }) => {
     try {
       const dto: SignalQualityDTO = JSON.parse(msg.body)
-      if (dto.channelUuid === id) {
+      if (dto.channelUuid === channelUuid) {
         setSignal(dto)
       }
     } catch { /* ignore malformed */ }
-  }, [id])
+  }, [channelUuid])
 
-  useStompSubscription('/topic/channels/signal', onSignalMessage, !!id && !!channel?.processing)
+  useStompSubscription('/topic/channels/signal', onSignalMessage, !!channelUuid && !!channel?.processing)
 
   const startMutation = useMutation({
     mutationFn: (uuid: string) => channelsApi.start(uuid),
@@ -164,6 +181,7 @@ export function ChannelDetail() {
     ? (channel.frequencyList[0] / 1_000_000).toFixed(4) + ' MHz'
     : '—'
   const uuid = channel.uuid ?? ''
+  const supportsUuidActions = uuid.length > 0
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -180,16 +198,24 @@ export function ChannelDetail() {
         <div className="flex gap-2">
           {channel.processing ? (
             <button
-              onClick={() => stopMutation.mutate(uuid)}
-              disabled={stopMutation.isPending}
+              onClick={() => {
+                if (supportsUuidActions) {
+                  stopMutation.mutate(uuid)
+                }
+              }}
+              disabled={!supportsUuidActions || stopMutation.isPending}
               className="px-3 py-1.5 bg-yellow-700 hover:bg-yellow-600 text-white text-sm rounded disabled:opacity-50"
             >
               Stop
             </button>
           ) : (
             <button
-              onClick={() => startMutation.mutate(uuid)}
-              disabled={startMutation.isPending}
+              onClick={() => {
+                if (supportsUuidActions) {
+                  startMutation.mutate(uuid)
+                }
+              }}
+              disabled={!supportsUuidActions || startMutation.isPending}
               className="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-sm rounded disabled:opacity-50"
             >
               Start
@@ -197,11 +223,11 @@ export function ChannelDetail() {
           )}
           <button
             onClick={() => {
-              if (window.confirm(`Delete channel "${channel.name}"?`)) {
+              if (supportsUuidActions && window.confirm(`Delete channel "${channel.name}"?`)) {
                 deleteMutation.mutate(uuid)
               }
             }}
-            disabled={deleteMutation.isPending}
+            disabled={!supportsUuidActions || deleteMutation.isPending}
             className="px-3 py-1.5 bg-red-900 hover:bg-red-800 text-white text-sm rounded disabled:opacity-50"
           >
             Delete
@@ -213,7 +239,11 @@ export function ChannelDetail() {
         <p className="text-red-400 text-sm">{mutationError}</p>
       )}
 
-      {handoffCall && handoffCall.channelUuid === uuid && (
+      {!supportsUuidActions && (
+        <p className="text-amber-300 text-sm">This channel is missing a UUID, so live history and control actions are unavailable.</p>
+      )}
+
+      {handoffCall && handoffCall.channelUuid === channelUuid && (
         <div className="rounded-2xl border border-blue-800 bg-blue-950/40 p-4 text-sm">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
@@ -349,6 +379,7 @@ export function ChannelDetail() {
             })()
           )}
         </section>
+
       </div>
 
       <ChannelEditor key={channel.uuid ?? String(channel.id)} channel={channel} />
@@ -445,8 +476,8 @@ function MessageCard({ message }: { message: MessageHistoryDTO }) {
       </div>
       {message.identifiers.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {message.identifiers.map(identifier => (
-            <span key={identifier} className="rounded-full border border-gray-800 px-2 py-1 text-[11px] text-gray-400">
+          {message.identifiers.map((identifier, index) => (
+            <span key={`${identifier}-${index}`} className="rounded-full border border-gray-800 px-2 py-1 text-[11px] text-gray-400">
               {identifier}
             </span>
           ))}
@@ -652,6 +683,7 @@ function ChannelEditor({ channel }: { channel: ChannelDTO }) {
   const [open, setOpen] = useState(false)
   const [loadingDecoderDefaults, setLoadingDecoderDefaults] = useState(false)
   const decoderDefaultsRequestRef = useRef(0)
+  const canEdit = !!channel.uuid
   const [form, setForm] = useState<ChannelRequest>({
     name: channel.name,
     system: channel.system ?? '',
@@ -741,6 +773,10 @@ function ChannelEditor({ channel }: { channel: ChannelDTO }) {
 
   const handleConfigChange = (key: string, value: unknown) => {
     setForm(f => ({ ...f, decoderConfig: { ...(f.decoderConfig ?? {}), [key]: value } }))
+  }
+
+  if (!canEdit) {
+    return <p className="text-sm text-gray-500">This channel cannot be edited from the web console until it has a UUID.</p>
   }
 
   if (!open) {

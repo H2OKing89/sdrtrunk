@@ -36,6 +36,7 @@ export function SpectrumCanvas({
   const smoothedRef = useRef<Float32Array | null>(null)
   const rafRef = useRef<number | null>(null)
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 })
+  const smoothingFactor = Math.max(0, Math.min(0.999, smoothing))
   const latestFrame = useSpectrumStore((s) => s.latestFrame)
   const latestFrameRef = useRef(latestFrame)
 
@@ -103,9 +104,9 @@ export function SpectrumCanvas({
         smoothed = new Float32Array(bins)
         smoothedRef.current = smoothed
       } else {
-        const α = 1 - smoothing
+        const α = 1 - smoothingFactor
         for (let i = 0; i < n; i++) {
-          smoothed[i] = smoothing * smoothed[i] + α * bins[i]
+          smoothed[i] = smoothingFactor * smoothed[i] + α * bins[i]
         }
       }
 
@@ -153,7 +154,7 @@ export function SpectrumCanvas({
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     }
-  }, [minDb, maxDb, lineColor, bgColor, gridColor, smoothing])
+  }, [minDb, maxDb, lineColor, bgColor, gridColor, smoothingFactor])
 
   return <canvas ref={canvasRef} className={className} style={{ width: '100%', height: '100%' }} />
 }

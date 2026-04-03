@@ -11,7 +11,7 @@ const MAX_CALLS = 80
 const MAX_EVENTS = 200
 
 function callKey(call: CallDTO) {
-  return [
+  return JSON.stringify([
     call.channelUuid,
     call.channelName,
     call.event,
@@ -25,7 +25,7 @@ function callKey(call: CallDTO) {
     call.timeEnd,
     call.duration,
     call.timeslot,
-  ].join('|')
+  ])
 }
 
 function formatTime(ms: number) {
@@ -280,7 +280,7 @@ export function NowPlaying() {
                   className={`rounded-2xl border p-4 text-left transition ${
                     ended
                       ? 'border-gray-800 bg-gray-900/70 hover:border-gray-700'
-                      : 'border-blue-800 bg-gradient-to-br from-blue-950/60 to-gray-950 hover:border-blue-700'
+                      : 'border-blue-800 bg-linear-to-br from-blue-950/60 to-gray-950 hover:border-blue-700'
                   } disabled:cursor-default`}
                 >
                   <div className="mb-3 flex items-start justify-between gap-3">

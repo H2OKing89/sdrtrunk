@@ -78,9 +78,9 @@ export function AliasList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-800">
-                {aliases.map(alias => (
+                {aliases.map((alias, index) => (
                   <AliasRow
-                    key={alias.uuid ?? `${alias.aliasListName ?? ''}:${alias.name ?? ''}:${(alias.identifiers ?? []).join('|')}`}
+                    key={alias.uuid ?? `${alias.aliasListName ?? ''}:${alias.name ?? ''}:${(alias.identifiers ?? []).join('|')}:${index}`}
                     alias={alias}
                   />
                 ))}

@@ -88,12 +88,12 @@ public class ChannelDTO
     public String getSite() { return site; }
     public String getAliasListName() { return aliasListName; }
     public String getDecoderType() { return decoderType; }
-    public List<Long> getFrequencyList() { return frequencyList != null ? Collections.unmodifiableList(frequencyList) : Collections.emptyList(); }
+    public List<Long> getFrequencyList() { return frequencyList != null ? frequencyList : Collections.emptyList(); }
     public boolean isEnabled() { return enabled; }
     public boolean isProcessing() { return processing; }
     public boolean isAutoStart() { return autoStart; }
-    public Map<String, Object> getDecoderConfig() { return decoderConfig != null ? Collections.unmodifiableMap(decoderConfig) : Collections.emptyMap(); }
-    public List<String> getAuxiliaryDecoders() { return auxiliaryDecoders != null ? Collections.unmodifiableList(auxiliaryDecoders) : Collections.emptyList(); }
-    public List<String> getRecordingTypes() { return recordingTypes != null ? Collections.unmodifiableList(recordingTypes) : Collections.emptyList(); }
-    public List<String> getEventLogTypes() { return eventLogTypes != null ? Collections.unmodifiableList(eventLogTypes) : Collections.emptyList(); }
+    public Map<String, Object> getDecoderConfig() { return decoderConfig != null ? decoderConfig : Collections.emptyMap(); }
+    public List<String> getAuxiliaryDecoders() { return auxiliaryDecoders != null ? auxiliaryDecoders : Collections.emptyList(); }
+    public List<String> getRecordingTypes() { return recordingTypes != null ? recordingTypes : Collections.emptyList(); }
+    public List<String> getEventLogTypes() { return eventLogTypes != null ? eventLogTypes : Collections.emptyList(); }
 }

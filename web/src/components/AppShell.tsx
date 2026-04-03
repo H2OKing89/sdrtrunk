@@ -24,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const logout = useAuthStore(s => s.logout)
   const username = useAuthStore(s => s.username)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
   const connect = useStompStore(s => s.connect)
   const disconnect = useStompStore(s => s.disconnect)
   const connected = useStompStore(s => s.connected)
@@ -37,7 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex h-screen flex-col">
       <div className="flex flex-1 min-h-0">
         {/* Sidebar */}
-        <aside className="w-52 flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
+        <aside className="w-52 shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
         <div className="p-4 border-b border-gray-800">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -79,13 +80,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             onClick={async () => {
               setIsLoggingOut(true)
-              try { await logout() } finally { setIsLoggingOut(false) }
+              setLogoutError(null)
+              try {
+                await logout()
+              } catch (error) {
+                setLogoutError(error instanceof Error ? error.message : 'Sign out failed.')
+              } finally {
+                setIsLoggingOut(false)
+              }
             }}
             disabled={isLoggingOut}
             className="text-gray-400 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isLoggingOut ? 'Signing out…' : 'Sign out'}
           </button>
+          {logoutError && <p className="mt-2 text-[11px] text-red-400">{logoutError}</p>}
         </div>
       </aside>
 

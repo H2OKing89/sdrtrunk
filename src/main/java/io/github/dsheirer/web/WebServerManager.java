@@ -212,7 +212,7 @@ public class WebServerManager
                 "║  Change the password in Settings → Web Server.       ║\n" +
                 "╚══════════════════════════════════════════════════════╝";
 
-        mLog.warn(banner);
+            mLog.warn("Generated initial web console credentials and printed them to stdout. Change the password in Settings -> Web Server.");
         System.out.println(banner); // also stdout for headless deployments
     }
 

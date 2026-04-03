@@ -28,10 +28,8 @@ import io.github.dsheirer.web.dto.SignalQualityDTO;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -232,8 +230,6 @@ public class WebSignalBridgeService
         Map<ProcessingChain, Channel> channelByChain = new IdentityHashMap<>();
         snapshot.forEach((channel, chain) -> channelByChain.put(chain, channel));
 
-        Set<ProcessingChain> activeChains = new HashSet<>(channelByChain.keySet());
-
         // Remove stale registrations
         for(Map.Entry<ProcessingChain, SignalRegistration> entry :
                 new ArrayList<>(mRegistrations.entrySet()))
@@ -256,7 +252,7 @@ public class WebSignalBridgeService
             Channel channel = entry.getValue();
             SignalRegistration reg = mRegistrations.get(chain);
 
-            if(reg == null && activeChains.contains(chain))
+            if(reg == null)
             {
                 attach(channel, chain);
             }

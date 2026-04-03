@@ -6,11 +6,12 @@ interface EditableChannelMapRange extends ChannelMapRangeDTO {
   clientKey: string
 }
 
-let channelMapRangeCounter = 0
-
 function createChannelMapRangeKey() {
-  channelMapRangeCounter += 1
-  return `channel-map-range-${channelMapRangeCounter}`
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+
+  return `channel-map-range-${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 
 function toEditableRange(range: ChannelMapRangeDTO): EditableChannelMapRange {
@@ -24,6 +25,15 @@ function toRangeRequest(range: EditableChannelMapRange): ChannelMapRangeDTO {
     baseFrequencyHz: range.baseFrequencyHz,
     stepSizeHz: range.stepSizeHz,
   }
+}
+
+function normalizeRangeValue(field: keyof ChannelMapRangeDTO, value: number) {
+  if (!Number.isFinite(value)) {
+    return field === 'stepSizeHz' ? 1 : 0
+  }
+
+  const minimum = field === 'stepSizeHz' ? 1 : 0
+  return Math.max(minimum, Math.trunc(value))
 }
 
 export function ChannelMaps() {
@@ -206,9 +216,8 @@ function ChannelMapForm({
     ])
 
   const updateRange = (clientKey: string, field: keyof ChannelMapRangeDTO, value: number) => {
-    const min = field === 'stepSizeHz' ? 1 : 0
-    const clamped = Math.max(min, value)
-    setRanges(rs => rs.map((r) => (r.clientKey === clientKey ? { ...r, [field]: clamped } : r)))
+    const normalized = normalizeRangeValue(field, value)
+    setRanges(rs => rs.map((r) => (r.clientKey === clientKey ? { ...r, [field]: normalized } : r)))
   }
 
   const removeRange = (clientKey: string) =>
@@ -217,9 +226,18 @@ function ChannelMapForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
-    const invalidRange = ranges.some(r => r.first < 0 || r.last < 0 || r.first > r.last || r.stepSizeHz < 1)
+    const invalidRange = ranges.some(r => (
+      !Number.isFinite(r.first)
+      || !Number.isFinite(r.last)
+      || !Number.isFinite(r.baseFrequencyHz)
+      || !Number.isFinite(r.stepSizeHz)
+      || r.first < 0
+      || r.last <= r.first
+      || r.baseFrequencyHz < 0
+      || r.stepSizeHz < 1
+    ))
     if (invalidRange) {
-      setRangeError('Invalid range: first and last must be ≥ 0, first must be ≤ last, and step size must be ≥ 1.')
+      setRangeError('Invalid range: first and last must be 0 or greater, last must be greater than first, base frequency must be 0 or greater, and step size must be at least 1.')
       return
     }
     setRangeError(null)
@@ -259,10 +277,10 @@ function ChannelMapForm({
         </div>
         {ranges.map((r) => (
           <div key={r.clientKey} className="grid grid-cols-5 gap-2 mb-2 items-center">
-            <RangeField label="First" value={r.first} onChange={v => updateRange(r.clientKey, 'first', v)} />
-            <RangeField label="Last" value={r.last} onChange={v => updateRange(r.clientKey, 'last', v)} />
-            <RangeField label="Base (Hz)" value={r.baseFrequencyHz} onChange={v => updateRange(r.clientKey, 'baseFrequencyHz', v)} />
-            <RangeField label="Step (Hz)" value={r.stepSizeHz} onChange={v => updateRange(r.clientKey, 'stepSizeHz', v)} />
+            <RangeField label="First" value={r.first} min={0} onChange={v => updateRange(r.clientKey, 'first', v)} />
+            <RangeField label="Last" value={r.last} min={1} onChange={v => updateRange(r.clientKey, 'last', v)} />
+            <RangeField label="Base (Hz)" value={r.baseFrequencyHz} min={0} onChange={v => updateRange(r.clientKey, 'baseFrequencyHz', v)} />
+            <RangeField label="Step (Hz)" value={r.stepSizeHz} min={1} onChange={v => updateRange(r.clientKey, 'stepSizeHz', v)} />
             <button
               type="button"
               onClick={() => removeRange(r.clientKey)}
@@ -300,10 +318,12 @@ function ChannelMapForm({
 function RangeField({
   label,
   value,
+  min,
   onChange,
 }: {
   label: string
   value: number
+  min: number
   onChange: (v: number) => void
 }) {
   return (
@@ -311,7 +331,7 @@ function RangeField({
       <label className="block text-xs text-gray-500 mb-1">{label}</label>
       <input
         type="number"
-        min={0}
+        min={min}
         value={value}
         onChange={e => onChange(Number(e.target.value))}
         className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-xs"

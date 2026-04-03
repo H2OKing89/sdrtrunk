@@ -28,7 +28,7 @@ export function Settings() {
 
   return (
     <div className="flex gap-6">
-      <aside className="w-44 flex-shrink-0">
+      <aside className="w-44 shrink-0">
         <p className="text-xs text-gray-500 uppercase tracking-wide mb-2 px-3">Settings</p>
         <nav className="space-y-0.5">
           {SECTIONS.map(s => (
@@ -271,8 +271,8 @@ function WebSection() {
         <Field label="Port" hint="1–65535">
           <input type="number" min={1} max={65535} value={form.port} onChange={num('port')} className={inputClass} />
         </Field>
-        <Field label="Bind Address" hint="Leave blank to bind to all interfaces.">
-          <input type="text" value={form.bindAddress} onChange={str('bindAddress')} placeholder="0.0.0.0" className={inputClass} />
+        <Field label="Bind Address" hint="Use a literal IPv4 or IPv6 address such as 127.0.0.1 or 0.0.0.0.">
+          <input type="text" value={form.bindAddress} onChange={str('bindAddress')} placeholder="127.0.0.1 or 0.0.0.0" className={inputClass} />
         </Field>
       </Card>
       <Card>
@@ -295,7 +295,7 @@ function WebSection() {
           <input type="number" min={1} value={form.mutationRateLimitRps} onChange={num('mutationRateLimitRps')} className={inputClass} />
         </Field>
         <Field label="Event Batch Window (ms)">
-          <input type="number" min={1} value={form.eventBatchMs} onChange={num('eventBatchMs')} className={inputClass} />
+          <input type="number" min={0} value={form.eventBatchMs} onChange={num('eventBatchMs')} className={inputClass} />
         </Field>
       </Card>
       <SaveBtn
@@ -865,6 +865,7 @@ function JmbeSection() {
   })
   const [libraryPath, setLibraryPath] = useState('')
   const [latestRelease, setLatestRelease] = useState<{ version: string; htmlUrl: string } | null>(null)
+  const [latestReleaseError, setLatestReleaseError] = useState<string | null>(null)
   const [releaseChecking, setReleaseChecking] = useState(false)
   const [buildStatus, setBuildStatus] = useState<JmbeStatusDTO | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
@@ -907,10 +908,14 @@ function JmbeSection() {
 
   async function checkLatest() {
     setReleaseChecking(true)
+    setLatestReleaseError(null)
     try {
       const r = await jmbeApi.getLatestRelease()
       setLatestRelease(r)
-    } catch { /* ignore */ }
+    } catch (error) {
+      console.warn('Settings: failed to check latest JMBE release', error)
+      setLatestReleaseError(error instanceof Error ? error.message : 'Failed to check the latest JMBE release.')
+    }
     finally { setReleaseChecking(false) }
   }
 
@@ -973,6 +978,7 @@ function JmbeSection() {
               </a>
             </span>
           )}
+          {latestReleaseError && <span className="text-sm text-red-400">{latestReleaseError}</span>}
           <button
             onClick={() => downloadMutation.mutate()}
             disabled={isBuilding || downloadMutation.isPending}
@@ -1002,7 +1008,7 @@ function JmbeSection() {
         {(buildStatus?.buildLog || (!isBuilding && buildStatus)) && (
           <div className="mt-3">
             <p className="text-xs text-gray-400 mb-1">Build log</p>
-            <pre className="bg-gray-900 text-gray-300 text-xs rounded p-3 max-h-48 overflow-y-auto whitespace-pre-wrap break-words">
+            <pre className="bg-gray-900 text-gray-300 text-xs rounded p-3 max-h-48 overflow-y-auto whitespace-pre-wrap wrap-break-word">
               {buildStatus?.buildLog ?? (isBuilding ? 'Starting…' : 'Build complete.')}
             </pre>
           </div>

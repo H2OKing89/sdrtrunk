@@ -180,7 +180,7 @@ export const preferencesApi = {
   get: (category: string) =>
     apiClient.get<Record<string, unknown>>(`/preferences/${category}`).then(r => r.data),
   update: (category: string, updates: Record<string, unknown>) =>
-    apiClient.put<Record<string, unknown>>(`/preferences/${category}`, updates).then(r => r.data),
+    apiClient.put<Record<string, unknown>>(`/preferences/${category}`, { updates }).then(r => r.data),
 }
 
 // ── Broadcasts ────────────────────────────────────────────────────────────────

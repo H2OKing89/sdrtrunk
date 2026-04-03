@@ -228,9 +228,9 @@ public class PreferenceService
             web.setMutationRateLimitRps(v);
         });
         applyInt(updates, "eventBatchMs", v -> {
-            if(v <= 0)
+            if(v < 0)
             {
-                throw new IllegalArgumentException("eventBatchMs must be > 0");
+                throw new IllegalArgumentException("eventBatchMs must be >= 0");
             }
             web.setEventBatchMs(v);
         });
@@ -437,7 +437,7 @@ public class PreferenceService
             {
                 throw new IllegalArgumentException("Field '" + key + "' cannot be null");
             }
-            if(val != null && !(val instanceof String))
+            if(!(val instanceof String))
             {
                 throw new IllegalArgumentException("Expected string for '" + key + "' but got: " + val.getClass().getSimpleName());
             }

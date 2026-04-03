@@ -24,6 +24,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -121,14 +122,12 @@ public class DiagnosticsController
         StreamingResponseBody body = (OutputStream out) -> {
             try
             {
-                try
-                {
-                    Files.copy(reportPath, out);
-                }
-                catch(IOException e)
-                {
-                    mLog.error("Failed streaming diagnostic report '{}': {}", fileName, e.getMessage(), e);
-                }
+                Files.copy(reportPath, out);
+            }
+            catch(IOException e)
+            {
+                mLog.error("Failed streaming diagnostic report '{}': {}", fileName, e.getMessage(), e);
+                throw new UncheckedIOException("Failed streaming diagnostic report '" + fileName + "'", e);
             }
             finally
             {

@@ -24,6 +24,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.ResponseEntity;
@@ -50,6 +53,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class PreferenceController
 {
     private final PreferenceService mPreferenceService;
+
+    @SuppressWarnings("unused")
+    private static class PreferenceUpdateRequest
+    {
+        @NotNull(message = "updates must be provided")
+        @NotEmpty(message = "updates must not be empty")
+        private Map<String, Object> updates;
+
+        public Map<String, Object> getUpdates()
+        {
+            return updates;
+        }
+
+        public void setUpdates(Map<String, Object> updates)
+        {
+            this.updates = updates;
+        }
+    }
 
     public PreferenceController(PreferenceService preferenceService)
     {
@@ -90,9 +111,9 @@ public class PreferenceController
         @ApiResponse(responseCode = "404", description = "Unknown preference category")
     })
     public ResponseEntity<Map<String, Object>> updatePreferences(@PathVariable String category,
-                                                                  @RequestBody Map<String, Object> updates)
+                                                                  @Valid @RequestBody PreferenceUpdateRequest request)
     {
-        Map<String, Object> result = mPreferenceService.updatePreferences(category, updates);
+        Map<String, Object> result = mPreferenceService.updatePreferences(category, request.getUpdates());
         if(result == null)
         {
             return ResponseEntity.notFound().build();

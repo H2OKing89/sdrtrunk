@@ -32,8 +32,16 @@ export function useAudioStream(
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const backoffRef = useRef(BASE_BACKOFF_MS)
   const retryCountRef = useRef(0)
+  const objectUrlRef = useRef<string | null>(null)
   /** Set to true after the first user interaction so autoplay is allowed. */
   const gestureRef = useRef(false)
+
+  const cleanupObjectUrl = useCallback(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+    }
+  }, [])
 
   // Track user gesture for autoplay policy.
   useEffect(() => {
@@ -55,13 +63,14 @@ export function useAudioStream(
     }
     retryCountRef.current = 0
     setStreamState('idle')
+    cleanupObjectUrl()
     const el = audioRef.current
     if (el) {
       el.pause()
       el.src = ''
       el.load()
     }
-  }, [audioRef, setStreamState])
+  }, [audioRef, cleanupObjectUrl, setStreamState])
 
   const startStream = useCallback(async (uuid: string | null) => {
     stopStream()
@@ -89,6 +98,7 @@ export function useAudioStream(
 
       const ms = new MediaSource()
       const objectUrl = URL.createObjectURL(ms)
+      objectUrlRef.current = objectUrl
 
       const abort = new AbortController()
       abortRef.current = abort
@@ -107,7 +117,7 @@ export function useAudioStream(
       }
 
       ms.addEventListener('sourceopen', async () => {
-        URL.revokeObjectURL(objectUrl)
+        cleanupObjectUrl()
         let sb: SourceBuffer
         const scheduleRetry = (reason: string) => {
           if (abort.signal.aborted) return
@@ -258,7 +268,7 @@ export function useAudioStream(
     }
 
     await doConnect()
-  }, [credentials, audioRef, playing, setStreamState, stopStream])
+  }, [cleanupObjectUrl, credentials, audioRef, playing, setStreamState, stopStream])
 
   useEffect(() => {
     if (playing && channelUuid !== undefined) {

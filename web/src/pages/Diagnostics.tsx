@@ -39,7 +39,14 @@ export function Diagnostics() {
       heapPct: status.heapTotalMb > 0 ? (status.heapUsedMb / status.heapTotalMb) * 100 : 0,
       threads: status.threadCount,
     }
-    setHistory(prev => [...prev.slice(-(MAX_HISTORY - 1)), sample])
+    setHistory(prev => {
+      const last = prev[prev.length - 1]
+      if (last && last.cpu === sample.cpu && last.heapPct === sample.heapPct && last.threads === sample.threads) {
+        return prev
+      }
+
+      return [...prev.slice(-(MAX_HISTORY - 1)), sample]
+    })
   }, [status])
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
@@ -249,7 +256,7 @@ function LogViewer() {
           value={filter}
           onChange={e => setFilter(e.target.value)}
           placeholder="Filter…"
-          className="flex-1 min-w-[10rem] max-w-xs bg-gray-800 border border-gray-700 text-gray-200 text-sm rounded px-3 py-1 focus:outline-none focus:border-blue-500"
+          className="flex-1 min-w-40 max-w-xs bg-gray-800 border border-gray-700 text-gray-200 text-sm rounded px-3 py-1 focus:outline-none focus:border-blue-500"
         />
         <select
           value={lines}

@@ -47,7 +47,32 @@ public class PlaylistController
     private final PlaylistService mPlaylistService;
 
     /** Request body for switch-active and create/clone operations. */
-    private record NameRequest(String name, String sourceName) {}
+    @SuppressWarnings("unused")
+    private static class NameRequest
+    {
+        private String name;
+        private String sourceName;
+
+        public String getName()
+        {
+            return name;
+        }
+
+        public void setName(String name)
+        {
+            this.name = name;
+        }
+
+        public String getSourceName()
+        {
+            return sourceName;
+        }
+
+        public void setSourceName(String sourceName)
+        {
+            this.sourceName = sourceName;
+        }
+    }
 
     public PlaylistController(PlaylistService playlistService)
     {
@@ -56,7 +81,22 @@ public class PlaylistController
 
     private boolean hasInvalidName(NameRequest req)
     {
-        return req == null || req.name() == null || req.name().isBlank();
+        return req == null || req.getName() == null || req.getName().isBlank();
+    }
+
+    private static String normalizeRequiredName(String value)
+    {
+        return value.trim();
+    }
+
+    private static String validateCloneSource(NameRequest req)
+    {
+        if(req == null || req.getSourceName() == null)
+        {
+            return null;
+        }
+
+        return req.getSourceName().isBlank() ? "sourceName must not be blank" : null;
     }
 
     @GetMapping
@@ -88,7 +128,7 @@ public class PlaylistController
         }
         try
         {
-            return ResponseEntity.ok(mPlaylistService.switchActivePlaylist(req.name()));
+            return ResponseEntity.ok(mPlaylistService.switchActivePlaylist(normalizeRequiredName(req.getName())));
         }
         catch(IOException e)
         {
@@ -107,7 +147,7 @@ public class PlaylistController
         }
         try
         {
-            PlaylistFileDTO created = mPlaylistService.createPlaylist(req.name());
+            PlaylistFileDTO created = mPlaylistService.createPlaylist(normalizeRequiredName(req.getName()));
             return ResponseEntity.status(HttpStatus.CREATED).body(created);
         }
         catch(IOException e)
@@ -125,9 +165,18 @@ public class PlaylistController
         {
             return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
         }
+
+        String sourceError = validateCloneSource(req);
+        if(sourceError != null)
+        {
+            return ResponseEntity.badRequest().body(new ErrorDTO(sourceError));
+        }
+
         try
         {
-            PlaylistFileDTO cloned = mPlaylistService.clonePlaylist(req.sourceName(), req.name());
+            PlaylistFileDTO cloned = mPlaylistService.clonePlaylist(
+                    req.getSourceName() != null ? req.getSourceName().trim() : null,
+                    normalizeRequiredName(req.getName()));
             return ResponseEntity.status(HttpStatus.CREATED).body(cloned);
         }
         catch(IOException e)

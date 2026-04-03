@@ -116,7 +116,12 @@ public class PlaylistService
             throw new IllegalArgumentException("name must not be blank");
         }
         String filename = name.endsWith(".xml") ? name : name + ".xml";
-        Path dir = mUserPreferences.getPlaylistPreference().getPlaylist().getParent();
+        Path currentPlaylist = mUserPreferences.getPlaylistPreference().getPlaylist();
+        Path dir = currentPlaylist != null ? currentPlaylist.toAbsolutePath().getParent() : null;
+        if(dir == null)
+        {
+            dir = mUserPreferences.getDirectoryPreference().getDirectoryPlaylist();
+        }
         Path newPath = dir.resolve(filename);
 
         if(Files.exists(newPath))
@@ -205,7 +210,7 @@ public class PlaylistService
         Path target = resolvePlaylist(name);
         Path active = mUserPreferences.getPlaylistPreference().getPlaylist();
 
-        if(target.toAbsolutePath().equals(active.toAbsolutePath()))
+        if(active != null && target.toAbsolutePath().equals(active.toAbsolutePath()))
         {
             throw new IllegalArgumentException("Cannot delete the currently active playlist");
         }

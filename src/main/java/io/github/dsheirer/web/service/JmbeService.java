@@ -36,6 +36,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.lang.NonNull;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 /**
@@ -148,7 +149,7 @@ public class JmbeService
             if(messaging != null)
             {
                 JmbeStatusDTO update = getStatus();
-                messaging.convertAndSend(JMBE_STATUS_TOPIC, (Object)update);
+                messaging.convertAndSend(JMBE_STATUS_TOPIC, nonNullPayload(update));
             }
         }, () -> {
             // Success callback — save path in preferences
@@ -161,7 +162,8 @@ public class JmbeService
             mBuildProgress = 100;
             if(messaging != null)
             {
-                messaging.convertAndSend(JMBE_STATUS_TOPIC, (Object)getStatus());
+                JmbeStatusDTO update = getStatus();
+                messaging.convertAndSend(JMBE_STATUS_TOPIC, nonNullPayload(update));
             }
         });
 
@@ -176,7 +178,8 @@ public class JmbeService
                 mBuilding.set(false);
                 if(!successCalled.get() && messaging != null)
                 {
-                    messaging.convertAndSend(JMBE_STATUS_TOPIC, (Object)getStatus());
+                    JmbeStatusDTO update = getStatus();
+                    messaging.convertAndSend(JMBE_STATUS_TOPIC, nonNullPayload(update));
                 }
             }
         });
@@ -186,10 +189,15 @@ public class JmbeService
     private static int computeProgress(String log)
     {
         String lower = log.toLowerCase(Locale.ROOT);
-        if(lower.contains("successfully"))  return 95;
-        if(lower.contains("extracted"))     return 60;
-        if(lower.contains("downloaded"))    return 40;
-        if(lower.contains("downloading"))   return 10;
+        if(lower.contains(JmbeDownloadTask.STATUS_SUCCESS.toLowerCase(Locale.ROOT))) return 95;
+        if(lower.contains(JmbeDownloadTask.STATUS_EXTRACTED.toLowerCase(Locale.ROOT))) return 60;
+        if(lower.contains(JmbeDownloadTask.STATUS_DOWNLOADED.toLowerCase(Locale.ROOT))) return 40;
+        if(lower.contains(JmbeDownloadTask.STATUS_DOWNLOADING.toLowerCase(Locale.ROOT))) return 10;
         return 5;
+    }
+
+    private static @NonNull Object nonNullPayload(JmbeStatusDTO update)
+    {
+        return Objects.requireNonNull(update);
     }
 }

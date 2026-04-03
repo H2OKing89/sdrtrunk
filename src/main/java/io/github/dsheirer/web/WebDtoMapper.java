@@ -31,7 +31,9 @@ import io.github.dsheirer.web.dto.CallDTO;
 import io.github.dsheirer.web.dto.ChannelStateDTO;
 import io.github.dsheirer.web.dto.DecodeEventDTO;
 import io.github.dsheirer.web.dto.MessageHistoryDTO;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Shared domain-to-web DTO mapping helpers for the web platform.
@@ -75,6 +77,8 @@ public final class WebDtoMapper
 
     public static DecodeEventDTO toDecodeEventDTO(Channel channel, IDecodeEvent event)
     {
+        Objects.requireNonNull(event, "event must not be null");
+
         DecodeEventDTO dto = new DecodeEventDTO();
         dto.setChannelUuid(channelKey(channel));
         dto.setChannelName(channel != null ? channel.getName() : null);
@@ -112,6 +116,11 @@ public final class WebDtoMapper
 
     public static boolean isCallEvent(IDecodeEvent event)
     {
+        if(event == null)
+        {
+            return false;
+        }
+
         DecodeEventType eventType = event.getEventType();
         return eventType != null && (DecodeEventType.VOICE_CALLS.contains(eventType)
                 || DecodeEventType.VOICE_CALLS_ENCRYPTED.contains(eventType)
@@ -155,13 +164,15 @@ public final class WebDtoMapper
 
     public static MessageHistoryDTO toMessageHistoryDTO(IMessage message)
     {
+        Objects.requireNonNull(message, "message must not be null");
         MessageHistoryDTO dto = new MessageHistoryDTO();
         dto.setTimestamp(message.getTimestamp());
         dto.setProtocol(message.getProtocol() != null ? message.getProtocol().name() : null);
         dto.setValid(message.isValid());
         dto.setTimeslot(message.getTimeslot());
         dto.setSummary(String.valueOf(message));
-        dto.setIdentifiers(message.getIdentifiers().stream().map(String::valueOf).toList());
+        List<?> ids = message.getIdentifiers();
+        dto.setIdentifiers(ids != null ? ids.stream().map(String::valueOf).toList() : Collections.emptyList());
         return dto;
     }
 

@@ -27,15 +27,12 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Service facade over {@link IconModel}.
  */
 public class IconService
 {
-    private static final Logger mLog = LoggerFactory.getLogger(IconService.class);
     private final IconModel mIconModel;
 
     public IconService(IconModel iconModel)
@@ -73,7 +70,14 @@ public class IconService
     {
         Icon icon = findByName(name);
         FxThreadHelper.runOnFxThread(() -> mIconModel.setDefaultIcon(icon));
-        return toDTO(icon);
+
+        Icon defaultIcon = mIconModel.getDefaultIcon();
+        if(defaultIcon != icon)
+        {
+            throw new IllegalStateException("Failed to set default icon: " + name);
+        }
+
+        return toDTO(defaultIcon);
     }
 
     /**
@@ -86,27 +90,27 @@ public class IconService
     public void deleteIcon(String name)
     {
         Icon icon = findByName(name);
-        FxThreadHelper.runOnFxThread(() ->
+
+        if(icon.getStandardIcon())
         {
-            if(icon.getStandardIcon())
-            {
-                throw new IllegalArgumentException("Cannot delete a standard/built-in icon: " + name);
-            }
-            if(icon.getDefaultIcon())
-            {
-                throw new IllegalArgumentException("Cannot delete the current default icon: " + name);
-            }
-            mIconModel.removeIcon(icon);
-        });
+            throw new IllegalArgumentException("Cannot delete a standard/built-in icon: " + name);
+        }
+        if(icon.getDefaultIcon())
+        {
+            throw new IllegalArgumentException("Cannot delete the current default icon: " + name);
+        }
+
+        FxThreadHelper.runOnFxThread(() ->
+                mIconModel.removeIcon(icon));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private Icon findByName(String name)
     {
-        if(name == null)
+        if(name == null || name.isBlank())
         {
-            throw new IllegalArgumentException("name must not be null");
+            throw new IllegalArgumentException("name must not be blank");
         }
         return List.copyOf(mIconModel.iconsProperty())
                 .stream()

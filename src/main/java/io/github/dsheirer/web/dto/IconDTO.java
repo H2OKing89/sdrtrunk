@@ -22,25 +22,6 @@ package io.github.dsheirer.web.dto;
 /**
  * Icon entry returned by the icon management endpoints.
  */
-public class IconDTO
+public record IconDTO(String name, String path, boolean defaultIcon, boolean standardIcon)
 {
-    private String name;
-    private String path;
-    private boolean defaultIcon;
-    private boolean standardIcon;
-
-    public IconDTO() {}
-
-    public IconDTO(String name, String path, boolean defaultIcon, boolean standardIcon)
-    {
-        this.name = name;
-        this.path = path;
-        this.defaultIcon = defaultIcon;
-        this.standardIcon = standardIcon;
-    }
-
-    public String getName() { return name; }
-    public String getPath() { return path; }
-    public boolean isDefaultIcon() { return defaultIcon; }
-    public boolean isStandardIcon() { return standardIcon; }
 }

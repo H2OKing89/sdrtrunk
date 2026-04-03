@@ -60,6 +60,9 @@ import static org.mockito.Mockito.when;
  */
 class ServicePersistenceTest
 {
+    private static final String CHANNEL_UUID_EXISTING = "00000000-0000-0000-0000-000000000101";
+    private static final String CHANNEL_UUID_DELETE = "00000000-0000-0000-0000-000000000102";
+
     @BeforeAll
     static void enableHeadless()
     {
@@ -102,7 +105,7 @@ class ServicePersistenceTest
         ChannelModel channelModel = mock(ChannelModel.class);
 
         Channel existing = new Channel("existing");
-        existing.setUuid("chan-uuid");
+        existing.setUuid(CHANNEL_UUID_EXISTING);
         when(pm.getChannelModel()).thenReturn(channelModel);
         when(channelModel.getChannels()).thenReturn(List.of(existing));
 
@@ -110,7 +113,7 @@ class ServicePersistenceTest
         ChannelRequestDTO req = new ChannelRequestDTO();
         req.setName("Updated Name");
 
-        service.updateChannel("chan-uuid", req);
+        service.updateChannel(CHANNEL_UUID_EXISTING, req);
 
         // updateChannel dispatches NOTIFICATION_CONFIGURATION_CHANGE via ChannelModel.receive()
         verify(channelModel).receive(any(ChannelEvent.class));
@@ -124,12 +127,12 @@ class ServicePersistenceTest
         ChannelModel channelModel = mock(ChannelModel.class);
 
         Channel existing = new Channel("to-delete");
-        existing.setUuid("del-uuid");
+        existing.setUuid(CHANNEL_UUID_DELETE);
         when(pm.getChannelModel()).thenReturn(channelModel);
         when(channelModel.getChannels()).thenReturn(List.of(existing));
 
         ChannelService service = new ChannelService(pm, cpm);
-        boolean deleted = service.deleteChannel("del-uuid");
+        boolean deleted = service.deleteChannel(CHANNEL_UUID_DELETE);
 
         assertTrue(deleted);
         verify(channelModel).removeChannel(existing);

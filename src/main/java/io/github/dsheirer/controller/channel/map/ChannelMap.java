@@ -35,9 +35,12 @@ import javafx.util.Callback;
 import java.util.UUID;
 
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class ChannelMap
 {
+    private static final Logger mLog = LoggerFactory.getLogger(ChannelMap.class);
     private StringProperty mName = new SimpleStringProperty();
     private BooleanProperty mValidProperty = new SimpleBooleanProperty();
     private String mUuid;
@@ -115,12 +118,26 @@ public class ChannelMap
 
     public void setUuid(String uuid)
     {
-        if(uuid != null)
+        if(uuid == null)
         {
-            UUID.fromString(uuid);
+            mUuid = null;
+            return;
         }
 
-        mUuid = uuid;
+        try
+        {
+            UUID.fromString(uuid);
+            mUuid = uuid;
+        }
+        catch(IllegalArgumentException e)
+        {
+            if(mUuid == null || mUuid.isBlank())
+            {
+                mUuid = UUID.randomUUID().toString();
+            }
+
+            mLog.warn("Ignoring invalid channel map UUID '{}' and using '{}'", uuid, mUuid);
+        }
     }
 
     @JacksonXmlProperty(isAttribute = true, localName = "name")

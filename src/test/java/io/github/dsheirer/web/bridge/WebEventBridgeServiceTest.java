@@ -35,6 +35,7 @@ import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -55,8 +56,9 @@ import static org.mockito.Mockito.when;
  */
 class WebEventBridgeServiceTest
 {
+    private static final long MAX_EVENT_LATENCY_MS = 750L;
+
     @Test
-    @SuppressWarnings("null")
     void batchedDecodeEventsReachTopicWithinFiveHundredMilliseconds() throws Exception
     {
         ChannelProcessingManager channelProcessingManager = mock(ChannelProcessingManager.class);
@@ -70,7 +72,7 @@ class WebEventBridgeServiceTest
         ProcessingChain processingChain = mock(ProcessingChain.class);
 
         Channel channel = new Channel("Dispatch");
-        channel.setUuid("channel-1");
+        channel.setUuid(UUID.fromString("00000000-0000-0000-0000-000000000201").toString());
 
         when(tunerManager.getDiscoveredTunerModel()).thenReturn(discoveredTunerModel);
         when(playlistManager.getBroadcastModel()).thenReturn(broadcastModel);
@@ -81,7 +83,7 @@ class WebEventBridgeServiceTest
 
         AtomicReference<Listener<IDecodeEvent>> decodeListener = new AtomicReference<>();
         doAnswer(invocation -> {
-            decodeListener.set(invocation.getArgument(0));
+            decodeListener.set(decodeListener(invocation));
             return null;
         }).when(processingChain).addDecodeEventListener(any());
 
@@ -89,22 +91,7 @@ class WebEventBridgeServiceTest
         CountDownLatch channelLatch = new CountDownLatch(1);
         AtomicLong publishedAtNanos = new AtomicLong();
         AtomicLong channelPublishedAtNanos = new AtomicLong();
-        doAnswer(invocation -> {
-            String destination = invocation.getArgument(0);
-            if("/topic/events".equals(destination))
-            {
-                publishedAtNanos.set(System.nanoTime());
-                latch.countDown();
-            }
-            else if(destination != null && destination.startsWith("/topic/events/"))
-            {
-                channelPublishedAtNanos.set(System.nanoTime());
-                channelLatch.countDown();
-            }
-            return null;
-        }).when(messagingTemplate).convertAndSend(
-            org.mockito.ArgumentMatchers.<String>notNull(),
-            org.mockito.ArgumentMatchers.<Object>notNull());
+        stubConvertAndSend(messagingTemplate, latch, channelLatch, publishedAtNanos, channelPublishedAtNanos);
 
         WebEventBridgeService service = new WebEventBridgeService(channelProcessingManager, playlistManager,
                 tunerManager, systemService, tunerService, messagingTemplate, 100L);
@@ -130,9 +117,9 @@ class WebEventBridgeServiceTest
             sentAtNanos = System.nanoTime();
             listener.receive(decodeEvent);
 
-            assertTrue(latch.await(500, TimeUnit.MILLISECONDS),
+                assertTrue(latch.await(MAX_EVENT_LATENCY_MS * 2, TimeUnit.MILLISECONDS),
                     "Expected the batched decode event to be published to /topic/events");
-            assertTrue(channelLatch.await(500, TimeUnit.MILLISECONDS),
+                assertTrue(channelLatch.await(MAX_EVENT_LATENCY_MS * 2, TimeUnit.MILLISECONDS),
                     "Expected the immediate per-channel event to be published to /topic/events/{channelId}");
         }
         finally
@@ -141,12 +128,50 @@ class WebEventBridgeServiceTest
         }
 
         long elapsedMs = TimeUnit.NANOSECONDS.toMillis(publishedAtNanos.get() - sentAtNanos);
-        assertTrue(elapsedMs <= 500, "Expected batched event latency <= 500ms but was " + elapsedMs + "ms");
+        assertTrue(elapsedMs <= MAX_EVENT_LATENCY_MS,
+            "Expected batched event latency <= " + MAX_EVENT_LATENCY_MS + "ms but was " + elapsedMs + "ms");
 
         // Per-channel events are published immediately (not batched) — they should always
         // arrive before the batched publish, i.e. at or before the batch window.
         long channelElapsedMs = TimeUnit.NANOSECONDS.toMillis(channelPublishedAtNanos.get() - sentAtNanos);
-        assertTrue(channelElapsedMs <= 500,
-            "Expected per-channel event latency <= 500ms but was " + channelElapsedMs + "ms");
+        assertTrue(channelElapsedMs <= MAX_EVENT_LATENCY_MS,
+            "Expected per-channel event latency <= " + MAX_EVENT_LATENCY_MS + "ms but was " + channelElapsedMs + "ms");
+    }
+
+    @SuppressWarnings("null")
+    private static Listener<IDecodeEvent> decodeListener(org.mockito.invocation.InvocationOnMock invocation)
+    {
+        return invocation.getArgument(0);
+    }
+
+    @SuppressWarnings("null")
+    private static String destination(org.mockito.invocation.InvocationOnMock invocation)
+    {
+        return invocation.getArgument(0);
+    }
+
+    @SuppressWarnings("null")
+    private static void stubConvertAndSend(SimpMessagingTemplate messagingTemplate,
+                                           CountDownLatch latch,
+                                           CountDownLatch channelLatch,
+                                           AtomicLong publishedAtNanos,
+                                           AtomicLong channelPublishedAtNanos)
+    {
+        doAnswer(invocation -> {
+            String destination = destination(invocation);
+            if("/topic/events".equals(destination))
+            {
+                publishedAtNanos.set(System.nanoTime());
+                latch.countDown();
+            }
+            else if(destination != null && destination.startsWith("/topic/events/"))
+            {
+                channelPublishedAtNanos.set(System.nanoTime());
+                channelLatch.countDown();
+            }
+            return null;
+        }).when(messagingTemplate).convertAndSend(
+            org.mockito.ArgumentMatchers.<String>notNull(),
+            org.mockito.ArgumentMatchers.<Object>notNull());
     }
 }

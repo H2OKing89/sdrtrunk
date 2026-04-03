@@ -1,14 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { playlistsApi, type PlaylistFileDTO } from '../api/client'
-
-function getErrorDetail(error: unknown, fallback: string) {
-  return (
-    (error as { response?: { data?: { detail?: string; message?: string } } })?.response?.data?.detail ??
-    (error as { response?: { data?: { detail?: string; message?: string } } })?.response?.data?.message ??
-    (error instanceof Error ? error.message : fallback)
-  )
-}
+import { getApiErrorMessage, playlistsApi, type PlaylistFileDTO } from '../api/client'
 
 export function PlaylistManager() {
   const queryClient = useQueryClient()
@@ -31,7 +23,7 @@ export function PlaylistManager() {
     onMutate: () => setSwitchError(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
     onError: (err: unknown) => {
-      setSwitchError(getErrorDetail(err, 'Failed to switch playlist.'))
+      setSwitchError(getApiErrorMessage(err, 'Failed to switch playlist.'))
     },
   })
 
@@ -43,7 +35,7 @@ export function PlaylistManager() {
       setShowCreate(false)
       setCreateError(null)
     },
-    onError: (err: unknown) => setCreateError(getErrorDetail(err, 'Create failed.')),
+    onError: (err: unknown) => setCreateError(getApiErrorMessage(err, 'Create failed.')),
   })
 
   const cloneMutation = useMutation({
@@ -55,7 +47,7 @@ export function PlaylistManager() {
       setCloneName('')
       setCloneError(null)
     },
-    onError: (err: unknown) => setCloneError(getErrorDetail(err, 'Clone failed.')),
+    onError: (err: unknown) => setCloneError(getApiErrorMessage(err, 'Clone failed.')),
   })
 
   const deleteMutation = useMutation({
@@ -63,9 +55,11 @@ export function PlaylistManager() {
     onMutate: () => setDeleteError(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
     onError: (err: unknown) => {
-      setDeleteError(getErrorDetail(err, 'Failed to delete playlist.'))
+      setDeleteError(getApiErrorMessage(err, 'Failed to delete playlist.'))
     },
   })
+
+  const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables ?? null : null
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
   if (error) return <p className="text-red-400">Failed to load playlists.</p>
@@ -205,10 +199,10 @@ export function PlaylistManager() {
                           deleteMutation.mutate(p.name)
                         }
                       }}
-                      disabled={p.active || deleteMutation.isPending}
+                      disabled={p.active || pendingDeleteName === p.name}
                       className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded disabled:opacity-40"
                     >
-                      Delete
+                      {pendingDeleteName === p.name ? 'Deleting…' : 'Delete'}
                     </button>
                   </div>
                 </td>

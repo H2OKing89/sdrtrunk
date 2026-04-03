@@ -45,14 +45,22 @@ export function MessageRecordingViewer() {
       recordingsApi.decode(file, proto),
   })
 
+  function resetFileInput() {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
+
   function handleFiles(files: FileList | null) {
     if (!files || files.length === 0) return
     const file = files[0]
     if (!file.name.toLowerCase().endsWith('.bits')) {
+      resetFileInput()
       setFileError('Only .bits files are accepted')
       decodeMutation.reset()
       return
     }
+    resetFileInput()
     setFileError(null)
     decodeMutation.mutate({ file, proto: protocol })
   }

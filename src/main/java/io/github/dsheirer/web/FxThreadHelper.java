@@ -1,6 +1,6 @@
 /*
  * *****************************************************************************
- * Copyright (C) 2014-2024 Dennis Sheirer
+ * Copyright (C) 2014-2026 Dennis Sheirer
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -106,13 +106,7 @@ public class FxThreadHelper
         }
         catch(IllegalStateException e)
         {
-            // FX toolkit not initialised – fall back to inline execution.
-            // Check sHeadless first (set by tests), then check the JVM headless property.
-            // Avoid brittle message-string matching for toolkit-not-yet-started scenarios.
-            if(sHeadless
-                    || java.awt.GraphicsEnvironment.isHeadless()
-                    || e.getMessage() == null
-                    || e.getMessage().contains("Toolkit not initialized"))
+            if(sHeadless || java.awt.GraphicsEnvironment.isHeadless() || !isFxToolkitInitialized())
             {
                 task.run();
                 return;
@@ -147,6 +141,20 @@ public class FxThreadHelper
                 throw err;
             }
             throw new RuntimeException(error);
+        }
+    }
+
+    private static boolean isFxToolkitInitialized()
+    {
+        try
+        {
+            Class<?> platformImpl = Class.forName("com.sun.javafx.application.PlatformImpl");
+            Object initialized = platformImpl.getMethod("isInitialized").invoke(null);
+            return initialized instanceof Boolean bool && bool;
+        }
+        catch(ReflectiveOperationException | RuntimeException e)
+        {
+            return false;
         }
     }
 }

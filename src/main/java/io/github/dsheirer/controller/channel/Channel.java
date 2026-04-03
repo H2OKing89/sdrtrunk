@@ -42,6 +42,7 @@ import java.beans.Transient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import javafx.beans.Observable;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
@@ -436,6 +437,18 @@ public class Channel extends Configuration implements Listener<SourceEvent>
 
     public void setUuid(String uuid)
     {
+        if(uuid != null)
+        {
+            try
+            {
+                UUID.fromString(uuid);
+            }
+            catch(IllegalArgumentException e)
+            {
+                throw new IllegalArgumentException("Invalid UUID for channel: '" + uuid + "'", e);
+            }
+        }
+
         mUuid = uuid;
     }
 

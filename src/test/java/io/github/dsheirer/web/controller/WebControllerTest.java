@@ -49,7 +49,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * These tests use Spring's standalone MockMvc to verify controller routing, HTTP status codes, and
  * JSON response shapes without starting a full Spring context or JavaFX environment.
  */
-@SuppressWarnings("null")
 class WebControllerTest
 {
     private SystemService mMockSystemService;
@@ -87,7 +86,7 @@ class WebControllerTest
         mSystemMvc.perform(get("/api/v1/system/status")
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().contentTypeCompatibleWith(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON)))
                 .andExpect(jsonPath("$.uptimeSeconds").value(3600))
                 .andExpect(jsonPath("$.cpuPercent").value(12.5))
                 .andExpect(jsonPath("$.heapUsedMb").value(512))
@@ -135,7 +134,7 @@ class WebControllerTest
         mChannelMvc.perform(get("/api/v1/channels")
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().contentTypeCompatibleWith(java.util.Objects.requireNonNull(MediaType.APPLICATION_JSON)))
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$").isEmpty());
     }
@@ -202,19 +201,19 @@ class WebControllerTest
                 .andExpect(jsonPath("$.decoderType").value("P25 Phase 1"));
     }
 
-        @Test
-        void getDecoderDefaults_returns200WithConfigMap() throws Exception
-        {
-                when(mMockChannelService.getDecoderConfigDefaults("P25_PHASE1")).thenReturn(Map.of(
-                                "trafficChannelPoolSize", 20,
-                                "ignoreDataCalls", false,
-                                "modulation", "C4FM"));
+    @Test
+    void getDecoderDefaults_returns200WithConfigMap() throws Exception
+    {
+        when(mMockChannelService.getDecoderConfigDefaults("P25_PHASE1")).thenReturn(Map.of(
+                "trafficChannelPoolSize", 20,
+                "ignoreDataCalls", false,
+                "modulation", "C4FM"));
 
-                mChannelMvc.perform(get("/api/v1/channels/decoder-defaults/P25_PHASE1")
-                                .accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.trafficChannelPoolSize").value(20))
-                                .andExpect(jsonPath("$.ignoreDataCalls").value(false))
-                                .andExpect(jsonPath("$.modulation").value("C4FM"));
-        }
+        mChannelMvc.perform(get("/api/v1/channels/decoder-defaults/P25_PHASE1")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trafficChannelPoolSize").value(20))
+                .andExpect(jsonPath("$.ignoreDataCalls").value(false))
+                .andExpect(jsonPath("$.modulation").value("C4FM"));
+    }
 }

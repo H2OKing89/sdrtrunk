@@ -28,6 +28,7 @@ import java.util.Objects;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.lang.NonNull;
 
 /**
  * Registers existing sdrtrunk service objects as named Spring beans before the application context
@@ -38,6 +39,12 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
  */
 public class ServiceBeanInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext>
 {
+    private static final String BEAN_PLAYLIST_MANAGER = "playlistManager";
+    private static final String BEAN_TUNER_MANAGER = "tunerManager";
+    private static final String BEAN_USER_PREFERENCES = "userPreferences";
+    private static final String BEAN_RESOURCE_MONITOR = "resourceMonitor";
+    private static final String BEAN_ICON_MODEL = "iconModel";
+
     private final PlaylistManager mPlaylistManager;
     private final TunerManager mTunerManager;
     private final UserPreferences mUserPreferences;
@@ -58,17 +65,17 @@ public class ServiceBeanInitializer implements ApplicationContextInitializer<Con
     }
 
     @Override
-    public void initialize(ConfigurableApplicationContext ctx)
+    public void initialize(@NonNull ConfigurableApplicationContext ctx)
     {
         if(!(ctx.getBeanFactory() instanceof DefaultListableBeanFactory bf))
         {
             throw new IllegalStateException("Expected DefaultListableBeanFactory, got: " +
                     ctx.getBeanFactory().getClass().getName());
         }
-        bf.registerSingleton("playlistManager", mPlaylistManager);
-        bf.registerSingleton("tunerManager", mTunerManager);
-        bf.registerSingleton("userPreferences", mUserPreferences);
-        bf.registerSingleton("resourceMonitor", mResourceMonitor);
-        bf.registerSingleton("iconModel", mIconModel);
+        bf.registerSingleton(BEAN_PLAYLIST_MANAGER, Objects.requireNonNull(mPlaylistManager));
+        bf.registerSingleton(BEAN_TUNER_MANAGER, Objects.requireNonNull(mTunerManager));
+        bf.registerSingleton(BEAN_USER_PREFERENCES, Objects.requireNonNull(mUserPreferences));
+        bf.registerSingleton(BEAN_RESOURCE_MONITOR, Objects.requireNonNull(mResourceMonitor));
+        bf.registerSingleton(BEAN_ICON_MODEL, Objects.requireNonNull(mIconModel));
     }
 }

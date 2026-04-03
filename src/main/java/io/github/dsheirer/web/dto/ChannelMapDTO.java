@@ -19,7 +19,12 @@
 
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,7 +36,7 @@ public class ChannelMapDTO
     private String id;
     @NotBlank(message = "name is required")
     private String name;
-    private List<RangeDTO> ranges;
+    private List<@Valid RangeDTO> ranges;
 
     public ChannelMapDTO() { this.ranges = new ArrayList<>(); }
 
@@ -53,9 +58,13 @@ public class ChannelMapDTO
 
     public static class RangeDTO
     {
+        @Min(value = 1, message = "first must be at least 1")
         private int first;
+        @Min(value = 1, message = "last must be at least 1")
         private int last;
+        @PositiveOrZero(message = "baseFrequencyHz must be >= 0")
         private long baseFrequencyHz;
+        @Positive(message = "stepSizeHz must be > 0")
         private long stepSizeHz;
 
         public RangeDTO() {}
@@ -76,5 +85,11 @@ public class ChannelMapDTO
         public void setLast(int last) { this.last = last; }
         public void setBaseFrequencyHz(long baseFrequencyHz) { this.baseFrequencyHz = baseFrequencyHz; }
         public void setStepSizeHz(long stepSizeHz) { this.stepSizeHz = stepSizeHz; }
+
+        @AssertTrue(message = "last must be greater than first")
+        public boolean isChannelOrderValid()
+        {
+            return last > first;
+        }
     }
 }

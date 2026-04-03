@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedTransferQueue;
 import java.util.concurrent.ScheduledExecutorService;
@@ -97,8 +98,11 @@ public class WebAudioService
     /** Segments received but not yet complete — checked on each scheduler tick. */
     private final List<PendingAudioSegment> mPending = new ArrayList<>();
 
-    /** Pre-computed ~0.5 s of silent MP3 used as a keepalive payload. */
-    private final byte[] mSilentMp3;
+    /** Reused MP3 encoders keyed by the active MP3 setting. */
+    private final Map<MP3Setting, MP3AudioConverter> mMp3Encoders = new ConcurrentHashMap<>();
+
+    /** Cached ~0.5 s silent MP3 keepalive payloads keyed by MP3 setting. */
+    private final Map<MP3Setting, byte[]> mSilentMp3BySetting = new ConcurrentHashMap<>();
 
     private final ScheduledExecutorService mScheduler =
             Executors.newSingleThreadScheduledExecutor(r -> {
@@ -114,7 +118,6 @@ public class WebAudioService
     {
         mChannelProcessingManager = channelProcessingManager;
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences");
-        mSilentMp3 = generateSilentMp3();
     }
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
@@ -304,11 +307,13 @@ public class WebAudioService
     private void sendKeepalive()
     {
         long now = System.currentTimeMillis();
+        byte[] silentMp3 = getSilentMp3(mUserPreferences.getMP3Preference().getMP3Setting());
+
         for(StreamConsumer consumer : mConsumers)
         {
             if(!consumer.isClosed() && (now - consumer.getLastActivityMs()) > KEEPALIVE_IDLE_THRESHOLD_MS)
             {
-                consumer.offer(mSilentMp3);
+                consumer.offer(silentMp3);
             }
         }
     }
@@ -351,9 +356,7 @@ public class WebAudioService
         try
         {
             MP3Setting mp3Setting = mUserPreferences.getMP3Preference().getMP3Setting();
-            MP3AudioConverter encoder = new MP3AudioConverter(InputAudioFormat.SR_8000, mp3Setting, false);
-            List<byte[]> frames = encoder.convert(new ArrayList<>(segment.getAudioBuffers()));
-            frames.addAll(encoder.flush());
+            List<byte[]> frames = encodeMp3(mp3Setting, new ArrayList<>(segment.getAudioBuffers()));
 
             if(frames.isEmpty())
             {
@@ -380,6 +383,25 @@ public class WebAudioService
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    private MP3AudioConverter getEncoder(MP3Setting mp3Setting)
+    {
+        return mMp3Encoders.computeIfAbsent(mp3Setting,
+                setting -> new MP3AudioConverter(InputAudioFormat.SR_8000, setting, false));
+    }
+
+    private List<byte[]> encodeMp3(MP3Setting mp3Setting, List<float[]> audioBuffers)
+    {
+        MP3AudioConverter encoder = getEncoder(mp3Setting);
+        List<byte[]> frames = encoder.convert(audioBuffers);
+        frames.addAll(encoder.flush());
+        return frames;
+    }
+
+    private byte[] getSilentMp3(MP3Setting mp3Setting)
+    {
+        return mSilentMp3BySetting.computeIfAbsent(mp3Setting, this::generateSilentMp3);
+    }
+
     private static byte[] concatenate(List<byte[]> frames)
     {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -401,15 +423,12 @@ public class WebAudioService
      * Generates approximately 0.5 seconds of silent MP3 audio for use as a keepalive payload,
      * using the currently configured MP3 setting.
      */
-    private byte[] generateSilentMp3()
+    private byte[] generateSilentMp3(MP3Setting mp3Setting)
     {
         try
         {
             float[] silence = new float[4_000]; // 0.5 s @ 8 kHz
-            MP3Setting mp3Setting = mUserPreferences.getMP3Preference().getMP3Setting();
-            MP3AudioConverter encoder = new MP3AudioConverter(InputAudioFormat.SR_8000, mp3Setting, false);
-            List<byte[]> frames = encoder.convert(List.of(silence));
-            frames.addAll(encoder.flush());
+            List<byte[]> frames = encodeMp3(mp3Setting, List.of(silence));
             return concatenate(frames);
         }
         catch(Exception e)

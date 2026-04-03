@@ -22,10 +22,12 @@ export function Login() {
       })
 
       if (response.status === 401) {
+        setPassword('')
         setError('Invalid username or password')
         return
       }
       if (!response.ok) {
+        setPassword('')
         setError(`Server error: ${response.status}`)
         return
       }
@@ -33,6 +35,7 @@ export function Login() {
       login(username, password)
     } catch (err) {
       console.warn('Login: failed to reach sdrtrunk server', err)
+      setPassword('')
       setError('Cannot reach sdrtrunk server — is it running?')
     } finally {
       setLoading(false)

@@ -142,7 +142,8 @@ useStompSubscription('/topic/events', msg => {
 ### Audio
 
 - The `<audio>` element for playback must only activate after a user gesture (browser autoplay policy).
-- JWT access token stored **in memory only** (module-level variable in `authStore.ts`) — never `localStorage` or `sessionStorage`.
+- **Phase 1 auth** uses backend-managed HTTP Basic auth (see `authStore.ts` for the module-level credential handling).
+- **Phase 2+:** If a later phase introduces bearer/JWT tokens, store them **in memory only** (for example, a module-level variable in `authStore.ts`) — never `localStorage` or `sessionStorage`.
 
 ### Coding Style
 

@@ -314,6 +314,7 @@ public class WebConfiguration implements WebMvcConfigurer
         {
             LOGGER.warn("WebServerPreference not available; using default eventBatchMs {}ms", DEFAULT_EVENT_BATCH_MS);
         }
+        LOGGER.debug("Using eventBatchMs={}ms", batchMs);
         return new WebEventBridgeService(channelProcessingManager, playlistManager, tunerManager,
                 systemService, tunerService, messaging, batchMs);
     }

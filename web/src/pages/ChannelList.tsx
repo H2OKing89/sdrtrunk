@@ -70,8 +70,8 @@ export function ChannelList() {
           </thead>
           <tbody className="divide-y divide-gray-800">
             {channels.map(ch => (
-              <ChannelRow key={ch.uuid ?? ch.id} channel={ch} onClick={() => {
-                navigate(`/channels/${ch.uuid ?? ch.id}`)
+              <ChannelRow key={ch.uuid ?? `channel-${ch.id}`} channel={ch} onClick={() => {
+                navigate(`/channels/${ch.uuid ?? String(ch.id)}`)
               }} />
             ))}
             {channels.length === 0 && (

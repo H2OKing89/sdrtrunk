@@ -27,6 +27,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -73,11 +74,22 @@ public class RecordingController
     public ResponseEntity<StreamingResponseBody> downloadRecording(@PathVariable String fileName)
     {
         Path path = mRecordingService.getRecordingPath(fileName);
-        String contentType = fileName.toLowerCase().endsWith(".mp3") ? "audio/mpeg" : "audio/wav";
+        MediaType contentType = resolveRecordingMediaType(fileName);
+        long contentLength;
+
+        try
+        {
+            contentLength = Files.size(path);
+        }
+        catch(IOException e)
+        {
+            throw new UncheckedIOException("Failed to determine recording size for " + fileName, e);
+        }
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentDisposition(ContentDisposition.attachment().filename(fileName).build());
-        headers.setContentType(MediaType.parseMediaType(contentType));
+        headers.setContentType(contentType);
+        headers.setContentLength(contentLength);
 
         StreamingResponseBody body = (OutputStream out) -> Files.copy(path, out);
 
@@ -106,7 +118,7 @@ public class RecordingController
         Path tempFile = Files.createTempFile("sdrtrunk-decode-", ".bits");
         try
         {
-            file.transferTo(tempFile);
+            file.transferTo(java.util.Objects.requireNonNull(tempFile));
             List<DecodedMessageDTO> messages = mMessageRecordingService.decode(tempFile, protocol);
             return ResponseEntity.ok(messages);
         }
@@ -114,5 +126,25 @@ public class RecordingController
         {
             Files.deleteIfExists(tempFile);
         }
+    }
+
+    private static MediaType resolveRecordingMediaType(String fileName)
+    {
+        String lower = fileName.toLowerCase();
+
+        if(lower.endsWith(".mp3"))
+        {
+            return MediaType.parseMediaType("audio/mpeg");
+        }
+        if(lower.endsWith(".wav"))
+        {
+            return MediaType.parseMediaType("audio/wav");
+        }
+        if(lower.endsWith(".bits"))
+        {
+            return MediaType.APPLICATION_OCTET_STREAM;
+        }
+
+        return MediaType.APPLICATION_OCTET_STREAM;
     }
 }

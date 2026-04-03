@@ -40,4 +40,7 @@ public class PlaylistFileDTO
     public String getName() { return name; }
     public String getPath() { return path; }
     public boolean isActive() { return active; }
+    public void setName(String name) { this.name = name; }
+    public void setPath(String path) { this.path = path; }
+    public void setActive(boolean active) { this.active = active; }
 }

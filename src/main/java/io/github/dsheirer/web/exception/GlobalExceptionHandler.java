@@ -23,13 +23,16 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.lang.NonNull;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -46,12 +49,13 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler
 {
     private static final Logger mLog = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private static final String REDACTED = "[REDACTED]";
 
     @ExceptionHandler(NoSuchElementException.class)
     public ProblemDetail handleNotFound(NoSuchElementException ex)
     {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
-        pd.setType(URI.create("urn:sdrtrunk:error:not-found"));
+        pd.setType(errorType("urn:sdrtrunk:error:not-found"));
         return pd;
     }
 
@@ -59,7 +63,7 @@ public class GlobalExceptionHandler
     public ProblemDetail handleNoResource(NoResourceFoundException ex)
     {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
-        pd.setType(URI.create("urn:sdrtrunk:error:not-found"));
+        pd.setType(errorType("urn:sdrtrunk:error:not-found"));
         return pd;
     }
 
@@ -67,7 +71,7 @@ public class GlobalExceptionHandler
     public ProblemDetail handleBadRequest(IllegalArgumentException ex)
     {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
-        pd.setType(URI.create("urn:sdrtrunk:error:invalid-argument"));
+        pd.setType(errorType("urn:sdrtrunk:error:invalid-argument"));
         return pd;
     }
 
@@ -75,7 +79,7 @@ public class GlobalExceptionHandler
     public ProblemDetail handleValidation(MethodArgumentNotValidException ex)
     {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Validation failed");
-        pd.setType(URI.create("urn:sdrtrunk:error:validation"));
+        pd.setType(errorType("urn:sdrtrunk:error:validation"));
 
         List<Object> errors = new ArrayList<>();
         for(FieldError fieldError : ex.getBindingResult().getFieldErrors())
@@ -83,7 +87,7 @@ public class GlobalExceptionHandler
             LinkedHashMap<String, Object> detail = new LinkedHashMap<>();
             detail.put("field", fieldError.getField());
             detail.put("message", fieldError.getDefaultMessage());
-            detail.put("rejectedValue", fieldError.getRejectedValue());
+            detail.put("rejectedValue", sanitizeRejectedValue(fieldError.getField(), fieldError.getRejectedValue()));
             errors.add(detail);
         }
         pd.setProperty("errors", errors);
@@ -106,7 +110,7 @@ public class GlobalExceptionHandler
         }
 
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
-        pd.setType(URI.create("urn:sdrtrunk:error:type-mismatch"));
+        pd.setType(errorType("urn:sdrtrunk:error:type-mismatch"));
         pd.setProperty("parameter", ex.getName());
         pd.setProperty("value", ex.getValue());
         return pd;
@@ -119,7 +123,7 @@ public class GlobalExceptionHandler
                 ? "Request body is required"
                 : "Malformed request body";
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
-        pd.setType(URI.create("urn:sdrtrunk:error:request-body"));
+        pd.setType(errorType("urn:sdrtrunk:error:request-body"));
         return pd;
     }
 
@@ -127,7 +131,7 @@ public class GlobalExceptionHandler
     public ProblemDetail handleAccessDenied(AccessDeniedException ex)
     {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Access denied");
-        pd.setType(URI.create("urn:sdrtrunk:error:forbidden"));
+        pd.setType(errorType("urn:sdrtrunk:error:forbidden"));
         return pd;
     }
 
@@ -135,7 +139,7 @@ public class GlobalExceptionHandler
     public ProblemDetail handleAuthentication(AuthenticationException ex)
     {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Authentication required");
-        pd.setType(URI.create("urn:sdrtrunk:error:unauthorized"));
+        pd.setType(errorType("urn:sdrtrunk:error:unauthorized"));
         return pd;
     }
 
@@ -159,7 +163,32 @@ public class GlobalExceptionHandler
         mLog.error("Unhandled exception in REST handler", ex);
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
                 "An internal error occurred");
-        pd.setType(URI.create("urn:sdrtrunk:error:internal"));
+        pd.setType(errorType("urn:sdrtrunk:error:internal"));
         return pd;
+    }
+
+    private static Object sanitizeRejectedValue(String fieldName, Object rejectedValue)
+    {
+        if(fieldName == null)
+        {
+            return rejectedValue;
+        }
+
+        String normalized = fieldName.toLowerCase(Locale.ROOT);
+        if(normalized.contains("password")
+                || normalized.contains("secret")
+                || normalized.contains("token")
+                || normalized.contains("credential")
+                || normalized.equals("authorization"))
+        {
+            return REDACTED;
+        }
+
+        return rejectedValue;
+    }
+
+    private static @NonNull URI errorType(String value)
+    {
+        return Objects.requireNonNull(URI.create(value));
     }
 }

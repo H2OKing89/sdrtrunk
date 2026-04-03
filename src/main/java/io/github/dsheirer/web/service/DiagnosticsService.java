@@ -28,16 +28,12 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Service facade for diagnostic report generation and in-memory log access.
  */
 public class DiagnosticsService
 {
-    private static final Logger mLog = LoggerFactory.getLogger(DiagnosticsService.class);
-
     private final DiagnosticMonitor mDiagnosticMonitor;
     private final WebLogBuffer mLogBuffer;
 

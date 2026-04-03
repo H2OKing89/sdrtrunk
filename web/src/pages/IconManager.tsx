@@ -4,8 +4,6 @@ import { getApiErrorMessage, iconsApi, type IconDTO } from '../api/client'
 
 export function IconManager() {
   const queryClient = useQueryClient()
-  const [pendingDefaultName, setPendingDefaultName] = useState<string | null>(null)
-  const [pendingDeleteName, setPendingDeleteName] = useState<string | null>(null)
   const [defaultError, setDefaultError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -16,29 +14,28 @@ export function IconManager() {
 
   const setDefaultMutation = useMutation({
     mutationFn: (name: string) => iconsApi.setDefault(name),
-    onMutate: (name: string) => {
+    onMutate: () => {
       setDefaultError(null)
-      setPendingDefaultName(name)
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['icons'] }),
     onError: (error: unknown) => {
       setDefaultError(getApiErrorMessage(error, 'Failed to set default icon.'))
     },
-    onSettled: () => setPendingDefaultName(null),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (name: string) => iconsApi.delete(name),
-    onMutate: (name: string) => {
+    onMutate: () => {
       setDeleteError(null)
-      setPendingDeleteName(name)
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['icons'] }),
     onError: (error: unknown) => {
       setDeleteError(getApiErrorMessage(error, 'Failed to delete icon.'))
     },
-    onSettled: () => setPendingDeleteName(null),
   })
+
+  const pendingDefaultName = setDefaultMutation.isPending ? setDefaultMutation.variables ?? null : null
+  const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables ?? null : null
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
   if (error) return <p className="text-red-400">Failed to load icons.</p>

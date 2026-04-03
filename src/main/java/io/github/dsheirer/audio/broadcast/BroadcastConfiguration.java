@@ -171,6 +171,7 @@ public abstract class BroadcastConfiguration
     @JacksonXmlProperty(isAttribute = true, localName = "type", namespace = "http://www.w3.org/2001/XMLSchema-instance")
     public abstract BroadcastServerType getBroadcastServerType();
 
+    @SuppressWarnings("unused")
     private void setBroadcastServerType(BroadcastServerType type)
     {
         //Do nothing
@@ -187,12 +188,26 @@ public abstract class BroadcastConfiguration
 
     public void setUuid(String uuid)
     {
-        if(uuid != null)
+        if(uuid == null)
         {
-            UUID.fromString(uuid);
+            mUuid = null;
+            return;
         }
 
-        mUuid = uuid;
+        try
+        {
+            UUID.fromString(uuid);
+            mUuid = uuid;
+        }
+        catch(IllegalArgumentException e)
+        {
+            if(mUuid == null || mUuid.isBlank())
+            {
+                mUuid = UUID.randomUUID().toString();
+            }
+
+            mLog.warn("Ignoring invalid broadcast configuration UUID '{}' and using '{}'", uuid, mUuid);
+        }
     }
 
     /**

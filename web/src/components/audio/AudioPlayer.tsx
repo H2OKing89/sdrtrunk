@@ -1,4 +1,5 @@
 import { useRef, useEffect } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useAudioStore } from '../../store/audioStore'
 import { useAudioStream } from '../../hooks/useAudioStream'
 
@@ -10,16 +11,29 @@ import { useAudioStream } from '../../hooks/useAudioStream'
  * - useAudioStream (authenticated fetch → MediaSource → hidden \<audio\> element)
  */
 export function AudioPlayer() {
-  const channelUuid = useAudioStore(s => s.channelUuid)
-  const playing = useAudioStore(s => s.playing)
-  const volume = useAudioStore(s => s.volume)
-  const muted = useAudioStore(s => s.muted)
-  const streamStatus = useAudioStore(s => s.streamStatus)
-  const streamError = useAudioStore(s => s.streamError)
-  const play = useAudioStore(s => s.play)
-  const stop = useAudioStore(s => s.stop)
-  const setVolume = useAudioStore(s => s.setVolume)
-  const setMuted = useAudioStore(s => s.setMuted)
+  const {
+    channelUuid,
+    playing,
+    volume,
+    muted,
+    streamStatus,
+    streamError,
+    play,
+    stop,
+    setVolume,
+    setMuted,
+  } = useAudioStore(useShallow(s => ({
+    channelUuid: s.channelUuid,
+    playing: s.playing,
+    volume: s.volume,
+    muted: s.muted,
+    streamStatus: s.streamStatus,
+    streamError: s.streamError,
+    play: s.play,
+    stop: s.stop,
+    setVolume: s.setVolume,
+    setMuted: s.setMuted,
+  })))
 
   const audioRef = useRef<HTMLAudioElement>(null)
 
@@ -49,7 +63,7 @@ export function AudioPlayer() {
     : null
 
   return (
-    <div className="flex-shrink-0 bg-gray-900 border-t border-gray-800 px-4 py-2 flex items-center gap-4">
+    <div className="shrink-0 bg-gray-900 border-t border-gray-800 px-4 py-2 flex items-center gap-4">
       {/* Hidden audio element */}
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <audio ref={audioRef} preload="none" className="hidden" />
