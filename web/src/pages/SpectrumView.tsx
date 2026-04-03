@@ -104,8 +104,8 @@ function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: s
         minDb={minDb}
         maxDb={maxDb}
         smoothing={smoothing}
-        onMinDbChange={setMinDb}
-        onMaxDbChange={setMaxDb}
+        onMinDbChange={(v) => { setMinDb(v); setMaxDb((prev) => Math.max(prev, v + 1)) }}
+        onMaxDbChange={(v) => { setMaxDb(v); setMinDb((prev) => Math.min(prev, v - 1)) }}
         onSmoothingChange={setSmoothing}
       />
 

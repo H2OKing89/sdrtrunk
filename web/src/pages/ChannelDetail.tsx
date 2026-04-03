@@ -270,8 +270,8 @@ export function ChannelDetail() {
             <EmptyHistory message="No retained decoded messages for this channel yet." />
           ) : (
             <div className="max-h-[28rem] space-y-3 overflow-auto p-4">
-              {[...messageHistory].reverse().map((message) => (
-                <MessageCard key={`${message.timestamp}:${message.timeslot}`} message={message} />
+              {[...messageHistory].reverse().map((message, index) => (
+                <MessageCard key={`${message.timestamp}:${message.timeslot}:${index}`} message={message} />
               ))}
             </div>
           )}

@@ -690,7 +690,6 @@ function AudioSection() {
     mutationFn: (name: string) => audioApi.setActiveDevice(name),
     onMutate: () => setDeviceError(null),
     onSuccess: () => {
-      setDeviceError(null)
       queryClient.invalidateQueries({ queryKey: ['audio', 'devices'] })
     },
     onError: (e: unknown) => {
