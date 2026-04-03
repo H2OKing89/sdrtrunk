@@ -9,13 +9,13 @@ const navItems = [
   { to: '/monitoring', label: 'Monitoring' },
   { to: '/channels', label: 'Channels' },
   { to: '/tuners', label: 'Tuners' },
+  { to: '/spectrum', label: 'Spectrum' },
   { to: '/aliases', label: 'Aliases' },
   { to: '/channel-maps', label: 'Channel Maps' },
   { to: '/broadcasts', label: 'Broadcasts' },
   { to: '/playlists', label: 'Playlists' },
   { to: '/icons', label: 'Icons' },
   { to: '/settings', label: 'Settings' },
-  { to: '/spectrum', label: 'Spectrum' },
   { to: '/diagnostics', label: 'Diagnostics' },
 ]
 

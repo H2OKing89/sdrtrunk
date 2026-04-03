@@ -90,6 +90,18 @@ public class WebSpectralService extends AbstractWebSocketHandler
         mDiscoveredTunerModel = tunerManager.getDiscoveredTunerModel();
     }
 
+    /** Returns the DFT size used for all spectrum sessions. */
+    public DFTSize getDftSize()
+    {
+        return DEFAULT_DFT_SIZE;
+    }
+
+    /** Returns the frame rate in frames-per-second used for all spectrum sessions. */
+    public int getFrameRate()
+    {
+        return DEFAULT_FRAME_RATE;
+    }
+
     // ── WebSocketHandler ─────────────────────────────────────────────────────
 
     @Override
@@ -112,12 +124,16 @@ public class WebSpectralService extends AbstractWebSocketHandler
             return;
         }
 
-        TunerSessionGroup group = mGroups.computeIfAbsent(tunerId, id -> new TunerSessionGroup(id, tuner));
-        group.addSession(session);
         mSessionToTunerId.put(session.getId(), tunerId);
+        mGroups.compute(tunerId, (id, existing) -> {
+            TunerSessionGroup group = (existing != null) ? existing : new TunerSessionGroup(id, tuner);
+            group.addSession(session);
+            return group;
+        });
 
+        TunerSessionGroup joined = mGroups.get(tunerId);
         LOGGER.debug("Spectrum WebSocket: session {} joined tuner '{}' ({} total)",
-                session.getId(), tunerId, group.sessionCount());
+                session.getId(), tunerId, joined != null ? joined.sessionCount() : 0);
     }
 
     @Override
@@ -162,21 +178,32 @@ public class WebSpectralService extends AbstractWebSocketHandler
             return;
         }
 
-        TunerSessionGroup group = mGroups.get(tunerId);
-        if(group == null)
-        {
-            return;
-        }
+        // Use compute() so the session-count check and optional group removal are atomic.
+        TunerSessionGroup[] removed = {null};
+        mGroups.compute(tunerId, (id, group) -> {
+            if(group == null)
+            {
+                return null;
+            }
+            group.removeSession(session);
+            if(group.sessionCount() == 0)
+            {
+                removed[0] = group;
+                return null; // removes entry from map
+            }
+            return group;
+        });
 
-        group.removeSession(session);
-        LOGGER.debug("Spectrum WebSocket: session {} left tuner '{}' ({} remaining)",
-                session.getId(), tunerId, group.sessionCount());
-
-        if(group.sessionCount() == 0)
+        if(removed[0] != null)
         {
-            mGroups.remove(tunerId);
-            group.dispose();
+            removed[0].dispose();
             LOGGER.debug("Spectrum WebSocket: DFT processor disposed for tuner '{}'", tunerId);
+        }
+        else
+        {
+            TunerSessionGroup remaining = mGroups.get(tunerId);
+            LOGGER.debug("Spectrum WebSocket: session {} left tuner '{}' ({} remaining)",
+                    session.getId(), tunerId, remaining != null ? remaining.sessionCount() : 0);
         }
     }
 
@@ -240,6 +267,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
         private final ComplexDftProcessor<INativeBuffer> mProcessor;
         private final ComplexDecibelConverter mConverter;
         private final CopyOnWriteArrayList<WebSocketSession> mSessions = new CopyOnWriteArrayList<>();
+        private ByteBuffer mFrameBuffer;
 
         TunerSessionGroup(String tunerId, Tuner tuner)
         {
@@ -316,7 +344,12 @@ public class WebSpectralService extends AbstractWebSocketHandler
 
             int binCount = results.length;
             int totalBytes = FRAME_HEADER_BYTES + binCount * Float.BYTES;
-            ByteBuffer buf = ByteBuffer.allocate(totalBytes).order(ByteOrder.BIG_ENDIAN);
+            if(mFrameBuffer == null || mFrameBuffer.capacity() < totalBytes)
+            {
+                mFrameBuffer = ByteBuffer.allocate(totalBytes).order(ByteOrder.BIG_ENDIAN);
+            }
+            ByteBuffer buf = mFrameBuffer;
+            buf.clear();
             buf.putLong(centerHz);
             buf.putFloat(sampleRate);
             buf.putShort((short) binCount);

@@ -275,9 +275,9 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public SpectrumController spectrumController(TunerManager tunerManager)
+    public SpectrumController spectrumController(TunerManager tunerManager, WebSpectralService webSpectralService)
     {
-        return new SpectrumController(tunerManager);
+        return new SpectrumController(tunerManager, webSpectralService);
     }
 
     // ── Exception handler ─────────────────────────────────────────────────────

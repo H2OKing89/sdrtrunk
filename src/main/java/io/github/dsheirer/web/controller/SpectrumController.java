@@ -23,11 +23,13 @@ import io.github.dsheirer.source.tuner.Tuner;
 import io.github.dsheirer.source.tuner.manager.DiscoveredTuner;
 import io.github.dsheirer.source.tuner.ui.DiscoveredTunerModel;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
-import io.github.dsheirer.spectrum.DFTSize;
+import io.github.dsheirer.web.bridge.WebSpectralService;
 import io.github.dsheirer.web.dto.TunerSpectralInfoDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,17 +49,15 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Spectrum", description = "Spectrum WebSocket metadata endpoints")
 public class SpectrumController
 {
-    /** Default DFT size used by {@link io.github.dsheirer.web.bridge.WebSpectralService}. */
-    private static final DFTSize DEFAULT_DFT_SIZE = DFTSize.FFT04096;
-
-    /** Default frame rate used by {@link io.github.dsheirer.web.bridge.WebSpectralService}. */
-    private static final int DEFAULT_FRAME_RATE = 20;
+    private static final Logger LOGGER = LoggerFactory.getLogger(SpectrumController.class);
 
     private final DiscoveredTunerModel mDiscoveredTunerModel;
+    private final WebSpectralService mWebSpectralService;
 
-    public SpectrumController(TunerManager tunerManager)
+    public SpectrumController(TunerManager tunerManager, WebSpectralService webSpectralService)
     {
         mDiscoveredTunerModel = tunerManager.getDiscoveredTunerModel();
+        mWebSpectralService = webSpectralService;
     }
 
     @GetMapping
@@ -96,7 +96,7 @@ public class SpectrumController
         }
         catch(Exception e)
         {
-            // Return zeros if metadata cannot be read right now
+            LOGGER.warn("Spectrum: could not read tuner metadata for '{}': {}", tunerId, e.getMessage());
         }
 
         return new TunerSpectralInfoDTO(
@@ -104,8 +104,8 @@ public class SpectrumController
                 tuner.getPreferredName(),
                 centerHz,
                 sampleRate,
-                DEFAULT_DFT_SIZE.getSize() / 2,
-                DEFAULT_FRAME_RATE
+                mWebSpectralService.getDftSize().getSize() / 2,
+                mWebSpectralService.getFrameRate()
         );
     }
 }

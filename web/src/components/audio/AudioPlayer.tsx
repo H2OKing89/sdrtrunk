@@ -8,7 +8,6 @@ import { useAudioStream } from '../../hooks/useAudioStream'
  * Wires together:
  * - audioStore (play/stop/volume/mute state)
  * - useAudioStream (authenticated fetch → MediaSource → hidden \<audio\> element)
- * - A hidden \<audio\> element driven directly by the stream URL
  */
 export function AudioPlayer() {
   const channelUuid = useAudioStore(s => s.channelUuid)

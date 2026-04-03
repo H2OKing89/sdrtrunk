@@ -43,7 +43,7 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
     let offCtx = offscreen.getContext('2d')!
 
     const dbToColor = (db: number): [number, number, number] => {
-      const t = Math.max(0, Math.min(1, (db - minDb) / (maxDb - minDb)))
+      const t = maxDb === minDb ? 0.5 : Math.max(0, Math.min(1, (db - minDb) / (maxDb - minDb)))
       if (t < 0.25) {
         const s = t / 0.25
         return [0, Math.round(s * 100), Math.round(128 + s * 127)]
@@ -95,9 +95,8 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
         rowData.data[idx + 3] = 255
       }
 
-      // Scroll existing waterfall down by one row
-      const existing = offCtx.getImageData(0, 0, w, rows - 1)
-      offCtx.putImageData(existing, 0, 1)
+      // Scroll existing waterfall down by one row (GPU blit — avoids getImageData/putImageData round-trip)
+      offCtx.drawImage(offscreen, 0, 0, w, rows - 1, 0, 1, w, rows - 1)
       offCtx.putImageData(rowData, 0, 0)
 
       // Draw offscreen buffer stretched to fill the canvas height

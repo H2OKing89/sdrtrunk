@@ -79,16 +79,19 @@ function usePrefSection(category: string) {
   return { data, isLoading, error, mutation }
 }
 
+function extractErrorMessage(e: unknown, fallback = 'An error occurred.'): string {
+  return (
+    (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback
+  )
+}
+
 function useSaveState() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saved, setSaved]         = useState(false)
 
   function onSuccess() { setSaved(true); setTimeout(() => setSaved(false), 3_000) }
   function onError(e: unknown) {
-    const msg =
-      (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-      'Save failed.'
-    setSaveError(msg)
+    setSaveError(extractErrorMessage(e, 'Save failed.'))
   }
   function reset() { setSaveError(null); setSaved(false) }
 
@@ -685,15 +688,13 @@ function AudioSection() {
   })
   const deviceMutation = useMutation({
     mutationFn: (name: string) => audioApi.setActiveDevice(name),
+    onMutate: () => setDeviceError(null),
     onSuccess: () => {
       setDeviceError(null)
       queryClient.invalidateQueries({ queryKey: ['audio', 'devices'] })
     },
     onError: (e: unknown) => {
-      const msg =
-        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Failed to set audio device.'
-      setDeviceError(msg)
+      setDeviceError(extractErrorMessage(e, 'Failed to set audio device.'))
       queryClient.invalidateQueries({ queryKey: ['audio', 'devices'] })
     },
   })
@@ -737,7 +738,7 @@ function AudioSection() {
         Select the Java Sound output device used for local audio playback.
       </p>
       {deviceError && (
-        <p className="text-sm text-red-400">{deviceError}</p>
+        <p className="text-sm text-red-400" role="alert">{deviceError}</p>
       )}
       <Card>
         {devices && devices.length > 0 ? (

@@ -102,8 +102,9 @@ export function SpectrumCanvas({
       ctx.strokeStyle = lineColor
       ctx.lineWidth = dpr
       ctx.beginPath()
+      const denom = n > 1 ? n - 1 : 1
       for (let i = 0; i < n; i++) {
-        const x = (i / (n - 1)) * w
+        const x = (i / denom) * w
         const db = Math.max(minDb, Math.min(maxDb, smoothed[i]))
         const y = ((maxDb - db) / dbRange) * h
         if (i === 0) ctx.moveTo(x, y)
@@ -115,8 +116,10 @@ export function SpectrumCanvas({
       ctx.lineTo(w, h)
       ctx.lineTo(0, h)
       ctx.closePath()
-      ctx.fillStyle = lineColor + '22'
+      ctx.globalAlpha = 0.133
+      ctx.fillStyle = lineColor
       ctx.fill()
+      ctx.globalAlpha = 1
     }
 
     rafRef.current = requestAnimationFrame(render)

@@ -24,6 +24,9 @@ const spectrumApi = {
     apiClient.get<TunerSpectralInfoDTO>(`/spectrum/${tunerId}`).then((r) => r.data),
 }
 
+/** Stable module-scope selector — prevents creating a new arrow function on every render. */
+const selectSetMeta = (s: ReturnType<typeof useSpectrumStore.getState>) => s.setMeta
+
 function formatHz(hz: number): string {
   if (hz >= 1e9) return `${(hz / 1e9).toFixed(4)} GHz`
   if (hz >= 1e6) return `${(hz / 1e6).toFixed(4)} MHz`
@@ -42,7 +45,7 @@ function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: s
   const latestFrame = useSpectrumStore((s) => s.latestFrame)
 
   // Initialise meta from the REST response on first render
-  const setMeta = useSpectrumStore((s) => s.setMeta)
+  const setMeta = useSpectrumStore(selectSetMeta)
 
   const { data: tunerInfo } = useQuery({
     queryKey: ['spectrum', tunerId],

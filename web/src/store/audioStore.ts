@@ -24,7 +24,7 @@ export const useAudioStore = create<AudioState>((set) => ({
   devices: [],
 
   play: (channelUuid) => set({ channelUuid, playing: true }),
-  stop: () => set({ playing: false, channelUuid: null }),
+  stop: () => set({ playing: false, channelUuid: undefined }),
   setVolume: (v) => set({ volume: Math.max(0, Math.min(1, v)) }),
   setMuted: (m) => set({ muted: m }),
   setDevices: (d) => set({ devices: d }),

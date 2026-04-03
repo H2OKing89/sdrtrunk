@@ -30,7 +30,7 @@ export function SpectrumControls({
         <input
           type="range"
           min="-196"
-          max="-20"
+          max={Math.min(-20, maxDb - 1)}
           step="1"
           value={minDb}
           onChange={(e) => onMinDbChange(Number(e.target.value))}
@@ -44,7 +44,7 @@ export function SpectrumControls({
         <span className="w-16 text-right shrink-0">Max dB</span>
         <input
           type="range"
-          min="-60"
+          min={Math.max(-60, minDb + 1)}
           max="0"
           step="1"
           value={maxDb}
