@@ -28,6 +28,7 @@ import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.bridge.WebAudioService;
 import io.github.dsheirer.web.bridge.WebEventBridgeService;
 import io.github.dsheirer.web.bridge.WebLogBuffer;
+import io.github.dsheirer.web.bridge.WebSignalBridgeService;
 import io.github.dsheirer.web.bridge.WebSpectralService;
 import io.github.dsheirer.web.controller.AliasController;
 import io.github.dsheirer.web.controller.DiagnosticsController;
@@ -328,6 +329,13 @@ public class WebConfiguration implements WebMvcConfigurer
     public WebSpectralService webSpectralService(TunerManager tunerManager)
     {
         return new WebSpectralService(tunerManager);
+    }
+
+    @Bean
+    public WebSignalBridgeService webSignalBridgeService(ChannelProcessingManager channelProcessingManager,
+                                                         SimpMessagingTemplate messaging)
+    {
+        return new WebSignalBridgeService(channelProcessingManager, messaging);
     }
 
     @Bean

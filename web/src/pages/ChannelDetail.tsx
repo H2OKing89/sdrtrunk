@@ -1,7 +1,7 @@
-import { startTransition, useEffect, useState } from 'react'
+import { startTransition, useCallback, useEffect, useState } from 'react'
 import { useLocation, useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type DecodeEventDTO, type MessageHistoryDTO } from '../api/client'
+import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type DecodeEventDTO, type MessageHistoryDTO, type SignalQualityDTO } from '../api/client'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { stampEvents, type StableEvent } from '../utils/stableEvents'
 
@@ -78,6 +78,19 @@ export function ChannelDetail() {
       })
     })
   }, !!id)
+
+  const [signal, setSignal] = useState<SignalQualityDTO | null>(null)
+
+  const onSignalMessage = useCallback((msg: { body: string }) => {
+    try {
+      const dto: SignalQualityDTO = JSON.parse(msg.body)
+      if (dto.channelUuid === id) {
+        setSignal(dto)
+      }
+    } catch { /* ignore malformed */ }
+  }, [id])
+
+  useStompSubscription('/topic/channels/signal', onSignalMessage, !!id && !!channel?.processing)
 
   const startMutation = useMutation({
     mutationFn: (uuid: string) => channelsApi.start(uuid),
@@ -221,6 +234,10 @@ export function ChannelDetail() {
         <Row label="UUID">{uuid || '—'}</Row>
       </div>
 
+      {channel.processing && signal && (
+        <SignalQualityPanel signal={signal} />
+      )}
+
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="rounded-2xl border border-gray-800 bg-gray-900/60">
           <div className="border-b border-gray-800 px-4 py-3">
@@ -294,6 +311,66 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 function EmptyHistory({ message }: { message: string }) {
   return <div className="p-6 text-sm text-gray-500">{message}</div>
+}
+
+function SignalQualityPanel({ signal }: { signal: SignalQualityDTO }) {
+  const power = signal.powerDb
+  const peak = signal.peakPowerDb
+  const squelch = signal.squelchThresholdDb
+
+  // Map dB range [-120, 0] to percentage [0, 100]
+  const dbToPercent = (db: number) => Math.max(0, Math.min(100, ((db + 120) / 120) * 100))
+  const powerPct = dbToPercent(power)
+  const peakPct = dbToPercent(peak)
+  const squelchPct = dbToPercent(squelch)
+
+  const aboveSquelch = power > squelch
+  const barColor = aboveSquelch ? 'bg-green-500' : 'bg-red-500'
+
+  return (
+    <div className="rounded-lg border border-gray-800 bg-gray-900 p-4">
+      <div className="flex items-center justify-between mb-3">
+        <div className="text-sm font-semibold text-white">Signal Quality</div>
+        <div className="flex items-center gap-3 text-xs text-gray-400">
+          <span>Auto Track: {signal.squelchAutoTrack ? 'On' : 'Off'}</span>
+          <span className={`inline-flex items-center gap-1.5 ${aboveSquelch ? 'text-green-400' : 'text-red-400'}`}>
+            <span className={`w-2 h-2 rounded-full ${aboveSquelch ? 'bg-green-400' : 'bg-red-400'}`} />
+            {aboveSquelch ? 'Unsquelched' : 'Squelched'}
+          </span>
+        </div>
+      </div>
+
+      {/* Power meter bar */}
+      <div className="relative h-4 rounded-full bg-gray-800 overflow-hidden mb-2">
+        <div
+          className={`absolute inset-y-0 left-0 rounded-full transition-all duration-200 ${barColor}`}
+          style={{ width: `${powerPct}%` }}
+        />
+        {/* Peak marker */}
+        <div
+          className="absolute inset-y-0 w-0.5 bg-yellow-400 transition-all duration-200"
+          style={{ left: `${peakPct}%` }}
+        />
+        {/* Squelch threshold marker */}
+        <div
+          className="absolute inset-y-0 w-0.5 bg-white/50"
+          style={{ left: `${squelchPct}%` }}
+        />
+      </div>
+
+      <div className="flex items-center justify-between text-xs tabular-nums">
+        <span className="text-gray-400">
+          Power: <span className="text-white font-mono">{power.toFixed(1)} dB</span>
+        </span>
+        <span className="text-gray-400">
+          Peak: <span className="text-yellow-400 font-mono">{peak.toFixed(1)} dB</span>
+        </span>
+        <span className="text-gray-400">
+          Squelch: <span className="text-gray-300 font-mono">{squelch.toFixed(1)} dB</span>
+        </span>
+      </div>
+    </div>
+  )
 }
 
 function MessageCard({ message }: { message: MessageHistoryDTO }) {

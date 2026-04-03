@@ -305,6 +305,16 @@ export interface MessageHistoryDTO {
   identifiers: string[]
 }
 
+/** Published to /topic/channels/signal, one per active channel per cycle. */
+export interface SignalQualityDTO {
+  channelUuid: string
+  powerDb: number
+  peakPowerDb: number
+  squelchThresholdDb: number
+  squelchAutoTrack: boolean
+  timestampMs: number
+}
+
 export interface BroadcastStateDTO {
   id: string
   name: string

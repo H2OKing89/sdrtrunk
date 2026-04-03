@@ -1,0 +1,282 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.bridge;
+
+import io.github.dsheirer.controller.channel.Channel;
+import io.github.dsheirer.controller.channel.ChannelProcessingManager;
+import io.github.dsheirer.module.ProcessingChain;
+import io.github.dsheirer.sample.Listener;
+import io.github.dsheirer.source.SourceEvent;
+import io.github.dsheirer.web.dto.SignalQualityDTO;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+
+/**
+ * Bridges channel signal quality (power, squelch) events onto the STOMP topic
+ * {@code /topic/channels/signal} for the web console.
+ *
+ * <p>Publishes at most 4 Hz (every 250 ms) per the WEB_PLATFORM_PLAN spec. Each publish cycle
+ * sends one {@link SignalQualityDTO} per active channel that has received a power update since
+ * the last cycle.
+ */
+public class WebSignalBridgeService
+{
+    private static final Logger LOGGER = LoggerFactory.getLogger(WebSignalBridgeService.class);
+
+    private static final String TOPIC_SIGNAL = "/topic/channels/signal";
+    private static final long PUBLISH_INTERVAL_MS = 250L;
+
+    /** Decay factor for exponential peak hold — decays ~3 dB/sec at 2 updates/sec. */
+    private static final double PEAK_DECAY_DB = 1.5;
+
+    private final ChannelProcessingManager mChannelProcessingManager;
+    private final SimpMessagingTemplate mMessaging;
+
+    /** Currently tracked per-channel signal state.  Access synchronized by the scheduler thread. */
+    private final Map<String, ChannelSignalState> mSignalStates = new ConcurrentHashMap<>();
+
+    /** ProcessingChain → registration (so we can detach listeners). */
+    private final Map<ProcessingChain, SignalRegistration> mRegistrations = new ConcurrentHashMap<>();
+
+    private final ScheduledExecutorService mScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "web-signal-bridge");
+        t.setDaemon(true);
+        return t;
+    });
+
+    public WebSignalBridgeService(ChannelProcessingManager channelProcessingManager,
+                                  SimpMessagingTemplate messaging)
+    {
+        mChannelProcessingManager = channelProcessingManager;
+        mMessaging = messaging;
+    }
+
+    @PostConstruct
+    public void start()
+    {
+        syncListeners();
+        mScheduler.scheduleWithFixedDelay(this::publishAndSync,
+                PUBLISH_INTERVAL_MS, PUBLISH_INTERVAL_MS, TimeUnit.MILLISECONDS);
+        LOGGER.info("WebSignalBridgeService started (publish interval={}ms)", PUBLISH_INTERVAL_MS);
+    }
+
+    @PreDestroy
+    public void stop()
+    {
+        detachAll();
+        mScheduler.shutdownNow();
+        LOGGER.info("WebSignalBridgeService stopped");
+    }
+
+    // ── Periodic publish + listener sync ──────────────────────────────────────
+
+    private void publishAndSync()
+    {
+        try
+        {
+            syncListeners();
+            publishSignalSnapshots();
+        }
+        catch(Exception e)
+        {
+            LOGGER.warn("Error in signal bridge publish cycle", e);
+        }
+    }
+
+    private void publishSignalSnapshots()
+    {
+        if(mSignalStates.isEmpty())
+        {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+
+        for(Map.Entry<String, ChannelSignalState> entry : mSignalStates.entrySet())
+        {
+            ChannelSignalState state = entry.getValue();
+            if(!state.mDirty)
+            {
+                continue;
+            }
+
+            state.mDirty = false;
+
+            SignalQualityDTO dto = new SignalQualityDTO(
+                    entry.getKey(),
+                    state.mPowerDb,
+                    state.mPeakPowerDb,
+                    state.mSquelchThresholdDb,
+                    state.mSquelchAutoTrack,
+                    now
+            );
+
+            try
+            {
+                mMessaging.convertAndSend(TOPIC_SIGNAL, dto);
+            }
+            catch(Exception e)
+            {
+                LOGGER.warn("Error publishing signal quality for channel {}", entry.getKey(), e);
+            }
+        }
+    }
+
+    // ── SourceEvent handling ──────────────────────────────────────────────────
+
+    private void onSourceEvent(String channelUuid, SourceEvent event)
+    {
+        ChannelSignalState state = mSignalStates.get(channelUuid);
+        if(state == null)
+        {
+            return;
+        }
+
+        switch(event.getEvent())
+        {
+            case NOTIFICATION_CHANNEL_POWER ->
+            {
+                double power = event.getValue().doubleValue();
+                state.mPowerDb = power;
+                if(power > state.mPeakPowerDb)
+                {
+                    state.mPeakPowerDb = power;
+                }
+                else
+                {
+                    state.mPeakPowerDb -= PEAK_DECAY_DB;
+                    if(state.mPeakPowerDb < power)
+                    {
+                        state.mPeakPowerDb = power;
+                    }
+                }
+                state.mDirty = true;
+            }
+            case NOTIFICATION_SQUELCH_THRESHOLD ->
+            {
+                state.mSquelchThresholdDb = event.getValue().doubleValue();
+                state.mDirty = true;
+            }
+            case NOTIFICATION_SQUELCH_AUTO_TRACK ->
+            {
+                state.mSquelchAutoTrack = event.getValue().intValue() == 1;
+                state.mDirty = true;
+            }
+            default -> { /* ignore other source events */ }
+        }
+    }
+
+    // ── Listener lifecycle (mirrors WebEventBridgeService pattern) ────────────
+
+    private void syncListeners()
+    {
+        Map<Channel, ProcessingChain> snapshot = mChannelProcessingManager.getProcessingChainsSnapshot();
+        Map<ProcessingChain, Channel> channelByChain = new IdentityHashMap<>();
+        snapshot.forEach((channel, chain) -> channelByChain.put(chain, channel));
+
+        Set<ProcessingChain> activeChains = new HashSet<>(channelByChain.keySet());
+
+        // Remove stale registrations
+        for(Map.Entry<ProcessingChain, SignalRegistration> entry :
+                new ArrayList<>(mRegistrations.entrySet()))
+        {
+            ProcessingChain chain = entry.getKey();
+            SignalRegistration reg = entry.getValue();
+            Channel currentChannel = channelByChain.get(chain);
+
+            if(currentChannel == null || !currentChannel.getUuid().equals(reg.channelUuid()))
+            {
+                detach(chain, reg);
+                mSignalStates.remove(reg.channelUuid());
+            }
+        }
+
+        // Attach new listeners
+        for(Map.Entry<ProcessingChain, Channel> entry : channelByChain.entrySet())
+        {
+            ProcessingChain chain = entry.getKey();
+            Channel channel = entry.getValue();
+            SignalRegistration reg = mRegistrations.get(chain);
+
+            if(reg == null && activeChains.contains(chain))
+            {
+                attach(channel, chain);
+            }
+        }
+    }
+
+    private void attach(Channel channel, ProcessingChain processingChain)
+    {
+        String uuid = channel.getUuid();
+        if(uuid == null || uuid.isBlank())
+        {
+            return;
+        }
+
+        mSignalStates.putIfAbsent(uuid, new ChannelSignalState());
+
+        Listener<SourceEvent> listener = event -> onSourceEvent(uuid, event);
+        processingChain.addSourceEventListener(listener);
+        mRegistrations.put(processingChain, new SignalRegistration(uuid, listener));
+    }
+
+    private void detachAll()
+    {
+        for(Map.Entry<ProcessingChain, SignalRegistration> entry :
+                new ArrayList<>(mRegistrations.entrySet()))
+        {
+            detach(entry.getKey(), entry.getValue());
+        }
+        mSignalStates.clear();
+    }
+
+    private void detach(ProcessingChain processingChain, SignalRegistration registration)
+    {
+        processingChain.removeSourceEventListener(registration.listener());
+        mRegistrations.remove(processingChain, registration);
+    }
+
+    // ── Inner types ───────────────────────────────────────────────────────────
+
+    private static class ChannelSignalState
+    {
+        volatile double mPowerDb = -120.0;
+        volatile double mPeakPowerDb = -120.0;
+        volatile double mSquelchThresholdDb = -78.0;
+        volatile boolean mSquelchAutoTrack = false;
+        volatile boolean mDirty = false;
+    }
+
+    private record SignalRegistration(String channelUuid, Listener<SourceEvent> listener)
+    {
+    }
+}
