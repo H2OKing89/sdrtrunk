@@ -105,8 +105,8 @@ export interface TunerDTO {
   id: string
   type: string
   name: string
-  centerFrequencyHz: number
-  sampleRate: number
+  centerFrequencyHz: number | null
+  sampleRate: number | null
   enabled: boolean
   status: 'ENABLED' | 'ERROR' | 'DISABLED' | 'REMOVED'
 }

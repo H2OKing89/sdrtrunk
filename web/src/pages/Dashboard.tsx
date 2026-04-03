@@ -180,8 +180,8 @@ export function Dashboard() {
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-            {activeList.map((channel) => {
-              const key = channel.uuid ?? `${channel.name}:${channel.event}:${channel.processing}`
+            {activeList.map((channel, idx) => {
+              const key = channel.uuid ?? `fallback:${idx}`
               return (
               <Link
                 key={key}

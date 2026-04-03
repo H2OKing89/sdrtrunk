@@ -37,8 +37,8 @@ import io.github.dsheirer.web.dto.BroadcastConfigDTO;
 import io.github.dsheirer.web.dto.ChannelMapDTO;
 import io.github.dsheirer.web.dto.ChannelRequestDTO;
 import java.util.List;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -63,14 +63,14 @@ class ServicePersistenceTest
     private static final String CHANNEL_UUID_EXISTING = "00000000-0000-0000-0000-000000000101";
     private static final String CHANNEL_UUID_DELETE = "00000000-0000-0000-0000-000000000102";
 
-    @BeforeAll
-    static void enableHeadless()
+    @BeforeEach
+    void enableHeadless()
     {
         FxThreadHelper.setHeadless(true);
     }
 
-    @AfterAll
-    static void disableHeadless()
+    @AfterEach
+    void disableHeadless()
     {
         FxThreadHelper.setHeadless(false);
     }

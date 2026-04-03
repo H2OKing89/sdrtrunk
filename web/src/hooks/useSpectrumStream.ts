@@ -87,6 +87,7 @@ export function useSpectrumStream(tunerId: string | null) {
       }
 
       ws.onmessage = (evt: MessageEvent<ArrayBuffer>) => {
+        if (!(evt.data instanceof ArrayBuffer)) return
         decodeFrame(evt.data)
       }
 

@@ -202,11 +202,13 @@ function ChannelMapForm({
     (initial?.ranges ?? []).map(toEditableRange)
   )
   const [rangeError, setRangeError] = useState<string | null>(null)
+  const [nameError, setNameError] = useState<string | null>(null)
 
   useEffect(() => {
     setName(initial?.name ?? '')
     setRanges((initial?.ranges ?? []).map(toEditableRange))
     setRangeError(null)
+    setNameError(null)
   }, [initial])
 
   const addRange = () =>
@@ -225,7 +227,11 @@ function ChannelMapForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim()) {
+      setNameError('Name is required')
+      return
+    }
+    setNameError(null)
     const invalidRange = ranges.some(r => (
       !Number.isFinite(r.first)
       || !Number.isFinite(r.last)
@@ -259,9 +265,10 @@ function ChannelMapForm({
         <input
           required
           value={name}
-          onChange={e => setName(e.target.value)}
+          onChange={e => { setName(e.target.value); setNameError(null) }}
           className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
         />
+        {nameError && <p className="text-red-400 text-xs mt-1">{nameError}</p>}
       </div>
 
       <div>

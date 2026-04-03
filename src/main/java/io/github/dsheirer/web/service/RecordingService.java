@@ -153,7 +153,7 @@ public class RecordingService
         {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File name must not be blank");
         }
-        if(fileName.contains("/") || fileName.contains("\\") || fileName.contains(".."))
+        if(fileName.contains("/") || fileName.contains("\\"))
         {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file name: " + fileName);
         }

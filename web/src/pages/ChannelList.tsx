@@ -20,7 +20,6 @@ export function ChannelList() {
     onMutate: () => setCreateError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['channels'] })
-      setCreateError(null)
       setShowCreate(false)
     },
     onError: (error: unknown) => {
@@ -139,7 +138,7 @@ function CreateChannelForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.name?.trim()) return
-    onCreate(form)
+    onCreate({ ...form, name: form.name.trim() })
   }
 
   return (

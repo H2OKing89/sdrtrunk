@@ -98,7 +98,8 @@ public class GlobalExceptionHandler
     public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex)
     {
         Class<?> requiredType = ex.getRequiredType();
-        String detail = "Invalid value '" + ex.getValue() + "' for parameter '" + ex.getName() + "'";
+        Object safeValue = sanitizeRejectedValue(ex.getName(), ex.getValue());
+        String detail = "Invalid value '" + safeValue + "' for parameter '" + ex.getName() + "'";
 
         if("id".equals(ex.getName()) && (requiredType == Integer.class || requiredType == Integer.TYPE))
         {
@@ -112,7 +113,7 @@ public class GlobalExceptionHandler
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         pd.setType(errorType("urn:sdrtrunk:error:type-mismatch"));
         pd.setProperty("parameter", ex.getName());
-        pd.setProperty("value", ex.getValue());
+        pd.setProperty("value", safeValue);
         return pd;
     }
 

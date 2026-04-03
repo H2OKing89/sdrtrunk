@@ -177,6 +177,10 @@ public class PlaylistService
         Path source = sourceName == null || sourceName.isBlank()
                 ? mUserPreferences.getPlaylistPreference().getPlaylist()
                 : resolvePlaylist(sourceName);
+        if(source == null)
+        {
+            throw new IllegalStateException("No active playlist is configured");
+        }
         Path cloned = source.getParent().resolve(filename);
 
         if(Files.exists(cloned))

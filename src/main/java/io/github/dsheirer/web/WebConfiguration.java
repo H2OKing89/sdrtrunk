@@ -301,7 +301,7 @@ public class WebConfiguration implements WebMvcConfigurer
         if(webPrefs != null)
         {
             long configured = webPrefs.getEventBatchMs();
-            if(configured >= 0)
+            if(configured > 0)
             {
                 batchMs = configured;
             }

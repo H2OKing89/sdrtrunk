@@ -150,7 +150,7 @@ useStompSubscription('/topic/events', msg => {
 - Named exports for all components and hooks (no default exports for page components).
 - `App.tsx` is the only module with a default export — it is the Vite entry point.
 - `interface` for object shapes that may be extended; `type` for unions and computed types.
-- Use `const` arrow functions for components: `export const MyPage = () => { ... }`.
+- Use named `function` declarations for components: `export function MyPage() { ... }`.
 
 ---
 

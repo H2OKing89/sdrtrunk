@@ -50,11 +50,9 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
     updateSize()
     const observer = new ResizeObserver(updateSize)
     observer.observe(canvas)
-    window.addEventListener('resize', updateSize)
 
     return () => {
       observer.disconnect()
-      window.removeEventListener('resize', updateSize)
     }
   }, [])
 

@@ -171,7 +171,10 @@ public abstract class BroadcastConfiguration
     @JacksonXmlProperty(isAttribute = true, localName = "type", namespace = "http://www.w3.org/2001/XMLSchema-instance")
     public abstract BroadcastServerType getBroadcastServerType();
 
-    @SuppressWarnings("unused")
+    /**
+     * No-op setter required for Jackson XML deserialization — the type attribute is carried
+     * by the concrete subclass and must not overwrite it at bind time.
+     */
     private void setBroadcastServerType(BroadcastServerType type)
     {
         //Do nothing

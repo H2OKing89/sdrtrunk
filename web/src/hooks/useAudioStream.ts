@@ -105,6 +105,9 @@ export function useAudioStream(
 
       const endStream = (reason?: EndOfStreamError) => {
         if (ms.readyState !== 'open') return
+        if (reason) {
+          console.warn('useAudioStream: ending stream with error reason:', reason)
+        }
         try {
           if (reason) {
             ms.endOfStream(reason)
@@ -246,7 +249,9 @@ export function useAudioStream(
                 if (!(await waitForUpdateEndOrAbort())) {
                   return
                 }
-              } catch { /* give up on this chunk */ }
+              } catch (appendErr) { /* give up on this chunk */
+                console.warn('useAudioStream: failed to append chunk after eviction', appendErr)
+              }
             }
 
             if (!abort.signal.aborted) {

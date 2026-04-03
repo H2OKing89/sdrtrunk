@@ -20,6 +20,8 @@
 package io.github.dsheirer.web.bridge;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.IThrowableProxy;
+import ch.qos.logback.classic.spi.StackTraceElementProxy;
 import ch.qos.logback.core.AppenderBase;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -48,8 +50,29 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
     @Override
     protected void append(ILoggingEvent event)
     {
-        String line = FORMATTER.format(Instant.ofEpochMilli(event.getTimeStamp())) +
-                " [" + event.getLevel() + "] " + event.getLoggerName() + " - " + event.getFormattedMessage();
+        StringBuilder sb = new StringBuilder(
+                FORMATTER.format(Instant.ofEpochMilli(event.getTimeStamp())))
+                .append(" [").append(event.getLevel()).append("] ")
+                .append(event.getLoggerName())
+                .append(" - ")
+                .append(event.getFormattedMessage());
+
+        IThrowableProxy tp = event.getThrowableProxy();
+        if(tp != null)
+        {
+            sb.append(System.lineSeparator())
+              .append(tp.getClassName()).append(": ").append(tp.getMessage());
+            StackTraceElementProxy[] steps = tp.getStackTraceElementProxyArray();
+            if(steps != null)
+            {
+                for(StackTraceElementProxy step : steps)
+                {
+                    sb.append(System.lineSeparator()).append("\t").append(step);
+                }
+            }
+        }
+
+        String line = sb.toString();
         synchronized(mBuffer)
         {
             if(mBuffer.size() >= CAPACITY)

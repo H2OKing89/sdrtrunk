@@ -24,10 +24,9 @@ import io.github.dsheirer.audio.playback.AudioPlaybackDeviceManager;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.web.dto.AudioDeviceDTO;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Service facade for Java Sound audio output device enumeration and selection.
@@ -87,7 +86,7 @@ public class AudioService
      *
      * @param name mixer name as returned by {@link AudioDeviceDTO#getName()}
      * @return the newly activated device
-     * @throws ResponseStatusException (404) when the name does not match any available device
+     * @throws NoSuchElementException when the name does not match any available device
      */
     public AudioDeviceDTO setActiveDevice(String name)
     {
@@ -100,8 +99,7 @@ public class AudioService
                 .stream()
                 .filter(d -> d.getMixerInfo().getName().equals(name))
                 .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Audio device not found: " + name));
+                .orElseThrow(() -> new NoSuchElementException("Audio device not found: " + name));
 
         mUserPreferences.getPlaybackPreference().setAudioPlaybackDevice(target);
         return new AudioDeviceDTO(target.getMixerInfo().getName(), target.toString(), true);

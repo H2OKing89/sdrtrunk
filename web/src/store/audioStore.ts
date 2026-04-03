@@ -30,7 +30,7 @@ export const useAudioStore = create<AudioState>((set) => ({
   streamStatus: 'idle',
   streamError: null,
 
-  play: (channelUuid) => set({ channelUuid, playing: true, streamError: null }),
+  play: (channelUuid) => set({ channelUuid, playing: true, streamStatus: 'connecting', streamError: null }),
   stop: () => set({ playing: false, channelUuid: undefined, streamStatus: 'idle', streamError: null }),
   setVolume: (v) => set({ volume: Math.max(0, Math.min(1, v)) }),
   setMuted: (m) => set({ muted: m }),

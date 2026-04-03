@@ -40,6 +40,7 @@ function messageHistoryKey(message: MessageHistoryDTO) {
   ].join('|')
 }
 
+// Matches RFC 4122 UUID versions 1–5 (the range used by Java's UUID.randomUUID() is v4).
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 }
@@ -714,8 +715,7 @@ function ChannelEditor({ channel }: { channel: ChannelDTO }) {
         autoStart: channel.autoStart,
       })
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channel])
+  }, [channel, open])
 
   const updateMutation = useMutation({
     mutationFn: (req: ChannelRequest) => {

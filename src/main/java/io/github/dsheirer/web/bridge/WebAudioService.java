@@ -98,9 +98,6 @@ public class WebAudioService
     /** Segments received but not yet complete — checked on each scheduler tick. */
     private final List<PendingAudioSegment> mPending = new ArrayList<>();
 
-    /** Reused MP3 encoders keyed by the active MP3 setting. */
-    private final Map<MP3Setting, MP3AudioConverter> mMp3Encoders = new ConcurrentHashMap<>();
-
     /** Cached ~0.5 s silent MP3 keepalive payloads keyed by MP3 setting. */
     private final Map<MP3Setting, byte[]> mSilentMp3BySetting = new ConcurrentHashMap<>();
 
@@ -383,15 +380,11 @@ public class WebAudioService
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private MP3AudioConverter getEncoder(MP3Setting mp3Setting)
-    {
-        return mMp3Encoders.computeIfAbsent(mp3Setting,
-                setting -> new MP3AudioConverter(InputAudioFormat.SR_8000, setting, false));
-    }
-
     private List<byte[]> encodeMp3(MP3Setting mp3Setting, List<float[]> audioBuffers)
     {
-        MP3AudioConverter encoder = getEncoder(mp3Setting);
+        // A fresh encoder is required per segment: flush() finalises the LAME bitstream and
+        // subsequent convert() calls on the same instance produce corrupt output.
+        MP3AudioConverter encoder = new MP3AudioConverter(InputAudioFormat.SR_8000, mp3Setting, false);
         List<byte[]> frames = encoder.convert(audioBuffers);
         frames.addAll(encoder.flush());
         return frames;

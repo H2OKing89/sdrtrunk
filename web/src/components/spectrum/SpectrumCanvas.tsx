@@ -67,11 +67,9 @@ export function SpectrumCanvas({
     updateSize()
     const observer = new ResizeObserver(updateSize)
     observer.observe(canvas)
-    window.addEventListener('resize', updateSize)
 
     return () => {
       observer.disconnect()
-      window.removeEventListener('resize', updateSize)
     }
   }, [])
 

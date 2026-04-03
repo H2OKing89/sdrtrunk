@@ -118,7 +118,7 @@ public class RecordingController
         Path tempFile = Files.createTempFile("sdrtrunk-decode-", ".bits");
         try
         {
-            file.transferTo(java.util.Objects.requireNonNull(tempFile));
+            file.transferTo(tempFile);
             List<DecodedMessageDTO> messages = mMessageRecordingService.decode(tempFile, protocol);
             return ResponseEntity.ok(messages);
         }

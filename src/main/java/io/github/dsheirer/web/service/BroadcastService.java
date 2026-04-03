@@ -149,8 +149,11 @@ public class BroadcastService
         {
             return false;
         }
-        mPlaylistManager.getBroadcastModel().removeBroadcastConfiguration(match.get());
-        mPlaylistManager.schedulePlaylistSave();
+        FxThreadHelper.runOnFxThread(() ->
+        {
+            mPlaylistManager.getBroadcastModel().removeBroadcastConfiguration(match.get());
+            mPlaylistManager.schedulePlaylistSave();
+        });
         return true;
     }
 

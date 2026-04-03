@@ -60,7 +60,7 @@ public class WebSignalBridgeService
     private final ChannelProcessingManager mChannelProcessingManager;
     private final SimpMessagingTemplate mMessaging;
 
-    /** Currently tracked per-channel signal state.  Access synchronized by the scheduler thread. */
+    /** Currently tracked per-channel signal state.  Thread-safe via ConcurrentHashMap. */
     private final Map<String, ChannelSignalState> mSignalStates = new ConcurrentHashMap<>();
 
     /** ProcessingChain → registration (so we can detach listeners). */

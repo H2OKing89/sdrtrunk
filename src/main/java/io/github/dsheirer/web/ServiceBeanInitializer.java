@@ -72,10 +72,10 @@ public class ServiceBeanInitializer implements ApplicationContextInitializer<Con
             throw new IllegalStateException("Expected DefaultListableBeanFactory, got: " +
                     ctx.getBeanFactory().getClass().getName());
         }
-        bf.registerSingleton(BEAN_PLAYLIST_MANAGER, Objects.requireNonNull(mPlaylistManager));
-        bf.registerSingleton(BEAN_TUNER_MANAGER, Objects.requireNonNull(mTunerManager));
-        bf.registerSingleton(BEAN_USER_PREFERENCES, Objects.requireNonNull(mUserPreferences));
-        bf.registerSingleton(BEAN_RESOURCE_MONITOR, Objects.requireNonNull(mResourceMonitor));
-        bf.registerSingleton(BEAN_ICON_MODEL, Objects.requireNonNull(mIconModel));
+        bf.registerSingleton(BEAN_PLAYLIST_MANAGER, mPlaylistManager);
+        bf.registerSingleton(BEAN_TUNER_MANAGER, mTunerManager);
+        bf.registerSingleton(BEAN_USER_PREFERENCES, mUserPreferences);
+        bf.registerSingleton(BEAN_RESOURCE_MONITOR, mResourceMonitor);
+        bf.registerSingleton(BEAN_ICON_MODEL, mIconModel);
     }
 }

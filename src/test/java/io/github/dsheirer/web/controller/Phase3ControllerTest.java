@@ -75,6 +75,7 @@ class Phase3ControllerTest
                 .andExpect(jsonPath("$[0].channelUuid").value("channel-1"))
                 .andExpect(jsonPath("$[0].channelName").value("Dispatch"))
                 .andExpect(jsonPath("$[0].frequencyHz").value(851012500L))
+                .andExpect(jsonPath("$[0].timeStart").value(1_234_567_890L))
                 .andExpect(jsonPath("$[0].eventType").value("CALL_GROUP"))
                 .andExpect(jsonPath("$[0].from").value("1201"))
                 .andExpect(jsonPath("$[0].to").value("Fire Dispatch"));

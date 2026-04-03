@@ -59,7 +59,7 @@ class WebEventBridgeServiceTest
     private static final long MAX_EVENT_LATENCY_MS = 750L;
 
     @Test
-    void batchedDecodeEventsReachTopicWithinFiveHundredMilliseconds() throws Exception
+    void batchedDecodeEventsReachTopicWithinSevenHundredFiftyMilliseconds() throws Exception
     {
         ChannelProcessingManager channelProcessingManager = mock(ChannelProcessingManager.class);
         PlaylistManager playlistManager = mock(PlaylistManager.class);

@@ -46,6 +46,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.NoSuchElementException;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -202,9 +203,9 @@ public class PreferenceService
         WebServerPreference web = mUserPreferences.getWebServerPreference();
         applyBoolean(updates, "enabled", web::setEnabled);
         applyInt(updates, "port", v -> {
-            if(v < 1 || v > 65535)
+            if(v < 0 || v > 65535)
             {
-                throw new IllegalArgumentException("port must be 1–65535");
+                throw new IllegalArgumentException("port must be 0–65535 (0 = OS-assigned ephemeral port)");
             }
             web.setPort(v);
         });
@@ -413,22 +414,12 @@ public class PreferenceService
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private interface StringConsumer
-    {
-        void accept(String s);
-    }
-
-    private interface IntConsumer
-    {
-        void accept(int i);
-    }
-
     private interface BooleanConsumer
     {
         void accept(boolean b);
     }
 
-    private void applyString(Map<String, Object> updates, String key, StringConsumer consumer)
+    private void applyString(Map<String, Object> updates, String key, Consumer<String> consumer)
     {
         if(updates.containsKey(key))
         {

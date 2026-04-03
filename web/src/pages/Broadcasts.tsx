@@ -295,7 +295,7 @@ function BroadcastForm({
           onChange={e => {
             const n = parseInt(e.target.value, 10)
             if (Number.isFinite(n)) {
-              set('port', Math.min(65535, Math.max(1, n)))
+              set('port', n)
             } else {
               setForm(f => ({ ...f, port: undefined }))
             }
