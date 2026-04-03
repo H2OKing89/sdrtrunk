@@ -49,7 +49,11 @@ export function useSpectrumStream(tunerId: string | null) {
 
       if (buffer.byteLength < 14 + binCount * 4) return
 
-      const bins = new Float32Array(buffer.slice(14, 14 + binCount * 4))
+      const bins = new Float32Array(binCount)
+      for (let index = 0; index < binCount; index += 1) {
+        bins[index] = view.getFloat32(14 + index * 4, false)
+      }
+
       setLatestFrame({ centerFrequencyHz, sampleRateHz, bins })
 
       // Update meta when frequency/sampleRate may have changed (cheap comparison)

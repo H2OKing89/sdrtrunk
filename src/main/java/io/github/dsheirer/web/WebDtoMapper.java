@@ -112,7 +112,10 @@ public final class WebDtoMapper
 
     public static boolean isCallEvent(IDecodeEvent event)
     {
-        return event.getEventType() != null && event.getEventType().name().startsWith("CALL");
+        DecodeEventType eventType = event.getEventType();
+        return eventType != null && (DecodeEventType.VOICE_CALLS.contains(eventType)
+                || DecodeEventType.VOICE_CALLS_ENCRYPTED.contains(eventType)
+                || eventType == DecodeEventType.CALL_IN_PROGRESS);
     }
 
     public static CallDTO toCallDTO(Channel channel, IDecodeEvent event)

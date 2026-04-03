@@ -2,6 +2,14 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { playlistsApi, type PlaylistFileDTO } from '../api/client'
 
+function getErrorDetail(error: unknown, fallback: string) {
+  return (
+    (error as { response?: { data?: { detail?: string; message?: string } } })?.response?.data?.detail ??
+    (error as { response?: { data?: { detail?: string; message?: string } } })?.response?.data?.message ??
+    (error instanceof Error ? error.message : fallback)
+  )
+}
+
 export function PlaylistManager() {
   const queryClient = useQueryClient()
   const [newName, setNewName] = useState('')
@@ -23,8 +31,7 @@ export function PlaylistManager() {
     onMutate: () => setSwitchError(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
     onError: (err: unknown) => {
-      const detail = (err as any)?.response?.data?.detail
-      setSwitchError(detail ?? (err instanceof Error ? err.message : 'Failed to switch playlist.'))
+      setSwitchError(getErrorDetail(err, 'Failed to switch playlist.'))
     },
   })
 
@@ -36,18 +43,19 @@ export function PlaylistManager() {
       setShowCreate(false)
       setCreateError(null)
     },
-    onError: () => setCreateError('Create failed — name may already exist.'),
+    onError: (err: unknown) => setCreateError(getErrorDetail(err, 'Create failed.')),
   })
 
   const cloneMutation = useMutation({
-    mutationFn: (name: string) => playlistsApi.clone(name),
+    mutationFn: ({ name, sourceName }: { name: string; sourceName?: string }) =>
+      playlistsApi.clone(name, sourceName),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['playlists'] })
       setCloneTarget(null)
       setCloneName('')
       setCloneError(null)
     },
-    onError: () => setCloneError('Clone failed — name may already exist.'),
+    onError: (err: unknown) => setCloneError(getErrorDetail(err, 'Clone failed.')),
   })
 
   const deleteMutation = useMutation({
@@ -55,8 +63,7 @@ export function PlaylistManager() {
     onMutate: () => setDeleteError(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
     onError: (err: unknown) => {
-      const detail = (err as any)?.response?.data?.detail
-      setDeleteError(detail ?? (err instanceof Error ? err.message : 'Failed to delete playlist.'))
+      setDeleteError(getErrorDetail(err, 'Failed to delete playlist.'))
     },
   })
 
@@ -131,7 +138,7 @@ export function PlaylistManager() {
               onClick={() => {
                 const trimmed = cloneName.trim()
                 if (!trimmed) { setCloneError('Name is required.'); return }
-                cloneMutation.mutate(trimmed)
+                cloneMutation.mutate({ name: trimmed, sourceName: cloneTarget.name })
               }}
               disabled={cloneMutation.isPending}
               className="px-4 py-1.5 bg-yellow-700 hover:bg-yellow-600 text-white text-sm rounded disabled:opacity-50"

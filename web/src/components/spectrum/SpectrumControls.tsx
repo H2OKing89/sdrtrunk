@@ -22,6 +22,13 @@ export function SpectrumControls({
   onMaxDbChange,
   onSmoothingChange,
 }: Props) {
+  const minFloor = -196
+  const maxCeiling = 0
+  const minDbMax = Math.max(minFloor, Math.min(maxCeiling - 1, maxDb - 1))
+  const maxDbMin = Math.min(maxCeiling, Math.max(minFloor + 1, minDb + 1))
+  const safeMinDb = Math.min(minDb, minDbMax)
+  const safeMaxDb = Math.max(maxDb, maxDbMin)
+
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-400">
       {/* dB floor */}
@@ -29,14 +36,14 @@ export function SpectrumControls({
         <span className="w-16 text-right shrink-0">Min dB</span>
         <input
           type="range"
-          min="-196"
-          max={Math.min(-20, maxDb - 1)}
+          min={minFloor}
+          max={minDbMax}
           step="1"
-          value={minDb}
+          value={safeMinDb}
           onChange={(e) => onMinDbChange(Number(e.target.value))}
           className="w-28 accent-cyan-400"
         />
-        <span className="w-12 tabular-nums">{minDb} dB</span>
+        <span className="w-12 tabular-nums">{safeMinDb} dB</span>
       </label>
 
       {/* dB ceiling */}
@@ -44,14 +51,14 @@ export function SpectrumControls({
         <span className="w-16 text-right shrink-0">Max dB</span>
         <input
           type="range"
-          min={Math.max(-60, minDb + 1)}
-          max="0"
+          min={maxDbMin}
+          max={maxCeiling}
           step="1"
-          value={maxDb}
+          value={safeMaxDb}
           onChange={(e) => onMaxDbChange(Number(e.target.value))}
           className="w-28 accent-cyan-400"
         />
-        <span className="w-12 tabular-nums">{maxDb} dB</span>
+        <span className="w-12 tabular-nums">{safeMaxDb} dB</span>
       </label>
 
       {/* Smoothing */}

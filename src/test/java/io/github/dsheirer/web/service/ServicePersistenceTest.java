@@ -215,15 +215,16 @@ class ServicePersistenceTest
     {
         PlaylistManager pm = mock(PlaylistManager.class);
         ChannelMapModel mapModel = mock(ChannelMapModel.class);
+        String mapUuid = "00000000-0000-0000-0000-000000000123";
 
         ChannelMap existing = new ChannelMap("to-delete");
-        existing.setUuid("map-uuid");
+        existing.setUuid(mapUuid);
         when(pm.getChannelMapModel()).thenReturn(mapModel);
         when(mapModel.getChannelMaps()).thenReturn(
                 javafx.collections.FXCollections.observableArrayList(existing));
 
         ChannelMapService service = new ChannelMapService(pm);
-        boolean deleted = service.deleteChannelMap("map-uuid");
+        boolean deleted = service.deleteChannelMap(mapUuid);
 
         assertTrue(deleted);
         org.mockito.InOrder inOrder = inOrder(mapModel, pm);
@@ -267,8 +268,9 @@ class ServicePersistenceTest
 
         service.createBroadcastConfig(req);
 
-        verify(broadcastModel).addBroadcastConfiguration(any(BroadcastConfiguration.class));
-        verify(pm).schedulePlaylistSave();
+        org.mockito.InOrder inOrder = inOrder(broadcastModel, pm);
+        inOrder.verify(broadcastModel).addBroadcastConfiguration(any(BroadcastConfiguration.class));
+        inOrder.verify(pm).schedulePlaylistSave();
     }
 
     @Test
@@ -276,17 +278,19 @@ class ServicePersistenceTest
     {
         PlaylistManager pm = mock(PlaylistManager.class);
         BroadcastModel broadcastModel = mock(BroadcastModel.class);
+        String broadcastUuid = "00000000-0000-0000-0000-000000000456";
 
         BroadcastifyCallConfiguration config = new BroadcastifyCallConfiguration();
-        config.setUuid("broadcast-uuid");
+        config.setUuid(broadcastUuid);
         when(pm.getBroadcastModel()).thenReturn(broadcastModel);
         when(broadcastModel.getBroadcastConfigurations()).thenReturn(List.of(config));
 
         BroadcastService service = new BroadcastService(pm);
-        boolean deleted = service.deleteBroadcastConfig("broadcast-uuid");
+        boolean deleted = service.deleteBroadcastConfig(broadcastUuid);
 
         assertTrue(deleted);
-        verify(broadcastModel).removeBroadcastConfiguration(config);
-        verify(pm).schedulePlaylistSave();
+        org.mockito.InOrder inOrder = inOrder(broadcastModel, pm);
+        inOrder.verify(broadcastModel).removeBroadcastConfiguration(config);
+        inOrder.verify(pm).schedulePlaylistSave();
     }
 }

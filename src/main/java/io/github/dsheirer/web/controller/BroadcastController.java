@@ -120,7 +120,7 @@ public class BroadcastController
                        + "lists, and removes it from aliases in removed lists. Returns the "
                        + "updated set of assigned alias-list names.")
     public ResponseEntity<List<String>> setAliasLists(@PathVariable String id,
-                                                       @RequestBody(required = false) List<String> aliasListNames)
+                                                       @RequestBody List<String> aliasListNames)
     {
         if(aliasListNames == null || aliasListNames.stream().anyMatch(s -> s == null || s.isBlank()))
         {

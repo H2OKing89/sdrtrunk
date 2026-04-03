@@ -19,7 +19,9 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -69,14 +71,14 @@ public class ChannelDTO
         this.site = site;
         this.aliasListName = aliasListName;
         this.decoderType = decoderType;
-        this.frequencyList = frequencyList;
+        this.frequencyList = frequencyList != null ? Collections.unmodifiableList(new ArrayList<>(frequencyList)) : null;
         this.enabled = enabled;
         this.processing = processing;
         this.autoStart = autoStart;
-        this.decoderConfig = decoderConfig;
-        this.auxiliaryDecoders = auxiliaryDecoders;
-        this.recordingTypes = recordingTypes;
-        this.eventLogTypes = eventLogTypes;
+        this.decoderConfig = decoderConfig != null ? Collections.unmodifiableMap(new LinkedHashMap<>(decoderConfig)) : null;
+        this.auxiliaryDecoders = auxiliaryDecoders != null ? Collections.unmodifiableList(new ArrayList<>(auxiliaryDecoders)) : null;
+        this.recordingTypes = recordingTypes != null ? Collections.unmodifiableList(new ArrayList<>(recordingTypes)) : null;
+        this.eventLogTypes = eventLogTypes != null ? Collections.unmodifiableList(new ArrayList<>(eventLogTypes)) : null;
     }
 
     public int getId() { return id; }

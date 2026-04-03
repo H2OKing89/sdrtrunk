@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../api/client'
+import { CaptureViewButton } from '../components/common/CaptureViewButton'
 import { useSpectrumStore } from '../store/spectrumStore'
 import { useSpectrumStream } from '../hooks/useSpectrumStream'
 import { SpectrumCanvas } from '../components/spectrum/SpectrumCanvas'
@@ -36,6 +37,7 @@ function formatHz(hz: number): string {
 
 /** Inner component — receives a resolved tunerId and streams its spectrum. */
 function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: string }) {
+  const captureRef = useRef<HTMLDivElement>(null)
   const [minDb, setMinDb] = useState(-120)
   const [maxDb, setMaxDb] = useState(0)
   const [smoothing, setSmoothing] = useState(0.6)
@@ -74,7 +76,7 @@ function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: s
   const sampleRate = latestFrame?.sampleRateHz ?? displayMeta.sampleRateHz
 
   return (
-    <div className="flex flex-col gap-3 h-full">
+    <div ref={captureRef} className="flex flex-col gap-3 h-full">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -86,17 +88,20 @@ function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: s
             )}
           </p>
         </div>
-        <span
-          className={`rounded-full px-2 py-1 text-xs font-medium uppercase tracking-wide ${
-            status === 'connected'
-              ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-              : status === 'connecting'
-              ? 'bg-amber-950 text-amber-300 border border-amber-800'
-              : 'bg-red-950 text-red-300 border border-red-800'
-          }`}
-        >
-          {status}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <CaptureViewButton targetRef={captureRef} fileName={`spectrum-${tunerId}`} />
+          <span
+            className={`rounded-full px-2 py-1 text-xs font-medium uppercase tracking-wide ${
+              status === 'connected'
+                ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                : status === 'connecting'
+                ? 'bg-amber-950 text-amber-300 border border-amber-800'
+                : 'bg-red-950 text-red-300 border border-red-800'
+            }`}
+          >
+            {status}
+          </span>
+        </div>
       </div>
 
       {/* Controls */}

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useCallback } from 'react'
 import { useAuthStore } from '../store/authStore'
 import { audioApi } from '../api/client'
+import { useAudioStore } from '../store/audioStore'
 
 const MIME_TYPE = 'audio/mpeg'
 const MAX_BACKOFF_MS = 30_000
 const BASE_BACKOFF_MS = 2_000
+const MAX_RETRY_ATTEMPTS = 6
 
 /**
  * Manages an authenticated chunked MP3 stream fed into a MediaSource for an <audio> element.
@@ -25,9 +27,11 @@ export function useAudioStream(
   playing: boolean,
 ) {
   const credentials = useAuthStore(s => s.credentials)
+  const setStreamState = useAudioStore(s => s.setStreamState)
   const abortRef = useRef<AbortController | null>(null)
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const backoffRef = useRef(BASE_BACKOFF_MS)
+  const retryCountRef = useRef(0)
   /** Set to true after the first user interaction so autoplay is allowed. */
   const gestureRef = useRef(false)
 
@@ -49,17 +53,21 @@ export function useAudioStream(
       clearTimeout(retryRef.current)
       retryRef.current = null
     }
+    retryCountRef.current = 0
+    setStreamState('idle')
     const el = audioRef.current
     if (el) {
       el.pause()
       el.src = ''
       el.load()
     }
-  }, [audioRef])
+  }, [audioRef, setStreamState])
 
   const startStream = useCallback(async (uuid: string | null) => {
     stopStream()
     backoffRef.current = BASE_BACKOFF_MS
+    retryCountRef.current = 0
+    setStreamState('connecting')
 
     const doConnect = async () => {
       const el = audioRef.current
@@ -74,6 +82,7 @@ export function useAudioStream(
         const url = audioApi.streamUrl(uuid)
         el.src = url
         el.load()
+        setStreamState('connected')
         if (gestureRef.current) el.play().catch(() => {})
         return
       }
@@ -84,15 +93,75 @@ export function useAudioStream(
       const abort = new AbortController()
       abortRef.current = abort
 
+      const endStream = (reason?: EndOfStreamError) => {
+        if (ms.readyState !== 'open') return
+        try {
+          if (reason) {
+            ms.endOfStream(reason)
+          } else {
+            ms.endOfStream()
+          }
+        } catch {
+          // Ignore ready-state races during teardown/reconnect.
+        }
+      }
+
       ms.addEventListener('sourceopen', async () => {
         URL.revokeObjectURL(objectUrl)
         let sb: SourceBuffer
+        const scheduleRetry = (reason: string) => {
+          if (abort.signal.aborted) return
+
+          if (retryCountRef.current >= MAX_RETRY_ATTEMPTS) {
+            setStreamState('error', reason)
+            return
+          }
+
+          retryCountRef.current += 1
+          const delay = backoffRef.current
+          backoffRef.current = Math.min(backoffRef.current * 2, MAX_BACKOFF_MS)
+          setStreamState('reconnecting', `Reconnecting audio (${retryCountRef.current}/${MAX_RETRY_ATTEMPTS})`)
+          console.info(`useAudioStream: reconnecting in ${delay}ms`)
+          retryRef.current = setTimeout(() => {
+            retryRef.current = null
+            if (!abort.signal.aborted) {
+              void doConnect()
+            }
+          }, delay)
+        }
+
+        const waitForUpdateEndOrAbort = () => new Promise<boolean>(resolve => {
+          const cleanup = () => {
+            sb.removeEventListener('updateend', onUpdateEnd)
+            abort.signal.removeEventListener('abort', onAbort)
+          }
+
+          const onUpdateEnd = () => {
+            cleanup()
+            resolve(true)
+          }
+
+          const onAbort = () => {
+            cleanup()
+            resolve(false)
+          }
+
+          sb.addEventListener('updateend', onUpdateEnd, { once: true })
+          abort.signal.addEventListener('abort', onAbort, { once: true })
+        })
+
+        const waitForIdle = async () => {
+          if (!sb.updating) return !abort.signal.aborted
+          return waitForUpdateEndOrAbort()
+        }
+
         try {
           sb = ms.addSourceBuffer(MIME_TYPE)
           sb.mode = 'sequence'
         } catch (e) {
           console.warn('useAudioStream: failed to add SourceBuffer', e)
-          ms.endOfStream('decode')
+          setStreamState('error', 'Browser audio playback initialization failed.')
+          endStream('decode')
           return
         }
 
@@ -106,41 +175,47 @@ export function useAudioStream(
         } catch (e) {
           if (abort.signal.aborted) return
           console.warn('useAudioStream: fetch failed, scheduling retry', e)
-          scheduleRetry(uuid)
+          scheduleRetry('Could not connect to the audio stream.')
           return
         }
 
         if (!response.ok || !response.body) {
           console.warn('useAudioStream: stream response not ok:', response.status)
-          scheduleRetry(uuid)
+          scheduleRetry(`Audio stream request failed with HTTP ${response.status}.`)
           return
         }
 
         // Reset backoff on successful connection.
         backoffRef.current = BASE_BACKOFF_MS
+        retryCountRef.current = 0
+        setStreamState('connected')
 
         if (gestureRef.current) el.play().catch(() => {})
 
         const reader = response.body.getReader()
+        abort.signal.addEventListener('abort', () => {
+          reader.cancel().catch(() => {})
+        }, { once: true })
+
         const pump = async () => {
           try {
             const { done, value } = await reader.read()
             if (done || abort.signal.aborted) {
-              try { ms.endOfStream() } catch { /* ignore if already ended */ }
-              if (!abort.signal.aborted) scheduleRetry(uuid)
+              endStream()
+              if (!abort.signal.aborted) scheduleRetry('Audio stream ended unexpectedly.')
               return
             }
 
             // Wait for SourceBuffer to be ready before appending.
-            if (sb.updating) {
-              await new Promise<void>(resolve =>
-                sb.addEventListener('updateend', () => resolve(), { once: true }))
+            if (!(await waitForIdle())) {
+              return
             }
 
             try {
               sb.appendBuffer(value)
-              await new Promise<void>(resolve =>
-                sb.addEventListener('updateend', () => resolve(), { once: true }))
+              if (!(await waitForUpdateEndOrAbort())) {
+                return
+              }
             } catch (e) {
               // QuotaExceededError or AbortError: evict old data then retry append.
               try {
@@ -149,40 +224,41 @@ export function useAudioStream(
                   const evictEnd = Math.max(0, buffered.end(buffered.length - 1) - 10)
                   if (evictEnd > buffered.start(0)) {
                     sb.remove(buffered.start(0), evictEnd)
-                    await new Promise<void>(resolve =>
-                      sb.addEventListener('updateend', () => resolve(), { once: true }))
+                    if (!(await waitForUpdateEndOrAbort())) {
+                      return
+                    }
                   }
                 }
+                if (abort.signal.aborted) {
+                  return
+                }
                 sb.appendBuffer(value)
-                await new Promise<void>(resolve =>
-                  sb.addEventListener('updateend', () => resolve(), { once: true }))
+                if (!(await waitForUpdateEndOrAbort())) {
+                  return
+                }
               } catch { /* give up on this chunk */ }
             }
-            pump()
+
+            if (!abort.signal.aborted) {
+              void pump()
+            }
           } catch (e) {
             if (abort.signal.aborted) return
             console.warn('useAudioStream: read error, reconnecting', e)
-            try { ms.endOfStream() } catch { /* ignore */ }
-            scheduleRetry(uuid)
+            endStream()
+            scheduleRetry('Audio stream read failed.')
           }
         }
-        pump()
+
+        void pump()
       }, { once: true })
 
       el.src = objectUrl
       el.load()
     }
 
-    const scheduleRetry = (_uuid: string | null) => {
-      if (abortRef.current?.signal.aborted) return
-      const delay = backoffRef.current
-      backoffRef.current = Math.min(backoffRef.current * 2, MAX_BACKOFF_MS)
-      console.info(`useAudioStream: reconnecting in ${delay}ms`)
-      retryRef.current = setTimeout(() => doConnect(), delay)
-    }
-
     await doConnect()
-  }, [credentials, audioRef, playing, stopStream])
+  }, [credentials, audioRef, playing, setStreamState, stopStream])
 
   useEffect(() => {
     if (playing && channelUuid !== undefined) {

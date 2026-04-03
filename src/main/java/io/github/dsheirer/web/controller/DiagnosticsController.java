@@ -101,6 +101,11 @@ public class DiagnosticsController
             @RequestParam(value = "lines", defaultValue = "200") int lines,
             @RequestParam(value = "filter", required = false) String filter)
     {
+        if(lines < 1 || lines > 10_000)
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "lines must be between 1 and 10000");
+        }
+
         return mDiagnosticsService.getLogLines(lines, filter);
     }
 
@@ -116,7 +121,14 @@ public class DiagnosticsController
         StreamingResponseBody body = (OutputStream out) -> {
             try
             {
-                Files.copy(reportPath, out);
+                try
+                {
+                    Files.copy(reportPath, out);
+                }
+                catch(IOException e)
+                {
+                    mLog.error("Failed streaming diagnostic report '{}': {}", fileName, e.getMessage(), e);
+                }
             }
             finally
             {

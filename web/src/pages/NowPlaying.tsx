@@ -1,13 +1,32 @@
-import { startTransition, useDeferredValue, useEffect, useState } from 'react'
+import { startTransition, useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { channelsApi } from '../api/client'
 import type { CallDTO, ChannelStateDTO, DecodeEventDTO } from '../api/client'
+import { CaptureViewButton } from '../components/common/CaptureViewButton'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { stampEvents, type StableEvent } from '../utils/stableEvents'
 
 const MAX_CALLS = 80
 const MAX_EVENTS = 200
+
+function callKey(call: CallDTO) {
+  return [
+    call.channelUuid,
+    call.channelName,
+    call.event,
+    call.eventType,
+    call.protocol,
+    call.from,
+    call.to,
+    call.details,
+    call.frequencyHz,
+    call.timeStart,
+    call.timeEnd,
+    call.duration,
+    call.timeslot,
+  ].join('|')
+}
 
 function formatTime(ms: number) {
   const d = new Date(ms)
@@ -33,6 +52,7 @@ function eventBucket(eventType: string | null): 'calls' | 'data' | 'other' {
 
 export function NowPlaying() {
   const navigate = useNavigate()
+  const captureRef = useRef<HTMLDivElement>(null)
   const { data: activeSeed = [] } = useQuery({
     queryKey: ['channels', 'active'],
     queryFn: channelsApi.getActive,
@@ -152,8 +172,23 @@ export function NowPlaying() {
     ])
   })
 
+  const keyedCalls = (() => {
+    const seen = new Map<string, number>()
+
+    return filteredCalls.map(call => {
+      const baseKey = callKey(call)
+      const occurrence = (seen.get(baseKey) ?? 0) + 1
+      seen.set(baseKey, occurrence)
+
+      return {
+        call,
+        stableKey: occurrence === 1 ? baseKey : `${baseKey}|${occurrence}`,
+      }
+    })
+  })()
+
   return (
-    <div className="space-y-6">
+    <div ref={captureRef} className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-xl font-bold text-white">Monitoring</h1>
@@ -162,7 +197,9 @@ export function NowPlaying() {
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-3 sm:items-end">
+          <CaptureViewButton targetRef={captureRef} fileName="monitoring" className="justify-end" />
+          <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-xs uppercase tracking-wide text-gray-500">Filter</span>
             <input
@@ -185,6 +222,7 @@ export function NowPlaying() {
               <option value="other">Other control</option>
             </select>
           </label>
+        </div>
         </div>
       </div>
 
@@ -228,21 +266,11 @@ export function NowPlaying() {
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-            {filteredCalls.map((call, index) => {
-              const key = [
-                call.channelUuid ?? call.channelName ?? 'unknown',
-                call.event,
-                call.timeStart,
-                call.eventType,
-                call.from,
-                call.to,
-                index,
-              ].join(':')
-
+            {keyedCalls.map(({ call, stableKey }) => {
               const ended = call.event === 'call.ended'
               return (
                 <button
-                  key={key}
+                  key={stableKey}
                   onClick={() => {
                     if (call.channelUuid) {
                       navigate(`/channels/${call.channelUuid}`, { state: { handoffCall: call } })

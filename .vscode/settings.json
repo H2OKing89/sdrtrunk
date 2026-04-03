@@ -3,9 +3,5 @@
 // "nullAnalysis: automatic" enables @Nullable/@NonNull flow analysis in the editor.
 {
     "java.configuration.updateBuildConfiguration": "automatic",
-    "java.compile.nullAnalysis.mode": "automatic",
-    // onBuildFailureProceed: intentionally true so the debugger is not blocked by the
-    // non-fatal incubating-module warning emitted by Java 25 preview builds.  Set to
-    // false if you need strict "green build before debug" enforcement.
-    "java.debug.settings.onBuildFailureProceed": true
+    "java.compile.nullAnalysis.mode": "automatic"
 }

@@ -388,6 +388,8 @@ public class ChannelService
     private void applyDecoderConfig(Channel channel, ChannelRequestDTO req)
     {
         Map<String, Object> cfg = req.getDecoderConfig() != null ? req.getDecoderConfig() : Collections.emptyMap();
+        List<String> invalidEnumValues = new ArrayList<>();
+
         DecodeConfiguration decode = switch(req.getDecoderType())
         {
             case "P25_PHASE1" -> {
@@ -397,7 +399,11 @@ public class ChannelService
                 String mod = getStr(cfg, "modulation", null);
                 if(mod != null)
                 {
-                    try { c.setModulation(Modulation.valueOf(mod)); } catch(IllegalArgumentException ignored) {}
+                    Modulation parsed = parseEnumValue(Modulation.class, mod, "modulation", invalidEnumValues);
+                    if(parsed != null)
+                    {
+                        c.setModulation(parsed);
+                    }
                 }
                 yield c;
             }
@@ -424,7 +430,11 @@ public class ChannelService
                 String sync = getStr(cfg, "sync", null);
                 if(sync != null)
                 {
-                    try { c.setSync(Sync.valueOf(sync)); } catch(IllegalArgumentException ignored) {}
+                    Sync parsed = parseEnumValue(Sync.class, sync, "sync", invalidEnumValues);
+                    if(parsed != null)
+                    {
+                        c.setSync(parsed);
+                    }
                 }
                 yield c;
             }
@@ -433,7 +443,11 @@ public class ChannelService
                 String dir = getStr(cfg, "messageDirection", null);
                 if(dir != null)
                 {
-                    try { c.setMessageDirection(MessageDirection.valueOf(dir)); } catch(IllegalArgumentException ignored) {}
+                    MessageDirection parsed = parseEnumValue(MessageDirection.class, dir, "messageDirection", invalidEnumValues);
+                    if(parsed != null)
+                    {
+                        c.setMessageDirection(parsed);
+                    }
                 }
                 yield c;
             }
@@ -442,7 +456,11 @@ public class ChannelService
                 String dir = getStr(cfg, "messageDirection", null);
                 if(dir != null)
                 {
-                    try { c.setMessageDirection(MessageDirection.valueOf(dir)); } catch(IllegalArgumentException ignored) {}
+                    MessageDirection parsed = parseEnumValue(MessageDirection.class, dir, "messageDirection", invalidEnumValues);
+                    if(parsed != null)
+                    {
+                        c.setMessageDirection(parsed);
+                    }
                 }
                 yield c;
             }
@@ -451,7 +469,12 @@ public class ChannelService
                 String bw = getStr(cfg, "bandwidth", null);
                 if(bw != null)
                 {
-                    try { c.setBandwidth(DecodeConfigAnalog.Bandwidth.valueOf(bw)); } catch(IllegalArgumentException ignored) {}
+                    DecodeConfigAnalog.Bandwidth parsed = parseEnumValue(DecodeConfigAnalog.Bandwidth.class,
+                            bw, "bandwidth", invalidEnumValues);
+                    if(parsed != null)
+                    {
+                        c.setBandwidth(parsed);
+                    }
                 }
                 c.setTalkgroup(getInt(cfg, "talkgroup", c.getTalkgroup()));
                 c.setAudioFilter(getBool(cfg, "audioFilter", c.isAudioFilter()));
@@ -462,7 +485,12 @@ public class ChannelService
                 String bw = getStr(cfg, "bandwidth", null);
                 if(bw != null)
                 {
-                    try { c.setBandwidth(DecodeConfigAnalog.Bandwidth.valueOf(bw)); } catch(IllegalArgumentException ignored) {}
+                    DecodeConfigAnalog.Bandwidth parsed = parseEnumValue(DecodeConfigAnalog.Bandwidth.class,
+                            bw, "bandwidth", invalidEnumValues);
+                    if(parsed != null)
+                    {
+                        c.setBandwidth(parsed);
+                    }
                 }
                 c.setTalkgroup(getInt(cfg, "talkgroup", c.getTalkgroup()));
                 c.setSquelchThreshold(getInt(cfg, "squelchThreshold", c.getSquelchThreshold()));
@@ -472,7 +500,27 @@ public class ChannelService
             case "PASSPORT" -> new DecodeConfigPassport();
             default -> throw new IllegalArgumentException("Unknown decoder type: " + req.getDecoderType());
         };
+
+        if(!invalidEnumValues.isEmpty())
+        {
+            throw new IllegalArgumentException("Invalid enum value(s): " + invalidEnumValues);
+        }
+
         channel.setDecodeConfiguration(decode);
+    }
+
+    private static <E extends Enum<E>> E parseEnumValue(Class<E> type, String value, String fieldName,
+                                                        List<String> invalidValues)
+    {
+        try
+        {
+            return Enum.valueOf(type, value);
+        }
+        catch(IllegalArgumentException e)
+        {
+            invalidValues.add(fieldName + "=" + value);
+            return null;
+        }
     }
 
     private static int getInt(Map<String, Object> m, String key, int def)
@@ -587,5 +635,29 @@ public class ChannelService
             map.put("squelchAutoTrack", c.isSquelchAutoTrack());
         }
         return map;
+    }
+
+    public Map<String, Object> getDecoderConfigDefaults(String decoderType)
+    {
+        if(decoderType == null || decoderType.isBlank())
+        {
+            return Collections.emptyMap();
+        }
+
+        DecodeConfiguration config = switch(decoderType)
+        {
+            case "P25_PHASE1" -> new DecodeConfigP25Phase1();
+            case "P25_PHASE2" -> new DecodeConfigP25Phase2();
+            case "DMR" -> new DecodeConfigDMR();
+            case "MPT1327" -> new DecodeConfigMPT1327();
+            case "LTR" -> new DecodeConfigLTRStandard();
+            case "LTR_NET" -> new DecodeConfigLTRNet();
+            case "NBFM" -> new DecodeConfigNBFM();
+            case "AM" -> new DecodeConfigAM();
+            case "PASSPORT" -> new DecodeConfigPassport();
+            default -> throw new IllegalArgumentException("Unknown decoder type: " + decoderType);
+        };
+
+        return toDecoderConfigMap(config);
     }
 }

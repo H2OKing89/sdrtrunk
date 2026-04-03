@@ -22,22 +22,6 @@ package io.github.dsheirer.web.dto;
 /**
  * Metadata for a single audio recording file returned by {@code GET /api/v1/recordings}.
  */
-public class RecordingDTO
+public record RecordingDTO(String fileName, long sizeBytes, long lastModifiedMs)
 {
-    private String fileName;
-    private long sizeBytes;
-    private long lastModifiedMs;
-
-    public RecordingDTO() {}
-
-    public RecordingDTO(String fileName, long sizeBytes, long lastModifiedMs)
-    {
-        this.fileName = fileName;
-        this.sizeBytes = sizeBytes;
-        this.lastModifiedMs = lastModifiedMs;
-    }
-
-    public String getFileName() { return fileName; }
-    public long getSizeBytes() { return sizeBytes; }
-    public long getLastModifiedMs() { return lastModifiedMs; }
 }

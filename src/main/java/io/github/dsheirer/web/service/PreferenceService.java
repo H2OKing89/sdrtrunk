@@ -41,10 +41,10 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.NoSuchElementException;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -362,10 +362,21 @@ public class PreferenceService
         applyBoolean(updates, "useAudioSegmentDropTone",  p::setUseAudioSegmentDropTone);
     }
 
-    @SuppressWarnings("unchecked")
     private void applyTalkgroupsUpdates(Map<String, Object> updates)
     {
         TalkgroupFormatPreference p = mUserPreferences.getTalkgroupFormatPreference();
+        Set<String> validKeys = Protocol.TALKGROUP_PROTOCOLS.stream()
+                .map(Protocol::name)
+                .collect(Collectors.toSet());
+        Set<String> unknownKeys = updates.keySet().stream()
+                .filter(key -> !validKeys.contains(key))
+                .collect(Collectors.toSet());
+
+        if(!unknownKeys.isEmpty())
+        {
+            mLog.warn("Ignoring unknown talkgroup preference keys: {}", unknownKeys);
+        }
+
         for(Protocol protocol : Protocol.TALKGROUP_PROTOCOLS)
         {
             Object entry = updates.get(protocol.name());
@@ -422,11 +433,15 @@ public class PreferenceService
         if(updates.containsKey(key))
         {
             Object val = updates.get(key);
+            if(val == null)
+            {
+                throw new IllegalArgumentException("Field '" + key + "' cannot be null");
+            }
             if(val != null && !(val instanceof String))
             {
                 throw new IllegalArgumentException("Expected string for '" + key + "' but got: " + val.getClass().getSimpleName());
             }
-            consumer.accept(val != null ? (String) val : null);
+            consumer.accept((String) val);
         }
     }
 

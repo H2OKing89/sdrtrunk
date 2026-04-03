@@ -81,7 +81,7 @@ public class ChannelMapController
     @PutMapping("/{id}")
     @Operation(summary = "Update an existing channel map")
     public ResponseEntity<ChannelMapDTO> updateChannelMap(@PathVariable String id,
-                                                           @RequestBody ChannelMapDTO req)
+                                                           @Valid @RequestBody ChannelMapDTO req)
     {
         return mChannelMapService.updateChannelMap(id, req)
                 .map(ResponseEntity::ok)

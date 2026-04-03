@@ -106,6 +106,11 @@ public class ChannelMapService
 
     private Optional<ChannelMap> findByUuid(String uuid)
     {
+        if(uuid == null)
+        {
+            return Optional.empty();
+        }
+
         return List.copyOf(mPlaylistManager.getChannelMapModel().getChannelMaps())
                 .stream()
                 .filter(m -> uuid.equals(m.getUuid()))

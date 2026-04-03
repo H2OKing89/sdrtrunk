@@ -22,6 +22,8 @@ package io.github.dsheirer.preference.web;
 import io.github.dsheirer.preference.Preference;
 import io.github.dsheirer.preference.PreferenceType;
 import io.github.dsheirer.sample.Listener;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.prefs.Preferences;
@@ -126,6 +128,20 @@ public class WebServerPreference extends Preference
 
     public void setBindAddress(String bindAddress)
     {
+        if(bindAddress == null || bindAddress.isBlank())
+        {
+            throw new IllegalArgumentException("Bind address must not be blank");
+        }
+
+        try
+        {
+            InetAddress.getByName(bindAddress);
+        }
+        catch(UnknownHostException e)
+        {
+            throw new IllegalArgumentException("Invalid bind address: " + bindAddress, e);
+        }
+
         mPreferences.put(PREF_BIND_ADDRESS, bindAddress);
         notifyPreferenceUpdated();
     }

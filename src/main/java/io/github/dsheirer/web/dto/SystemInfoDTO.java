@@ -22,28 +22,6 @@ package io.github.dsheirer.web.dto;
 /**
  * Static build/version information returned by {@code GET /api/v1/system/info}.
  */
-public class SystemInfoDTO
+public record SystemInfoDTO(String version, String os, String jvm, String jvmVendor, long startTimeEpochMs)
 {
-    private String version;
-    private String os;
-    private String jvm;
-    private String jvmVendor;
-    private long startTimeEpochMs;
-
-    public SystemInfoDTO() {}
-
-    public SystemInfoDTO(String version, String os, String jvm, String jvmVendor, long startTimeEpochMs)
-    {
-        this.version = version;
-        this.os = os;
-        this.jvm = jvm;
-        this.jvmVendor = jvmVendor;
-        this.startTimeEpochMs = startTimeEpochMs;
-    }
-
-    public String getVersion() { return version; }
-    public String getOs() { return os; }
-    public String getJvm() { return jvm; }
-    public String getJvmVendor() { return jvmVendor; }
-    public long getStartTimeEpochMs() { return startTimeEpochMs; }
 }

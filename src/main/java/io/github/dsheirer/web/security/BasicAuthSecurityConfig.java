@@ -116,8 +116,11 @@ public class BasicAuthSecurityConfig
                         "/tuners", "/tuners/**",
                         "/aliases", "/aliases/**",
                         "/diagnostics",
-                        // STOMP/SockJS WebSocket endpoint — read-only event streaming,
-                        // exempt from per-request Basic Auth so the SockJS polling cycle works.
+                        // STOMP/SockJS WebSocket endpoint — intentionally unauthenticated in the
+                        // current LAN-only deployment model because SockJS polling does not carry
+                        // the per-request Basic Auth header reliably enough for the existing setup.
+                        // Do not expose this endpoint to untrusted networks without a proper
+                        // STOMP-level authentication interceptor or a stronger auth scheme.
                         "/ws/**"
                     ).permitAll()
                     .anyRequest().authenticated()

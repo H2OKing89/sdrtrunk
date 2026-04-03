@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useState } from 'react'
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type DecodeEventDTO, type MessageHistoryDTO, type SignalQualityDTO } from '../api/client'
@@ -13,6 +13,33 @@ function formatHistoryTime(timestamp: number) {
   })
 }
 
+function eventKey(event: DecodeEventDTO) {
+  return [
+    event.channelUuid,
+    event.timeStart,
+    event.timeEnd,
+    event.duration,
+    event.eventType,
+    event.protocol,
+    event.from,
+    event.to,
+    event.details,
+    event.frequencyHz,
+    event.timeslot,
+  ].join('|')
+}
+
+function messageHistoryKey(message: MessageHistoryDTO) {
+  return [
+    Number.isFinite(message.timestamp) ? message.timestamp : 'na',
+    message.protocol,
+    message.valid,
+    message.timeslot,
+    message.summary,
+    message.identifiers.join('|'),
+  ].join('|')
+}
+
 export function ChannelDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -20,6 +47,8 @@ export function ChannelDetail() {
   const queryClient = useQueryClient()
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [liveEvents, setLiveEvents] = useState<StableEvent[]>([])
+  const [signal, setSignal] = useState<SignalQualityDTO | null>(null)
+  const [historySeeded, setHistorySeeded] = useState(false)
   const handoffCall = (location.state as { handoffCall?: CallDTO } | null)?.handoffCall
 
   const { data: channel, isLoading, error } = useQuery({
@@ -53,14 +82,27 @@ export function ChannelDetail() {
 
   useEffect(() => {
     setLiveEvents([])
+    setSignal(null)
+    setHistorySeeded(false)
   }, [id])
 
   useEffect(() => {
-    if (eventHistory.length === 0 || liveEvents.length > 0) {
+    if (eventHistory.length === 0 || historySeeded) {
       return
     }
-    setLiveEvents(stampEvents([...eventHistory].reverse()))
-  }, [eventHistory, liveEvents.length])
+
+    startTransition(() => {
+      setLiveEvents(prev => {
+        const existing = new Set(prev.map(eventKey))
+        const seededHistory = stampEvents([...eventHistory].reverse())
+          .filter(event => !existing.has(eventKey(event)))
+        const merged = [...prev, ...seededHistory]
+        return merged.length > 200 ? merged.slice(0, 200) : merged
+      })
+    })
+
+    setHistorySeeded(true)
+  }, [eventHistory, historySeeded])
 
   useStompSubscription(`/topic/events/${id}`, msg => {
     let event: DecodeEventDTO
@@ -78,8 +120,6 @@ export function ChannelDetail() {
       })
     })
   }, !!id)
-
-  const [signal, setSignal] = useState<SignalQualityDTO | null>(null)
 
   const onSignalMessage = useCallback((msg: { body: string }) => {
     try {
@@ -247,7 +287,7 @@ export function ChannelDetail() {
           {liveEvents.length === 0 ? (
             <EmptyHistory message="No retained decode events for this channel yet." />
           ) : (
-            <div className="max-h-[28rem] overflow-auto">
+            <div className="max-h-112 overflow-auto">
               <table className="w-full text-sm">
                 <thead className="bg-gray-900 text-xs uppercase tracking-wide text-gray-500">
                   <tr>
@@ -286,11 +326,27 @@ export function ChannelDetail() {
           {messageHistory.length === 0 ? (
             <EmptyHistory message="No retained decoded messages for this channel yet." />
           ) : (
-            <div className="max-h-[28rem] space-y-3 overflow-auto p-4">
-              {[...messageHistory].reverse().map((message, index) => (
-                <MessageCard key={`${message.timestamp}:${message.timeslot}:${message.summary}:${index}`} message={message} />
-              ))}
-            </div>
+            (() => {
+              const seen = new Map<string, number>()
+              const keyedMessages = [...messageHistory].reverse().map(message => {
+                const baseKey = messageHistoryKey(message)
+                const occurrence = (seen.get(baseKey) ?? 0) + 1
+                seen.set(baseKey, occurrence)
+
+                return {
+                  message,
+                  stableKey: occurrence === 1 ? baseKey : `${baseKey}|${occurrence}`,
+                }
+              })
+
+              return (
+                <div className="max-h-112 space-y-3 overflow-auto p-4">
+                  {keyedMessages.map(({ message, stableKey }) => (
+                    <MessageCard key={stableKey} message={message} />
+                  ))}
+                </div>
+              )
+            })()
           )}
         </section>
       </div>
@@ -415,7 +471,7 @@ const EVENT_LOG_TYPES = [
   'CALL_EVENT', 'TRAFFIC_CALL_EVENT',
 ]
 
-function decoderConfigDefaults(decoderType: string): Record<string, unknown> {
+function fallbackDecoderConfigDefaults(decoderType: string): Record<string, unknown> {
   switch (decoderType) {
     case 'P25_PHASE1': return { trafficChannelPoolSize: 20, ignoreDataCalls: false, modulation: 'C4FM' }
     case 'P25_PHASE2': return { trafficChannelPoolSize: 20, ignoreDataCalls: false, autoDetectScrambleParameters: true }
@@ -594,6 +650,8 @@ function CheckboxGroup({
 function ChannelEditor({ channel }: { channel: ChannelDTO }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [loadingDecoderDefaults, setLoadingDecoderDefaults] = useState(false)
+  const decoderDefaultsRequestRef = useRef(0)
   const [form, setForm] = useState<ChannelRequest>({
     name: channel.name,
     system: channel.system ?? '',
@@ -638,12 +696,47 @@ function ChannelEditor({ channel }: { channel: ChannelDTO }) {
     },
   })
 
-  const handleDecoderTypeChange = (newType: string) => {
+  const handleDecoderTypeChange = async (newType: string) => {
+    const decoderType = newType || undefined
+
     setForm(f => ({
       ...f,
-      decoderType: newType || undefined,
-      decoderConfig: newType ? decoderConfigDefaults(newType) : undefined,
+      decoderType,
+      decoderConfig: decoderType ? {} : undefined,
     }))
+
+    if (!decoderType) {
+      setLoadingDecoderDefaults(false)
+      return
+    }
+
+    const requestId = decoderDefaultsRequestRef.current + 1
+    decoderDefaultsRequestRef.current = requestId
+    setLoadingDecoderDefaults(true)
+
+    try {
+      const defaults = await channelsApi.getDecoderDefaults(decoderType)
+      if (decoderDefaultsRequestRef.current === requestId) {
+        setForm(f => (
+          f.decoderType === decoderType
+            ? { ...f, decoderConfig: defaults }
+            : f
+        ))
+      }
+    } catch (error) {
+      console.warn(`ChannelDetail: failed loading decoder defaults for ${decoderType}, using fallback defaults`, error)
+      if (decoderDefaultsRequestRef.current === requestId) {
+        setForm(f => (
+          f.decoderType === decoderType
+            ? { ...f, decoderConfig: fallbackDecoderConfigDefaults(decoderType) }
+            : f
+        ))
+      }
+    } finally {
+      if (decoderDefaultsRequestRef.current === requestId) {
+        setLoadingDecoderDefaults(false)
+      }
+    }
   }
 
   const handleConfigChange = (key: string, value: unknown) => {
@@ -679,12 +772,13 @@ function ChannelEditor({ channel }: { channel: ChannelDTO }) {
         <Field label="Decoder Type">
           <select
             value={form.decoderType ?? ''}
-            onChange={e => handleDecoderTypeChange(e.target.value)}
+            onChange={e => { void handleDecoderTypeChange(e.target.value) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           >
             <option value="">— None —</option>
             {DECODER_TYPES.map(dt => <option key={dt} value={dt}>{dt}</option>)}
           </select>
+          {loadingDecoderDefaults && <p className="mt-1 text-xs text-gray-500">Loading decoder defaults…</p>}
         </Field>
         <Field label="Frequency (Hz)">
           <input

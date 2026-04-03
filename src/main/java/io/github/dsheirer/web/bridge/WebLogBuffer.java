@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * In-memory circular log buffer that stores the last {@value #CAPACITY} log lines.
@@ -69,7 +70,7 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
      */
     public List<String> getLines(int count, String filter)
     {
-        String lowerFilter = (filter != null && !filter.isBlank()) ? filter.toLowerCase() : null;
+        String lowerFilter = (filter != null && !filter.isBlank()) ? filter.toLowerCase(Locale.ROOT) : null;
         List<String> snapshot;
         synchronized(mBuffer)
         {
@@ -81,7 +82,7 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
         for(int i = snapshot.size() - 1; i >= 0 && result.size() < count; i--)
         {
             String line = snapshot.get(i);
-            if(lowerFilter == null || line.toLowerCase().contains(lowerFilter))
+            if(lowerFilter == null || line.toLowerCase(Locale.ROOT).contains(lowerFilter))
             {
                 result.add(line);
             }

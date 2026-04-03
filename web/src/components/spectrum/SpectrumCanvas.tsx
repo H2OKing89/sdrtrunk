@@ -35,6 +35,7 @@ export function SpectrumCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const smoothedRef = useRef<Float32Array | null>(null)
   const rafRef = useRef<number | null>(null)
+  const sizeRef = useRef({ width: 0, height: 0, dpr: 1 })
   const latestFrame = useSpectrumStore((s) => s.latestFrame)
   const latestFrameRef = useRef(latestFrame)
 
@@ -42,6 +43,36 @@ export function SpectrumCanvas({
   useEffect(() => {
     latestFrameRef.current = latestFrame
   }, [latestFrame])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const updateSize = () => {
+      const rect = canvas.getBoundingClientRect()
+      const dpr = window.devicePixelRatio || 1
+      const width = Math.max(0, Math.round(rect.width * dpr))
+      const height = Math.max(0, Math.round(rect.height * dpr))
+
+      sizeRef.current = { width, height, dpr }
+
+      if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
+        canvas.width = width
+        canvas.height = height
+        smoothedRef.current = null
+      }
+    }
+
+    updateSize()
+    const observer = new ResizeObserver(updateSize)
+    observer.observe(canvas)
+    window.addEventListener('resize', updateSize)
+
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', updateSize)
+    }
+  }, [])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -58,17 +89,13 @@ export function SpectrumCanvas({
 
       const { bins } = frame
       const n = bins.length
+      if (n === 0) return
 
-      // Resize to fit CSS layout (handles HiDPI)
-      const dpr = window.devicePixelRatio || 1
-      const rect = canvas.getBoundingClientRect()
-      const w = Math.round(rect.width * dpr)
-      const h = Math.round(rect.height * dpr)
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w
-        canvas.height = h
-        smoothedRef.current = null
-      }
+      const { width: w, height: h, dpr } = sizeRef.current
+      if (w <= 0 || h <= 0) return
+
+      const dbRange = maxDb - minDb
+      if (dbRange <= 0) return
 
       // Smooth
       let smoothed = smoothedRef.current
@@ -89,7 +116,6 @@ export function SpectrumCanvas({
       // Grid lines every 10 dB
       ctx.strokeStyle = gridColor
       ctx.lineWidth = 1
-      const dbRange = maxDb - minDb
       for (let db = minDb; db <= maxDb; db += 10) {
         const y = Math.round(((maxDb - db) / dbRange) * h) + 0.5
         ctx.beginPath()

@@ -101,13 +101,21 @@ public class MessageRecordingService
         catch(Exception ioe)
         {
             mLog.error("Error reading P25P1 bits file: {}", path, ioe);
-            framer.stop();
-            processor.removeMessageListener();
             throw new RuntimeException("Failed to decode P25P1 recording: " + path, ioe);
         }
+        finally
+        {
+            framer.stop();
+            try
+            {
+                processor.removeMessageListener();
+            }
+            catch(Exception e)
+            {
+                mLog.warn("Error removing P25P1 message listener for {}", path, e);
+            }
+        }
 
-        framer.stop();
-        processor.removeMessageListener();
         return messages;
     }
 
@@ -132,9 +140,14 @@ public class MessageRecordingService
         catch(Exception ioe)
         {
             mLog.error("Error reading P25P2 bits file: {}", path, ioe);
+            throw new RuntimeException("Failed to decode P25P2 recording: " + path, ioe);
+        }
+        finally
+        {
+            framer.setListener(null);
+            processor.dispose();
         }
 
-        processor.removeMessageListener();
         return messages;
     }
 
@@ -163,13 +176,21 @@ public class MessageRecordingService
         catch(Exception ioe)
         {
             mLog.error("Error reading DMR bits file: {}", path, ioe);
+            throw new RuntimeException("Failed to decode DMR recording: " + path, ioe);
         }
         finally
         {
             framer.stop();
+            try
+            {
+                processor.removeMessageListener();
+            }
+            catch(Exception e)
+            {
+                mLog.warn("Error removing DMR message listener for {}", path, e);
+            }
         }
 
-        processor.removeMessageListener();
         return messages;
     }
 

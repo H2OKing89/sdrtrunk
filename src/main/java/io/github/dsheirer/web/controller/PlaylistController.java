@@ -47,11 +47,16 @@ public class PlaylistController
     private final PlaylistService mPlaylistService;
 
     /** Request body for switch-active and create/clone operations. */
-    private record NameRequest(String name) {}
+    private record NameRequest(String name, String sourceName) {}
 
     public PlaylistController(PlaylistService playlistService)
     {
         mPlaylistService = playlistService;
+    }
+
+    private boolean hasInvalidName(NameRequest req)
+    {
+        return req == null || req.name() == null || req.name().isBlank();
     }
 
     @GetMapping
@@ -77,7 +82,7 @@ public class PlaylistController
     @Operation(summary = "Switch to a different playlist (triggers full reload)")
     public ResponseEntity<?> switchActivePlaylist(@RequestBody NameRequest req)
     {
-        if(req.name() == null || req.name().isBlank())
+        if(hasInvalidName(req))
         {
             return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
         }
@@ -96,7 +101,7 @@ public class PlaylistController
     @Operation(summary = "Create a new empty playlist file")
     public ResponseEntity<?> createPlaylist(@RequestBody NameRequest req)
     {
-        if(req.name() == null || req.name().isBlank())
+        if(hasInvalidName(req))
         {
             return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
         }
@@ -113,16 +118,16 @@ public class PlaylistController
     }
 
     @PostMapping("/clone")
-    @Operation(summary = "Clone the active playlist to a new file")
+    @Operation(summary = "Clone a playlist to a new file")
     public ResponseEntity<?> clonePlaylist(@RequestBody NameRequest req)
     {
-        if(req.name() == null || req.name().isBlank())
+        if(hasInvalidName(req))
         {
             return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
         }
         try
         {
-            PlaylistFileDTO cloned = mPlaylistService.clonePlaylist(req.name());
+            PlaylistFileDTO cloned = mPlaylistService.clonePlaylist(req.sourceName(), req.name());
             return ResponseEntity.status(HttpStatus.CREATED).body(cloned);
         }
         catch(IOException e)
@@ -136,6 +141,11 @@ public class PlaylistController
     @Operation(summary = "Delete a named playlist file (rejected if it is the active playlist)")
     public ResponseEntity<?> deletePlaylist(@RequestParam String name)
     {
+        if(name == null || name.isBlank())
+        {
+            return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
+        }
+
         try
         {
             mPlaylistService.deletePlaylist(name);

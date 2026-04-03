@@ -86,8 +86,9 @@ public class JmbeController
         {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
+        String version = release.getVersion() != null ? release.getVersion().toString() : "";
         return ResponseEntity.ok(Map.of(
-                "version", release.getVersion().toString(),
+                "version", version,
                 "htmlUrl", release.getHtmlUrl() != null ? release.getHtmlUrl() : ""));
     }
 

@@ -71,6 +71,7 @@ public class WebEventBridgeService
 
     private static final int MAX_BATCH_SIZE = 500;
     private static final long SYSTEM_STATUS_INTERVAL_MS = 2_000L;
+    private static final long SHUTDOWN_TIMEOUT_SECONDS = 5L;
 
     private final ChannelProcessingManager mChannelProcessingManager;
     private final DiscoveredTunerModel mDiscoveredTunerModel;
@@ -143,7 +144,22 @@ public class WebEventBridgeService
         mBroadcastModel.removeListener(mBroadcastEventListener);
         detachProcessingChainListeners();
         flushEvents();
-        mScheduler.shutdownNow();
+
+        mScheduler.shutdown();
+        try
+        {
+            if(!mScheduler.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            {
+                LOGGER.warn("WebEventBridgeService scheduler did not terminate cleanly; forcing shutdown");
+                mScheduler.shutdownNow();
+            }
+        }
+        catch(InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Interrupted while stopping WebEventBridgeService scheduler; forcing shutdown", e);
+            mScheduler.shutdownNow();
+        }
         LOGGER.info("WebEventBridgeService stopped");
     }
 
@@ -224,17 +240,23 @@ public class WebEventBridgeService
             return;
         }
 
-        List<DecodeEventDTO> batch = new ArrayList<>();
+        List<DecodeEventDTO> batch;
         DecodeEventDTO dto;
-        while(batch.size() < MAX_BATCH_SIZE && (dto = mPendingEvents.poll()) != null)
-        {
-            batch.add(dto);
-        }
 
-        if(!batch.isEmpty())
+        do
         {
-            publishDecodeBatch(batch);
+            batch = new ArrayList<>();
+            while(batch.size() < MAX_BATCH_SIZE && (dto = mPendingEvents.poll()) != null)
+            {
+                batch.add(dto);
+            }
+
+            if(!batch.isEmpty())
+            {
+                publishDecodeBatch(batch);
+            }
         }
+        while(!batch.isEmpty());
     }
 
     private void publishDecodeBatch(List<DecodeEventDTO> batch)

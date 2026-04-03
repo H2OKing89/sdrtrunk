@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { channelsApi, type ChannelDTO, type ChannelRequest } from '../api/client'
+import { channelsApi, getApiErrorMessage, type ChannelDTO, type ChannelRequest } from '../api/client'
 
 export function ChannelList() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
 
   const { data: channels = [], isLoading, error } = useQuery({
     queryKey: ['channels'],
@@ -16,9 +17,14 @@ export function ChannelList() {
 
   const createMutation = useMutation({
     mutationFn: (req: ChannelRequest) => channelsApi.create(req),
+    onMutate: () => setCreateError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['channels'] })
+      setCreateError(null)
       setShowCreate(false)
+    },
+    onError: (error: unknown) => {
+      setCreateError(getApiErrorMessage(error, 'Failed to create channel.'))
     },
   })
 
@@ -32,7 +38,10 @@ export function ChannelList() {
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-400">{channels.length} total</span>
           <button
-            onClick={() => setShowCreate(v => !v)}
+            onClick={() => {
+              setCreateError(null)
+              setShowCreate(v => !v)
+            }}
             className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded"
           >
             {showCreate ? 'Cancel' : '+ New Channel'}
@@ -44,7 +53,7 @@ export function ChannelList() {
         <CreateChannelForm
           onCreate={req => createMutation.mutate(req)}
           isPending={createMutation.isPending}
-          error={createMutation.isError}
+          error={createError}
         />
       )}
 
@@ -116,7 +125,7 @@ function CreateChannelForm({
 }: {
   onCreate: (req: ChannelRequest) => void
   isPending: boolean
-  error: boolean
+  error: string | null
 }) {
   const [form, setForm] = useState<ChannelRequest>({
     name: '',
@@ -139,7 +148,7 @@ function CreateChannelForm({
       className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-3"
     >
       <h2 className="text-white font-semibold text-sm">New Channel</h2>
-      {error && <p className="text-red-400 text-sm">Failed to create channel.</p>}
+      {error && <p className="text-red-400 text-sm">{error}</p>}
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-xs text-gray-400 mb-1">Name *</label>

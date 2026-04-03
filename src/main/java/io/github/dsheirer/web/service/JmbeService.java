@@ -148,7 +148,7 @@ public class JmbeService
             if(messaging != null)
             {
                 JmbeStatusDTO update = getStatus();
-                messaging.convertAndSend(JMBE_STATUS_TOPIC, update);
+                messaging.convertAndSend(JMBE_STATUS_TOPIC, (Object)update);
             }
         }, () -> {
             // Success callback — save path in preferences
@@ -158,11 +158,10 @@ public class JmbeService
                 mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(libraryPath);
                 mLog.info("JMBE library installed at '{}'", libraryPath);
             }
-            mBuilding.set(false);
             mBuildProgress = 100;
             if(messaging != null)
             {
-                messaging.convertAndSend(JMBE_STATUS_TOPIC, getStatus());
+                messaging.convertAndSend(JMBE_STATUS_TOPIC, (Object)getStatus());
             }
         });
 
@@ -177,7 +176,7 @@ public class JmbeService
                 mBuilding.set(false);
                 if(!successCalled.get() && messaging != null)
                 {
-                    messaging.convertAndSend(JMBE_STATUS_TOPIC, getStatus());
+                    messaging.convertAndSend(JMBE_STATUS_TOPIC, (Object)getStatus());
                 }
             }
         });

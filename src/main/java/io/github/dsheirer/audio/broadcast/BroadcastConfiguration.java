@@ -38,6 +38,7 @@ import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import java.util.UUID;
 import javafx.util.Callback;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -186,6 +187,11 @@ public abstract class BroadcastConfiguration
 
     public void setUuid(String uuid)
     {
+        if(uuid != null)
+        {
+            UUID.fromString(uuid);
+        }
+
         mUuid = uuid;
     }
 

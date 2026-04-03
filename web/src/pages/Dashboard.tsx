@@ -1,16 +1,22 @@
-import { startTransition, useEffect, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { channelsApi, systemApi } from '../api/client'
 import type { ChannelStateDTO, DecodeEventDTO, SystemStatusDTO } from '../api/client'
+import { CaptureViewButton } from '../components/common/CaptureViewButton'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { useStompStore } from '../store/stompStore'
 import { stampEvents, type StableEvent } from '../utils/stableEvents'
 
 const MAX_RECENT_EVENTS = 12
 
+function formatPercent(value: number | null | undefined) {
+  return Number.isFinite(value) ? `${value!.toFixed(1)}%` : 'N/A'
+}
+
 export function Dashboard() {
   const connected = useStompStore(s => s.connected)
+  const captureRef = useRef<HTMLDivElement>(null)
 
   const { data: statusSeed, isLoading, error } = useQuery({
     queryKey: ['system', 'status'],
@@ -126,13 +132,14 @@ export function Dashboard() {
     : 'N/A'
 
   return (
-    <div className="space-y-6">
+    <div ref={captureRef} className="space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-xl font-bold text-white">Dashboard</h1>
           <p className="text-sm text-gray-500">Live system health, active channels, and decode activity.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <CaptureViewButton targetRef={captureRef} fileName="dashboard" />
           <span
             className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${
               connected
@@ -150,7 +157,7 @@ export function Dashboard() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <StatCard label="Active Channels" value={connected ? activeList.length : status.activeChannels} />
           <StatCard label="Active Tuners" value={status.activeTuners} />
-          <StatCard label="CPU" value={`${status.cpuPercent.toFixed(1)}%`} />
+          <StatCard label="CPU" value={formatPercent(status.cpuPercent)} />
           <StatCard label="Heap" value={`${status.heapUsedMb} / ${status.heapTotalMb} MB`} />
           <StatCard label="Threads" value={status.threadCount} />
           <StatCard label="Uptime" value={uptimeValue} />
@@ -171,8 +178,8 @@ export function Dashboard() {
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-            {activeList.map((channel, index) => {
-              const key = channel.uuid ?? `channel-${index}`
+            {activeList.map((channel) => {
+              const key = channel.uuid ?? `${channel.name}:${channel.event}:${channel.processing}`
               return (
               <Link
                 key={key}

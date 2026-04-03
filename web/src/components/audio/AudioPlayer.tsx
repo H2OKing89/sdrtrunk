@@ -14,6 +14,8 @@ export function AudioPlayer() {
   const playing = useAudioStore(s => s.playing)
   const volume = useAudioStore(s => s.volume)
   const muted = useAudioStore(s => s.muted)
+  const streamStatus = useAudioStore(s => s.streamStatus)
+  const streamError = useAudioStore(s => s.streamError)
   const play = useAudioStore(s => s.play)
   const stop = useAudioStore(s => s.stop)
   const setVolume = useAudioStore(s => s.setVolume)
@@ -36,6 +38,14 @@ export function AudioPlayer() {
     ? 'All Channels'
     : channelUuid
     ? `Channel ${channelUuid.slice(0, 8)}…`
+    : null
+
+  const statusLabel = streamStatus === 'connecting'
+    ? 'Connecting audio…'
+    : streamStatus === 'reconnecting'
+    ? 'Reconnecting audio…'
+    : streamStatus === 'error'
+    ? (streamError ?? 'Audio stream unavailable')
     : null
 
   return (
@@ -73,7 +83,14 @@ export function AudioPlayer() {
       {/* Channel indicator */}
       <div className="flex-1 min-w-0">
         {playing && channelLabel ? (
-          <span className="text-sm text-gray-200 truncate block">{channelLabel}</span>
+          <>
+            <span className="text-sm text-gray-200 truncate block">{channelLabel}</span>
+            {statusLabel && (
+              <span className={`text-xs truncate block ${streamStatus === 'error' ? 'text-red-400' : 'text-gray-500'}`}>
+                {statusLabel}
+              </span>
+            )}
+          </>
         ) : (
           <span className="text-sm text-gray-500">Audio Player</span>
         )}

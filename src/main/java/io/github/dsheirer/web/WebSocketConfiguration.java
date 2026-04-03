@@ -54,7 +54,9 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry)
     {
-        // In-memory broker — all topics live under /topic
+        // In-memory broker — all topics live under /topic.
+        // This deployment assumes a single application instance; STOMP messages are not shared
+        // across nodes unless the server is migrated to an external broker relay.
         registry.enableSimpleBroker("/topic");
         // Application-destination prefix for client-to-server @MessageMapping methods
         registry.setApplicationDestinationPrefixes("/app");

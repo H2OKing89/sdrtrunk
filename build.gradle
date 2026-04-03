@@ -242,6 +242,7 @@ idea {
 // (developer has not installed Node/npm).
 
 def webDir = file("$projectDir/web")
+def npmExecutable = org.gradle.internal.os.OperatingSystem.current().isWindows() ? 'npm.cmd' : 'npm'
 
 tasks.register('npmInstall', Exec) {
     description = 'Install Node dependencies for the React frontend'
@@ -249,7 +250,7 @@ tasks.register('npmInstall', Exec) {
     workingDir webDir
     inputs.file("$webDir/package.json")
     outputs.dir("$webDir/node_modules")
-    commandLine 'npm', 'install', '--prefer-offline'
+    commandLine npmExecutable, 'install', '--prefer-offline'
 }
 
 tasks.register('buildFrontend', Exec) {
@@ -261,7 +262,7 @@ tasks.register('buildFrontend', Exec) {
     inputs.file("$webDir/package.json")
     inputs.file("$webDir/vite.config.ts")
     outputs.dir("$webDir/dist")
-    commandLine 'npm', 'run', 'build'
+    commandLine npmExecutable, 'run', 'build'
 }
 
 tasks.register('copyFrontend', Copy) {

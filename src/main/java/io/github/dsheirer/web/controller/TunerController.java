@@ -101,7 +101,7 @@ public class TunerController
         }
         catch(SourceException e)
         {
-            throw new IllegalArgumentException("Frequency rejected: " + e.getMessage());
+            throw new IllegalArgumentException("Frequency rejected: " + e.getMessage(), e);
         }
     }
 
@@ -126,7 +126,7 @@ public class TunerController
         }
         catch(SourceException e)
         {
-            throw new IllegalArgumentException("Frequency rejected: " + e.getMessage());
+            throw new IllegalArgumentException("Frequency rejected: " + e.getMessage(), e);
         }
     }
 
@@ -158,7 +158,7 @@ public class TunerController
         }
         catch(SourceException e)
         {
-            throw new IllegalArgumentException("Hardware control rejected: " + e.getMessage());
+            throw new IllegalArgumentException("Hardware control rejected: " + e.getMessage(), e);
         }
     }
 

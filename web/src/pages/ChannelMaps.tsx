@@ -1,6 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelMapsApi, type ChannelMapDTO, type ChannelMapRangeDTO, type ChannelMapRequest } from '../api/client'
+
+interface EditableChannelMapRange extends ChannelMapRangeDTO {
+  clientKey: string
+}
+
+let channelMapRangeCounter = 0
+
+function createChannelMapRangeKey() {
+  channelMapRangeCounter += 1
+  return `channel-map-range-${channelMapRangeCounter}`
+}
+
+function toEditableRange(range: ChannelMapRangeDTO): EditableChannelMapRange {
+  return { ...range, clientKey: createChannelMapRangeKey() }
+}
+
+function toRangeRequest(range: EditableChannelMapRange): ChannelMapRangeDTO {
+  return {
+    first: range.first,
+    last: range.last,
+    baseFrequencyHz: range.baseFrequencyHz,
+    stepSizeHz: range.stepSizeHz,
+  }
+}
 
 export function ChannelMaps() {
   const queryClient = useQueryClient()
@@ -133,8 +157,8 @@ function ChannelMapCard({
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-800">
-            {(map.ranges ?? []).map((r, i) => (
-              <tr key={i}>
+            {(map.ranges ?? []).map((r) => (
+              <tr key={`${map.id}:${r.first}:${r.last}:${r.baseFrequencyHz}:${r.stepSizeHz}`}>
                 <td className="py-1">{r.first}</td>
                 <td className="py-1">{r.last}</td>
                 <td className="py-1">{(r.baseFrequencyHz / 1_000_000).toFixed(4)}</td>
@@ -164,25 +188,31 @@ function ChannelMapForm({
   onCancel: () => void
 }) {
   const [name, setName] = useState(initial?.name ?? '')
-  const [ranges, setRanges] = useState<ChannelMapRangeDTO[]>(
-    initial?.ranges ?? []
+  const [ranges, setRanges] = useState<EditableChannelMapRange[]>(() =>
+    (initial?.ranges ?? []).map(toEditableRange)
   )
   const [rangeError, setRangeError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setName(initial?.name ?? '')
+    setRanges((initial?.ranges ?? []).map(toEditableRange))
+    setRangeError(null)
+  }, [initial])
 
   const addRange = () =>
     setRanges(rs => [
       ...rs,
-      { first: 1, last: 100, baseFrequencyHz: 450_000_000, stepSizeHz: 12_500 },
+      { clientKey: createChannelMapRangeKey(), first: 1, last: 100, baseFrequencyHz: 450_000_000, stepSizeHz: 12_500 },
     ])
 
-  const updateRange = (i: number, field: keyof ChannelMapRangeDTO, value: number) => {
+  const updateRange = (clientKey: string, field: keyof ChannelMapRangeDTO, value: number) => {
     const min = field === 'stepSizeHz' ? 1 : 0
     const clamped = Math.max(min, value)
-    setRanges(rs => rs.map((r, idx) => (idx === i ? { ...r, [field]: clamped } : r)))
+    setRanges(rs => rs.map((r) => (r.clientKey === clientKey ? { ...r, [field]: clamped } : r)))
   }
 
-  const removeRange = (i: number) =>
-    setRanges(rs => rs.filter((_, idx) => idx !== i))
+  const removeRange = (clientKey: string) =>
+    setRanges(rs => rs.filter((r) => r.clientKey !== clientKey))
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -193,7 +223,7 @@ function ChannelMapForm({
       return
     }
     setRangeError(null)
-    onSave({ name: name.trim(), ranges })
+    onSave({ name: name.trim(), ranges: ranges.map(toRangeRequest) })
   }
 
   return (
@@ -227,15 +257,15 @@ function ChannelMapForm({
             + Add Range
           </button>
         </div>
-        {ranges.map((r, i) => (
-          <div key={i} className="grid grid-cols-5 gap-2 mb-2 items-center">
-            <RangeField label="First" value={r.first} onChange={v => updateRange(i, 'first', v)} />
-            <RangeField label="Last" value={r.last} onChange={v => updateRange(i, 'last', v)} />
-            <RangeField label="Base (Hz)" value={r.baseFrequencyHz} onChange={v => updateRange(i, 'baseFrequencyHz', v)} />
-            <RangeField label="Step (Hz)" value={r.stepSizeHz} onChange={v => updateRange(i, 'stepSizeHz', v)} />
+        {ranges.map((r) => (
+          <div key={r.clientKey} className="grid grid-cols-5 gap-2 mb-2 items-center">
+            <RangeField label="First" value={r.first} onChange={v => updateRange(r.clientKey, 'first', v)} />
+            <RangeField label="Last" value={r.last} onChange={v => updateRange(r.clientKey, 'last', v)} />
+            <RangeField label="Base (Hz)" value={r.baseFrequencyHz} onChange={v => updateRange(r.clientKey, 'baseFrequencyHz', v)} />
+            <RangeField label="Step (Hz)" value={r.stepSizeHz} onChange={v => updateRange(r.clientKey, 'stepSizeHz', v)} />
             <button
               type="button"
-              onClick={() => removeRange(i)}
+              onClick={() => removeRange(r.clientKey)}
               className="self-end pb-0.5 text-xs text-red-400 hover:text-red-300"
             >
               ✕

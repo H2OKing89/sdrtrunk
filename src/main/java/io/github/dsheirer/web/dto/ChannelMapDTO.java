@@ -45,6 +45,9 @@ public class ChannelMapDTO
     public String getId() { return id; }
     public String getName() { return name; }
     public List<RangeDTO> getRanges() { return ranges; }
+    public void setId(String id) { this.id = id; }
+    public void setName(String name) { this.name = name; }
+    public void setRanges(List<RangeDTO> ranges) { this.ranges = ranges; }
 
     // ── Nested range ──────────────────────────────────────────────────────────
 
@@ -69,5 +72,9 @@ public class ChannelMapDTO
         public int getLast() { return last; }
         public long getBaseFrequencyHz() { return baseFrequencyHz; }
         public long getStepSizeHz() { return stepSizeHz; }
+        public void setFirst(int first) { this.first = first; }
+        public void setLast(int last) { this.last = last; }
+        public void setBaseFrequencyHz(long baseFrequencyHz) { this.baseFrequencyHz = baseFrequencyHz; }
+        public void setStepSizeHz(long stepSizeHz) { this.stepSizeHz = stepSizeHz; }
     }
 }

@@ -75,7 +75,7 @@ Playlists and configuration use **Jackson XML** (`jackson-dataformat-xml`). REST
 
 ## Testing
 
-- JUnit 6 (Jupiter) + Mockito 5 + Spring MockMvc
+- JUnit 5 (Jupiter) + Mockito 5 + Spring MockMvc
 - Tests in `src/test/java/io/github/dsheirer/`
 - Web controller tests use `MockMvc` with `standaloneSetup()` pattern
 - ByteBuddy experimental mode enabled for Java 25 compatibility

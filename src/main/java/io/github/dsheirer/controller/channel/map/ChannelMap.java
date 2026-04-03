@@ -32,6 +32,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.util.Callback;
+import java.util.UUID;
 
 import java.util.List;
 
@@ -114,6 +115,11 @@ public class ChannelMap
 
     public void setUuid(String uuid)
     {
+        if(uuid != null)
+        {
+            UUID.fromString(uuid);
+        }
+
         mUuid = uuid;
     }
 

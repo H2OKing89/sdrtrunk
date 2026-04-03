@@ -1,8 +1,13 @@
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { iconsApi, type IconDTO } from '../api/client'
+import { getApiErrorMessage, iconsApi, type IconDTO } from '../api/client'
 
 export function IconManager() {
   const queryClient = useQueryClient()
+  const [pendingDefaultName, setPendingDefaultName] = useState<string | null>(null)
+  const [pendingDeleteName, setPendingDeleteName] = useState<string | null>(null)
+  const [defaultError, setDefaultError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const { data: icons = [], isLoading, error } = useQuery({
     queryKey: ['icons'],
@@ -11,12 +16,28 @@ export function IconManager() {
 
   const setDefaultMutation = useMutation({
     mutationFn: (name: string) => iconsApi.setDefault(name),
+    onMutate: (name: string) => {
+      setDefaultError(null)
+      setPendingDefaultName(name)
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['icons'] }),
+    onError: (error: unknown) => {
+      setDefaultError(getApiErrorMessage(error, 'Failed to set default icon.'))
+    },
+    onSettled: () => setPendingDefaultName(null),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (name: string) => iconsApi.delete(name),
+    onMutate: (name: string) => {
+      setDeleteError(null)
+      setPendingDeleteName(name)
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['icons'] }),
+    onError: (error: unknown) => {
+      setDeleteError(getApiErrorMessage(error, 'Failed to delete icon.'))
+    },
+    onSettled: () => setPendingDeleteName(null),
   })
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
@@ -65,10 +86,10 @@ export function IconManager() {
                   <div className="flex justify-end gap-2">
                     <button
                       onClick={() => setDefaultMutation.mutate(icon.name)}
-                      disabled={icon.defaultIcon || setDefaultMutation.isPending}
+                      disabled={icon.defaultIcon || pendingDefaultName === icon.name || pendingDeleteName === icon.name}
                       className="px-2 py-1 bg-blue-900 hover:bg-blue-800 text-white text-xs rounded disabled:opacity-40"
                     >
-                      Set Default
+                      {pendingDefaultName === icon.name ? 'Setting…' : 'Set Default'}
                     </button>
                     <button
                       onClick={() => {
@@ -76,10 +97,10 @@ export function IconManager() {
                           deleteMutation.mutate(icon.name)
                         }
                       }}
-                      disabled={icon.standardIcon || icon.defaultIcon}
+                      disabled={icon.standardIcon || icon.defaultIcon || pendingDeleteName === icon.name || pendingDefaultName === icon.name}
                       className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded disabled:opacity-40"
                     >
-                      Delete
+                      {pendingDeleteName === icon.name ? 'Deleting…' : 'Delete'}
                     </button>
                   </div>
                 </td>
@@ -87,20 +108,8 @@ export function IconManager() {
             ))}
           </tbody>
           </table>
-          {setDefaultMutation.isError && (
-            <p className="text-red-400 text-sm">
-              {setDefaultMutation.error instanceof Error
-                ? setDefaultMutation.error.message
-                : 'Failed to set default icon.'}
-            </p>
-          )}
-          {deleteMutation.isError && (
-            <p className="text-red-400 text-sm">
-              {deleteMutation.error instanceof Error
-                ? deleteMutation.error.message
-                : 'Failed to delete icon.'}
-            </p>
-          )}
+          {defaultError && <p className="text-red-400 text-sm">{defaultError}</p>}
+          {deleteError && <p className="text-red-400 text-sm">{deleteError}</p>}
         </>
       )}
     </div>

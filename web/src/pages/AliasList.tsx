@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { aliasesApi, type AliasDTO } from '../api/client'
 
 const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
 
 export function AliasList() {
-  const [selectedList, setSelectedList] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const { listName } = useParams<{ listName?: string }>()
+  const selectedList = listName ?? null
 
   const { data: listNames = [], isLoading: listsLoading } = useQuery({
     queryKey: ['aliases', 'lists'],
@@ -25,7 +27,7 @@ export function AliasList() {
       <aside className="w-52 shrink-0 space-y-1">
         <p className="text-xs uppercase tracking-wider text-gray-500 px-2 mb-2">Alias Lists</p>
         <button
-          onClick={() => setSelectedList(null)}
+          onClick={() => navigate('/aliases')}
           className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${
             selectedList === null
               ? 'bg-blue-700 text-white'
@@ -38,7 +40,7 @@ export function AliasList() {
         {listNames.map(name => (
           <button
             key={name}
-            onClick={() => setSelectedList(name)}
+            onClick={() => navigate(`/aliases/${encodeURIComponent(name)}`)}
             className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${
               selectedList === name
                 ? 'bg-blue-700 text-white'
@@ -76,8 +78,11 @@ export function AliasList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-800">
-                {aliases.map((alias, idx) => (
-                  <AliasRow key={alias.uuid ?? `${alias.name}-${idx}`} alias={alias} />
+                {aliases.map(alias => (
+                  <AliasRow
+                    key={alias.uuid ?? `${alias.aliasListName ?? ''}:${alias.name ?? ''}:${(alias.identifiers ?? []).join('|')}`}
+                    alias={alias}
+                  />
                 ))}
                 {aliases.length === 0 && (
                   <tr>
@@ -100,6 +105,7 @@ function AliasRow({ alias }: { alias: AliasDTO }) {
     ? { borderLeft: `4px solid ${alias.colorHex}` }
     : {}
   const identifiers = alias.identifiers ?? []
+  const identifierOccurrences = new Map<string, number>()
 
   return (
     <tr className="bg-gray-950 hover:bg-gray-900 transition-colors" style={colorStyle}>
@@ -108,11 +114,17 @@ function AliasRow({ alias }: { alias: AliasDTO }) {
       <td className="px-4 py-2 text-gray-400">{alias.aliasListName || '—'}</td>
       <td className="px-4 py-2 text-gray-400 max-w-xs">
         <div className="flex flex-wrap gap-1">
-          {identifiers.slice(0, 5).map((id, i) => (
-            <span key={i} className="inline-block bg-gray-800 rounded px-1.5 py-0.5 text-xs text-gray-300">
+          {identifiers.slice(0, 5).map((id) => {
+            const idKey = String(id)
+            const occurrence = (identifierOccurrences.get(idKey) ?? 0) + 1
+            identifierOccurrences.set(idKey, occurrence)
+
+            return (
+            <span key={occurrence === 1 ? idKey : `${idKey}:${occurrence}`} className="inline-block bg-gray-800 rounded px-1.5 py-0.5 text-xs text-gray-300">
               {id}
             </span>
-          ))}
+            )
+          })}
           {identifiers.length > 5 && (
             <span className="inline-block bg-gray-800 rounded px-1.5 py-0.5 text-xs text-gray-500">
               +{identifiers.length - 5}

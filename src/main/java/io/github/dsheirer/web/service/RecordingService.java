@@ -84,7 +84,7 @@ public class RecordingService
             mLog.error("Error listing recordings directory: {}", dir, e);
         }
 
-        results.sort(Comparator.comparingLong(RecordingDTO::getLastModifiedMs).reversed());
+        results.sort(Comparator.comparingLong(RecordingDTO::lastModifiedMs).reversed());
         return results;
     }
 
@@ -99,8 +99,9 @@ public class RecordingService
     public Path getRecordingPath(String fileName)
     {
         validateFileName(fileName);
-        Path resolved = getRecordingDirectory().resolve(fileName).normalize();
-        if(!resolved.startsWith(getRecordingDirectory()))
+        Path recordingDir = getRecordingDirectory();
+        Path resolved = recordingDir.resolve(fileName).normalize();
+        if(!resolved.startsWith(recordingDir))
         {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file name");
         }

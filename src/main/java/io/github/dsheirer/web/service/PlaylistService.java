@@ -77,6 +77,11 @@ public class PlaylistService
     public PlaylistFileDTO getActivePlaylist()
     {
         Path active = mUserPreferences.getPlaylistPreference().getPlaylist();
+        if(active == null)
+        {
+            throw new NoSuchElementException("No active playlist");
+        }
+
         return new PlaylistFileDTO(active.getFileName().toString(), active.toAbsolutePath().toString(), true);
     }
 
@@ -142,6 +147,19 @@ public class PlaylistService
      */
     public PlaylistFileDTO clonePlaylist(String newName) throws IOException
     {
+        return clonePlaylist(null, newName);
+    }
+
+    /**
+     * Clones the requested playlist (or the active playlist when sourceName is blank) to a new file.
+     *
+     * @param sourceName source playlist filename/path, or {@code null} to clone the active playlist
+     * @param newName target filename (without path; ".xml" appended if absent)
+     * @throws IllegalArgumentException if a file with that name already exists
+     * @throws IOException              if the copy fails
+     */
+    public PlaylistFileDTO clonePlaylist(String sourceName, String newName) throws IOException
+    {
         if(newName == null || newName.isBlank())
         {
             throw new IllegalArgumentException("name must not be blank");
@@ -151,18 +169,21 @@ public class PlaylistService
         mPlaylistManager.saveNow();
 
         String filename = newName.endsWith(".xml") ? newName : newName + ".xml";
-        Path active = mUserPreferences.getPlaylistPreference().getPlaylist();
-        Path cloned = active.getParent().resolve(filename);
+        Path source = sourceName == null || sourceName.isBlank()
+                ? mUserPreferences.getPlaylistPreference().getPlaylist()
+                : resolvePlaylist(sourceName);
+        Path cloned = source.getParent().resolve(filename);
 
         if(Files.exists(cloned))
         {
             throw new IllegalArgumentException("A playlist named '" + filename + "' already exists");
         }
 
-        Files.copy(active, cloned, StandardCopyOption.COPY_ATTRIBUTES);
+        Files.copy(source, cloned, StandardCopyOption.COPY_ATTRIBUTES);
 
         List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
-        if(!list.contains(cloned))
+        Path normalizedCloned = cloned.normalize();
+        if(list.stream().noneMatch(path -> path.normalize().equals(normalizedCloned)))
         {
             list.add(cloned);
             mUserPreferences.getPlaylistPreference().setPlaylistList(list);
@@ -196,7 +217,8 @@ public class PlaylistService
         }
 
         List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
-        list.remove(target);
+        Path normalizedTarget = target.toAbsolutePath().normalize();
+        list.removeIf(path -> path.toAbsolutePath().normalize().equals(normalizedTarget));
         mUserPreferences.getPlaylistPreference().setPlaylistList(list);
     }
 

@@ -346,13 +346,13 @@ class Phase2ControllerTest
     }
 
     @Test
-    void putBroadcastAliasLists_nullBody_returns422() throws Exception
+        void putBroadcastAliasLists_nullBody_returns400() throws Exception
     {
         mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("null")
                 .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -664,6 +664,16 @@ class Phase2ControllerTest
         mTunerMvc.perform(delete("/api/v1/tuners/Recording 1234567890"))
                 .andExpect(status().isNoContent());
     }
+
+        @Test
+        void removeRecordingTuner_withEncodedSpaces_returns204() throws Exception
+        {
+                String tunerId = "Recording 2025-01-15 14:30:00";
+                when(mMockTunerService.removeRecordingTuner(tunerId)).thenReturn(true);
+
+                mTunerMvc.perform(delete("/api/v1/tuners/{id}", tunerId))
+                                .andExpect(status().isNoContent());
+        }
 
     @Test
     void removeRecordingTuner_notFound_returns404() throws Exception

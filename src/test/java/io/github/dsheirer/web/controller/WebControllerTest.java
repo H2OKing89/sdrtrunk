@@ -27,6 +27,8 @@ import io.github.dsheirer.web.service.ChannelService;
 import io.github.dsheirer.web.service.SystemService;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -47,6 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * These tests use Spring's standalone MockMvc to verify controller routing, HTTP status codes, and
  * JSON response shapes without starting a full Spring context or JavaFX environment.
  */
+@SuppressWarnings("null")
 class WebControllerTest
 {
     private SystemService mMockSystemService;
@@ -175,10 +178,43 @@ class WebControllerTest
     @Test
     void getChannelById_notFound_returns404() throws Exception
     {
-        when(mMockChannelService.getChannel(999)).thenReturn(java.util.Optional.empty());
+        when(mMockChannelService.getChannel(999)).thenReturn(Optional.empty());
 
         mChannelMvc.perform(get("/api/v1/channels/999")
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void getChannelById_found_returns200() throws Exception
+    {
+        ChannelDTO ch = new ChannelDTO(1, "uuid-abc", "Test Channel",
+                "TestSys", "TestSite", "AliasList1", "P25 Phase 1",
+                List.of(851_025_000L), true, false);
+        when(mMockChannelService.getChannel(1)).thenReturn(Optional.of(ch));
+
+        mChannelMvc.perform(get("/api/v1/channels/1")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.uuid").value("uuid-abc"))
+                .andExpect(jsonPath("$.name").value("Test Channel"))
+                .andExpect(jsonPath("$.decoderType").value("P25 Phase 1"));
+    }
+
+        @Test
+        void getDecoderDefaults_returns200WithConfigMap() throws Exception
+        {
+                when(mMockChannelService.getDecoderConfigDefaults("P25_PHASE1")).thenReturn(Map.of(
+                                "trafficChannelPoolSize", 20,
+                                "ignoreDataCalls", false,
+                                "modulation", "C4FM"));
+
+                mChannelMvc.perform(get("/api/v1/channels/decoder-defaults/P25_PHASE1")
+                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.trafficChannelPoolSize").value(20))
+                                .andExpect(jsonPath("$.ignoreDataCalls").value(false))
+                                .andExpect(jsonPath("$.modulation").value("C4FM"));
+        }
 }

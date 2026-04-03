@@ -136,7 +136,10 @@ public class WebAudioService
     public void stop()
     {
         mChannelProcessingManager.removeChannelEventListener(mChannelEventListener);
+        mScheduler.shutdownNow();
         detachAllChainListeners();
+
+        drainQueuedSegments();
 
         // Close all active consumers so their servlet threads exit cleanly.
         for(StreamConsumer consumer : mConsumers)
@@ -144,18 +147,30 @@ public class WebAudioService
             consumer.close();
         }
         mConsumers.clear();
-
-        // Decrement consumer counts for every segment we held.
-        mIncoming.forEach(ps -> ps.segment().decrementConsumerCount());
-        mIncoming.clear();
-        for(PendingAudioSegment ps : mPending)
-        {
-            ps.segment().decrementConsumerCount();
-        }
-        mPending.clear();
-
-        mScheduler.shutdownNow();
         mLog.info("WebAudioService stopped");
+    }
+
+    private void drainQueuedSegments()
+    {
+        PendingAudioSegment pendingAudioSegment;
+
+        do
+        {
+            while((pendingAudioSegment = mIncoming.poll()) != null)
+            {
+                pendingAudioSegment.segment().decrementConsumerCount();
+            }
+
+            if(!mPending.isEmpty())
+            {
+                for(PendingAudioSegment pending : mPending)
+                {
+                    pending.segment().decrementConsumerCount();
+                }
+                mPending.clear();
+            }
+        }
+        while(!mIncoming.isEmpty() || !mPending.isEmpty());
     }
 
     // ── Consumer registration ─────────────────────────────────────────────────

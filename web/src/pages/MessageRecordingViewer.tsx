@@ -1,9 +1,37 @@
 import { useState, useRef } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { recordingsApi } from '../api/client'
+import { getApiErrorMessage, recordingsApi, type DecodedMessageDTO } from '../api/client'
 
 const PROTOCOLS = ['P25P1', 'P25P2', 'DMR'] as const
 type Protocol = typeof PROTOCOLS[number]
+
+function buildStableMessages(messages: DecodedMessageDTO[]) {
+  const seen = new Map<string, number>()
+
+  return messages.map(message => {
+    const baseKey = [
+      message.protocol,
+      Number.isFinite(message.timestampMs) ? message.timestampMs : 'na',
+      message.valid,
+      message.summary,
+    ].join('|')
+    const occurrence = (seen.get(baseKey) ?? 0) + 1
+    seen.set(baseKey, occurrence)
+
+    return {
+      ...message,
+      stableKey: occurrence === 1 ? baseKey : `${baseKey}|${occurrence}`,
+    }
+  })
+}
+
+function formatMessageTimestamp(timestampMs: number) {
+  if (!Number.isFinite(timestampMs)) {
+    return '—'
+  }
+
+  return new Date(timestampMs).toLocaleTimeString()
+}
 
 export function MessageRecordingViewer() {
   const [protocol, setProtocol] = useState<Protocol>('P25P1')
@@ -29,7 +57,7 @@ export function MessageRecordingViewer() {
     decodeMutation.mutate({ file, proto: protocol })
   }
 
-  const messages = decodeMutation.data ?? []
+  const messages = buildStableMessages(decodeMutation.data ?? [])
   const filteredMessages = filter.trim()
     ? messages.filter(m =>
         m.summary.toLowerCase().includes(filter.toLowerCase()) ||
@@ -98,7 +126,7 @@ export function MessageRecordingViewer() {
       {decodeMutation.isError && (
         <p className="text-red-400 text-sm">
           Failed to decode file.{' '}
-          {(decodeMutation.error as Error)?.message ?? 'Unknown error'}
+          {getApiErrorMessage(decodeMutation.error, 'Unknown error')}
         </p>
       )}
 
@@ -130,9 +158,9 @@ export function MessageRecordingViewer() {
                 </tr>
               </thead>
               <tbody>
-                {filteredMessages.map((msg, idx) => (
+                {filteredMessages.map((msg) => (
                   <tr
-                    key={idx}
+                    key={msg.stableKey}
                     className={`border-b border-gray-800 last:border-0 ${
                       msg.valid ? 'text-gray-300' : 'text-gray-600'
                     }`}
@@ -143,7 +171,7 @@ export function MessageRecordingViewer() {
                       </span>
                     </td>
                     <td className="px-3 py-1 whitespace-nowrap text-gray-500">
-                      {new Date(msg.timestampMs).toLocaleTimeString()}
+                      {formatMessageTimestamp(msg.timestampMs)}
                     </td>
                     <td className="px-3 py-1 whitespace-nowrap text-blue-400">
                       {msg.protocol}

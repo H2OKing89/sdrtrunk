@@ -7,6 +7,7 @@ export function Broadcasts() {
   const [showCreate, setShowCreate] = useState(false)
   const [editing, setEditing] = useState<BroadcastConfigDTO | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const { data: configs = [], isLoading, error } = useQuery({
     queryKey: ['broadcasts'],
@@ -33,7 +34,15 @@ export function Broadcasts() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => broadcastsApi.delete(id),
+    onMutate: () => setDeleteError(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['broadcasts'] }),
+    onError: (err: unknown) => {
+      const message =
+        (err as { response?: { data?: { detail?: string; message?: string } } })?.response?.data?.detail ??
+        (err as { response?: { data?: { detail?: string; message?: string } } })?.response?.data?.message ??
+        (err instanceof Error ? err.message : 'Delete failed.')
+      setDeleteError(message)
+    },
   })
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
@@ -72,6 +81,8 @@ export function Broadcasts() {
           onCancel={() => setEditing(null)}
         />
       )}
+
+      {deleteError && <p className="text-red-400 text-sm">{deleteError}</p>}
 
       {configs.length === 0 ? (
         <p className="text-gray-500 text-sm">No broadcast configurations defined.</p>

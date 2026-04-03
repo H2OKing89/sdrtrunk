@@ -423,7 +423,10 @@ public class Channel extends Configuration implements Listener<SourceEvent>
     }
 
     /**
-     * Stable UUID for REST API identity.  Auto-assigned on first load if absent.
+     * Stable UUID for REST API identity.
+     *
+     * Missing UUIDs are backfilled during playlist load by
+     * {@link io.github.dsheirer.playlist.PlaylistManager}.
      */
     @JacksonXmlProperty(isAttribute = true, localName = "uuid")
     public String getUuid()

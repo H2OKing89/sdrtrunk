@@ -91,6 +91,11 @@ public class AudioService
      */
     public AudioDeviceDTO setActiveDevice(String name)
     {
+        if(name == null || name.isBlank())
+        {
+            throw new IllegalArgumentException("Audio device name required");
+        }
+
         AudioPlaybackDeviceDescriptor target = AudioPlaybackDeviceManager.getAudioPlaybackDevices()
                 .stream()
                 .filter(d -> d.getMixerInfo().getName().equals(name))

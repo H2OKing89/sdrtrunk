@@ -54,6 +54,7 @@ public class WebSignalBridgeService
 
     private static final String TOPIC_SIGNAL = "/topic/channels/signal";
     private static final long PUBLISH_INTERVAL_MS = 250L;
+    private static final long SHUTDOWN_TIMEOUT_SECONDS = 5L;
 
     /** Decay factor for exponential peak hold — decays ~3 dB/sec at 2 updates/sec. */
     private static final double PEAK_DECAY_DB = 1.5;
@@ -92,8 +93,23 @@ public class WebSignalBridgeService
     @PreDestroy
     public void stop()
     {
-        detachAll();
         mScheduler.shutdownNow();
+
+        try
+        {
+            if(!mScheduler.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            {
+                LOGGER.warn("WebSignalBridgeService scheduler did not terminate cleanly within {}s",
+                        SHUTDOWN_TIMEOUT_SECONDS);
+            }
+        }
+        catch(InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Interrupted while stopping WebSignalBridgeService scheduler", e);
+        }
+
+        detachAll();
         LOGGER.info("WebSignalBridgeService stopped");
     }
 
@@ -124,21 +140,25 @@ public class WebSignalBridgeService
         for(Map.Entry<String, ChannelSignalState> entry : mSignalStates.entrySet())
         {
             ChannelSignalState state = entry.getValue();
-            if(!state.mDirty)
+            SignalQualityDTO dto;
+
+            synchronized(state)
             {
-                continue;
+                if(!state.mDirty)
+                {
+                    continue;
+                }
+
+                state.mDirty = false;
+                dto = new SignalQualityDTO(
+                        entry.getKey(),
+                        state.mPowerDb,
+                        state.mPeakPowerDb,
+                        state.mSquelchThresholdDb,
+                        state.mSquelchAutoTrack,
+                        now
+                );
             }
-
-            state.mDirty = false;
-
-            SignalQualityDTO dto = new SignalQualityDTO(
-                    entry.getKey(),
-                    state.mPowerDb,
-                    state.mPeakPowerDb,
-                    state.mSquelchThresholdDb,
-                    state.mSquelchAutoTrack,
-                    now
-            );
 
             try
             {
@@ -166,30 +186,39 @@ public class WebSignalBridgeService
             case NOTIFICATION_CHANNEL_POWER ->
             {
                 double power = event.getValue().doubleValue();
-                state.mPowerDb = power;
-                if(power > state.mPeakPowerDb)
+                synchronized(state)
                 {
-                    state.mPeakPowerDb = power;
-                }
-                else
-                {
-                    state.mPeakPowerDb -= PEAK_DECAY_DB;
-                    if(state.mPeakPowerDb < power)
+                    state.mPowerDb = power;
+                    if(power > state.mPeakPowerDb)
                     {
                         state.mPeakPowerDb = power;
                     }
+                    else
+                    {
+                        state.mPeakPowerDb -= PEAK_DECAY_DB;
+                        if(state.mPeakPowerDb < power)
+                        {
+                            state.mPeakPowerDb = power;
+                        }
+                    }
+                    state.mDirty = true;
                 }
-                state.mDirty = true;
             }
             case NOTIFICATION_SQUELCH_THRESHOLD ->
             {
-                state.mSquelchThresholdDb = event.getValue().doubleValue();
-                state.mDirty = true;
+                synchronized(state)
+                {
+                    state.mSquelchThresholdDb = event.getValue().doubleValue();
+                    state.mDirty = true;
+                }
             }
             case NOTIFICATION_SQUELCH_AUTO_TRACK ->
             {
-                state.mSquelchAutoTrack = event.getValue().intValue() == 1;
-                state.mDirty = true;
+                synchronized(state)
+                {
+                    state.mSquelchAutoTrack = event.getValue().intValue() == 1;
+                    state.mDirty = true;
+                }
             }
             default -> { /* ignore other source events */ }
         }
@@ -269,11 +298,11 @@ public class WebSignalBridgeService
 
     private static class ChannelSignalState
     {
-        volatile double mPowerDb = -120.0;
-        volatile double mPeakPowerDb = -120.0;
-        volatile double mSquelchThresholdDb = -78.0;
-        volatile boolean mSquelchAutoTrack = false;
-        volatile boolean mDirty = false;
+        double mPowerDb = -120.0;
+        double mPeakPowerDb = -120.0;
+        double mSquelchThresholdDb = -78.0;
+        boolean mSquelchAutoTrack = false;
+        boolean mDirty = false;
     }
 
     private record SignalRegistration(String channelUuid, Listener<SourceEvent> listener)

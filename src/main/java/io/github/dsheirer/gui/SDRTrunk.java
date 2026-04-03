@@ -654,7 +654,14 @@ public class SDRTrunk implements Listener<TunerEvent>
         mDiagnosticMonitor.stop();
         if(mWebServerManager != null)
         {
-            mWebServerManager.stop();
+            try
+            {
+                mWebServerManager.stop();
+            }
+            catch(Exception e)
+            {
+                mLog.error("Error while stopping embedded web server during shutdown", e);
+            }
         }
         mUserPreferences.getSwingPreference().setLocation(WINDOW_FRAME_IDENTIFIER, mMainGui.getLocation());
         mUserPreferences.getSwingPreference().setDimension(WINDOW_FRAME_IDENTIFIER, mMainGui.getSize());

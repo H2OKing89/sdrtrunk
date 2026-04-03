@@ -4,6 +4,10 @@ import { systemApi, diagnosticsApi } from '../api/client'
 
 const MAX_HISTORY = 60 // keep last 60 samples (~5 min at 5-second intervals)
 
+function formatPercent(value: number | null | undefined) {
+  return Number.isFinite(value) ? `${value!.toFixed(1)}%` : 'N/A'
+}
+
 interface Sample {
   t: number
   cpu: number
@@ -31,7 +35,7 @@ export function Diagnostics() {
     if (!status) return
     const sample: Sample = {
       t: Date.now(),
-      cpu: status.cpuPercent,
+      cpu: Number.isFinite(status.cpuPercent) ? status.cpuPercent : 0,
       heapPct: status.heapTotalMb > 0 ? (status.heapUsedMb / status.heapTotalMb) * 100 : 0,
       threads: status.threadCount,
     }
@@ -52,7 +56,7 @@ export function Diagnostics() {
       {/* current snapshot */}
       {status && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          <ValueCard label="CPU" value={`${status.cpuPercent.toFixed(1)}%`} accent="text-yellow-400" />
+          <ValueCard label="CPU" value={formatPercent(status.cpuPercent)} accent="text-yellow-400" />
           <ValueCard label="Heap Used" value={`${status.heapUsedMb} MB`} />
           <ValueCard label="Heap Total" value={`${status.heapTotalMb} MB`} />
           <ValueCard label="Threads" value={status.threadCount} />
@@ -126,7 +130,8 @@ function Sparkline({ values, max, color }: { values: number[]; max: number; colo
   const pts = values
     .map((v, i) => {
       const x = (offset + i) * step
-      const y = height - (v / max) * height
+      const safeValue = Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0
+      const y = height - (safeValue / max) * height
       return `${x},${y}`
     })
     .join(' ')
@@ -148,7 +153,7 @@ function Sparkline({ values, max, color }: { values: number[]; max: number; colo
         <polyline points={pts} fill="none" stroke={color} strokeWidth={1.5} />
       </svg>
       <div className="absolute right-0 top-0 text-xs font-mono" style={{ color }}>
-        {latestVal.toFixed(1)}%
+        {formatPercent(latestVal)}
       </div>
     </div>
   )
@@ -166,8 +171,10 @@ function ReportDownloads() {
     const a = document.createElement('a')
     a.href = url
     a.download = `${prefix}-${Date.now()}.log`
+    document.body.appendChild(a)
     a.click()
-    URL.revokeObjectURL(url)
+    document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   async function downloadProcessing() {

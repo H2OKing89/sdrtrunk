@@ -6,6 +6,20 @@ export const apiClient = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as { detail?: string; message?: string } | undefined
+    if (typeof data?.detail === 'string' && data.detail.trim()) {
+      return data.detail
+    }
+    if (typeof data?.message === 'string' && data.message.trim()) {
+      return data.message
+    }
+  }
+
+  return error instanceof Error ? error.message : fallback
+}
+
 // Attach Basic auth header from in-memory store on every request
 apiClient.interceptors.request.use((config) => {
   const credentials = useAuthStore.getState().credentials
@@ -108,6 +122,8 @@ export const channelsApi = {
   getActive: () => apiClient.get<ChannelDTO[]>('/channels/active').then(r => r.data),
   getById: (id: number) => apiClient.get<ChannelDTO>(`/channels/${id}`).then(r => r.data),
   getByUuid: (uuid: string) => apiClient.get<ChannelDTO>(`/channels/uuid/${uuid}`).then(r => r.data),
+  getDecoderDefaults: (decoderType: string) =>
+    apiClient.get<Record<string, unknown>>(`/channels/decoder-defaults/${encodeURIComponent(decoderType)}`).then(r => r.data),
   getEventHistory: (uuid: string) =>
     apiClient.get<DecodeEventDTO[]>(`/channels/${uuid}/events`).then(r => r.data),
   getMessageHistory: (uuid: string) =>
@@ -208,8 +224,8 @@ export const playlistsApi = {
     apiClient.post<PlaylistFileDTO>('/playlists/active', { name }).then(r => r.data),
   create: (name: string) =>
     apiClient.post<PlaylistFileDTO>('/playlists', { name }).then(r => r.data),
-  clone: (name: string) =>
-    apiClient.post<PlaylistFileDTO>('/playlists/clone', { name }).then(r => r.data),
+  clone: (name: string, sourceName?: string) =>
+    apiClient.post<PlaylistFileDTO>('/playlists/clone', sourceName ? { name, sourceName } : { name }).then(r => r.data),
   delete: (name: string) =>
     apiClient.delete('/playlists', { params: { name } }),
 }

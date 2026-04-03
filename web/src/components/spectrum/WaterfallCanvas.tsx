@@ -24,6 +24,7 @@ interface Props {
 export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rafRef = useRef<number | null>(null)
+  const sizeRef = useRef({ width: 0, height: 0 })
   const latestFrame = useSpectrumStore((s) => s.latestFrame)
   const latestFrameRef = useRef(latestFrame)
   const lastFrameIdRef = useRef<object | null>(null)
@@ -35,12 +36,36 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+
+    const updateSize = () => {
+      const rect = canvas.getBoundingClientRect()
+      const dpr = window.devicePixelRatio || 1
+      const width = Math.max(0, Math.round(rect.width * dpr))
+      const height = Math.max(0, Math.round(rect.height * dpr))
+      sizeRef.current = { width, height }
+    }
+
+    updateSize()
+    const observer = new ResizeObserver(updateSize)
+    observer.observe(canvas)
+    window.addEventListener('resize', updateSize)
+
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', updateSize)
+    }
+  }, [])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
     // Offscreen buffer holding the current waterfall image rows
     let offscreen: HTMLCanvasElement = document.createElement('canvas')
-    let offCtx = offscreen.getContext('2d')!
+    let offCtx = offscreen.getContext('2d')
+    if (!offCtx) return
 
     const dbToColor = (db: number): [number, number, number] => {
       const t = maxDb === minDb ? 0.5 : Math.max(0, Math.min(1, (db - minDb) / (maxDb - minDb)))
@@ -68,24 +93,24 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
 
       const { bins } = frame
       const n = bins.length
+      if (n === 0) return
 
-      const dpr = window.devicePixelRatio || 1
-      const rect = canvas.getBoundingClientRect()
-      const w = Math.round(rect.width * dpr)
-      const h = Math.round(rect.height * dpr)
+      const { width: w, height: h } = sizeRef.current
+      if (w <= 0 || h <= 0) return
 
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w
         canvas.height = h
         offscreen.width = w
         offscreen.height = rows
-        offCtx = offscreen.getContext('2d')!
+        offCtx = offscreen.getContext('2d')
+        if (!offCtx) return
       }
 
       // Build the new top row as an ImageData
       const rowData = ctx.createImageData(w, 1)
       for (let x = 0; x < w; x++) {
-        const binIdx = Math.floor((x / w) * n)
+        const binIdx = Math.min(n - 1, Math.floor((x / w) * n))
         const db = bins[binIdx] ?? minDb
         const [r, g, b] = dbToColor(db)
         const idx = x * 4
@@ -96,8 +121,10 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
       }
 
       // Scroll existing waterfall down by one row (GPU blit — avoids getImageData/putImageData round-trip)
-      offCtx.drawImage(offscreen, 0, 0, w, rows - 1, 0, 1, w, rows - 1)
-      offCtx.putImageData(rowData, 0, 0)
+      const bufferContext = offCtx
+      if (!bufferContext) return
+      bufferContext.drawImage(offscreen, 0, 0, w, rows - 1, 0, 1, w, rows - 1)
+      bufferContext.putImageData(rowData, 0, 0)
 
       // Draw offscreen buffer stretched to fill the canvas height
       ctx.drawImage(offscreen, 0, 0, w, rows, 0, 0, w, h)

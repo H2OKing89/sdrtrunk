@@ -19,17 +19,23 @@
 
 package io.github.dsheirer.web.exception;
 
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.NoSuchElementException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
-import java.net.URI;
-import java.util.NoSuchElementException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -62,6 +68,58 @@ public class GlobalExceptionHandler
     {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
         pd.setType(URI.create("urn:sdrtrunk:error:invalid-argument"));
+        return pd;
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail handleValidation(MethodArgumentNotValidException ex)
+    {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Validation failed");
+        pd.setType(URI.create("urn:sdrtrunk:error:validation"));
+
+        List<Object> errors = new ArrayList<>();
+        for(FieldError fieldError : ex.getBindingResult().getFieldErrors())
+        {
+            LinkedHashMap<String, Object> detail = new LinkedHashMap<>();
+            detail.put("field", fieldError.getField());
+            detail.put("message", fieldError.getDefaultMessage());
+            detail.put("rejectedValue", fieldError.getRejectedValue());
+            errors.add(detail);
+        }
+        pd.setProperty("errors", errors);
+        return pd;
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex)
+    {
+        Class<?> requiredType = ex.getRequiredType();
+        String detail = "Invalid value '" + ex.getValue() + "' for parameter '" + ex.getName() + "'";
+
+        if("id".equals(ex.getName()) && (requiredType == Integer.class || requiredType == Integer.TYPE))
+        {
+            detail += ". Expected an integer id. Use /channels/uuid/{uuid} for UUID lookups.";
+        }
+        else if(requiredType != null)
+        {
+            detail += " (expected " + requiredType.getSimpleName() + ")";
+        }
+
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        pd.setType(URI.create("urn:sdrtrunk:error:type-mismatch"));
+        pd.setProperty("parameter", ex.getName());
+        pd.setProperty("value", ex.getValue());
+        return pd;
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException ex)
+    {
+        String detail = ex.getMessage() != null && ex.getMessage().contains("Required request body is missing")
+                ? "Request body is required"
+                : "Malformed request body";
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        pd.setType(URI.create("urn:sdrtrunk:error:request-body"));
         return pd;
     }
 

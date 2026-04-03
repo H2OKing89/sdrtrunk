@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -352,13 +353,13 @@ public class WebSpectralService extends AbstractWebSocketHandler
             buf.clear();
             buf.putLong(centerHz);
             buf.putFloat(sampleRate);
-            buf.putShort((short) binCount);
+            buf.putChar((char) binCount);
             for(float db : results)
             {
                 buf.putFloat(db);
             }
 
-            BinaryMessage message = new BinaryMessage(buf.array());
+            BinaryMessage message = new BinaryMessage(Arrays.copyOf(buf.array(), totalBytes));
 
             for(WebSocketSession session : mSessions)
             {

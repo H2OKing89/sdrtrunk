@@ -92,6 +92,12 @@ public class PreferenceController
     public ResponseEntity<Map<String, Object>> updatePreferences(@PathVariable String category,
                                                                   @RequestBody Map<String, Object> updates)
     {
-        return ResponseEntity.ok(mPreferenceService.updatePreferences(category, updates));
+        Map<String, Object> result = mPreferenceService.updatePreferences(category, updates);
+        if(result == null)
+        {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(result);
     }
 }

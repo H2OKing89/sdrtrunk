@@ -5,6 +5,7 @@ import SockJS from 'sockjs-client'
 interface StompState {
   client: Client | null
   connected: boolean
+  generation: number
   connect: () => void
   disconnect: () => void
 }
@@ -12,25 +13,42 @@ interface StompState {
 export const useStompStore = create<StompState>((set, get) => ({
   client: null,
   connected: false,
+  generation: 0,
 
   connect: () => {
     if (get().client) return
+    const generation = get().generation + 1
     const client = new Client({
       webSocketFactory: () => new SockJS('/ws/stomp'),
       reconnectDelay: 5_000,
-      onConnect: () => set({ connected: true }),
-      onDisconnect: () => set({ connected: false }),
-      onStompError: () => set({ connected: false }),
+      onConnect: () => {
+        if (get().client === client && get().generation === generation) {
+          set({ connected: true })
+        }
+      },
+      onDisconnect: () => {
+        if (get().client === client && get().generation === generation) {
+          set({ connected: false })
+        }
+      },
+      onStompError: () => {
+        if (get().client === client && get().generation === generation) {
+          set({ connected: false })
+        }
+      },
     })
     client.activate()
-    set({ client })
+    set({ client, connected: false, generation })
   },
 
   disconnect: () => {
     const client = get().client
     if (client) {
+      const generation = get().generation + 1
+      set({ client: null, connected: false, generation })
       client.deactivate().catch(err => console.warn('STOMP deactivate error:', err))
+      return
     }
-    set({ client: null, connected: false })
+    set({ connected: false })
   },
 }))

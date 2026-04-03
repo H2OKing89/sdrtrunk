@@ -32,12 +32,12 @@ import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.source.tuner.recording.RecordingTunerConfiguration;
 import io.github.dsheirer.source.tuner.rtl.RTL2832TunerController;
 import io.github.dsheirer.source.tuner.sdrplay.RspTunerController;
-import io.github.dsheirer.source.tuner.sdrplay.RspTunerConfiguration;
 import io.github.dsheirer.source.tuner.sdrplay.api.parameter.tuner.Rsp2AntennaSelection;
 import io.github.dsheirer.source.tuner.sdrplay.rsp2.Rsp2TunerController;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.TunerDTO;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -49,6 +49,18 @@ import org.slf4j.LoggerFactory;
 public class TunerService
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(TunerService.class);
+
+    private enum TunerField
+    {
+        BIAS_T,
+        LNA_MIXER_AGC,
+        IF_GAIN,
+        MIXER_GAIN,
+        LNA_GAIN,
+        AGC_MODE,
+        BASEBAND_GR,
+        ANTENNA_SELECTION
+    }
     private final TunerManager mTunerManager;
     private final UserPreferences mUserPreferences;
 
@@ -210,16 +222,22 @@ public class TunerService
     private List<DiscoveredTuner> getAllDiscoveredTuners()
     {
         var model = mTunerManager.getDiscoveredTunerModel();
-        int count = model.getRowCount();
-        List<DiscoveredTuner> result = new ArrayList<>(count);
-        for(int i = 0; i < count; i++)
+        List<DiscoveredTuner> result;
+
+        synchronized(model)
         {
-            DiscoveredTuner dt = model.getDiscoveredTuner(i);
-            if(dt != null)
+            int count = model.getRowCount();
+            result = new ArrayList<>(count);
+            for(int i = 0; i < count; i++)
             {
-                result.add(dt);
+                DiscoveredTuner dt = model.getDiscoveredTuner(i);
+                if(dt != null)
+                {
+                    result.add(dt);
+                }
             }
         }
+
         return result;
     }
 
@@ -235,7 +253,7 @@ public class TunerService
         if(controller instanceof RTL2832TunerController rtl)
         {
             if(req.getBiasTEnabled() != null) rtl.setBiasT(req.getBiasTEnabled());
-            rejectUnsupported(req, false, true, false, false, false, false, false, true);
+            rejectUnsupported(req, EnumSet.of(TunerField.LNA_MIXER_AGC, TunerField.ANTENNA_SELECTION));
         }
         else if(controller instanceof HydraSdrTunerController hydra)
         {
@@ -247,7 +265,7 @@ public class TunerService
                 if(req.getMixerGain() != null) hydra.setMixerGain(req.getMixerGain());
                 if(req.getLnaAgc() != null) hydra.setLNAAGC(req.getLnaAgc());
                 if(req.getMixerAgc() != null) hydra.setMixerAGC(req.getMixerAgc());
-                rejectUnsupported(req, false, false, false, false, false, true, false, true);
+                rejectUnsupported(req, EnumSet.of(TunerField.AGC_MODE, TunerField.ANTENNA_SELECTION));
             }
             catch(Exception e)
             {
@@ -263,7 +281,7 @@ public class TunerService
                 if(req.getMixerGain() != null) airspy.setMixerGain(req.getMixerGain());
                 if(req.getLnaAgc() != null) airspy.setLNAAGC(req.getLnaAgc());
                 if(req.getMixerAgc() != null) airspy.setMixerAGC(req.getMixerAgc());
-                rejectUnsupported(req, true, false, false, false, false, false, false, true);
+                rejectUnsupported(req, EnumSet.of(TunerField.BIAS_T, TunerField.ANTENNA_SELECTION));
             }
             catch(Exception e)
             {
@@ -318,12 +336,14 @@ public class TunerService
                         }
                         rsp2.getControlRsp().setAntennaSelection(sel);
                     }
-                    rejectUnsupported(req, false, true, true, true, false, false, false, false);
+                    rejectUnsupported(req, EnumSet.of(TunerField.LNA_MIXER_AGC, TunerField.IF_GAIN,
+                            TunerField.MIXER_GAIN));
                 }
                 else
                 {
                     // non-RSP2: biasT and antenna not supported
-                    rejectUnsupported(req, true, true, true, true, false, false, false, true);
+                    rejectUnsupported(req, EnumSet.of(TunerField.BIAS_T, TunerField.LNA_MIXER_AGC,
+                            TunerField.IF_GAIN, TunerField.MIXER_GAIN, TunerField.ANTENNA_SELECTION));
                 }
             }
             catch(IllegalArgumentException e)
@@ -337,7 +357,7 @@ public class TunerService
         }
         else
         {
-            rejectUnsupported(req, true, true, true, true, true, true, true, true);
+            rejectUnsupported(req, EnumSet.allOf(TunerField.class));
         }
     }
 
@@ -353,31 +373,23 @@ public class TunerService
      * @param rejectBasebandGR        true if basebandGainReduction should be rejected
      * @param rejectAntennaSelection  true if antennaSelection should be rejected
      */
-    private void rejectUnsupported(TunerDTO req,
-                                    boolean rejectBiasT,
-                                    boolean rejectLnaMixerAgc,
-                                    boolean rejectIfGain,
-                                    boolean rejectMixerGain,
-                                    boolean rejectLnaGain,
-                                    boolean rejectAgcMode,
-                                    boolean rejectBasebandGR,
-                                    boolean rejectAntennaSelection)
+    private void rejectUnsupported(TunerDTO req, EnumSet<TunerField> unsupported)
     {
-        if(rejectBiasT && req.getBiasTEnabled() != null)
+        if(unsupported.contains(TunerField.BIAS_T) && req.getBiasTEnabled() != null)
             throw new IllegalArgumentException("biasTEnabled is not supported by this tuner type");
-        if(rejectLnaMixerAgc && (req.getLnaAgc() != null || req.getMixerAgc() != null))
+        if(unsupported.contains(TunerField.LNA_MIXER_AGC) && (req.getLnaAgc() != null || req.getMixerAgc() != null))
             throw new IllegalArgumentException("lnaAgc/mixerAgc are not supported by this tuner type");
-        if(rejectIfGain && req.getIfGain() != null)
+        if(unsupported.contains(TunerField.IF_GAIN) && req.getIfGain() != null)
             throw new IllegalArgumentException("ifGain is not supported by this tuner type");
-        if(rejectMixerGain && req.getMixerGain() != null)
+        if(unsupported.contains(TunerField.MIXER_GAIN) && req.getMixerGain() != null)
             throw new IllegalArgumentException("mixerGain is not supported by this tuner type");
-        if(rejectLnaGain && req.getLnaGain() != null)
+        if(unsupported.contains(TunerField.LNA_GAIN) && req.getLnaGain() != null)
             throw new IllegalArgumentException("lnaGain is not supported by this tuner type");
-        if(rejectAgcMode && req.getAgcMode() != null)
+        if(unsupported.contains(TunerField.AGC_MODE) && req.getAgcMode() != null)
             throw new IllegalArgumentException("agcMode is not supported by this tuner type");
-        if(rejectBasebandGR && req.getBasebandGainReduction() != null)
+        if(unsupported.contains(TunerField.BASEBAND_GR) && req.getBasebandGainReduction() != null)
             throw new IllegalArgumentException("basebandGainReduction is not supported by this tuner type");
-        if(rejectAntennaSelection && req.getAntennaSelection() != null)
+        if(unsupported.contains(TunerField.ANTENNA_SELECTION) && req.getAntennaSelection() != null)
             throw new IllegalArgumentException("antennaSelection is only supported by RSP2");
     }
 
