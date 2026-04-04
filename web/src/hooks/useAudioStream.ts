@@ -82,6 +82,8 @@ export function useAudioStream(
       const el = audioRef.current
       if (!el || !playing) return
 
+      cleanupObjectUrl()
+
       // Check MediaSource support; fall back to direct src if unsupported.
       const useMediaSource = typeof MediaSource !== 'undefined' &&
         MediaSource.isTypeSupported(MIME_TYPE)

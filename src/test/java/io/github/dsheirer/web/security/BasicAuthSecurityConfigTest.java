@@ -19,12 +19,20 @@
 
 package io.github.dsheirer.web.security;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -91,9 +99,53 @@ class BasicAuthSecurityConfigTest
         assertTrue(encodedPassword.startsWith("$2"));
     }
 
+    @Test
+    void userDetailsService_usesDefaultUsernameWhenAuthDisabledAndUsernameBlank()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        WebServerPreference prefs = mock(WebServerPreference.class);
+        when(userPreferences.getWebServerPreference()).thenReturn(prefs);
+        when(prefs.getUsername()).thenReturn("   ");
+        when(prefs.getPasswordHash()).thenReturn("");
+        when(prefs.isAuthEnabled()).thenReturn(false);
+
+        BasicAuthSecurityConfig config = newConfig(userPreferences, null);
+
+        UserDetailsService userDetailsService = config.userDetailsService(config.passwordEncoder());
+        String encodedPassword = userDetailsService.loadUserByUsername("disabled-auth-user").getPassword();
+
+        assertNotNull(encodedPassword);
+        assertFalse(encodedPassword.isBlank());
+    }
+
+    @Test
+    void authenticationEntryPoint_writesProblemDetailJson() throws Exception
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        WebServerPreference prefs = mock(WebServerPreference.class);
+        when(userPreferences.getWebServerPreference()).thenReturn(prefs);
+
+        ObjectMapper objectMapper = newObjectMapper();
+        BasicAuthSecurityConfig config = newConfig(userPreferences, null);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        config.authenticationEntryPoint().commence(request, response, new BadCredentialsException("bad credentials"));
+
+        JsonNode body = objectMapper.readTree(response.getContentAsString());
+
+        assertEquals(401, response.getStatus());
+        assertTrue(response.getContentType().startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE));
+        assertEquals("Unauthorized", body.get("title").asText());
+        assertEquals("Authentication required", body.get("detail").asText());
+        assertEquals(401, body.get("status").asInt());
+        assertEquals("urn:sdrtrunk:error:unauthorized", body.get("type").asText());
+        assertEquals("Basic realm=\"sdrtrunk\"", response.getHeader("WWW-Authenticate"));
+    }
+
     private static BasicAuthSecurityConfig newConfig(UserPreferences userPreferences, String passwordOverride)
     {
-        return new BasicAuthSecurityConfig(userPreferences)
+        return new BasicAuthSecurityConfig(userPreferences, newObjectMapper())
         {
             @Override
             String getPasswordOverride()
@@ -101,5 +153,10 @@ class BasicAuthSecurityConfigTest
                 return passwordOverride;
             }
         };
+    }
+
+    private static ObjectMapper newObjectMapper()
+    {
+        return Jackson2ObjectMapperBuilder.json().build();
     }
 }

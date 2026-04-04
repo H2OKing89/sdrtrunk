@@ -1,4 +1,4 @@
-import { startTransition, useDeferredValue, useEffect, useRef, useState } from 'react'
+import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { channelsApi } from '../api/client'
@@ -53,6 +53,7 @@ function eventBucket(eventType: string | null): 'calls' | 'data' | 'other' {
 export function NowPlaying() {
   const navigate = useNavigate()
   const captureRef = useRef<HTMLDivElement>(null)
+  const hasSeededRef = useRef(false)
   const { data: activeSeed = [] } = useQuery({
     queryKey: ['channels', 'active'],
     queryFn: channelsApi.getActive,
@@ -66,7 +67,7 @@ export function NowPlaying() {
   const deferredFilter = useDeferredValue(filterText.trim().toLowerCase())
 
   useEffect(() => {
-    if (activeSeed.length === 0 || activeChannels.size > 0) {
+    if (hasSeededRef.current || activeSeed.length === 0) {
       return
     }
 
@@ -80,8 +81,9 @@ export function NowPlaying() {
         event: 'SNAPSHOT',
       })
     }
-    setActiveChannels(seeded)
-  }, [activeSeed, activeChannels.size])
+    hasSeededRef.current = true
+    setActiveChannels((current) => current.size > 0 ? current : seeded)
+  }, [activeSeed])
 
   useStompSubscription('/topic/calls', msg => {
     let call: CallDTO
@@ -172,7 +174,7 @@ export function NowPlaying() {
     ])
   })
 
-  const keyedCalls = (() => {
+  const keyedCalls = useMemo(() => {
     const seen = new Map<string, number>()
 
     return filteredCalls.map(call => {
@@ -185,7 +187,7 @@ export function NowPlaying() {
         stableKey: occurrence === 1 ? baseKey : `${baseKey}|${occurrence}`,
       }
     })
-  })()
+  }, [filteredCalls])
 
   return (
     <div ref={captureRef} className="space-y-6">

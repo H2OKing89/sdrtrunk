@@ -62,6 +62,9 @@ import org.slf4j.LoggerFactory;
 public class PreferenceService
 {
     private static final Logger mLog = LoggerFactory.getLogger(PreferenceService.class);
+    private static final int MIN_CHANNEL_AUTO_START_TIMEOUT_SECONDS = 0;
+    // Keep the REST validation aligned with the ApplicationPreferenceEditor spinner range.
+    private static final int MAX_CHANNEL_AUTO_START_TIMEOUT_SECONDS = 30;
 
     private static final Set<String> SUPPORTED_CATEGORIES = Set.of(
             "directories", "web", "application",
@@ -249,8 +252,13 @@ public class PreferenceService
 
     private void applyApplicationUpdates(Map<String, Object> updates)
     {
-        applyInt(updates, "channelAutoStartTimeout",
-                mUserPreferences.getApplicationPreference()::setChannelAutoStartTimeout);
+        applyInt(updates, "channelAutoStartTimeout", v -> {
+            if(v < MIN_CHANNEL_AUTO_START_TIMEOUT_SECONDS || v > MAX_CHANNEL_AUTO_START_TIMEOUT_SECONDS)
+            {
+                throw new IllegalArgumentException("channelAutoStartTimeout must be between 0 and 30");
+            }
+            mUserPreferences.getApplicationPreference().setChannelAutoStartTimeout(v);
+        });
         applyBoolean(updates, "automaticDiagnosticMonitoring",
                 mUserPreferences.getApplicationPreference()::setAutomaticDiagnosticMonitoring);
     }

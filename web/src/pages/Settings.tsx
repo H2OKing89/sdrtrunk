@@ -1029,7 +1029,10 @@ function JmbeSection() {
         {(buildStatus?.buildLog || (!isBuilding && buildStatus)) && (
           <div className="mt-3">
             <p className="text-xs text-gray-400 mb-1">Build log</p>
-            <pre className="bg-gray-900 text-gray-300 text-xs rounded p-3 max-h-48 overflow-y-auto whitespace-pre-wrap wrap-break-word">
+            <pre
+              className="bg-gray-900 text-gray-300 text-xs rounded p-3 max-h-48 overflow-y-auto whitespace-pre-wrap"
+              style={{ overflowWrap: 'break-word' }}
+            >
               {buildOutput}
             </pre>
           </div>

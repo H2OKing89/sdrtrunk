@@ -43,7 +43,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
-import java.util.concurrent.LinkedTransferQueue;
+import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
@@ -72,6 +72,9 @@ public class WebAudioService
     private static final Logger mLog = LoggerFactory.getLogger(WebAudioService.class);
     private static final int MAX_DRAIN_ITERATIONS = 1024;
 
+    /** Bounded pending-segment queue capacity before oldest entries are dropped. */
+    private static final int INCOMING_QUEUE_CAPACITY = 512;
+
     /** Bounded queue capacity per consumer — older chunks are dropped when a writer falls behind. */
     private static final int CONSUMER_QUEUE_CAPACITY = 200;
 
@@ -94,7 +97,8 @@ public class WebAudioService
      * Incoming segments from audio source threads; drained to {@link #mPending} by the single
      * scheduler thread so that {@link #mPending} need not be thread-safe.
      */
-    private final LinkedTransferQueue<PendingAudioSegment> mIncoming = new LinkedTransferQueue<>();
+    private final LinkedBlockingDeque<PendingAudioSegment> mIncoming =
+            new LinkedBlockingDeque<>(INCOMING_QUEUE_CAPACITY);
 
     /** Segments received but not yet complete — checked on each scheduler tick. */
     private final List<PendingAudioSegment> mPending = new ArrayList<>();
@@ -169,7 +173,7 @@ public class WebAudioService
 
         while(remainingIterations-- > 0)
         {
-            while((pendingAudioSegment = mIncoming.poll()) != null)
+            while((pendingAudioSegment = pollIncoming()) != null)
             {
                 pendingAudioSegment.segment().decrementConsumerCount();
             }
@@ -183,18 +187,18 @@ public class WebAudioService
                 mPending.clear();
             }
 
-            if(mIncoming.isEmpty() && mPending.isEmpty())
+            if(isIncomingEmpty() && mPending.isEmpty())
             {
                 return;
             }
         }
 
-        if(!mIncoming.isEmpty() || !mPending.isEmpty())
+        if(!isIncomingEmpty() || !mPending.isEmpty())
         {
             mLog.warn("WebAudioService: drainQueuedSegments exceeded {} iterations during shutdown; force-clearing remaining queued audio segments",
                     MAX_DRAIN_ITERATIONS);
 
-            while((pendingAudioSegment = mIncoming.poll()) != null)
+            while((pendingAudioSegment = pollIncoming()) != null)
             {
                 pendingAudioSegment.segment().decrementConsumerCount();
             }
@@ -249,45 +253,51 @@ public class WebAudioService
         Map<ProcessingChain, Channel> channelByChain = new IdentityHashMap<>();
         snapshot.forEach((channel, chain) -> channelByChain.put(chain, channel));
 
-        // Detach listeners for chains that are no longer active.
-        for(Iterator<Map.Entry<ProcessingChain, ChainRegistration>> it =
-                mChainRegistrations.entrySet().iterator(); it.hasNext(); )
+        synchronized(mChainRegistrations)
         {
-            Map.Entry<ProcessingChain, ChainRegistration> entry = it.next();
-            ProcessingChain chain = entry.getKey();
-            ChainRegistration reg = entry.getValue();
-            Channel currentChannel = channelByChain.get(chain);
-
-            if(currentChannel == null || currentChannel != reg.channel())
+            // Detach listeners for chains that are no longer active.
+            for(Iterator<Map.Entry<ProcessingChain, ChainRegistration>> it =
+                    mChainRegistrations.entrySet().iterator(); it.hasNext(); )
             {
-                chain.removeAudioSegmentListener(reg.listener());
-                it.remove();
+                Map.Entry<ProcessingChain, ChainRegistration> entry = it.next();
+                ProcessingChain chain = entry.getKey();
+                ChainRegistration reg = entry.getValue();
+                Channel currentChannel = channelByChain.get(chain);
+
+                if(currentChannel == null || currentChannel != reg.channel())
+                {
+                    chain.removeAudioSegmentListener(reg.listener());
+                    it.remove();
+                }
             }
-        }
 
-        // Attach listeners for new active chains.
-        for(Map.Entry<ProcessingChain, Channel> entry : channelByChain.entrySet())
-        {
-            ProcessingChain chain = entry.getKey();
-            Channel channel = entry.getValue();
-
-            if(!mChainRegistrations.containsKey(chain))
+            // Attach listeners for new active chains.
+            for(Map.Entry<ProcessingChain, Channel> entry : channelByChain.entrySet())
             {
-                String uuid = channel.getUuid();
-                Listener<AudioSegment> listener = segment -> receiveFromChannel(uuid, segment);
-                chain.addAudioSegmentListener(listener);
-                mChainRegistrations.put(chain, new ChainRegistration(channel, listener));
+                ProcessingChain chain = entry.getKey();
+                Channel channel = entry.getValue();
+
+                if(!mChainRegistrations.containsKey(chain))
+                {
+                    String uuid = channel.getUuid();
+                    Listener<AudioSegment> listener = segment -> receiveFromChannel(uuid, segment);
+                    chain.addAudioSegmentListener(listener);
+                    mChainRegistrations.put(chain, new ChainRegistration(channel, listener));
+                }
             }
         }
     }
 
     private void detachAllChainListeners()
     {
-        for(Map.Entry<ProcessingChain, ChainRegistration> entry : mChainRegistrations.entrySet())
+        synchronized(mChainRegistrations)
         {
-            entry.getKey().removeAudioSegmentListener(entry.getValue().listener());
+            for(Map.Entry<ProcessingChain, ChainRegistration> entry : mChainRegistrations.entrySet())
+            {
+                entry.getKey().removeAudioSegmentListener(entry.getValue().listener());
+            }
+            mChainRegistrations.clear();
         }
-        mChainRegistrations.clear();
     }
 
     // ── Audio ingestion ───────────────────────────────────────────────────────
@@ -307,7 +317,7 @@ public class WebAudioService
             return;
         }
 
-        mIncoming.add(new PendingAudioSegment(channelUuid, segment));
+        enqueueIncoming(new PendingAudioSegment(channelUuid, segment));
     }
 
     // ── Scheduled tasks ───────────────────────────────────────────────────────
@@ -315,7 +325,10 @@ public class WebAudioService
     /** Runs every 100 ms on the single scheduler thread. */
     private void processAudioSegments()
     {
-        mIncoming.drainTo(mPending);
+        synchronized(mIncoming)
+        {
+            mIncoming.drainTo(mPending);
+        }
 
         Iterator<PendingAudioSegment> it = mPending.iterator();
         while(it.hasNext())
@@ -430,6 +443,53 @@ public class WebAudioService
     private byte[] getSilentMp3(MP3Setting mp3Setting)
     {
         return mSilentMp3BySetting.computeIfAbsent(mp3Setting, this::generateSilentMp3);
+    }
+
+    private void enqueueIncoming(PendingAudioSegment pendingAudioSegment)
+    {
+        PendingAudioSegment dropped = null;
+        boolean enqueued;
+
+        synchronized(mIncoming)
+        {
+            enqueued = mIncoming.offerLast(pendingAudioSegment);
+
+            if(!enqueued)
+            {
+                dropped = mIncoming.pollFirst();
+                enqueued = mIncoming.offerLast(pendingAudioSegment);
+            }
+        }
+
+        if(dropped != null)
+        {
+            dropped.segment().decrementConsumerCount();
+            mLog.debug("WebAudioService: incoming queue full, dropped oldest pending segment for channel {}",
+                    dropped.channelUuid());
+        }
+
+        if(!enqueued)
+        {
+            pendingAudioSegment.segment().decrementConsumerCount();
+            mLog.warn("WebAudioService: unable to enqueue pending audio segment for channel {}",
+                    pendingAudioSegment.channelUuid());
+        }
+    }
+
+    private PendingAudioSegment pollIncoming()
+    {
+        synchronized(mIncoming)
+        {
+            return mIncoming.pollFirst();
+        }
+    }
+
+    private boolean isIncomingEmpty()
+    {
+        synchronized(mIncoming)
+        {
+            return mIncoming.isEmpty();
+        }
     }
 
     private static byte[] concatenate(List<byte[]> frames)

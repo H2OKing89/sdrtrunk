@@ -186,6 +186,7 @@ public final class WebDtoMapper
 
     public static BroadcastStateDTO toBroadcastStateDTO(ConfiguredBroadcast configuredBroadcast)
     {
+        Objects.requireNonNull(configuredBroadcast, "configuredBroadcast must not be null");
         BroadcastStateDTO dto = new BroadcastStateDTO();
         var configuration = configuredBroadcast.getBroadcastConfiguration();
         var currentState = configuredBroadcast.broadcastStateProperty().get();

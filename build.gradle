@@ -85,6 +85,7 @@ dependencies {
 
     // Spring Boot embedded web server (library only — no bootJar/bootRun, preserves org.beryx.runtime)
     implementation 'org.springframework.boot:spring-boot-starter-web:3.4.3'
+    implementation 'org.springframework.boot:spring-boot-starter-validation:3.4.3'
     implementation 'org.springframework.boot:spring-boot-starter-websocket:3.4.3'
     implementation 'org.springframework.boot:spring-boot-starter-security:3.4.3'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'

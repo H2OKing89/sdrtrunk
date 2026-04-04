@@ -171,7 +171,18 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
 
     rafRef.current = requestAnimationFrame(render)
     return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
+
+      if (offscreenRef.current) {
+        offscreenRef.current.width = 0
+        offscreenRef.current.height = 0
+      }
+
+      offscreenRef.current = null
+      offscreenContextRef.current = null
     }
   }, [minDb, maxDb, rows])
 

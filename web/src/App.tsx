@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { useAuthStore } from './store/authStore'
+import { sanitizeRedirectPath } from './utils/routing'
 
 const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })))
 const ChannelList = lazy(() => import('./pages/ChannelList').then(module => ({ default: module.ChannelList })))
@@ -21,14 +22,6 @@ const Settings = lazy(() => import('./pages/Settings').then(module => ({ default
 const SpectrumView = lazy(() => import('./pages/SpectrumView').then(module => ({ default: module.SpectrumView })))
 const RecordingList = lazy(() => import('./pages/RecordingList').then(module => ({ default: module.RecordingList })))
 const MessageRecordingViewer = lazy(() => import('./pages/MessageRecordingViewer').then(module => ({ default: module.MessageRecordingViewer })))
-
-function sanitizeRedirectPath(path: string | null) {
-  if (!path || !path.startsWith('/') || path.startsWith('//')) {
-    return '/dashboard'
-  }
-
-  return path
-}
 
 function LoginRedirect() {
   const location = useLocation()

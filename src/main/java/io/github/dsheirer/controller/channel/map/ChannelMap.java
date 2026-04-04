@@ -35,12 +35,9 @@ import javafx.util.Callback;
 import java.util.UUID;
 
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public class ChannelMap
 {
-    private static final Logger mLog = LoggerFactory.getLogger(ChannelMap.class);
     private StringProperty mName = new SimpleStringProperty();
     private BooleanProperty mValidProperty = new SimpleBooleanProperty();
     private String mUuid;
@@ -120,22 +117,12 @@ public class ChannelMap
     {
         try
         {
-            if(uuid == null)
-            {
-                throw new IllegalArgumentException("uuid must not be null");
-            }
-
             UUID.fromString(uuid);
             mUuid = uuid;
         }
-        catch(IllegalArgumentException e)
+        catch(NullPointerException | IllegalArgumentException e)
         {
-            if(mUuid == null || mUuid.isBlank())
-            {
-                mUuid = UUID.randomUUID().toString();
-            }
-
-            mLog.warn("Ignoring invalid channel map UUID '{}' and using '{}'", uuid, mUuid);
+            throw new IllegalArgumentException("Invalid UUID for channel map: '" + uuid + "'", e);
         }
     }
 

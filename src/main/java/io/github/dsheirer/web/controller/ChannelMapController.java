@@ -20,9 +20,11 @@
 package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.ChannelMapDTO;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.ChannelMapService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -49,10 +51,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChannelMapController
 {
     private final ChannelMapService mChannelMapService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
-    public ChannelMapController(ChannelMapService channelMapService)
+    public ChannelMapController(ChannelMapService channelMapService, MutationRateLimiter mutationRateLimiter)
     {
         mChannelMapService = channelMapService;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @GetMapping
@@ -73,16 +77,28 @@ public class ChannelMapController
 
     @PostMapping
     @Operation(summary = "Create a new channel map")
-    public ResponseEntity<ChannelMapDTO> createChannelMap(@Valid @RequestBody ChannelMapDTO req)
+    public ResponseEntity<ChannelMapDTO> createChannelMap(@Valid @RequestBody ChannelMapDTO req,
+                                                          HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         return ResponseEntity.status(HttpStatus.CREATED).body(mChannelMapService.createChannelMap(req));
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Update an existing channel map")
     public ResponseEntity<ChannelMapDTO> updateChannelMap(@PathVariable String id,
-                                                           @Valid @RequestBody ChannelMapDTO req)
+                                                          @Valid @RequestBody ChannelMapDTO req,
+                                                          HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         return mChannelMapService.updateChannelMap(id, req)
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("Channel map not found: " + id));
@@ -90,8 +106,13 @@ public class ChannelMapController
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a channel map")
-    public ResponseEntity<Void> deleteChannelMap(@PathVariable String id)
+    public ResponseEntity<Void> deleteChannelMap(@PathVariable String id, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         if(!mChannelMapService.deleteChannelMap(id))
         {
             throw new NoSuchElementException("Channel map not found: " + id);

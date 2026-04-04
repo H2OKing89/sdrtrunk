@@ -2,14 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { utf8ToBase64 } from '../utils/encoding'
-
-function sanitizeRedirectPath(path: string | null) {
-  if (!path || !path.startsWith('/') || path.startsWith('//')) {
-    return '/dashboard'
-  }
-
-  return path
-}
+import { sanitizeRedirectPath } from '../utils/routing'
 
 export function Login() {
   const navigate = useNavigate()

@@ -38,6 +38,7 @@ export function AliasList() {
   const { data: aliases = [], isLoading: aliasesLoading } = useQuery({
     queryKey: ['aliases', selectedList ?? '__all__'],
     queryFn: selectedList ? () => aliasesApi.getByList(selectedList) : aliasesApi.getAll,
+    staleTime: 30_000,
     refetchInterval: 30_000,
   })
 

@@ -51,6 +51,14 @@ public class GlobalExceptionHandler
     private static final Logger mLog = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     private static final String REDACTED = "[REDACTED]";
 
+    @ExceptionHandler(BadRequestException.class)
+    public ProblemDetail handleRequestBadRequest(BadRequestException ex)
+    {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        pd.setType(errorType("urn:sdrtrunk:error:bad-request"));
+        return pd;
+    }
+
     @ExceptionHandler(NoSuchElementException.class)
     public ProblemDetail handleNotFound(NoSuchElementException ex)
     {
@@ -68,10 +76,22 @@ public class GlobalExceptionHandler
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ProblemDetail handleBadRequest(IllegalArgumentException ex)
+    public ProblemDetail handleInvalidArgument(IllegalArgumentException ex)
     {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
         pd.setType(errorType("urn:sdrtrunk:error:invalid-argument"));
+        return pd;
+    }
+
+    @ExceptionHandler(InternalServerException.class)
+    public ProblemDetail handleInternalServerException(InternalServerException ex)
+    {
+        mLog.error("Handled internal server exception in REST handler", ex);
+        String detail = ex.getMessage() != null && !ex.getMessage().isBlank()
+                ? ex.getMessage()
+                : "An internal error occurred";
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, detail);
+        pd.setType(errorType("urn:sdrtrunk:error:internal"));
         return pd;
     }
 
@@ -180,7 +200,7 @@ public class GlobalExceptionHandler
                 || normalized.contains("secret")
                 || normalized.contains("token")
                 || normalized.contains("credential")
-                || normalized.equals("authorization")
+            || normalized.contains("authorization")
                 || containsSensitiveKeyFieldName(normalized)
                 || normalized.contains("pin")
                 || normalized.contains("ssn")

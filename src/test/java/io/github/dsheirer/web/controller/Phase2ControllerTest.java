@@ -33,8 +33,10 @@ import io.github.dsheirer.web.service.TunerService;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -42,6 +44,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -514,6 +517,25 @@ class Phase2ControllerTest
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.frequencyCorrection").value(3.0));
     }
+
+        @Test
+        void updateTuner_missingEnabledFieldLeavesEnabledNull() throws Exception
+        {
+                TunerDTO updated = new TunerDTO();
+                updated.setId("rtl-001");
+
+                when(mMockTunerService.updateTuner(eq("rtl-001"), any())).thenReturn(Optional.of(updated));
+
+                mTunerMvc.perform(put("/api/v1/tuners/rtl-001")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"frequencyCorrection\":3.0}")
+                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk());
+
+                ArgumentCaptor<TunerDTO> requestCaptor = ArgumentCaptor.forClass(TunerDTO.class);
+                verify(mMockTunerService).updateTuner(eq("rtl-001"), requestCaptor.capture());
+                Assertions.assertNull(requestCaptor.getValue().getEnabled());
+        }
 
     @Test
     void updateTuner_unsupportedField_returns422() throws Exception

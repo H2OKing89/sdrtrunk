@@ -35,6 +35,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -84,6 +85,38 @@ class JmbeServiceTest
         assertNull(succeeded.getBuildError());
         assertEquals(100, succeeded.getBuildProgress());
         verify(messaging, atLeastOnce()).convertAndSend(eq("/topic/jmbe/status"), any(Object.class));
+    }
+
+    @Test
+    @SuppressWarnings("null")
+    void startDownload_doesNotAppendLiteralNullForNullProgressLines()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        JmbeLibraryPreference jmbePreference = mock(JmbeLibraryPreference.class);
+        DirectoryPreference directoryPreference = mock(DirectoryPreference.class);
+        SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
+
+        when(userPreferences.getJmbeLibraryPreference()).thenReturn(jmbePreference);
+        when(userPreferences.getDirectoryPreference()).thenReturn(directoryPreference);
+        when(directoryPreference.getDirectoryJmbe()).thenReturn(Path.of("/tmp"));
+        when(jmbePreference.getPathJmbeLibrary()).thenReturn(null);
+
+        Release release = new Release(new Version(1, 2, 3, null), new JsonObject());
+        Deque<java.util.function.Function<TestBuildCallbacks, Runnable>> taskFactories = new ArrayDeque<>();
+        taskFactories.add(callbacks -> () -> {
+            callbacks.progress().accept(null);
+            callbacks.progress().accept("Downloading: asset.zip");
+            callbacks.onSuccess().run();
+        });
+
+        TestJmbeService service = new TestJmbeService(userPreferences, messaging, release, taskFactories);
+
+        service.startDownload();
+
+        JmbeStatusDTO status = service.getStatus();
+        assertNotNull(status.getBuildLog());
+        assertFalse(status.getBuildLog().contains("null"));
+        assertEquals(100, status.getBuildProgress());
     }
 
     private record TestBuildCallbacks(Consumer<String> progress, Runnable onSuccess) {}

@@ -70,6 +70,6 @@ public class BinaryWebSocketConfiguration implements WebSocketConfigurer
         }
 
         registry.addHandler(mWebSpectralService, "/ws/spectrum")
-                .setAllowedOrigins(origins);
+        .setAllowedOriginPatterns(origins);
     }
 }

@@ -118,8 +118,8 @@ public class IconController
 
     private static String decodeAndValidateName(String rawName)
     {
-        String decoded = UriUtils.decode(Objects.requireNonNull(rawName), Objects.requireNonNull(UTF_8));
-        if(decoded == null || decoded.isBlank() || decoded.contains("..")
+        String decoded = UriUtils.decode(Objects.requireNonNull(rawName), UTF_8);
+        if(decoded.isBlank() || decoded.contains("..")
                 || !SAFE_ICON_NAME.matcher(decoded).matches())
         {
             throw new IllegalArgumentException("Invalid icon name");

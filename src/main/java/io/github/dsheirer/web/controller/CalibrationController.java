@@ -20,9 +20,11 @@
 package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.CalibrationStatusDTO;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.CalibrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -55,14 +57,18 @@ public class CalibrationController
 
     private final CalibrationService mCalibrationService;
     private final SimpMessagingTemplate mMessaging;
+    private final MutationRateLimiter mMutationRateLimiter;
 
     /** Request body for the preferences endpoint. */
     private record PreferencesRequest(Boolean vectorEnabled, Boolean hideDialog) {}
 
-    public CalibrationController(CalibrationService calibrationService, SimpMessagingTemplate messaging)
+    public CalibrationController(CalibrationService calibrationService,
+                                 SimpMessagingTemplate messaging,
+                                 MutationRateLimiter mutationRateLimiter)
     {
         mCalibrationService = calibrationService;
         mMessaging = messaging;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @GetMapping("/status")
@@ -74,8 +80,13 @@ public class CalibrationController
 
     @PostMapping("/run")
     @Operation(summary = "Start an async calibration run; progress pushed to /topic/calibration/status")
-    public ResponseEntity<CalibrationStatusDTO> run()
+    public ResponseEntity<CalibrationStatusDTO> run(HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         mLog.info("Calibration run requested via REST API");
         try
         {
@@ -91,32 +102,48 @@ public class CalibrationController
 
     @PostMapping("/reset")
     @Operation(summary = "Reset all calibrations to uncalibrated state")
-    public ResponseEntity<CalibrationStatusDTO> reset()
+    public ResponseEntity<CalibrationStatusDTO> reset(HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         mLog.info("Calibration reset requested via REST API");
-        return ResponseEntity.ok(mCalibrationService.resetCalibrations());
+        try
+        {
+            return ResponseEntity.ok(mCalibrationService.resetCalibrations());
+        }
+        catch(IllegalStateException e)
+        {
+            mLog.warn("Calibration reset request rejected: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(mCalibrationService.getStatus());
+        }
     }
 
     @PutMapping("/preferences")
     @Operation(summary = "Update vectorEnabled and/or hideDialog preferences")
     public ResponseEntity<CalibrationStatusDTO> updatePreferences(@RequestBody PreferencesRequest req)
     {
-        CalibrationStatusDTO status = null;
+        boolean changeRequested = false;
 
-        if(req.vectorEnabled() != null)
+        if(req != null && req.vectorEnabled() != null)
         {
-            status = mCalibrationService.setVectorEnabled(req.vectorEnabled());
-        }
-        if(req.hideDialog() != null)
-        {
-            status = mCalibrationService.setHideDialog(req.hideDialog());
+            changeRequested = true;
+            mCalibrationService.setVectorEnabled(req.vectorEnabled());
         }
 
-        if(status == null)
+        if(req != null && req.hideDialog() != null)
         {
-            status = mCalibrationService.getStatus();
+            changeRequested = true;
+            mCalibrationService.setHideDialog(req.hideDialog());
         }
 
-        return ResponseEntity.ok(status);
+        if(!changeRequested)
+        {
+            mLog.debug("Calibration preference update requested with no preference changes");
+        }
+
+        return ResponseEntity.ok(mCalibrationService.getStatus());
     }
 }

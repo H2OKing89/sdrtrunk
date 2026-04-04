@@ -2,6 +2,7 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState } fr
 import { useLocation, useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type DecodeEventDTO, type MessageHistoryDTO, type SignalQualityDTO } from '../api/client'
+import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { stampEvents, type StableEvent } from '../utils/stableEvents'
 
@@ -145,7 +146,9 @@ export function ChannelDetail() {
       if (dto.channelUuid === channelUuid) {
         setSignal(dto)
       }
-    } catch { /* ignore malformed */ }
+    } catch (error) {
+      console.warn('ChannelDetail: malformed SignalQualityDTO payload', error, msg.body)
+    }
   }, [channelUuid])
 
   useStompSubscription('/topic/channels/signal', onSignalMessage, !!channelUuid && !!channel?.processing)
@@ -485,21 +488,6 @@ function MessageCard({ message }: { message: MessageHistoryDTO }) {
   )
 }
 
-const DECODER_TYPES = ['AM', 'DMR', 'LTR', 'LTR_NET', 'MPT1327', 'NBFM', 'PASSPORT', 'P25_PHASE1', 'P25_PHASE2']
-
-const AUX_DECODERS = ['DCS', 'FLEETSYNC2', 'LJ_1200', 'MDC1200', 'TAIT_1200']
-
-const RECORDER_TYPES = [
-  'AUDIO', 'BASEBAND', 'DEMODULATED_BIT_STREAM',
-  'TRAFFIC_BASEBAND', 'TRAFFIC_DEMODULATED_BIT_STREAM',
-  'MBE_CALL_SEQUENCE', 'TRAFFIC_MBE_CALL_SEQUENCE',
-]
-
-const EVENT_LOG_TYPES = [
-  'DECODED_MESSAGE', 'TRAFFIC_DECODED_MESSAGE',
-  'CALL_EVENT', 'TRAFFIC_CALL_EVENT',
-]
-
 function fallbackDecoderConfigDefaults(decoderType: string): Record<string, unknown> {
   switch (decoderType) {
     case 'P25_PHASE1': return { trafficChannelPoolSize: 20, ignoreDataCalls: false, modulation: 'C4FM' }
@@ -678,6 +666,7 @@ function CheckboxGroup({
 
 function ChannelEditor({ channel }: { channel: ChannelDTO }) {
   const queryClient = useQueryClient()
+  const { options: channelTypeOptions } = useChannelTypeOptions()
   const [open, setOpen] = useState(false)
   const [loadingDecoderDefaults, setLoadingDecoderDefaults] = useState(false)
   const decoderDefaultsRequestRef = useRef(0)
@@ -809,7 +798,7 @@ function ChannelEditor({ channel }: { channel: ChannelDTO }) {
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           >
             <option value="">— None —</option>
-            {DECODER_TYPES.map(dt => <option key={dt} value={dt}>{dt}</option>)}
+            {channelTypeOptions.decoderTypes.map(dt => <option key={dt} value={dt}>{dt}</option>)}
           </select>
           {loadingDecoderDefaults && <p className="mt-1 text-xs text-gray-500">Loading decoder defaults…</p>}
         </Field>
@@ -861,19 +850,19 @@ function ChannelEditor({ channel }: { channel: ChannelDTO }) {
 
         <CheckboxGroup
           label="Auxiliary Decoders"
-          options={AUX_DECODERS}
+          options={channelTypeOptions.auxiliaryDecoders}
           selected={form.auxiliaryDecoders ?? []}
           onChange={v => setForm(f => ({ ...f, auxiliaryDecoders: v }))}
         />
         <CheckboxGroup
           label="Recording Types"
-          options={RECORDER_TYPES}
+          options={channelTypeOptions.recordingTypes}
           selected={form.recordingTypes ?? []}
           onChange={v => setForm(f => ({ ...f, recordingTypes: v }))}
         />
         <CheckboxGroup
           label="Event Log Types"
-          options={EVENT_LOG_TYPES}
+          options={channelTypeOptions.eventLogTypes}
           selected={form.eventLogTypes ?? []}
           onChange={v => setForm(f => ({ ...f, eventLogTypes: v }))}
         />

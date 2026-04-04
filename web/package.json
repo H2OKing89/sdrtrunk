@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.app.json && vite build",
     "preview": "vite preview",
-    "generate-api": "openapi-typescript-codegen --input http://localhost:8080/api/v1/openapi.json --output src/api/generated --client axios",
+    "generate-api": "openapi-ts",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {
@@ -34,7 +34,7 @@
     "autoprefixer": "^10.4.20",
     "eslint": "^9.0.0",
     "eslint-plugin-react-hooks": "^7.0.1",
-    "openapi-typescript-codegen": "0.29.0",
+    "@hey-api/openapi-ts": "0.95.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",

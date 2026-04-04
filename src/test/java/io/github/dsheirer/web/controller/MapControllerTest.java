@@ -177,7 +177,7 @@ class MapControllerTest
 
         mMvc.perform(put("/api/v1/map/view")
                 .accept(MediaType.APPLICATION_JSON_VALUE)
-                                                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {
                                   "latitude": 40.123456,
@@ -200,7 +200,7 @@ class MapControllerTest
 
         mMvc.perform(put("/api/v1/map/view")
                 .accept(MediaType.APPLICATION_JSON_VALUE)
-                                                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {
                                   "latitude": 40.123456,

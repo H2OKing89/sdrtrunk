@@ -24,7 +24,7 @@ sdrtrunk is a cross-platform Java application for decoding, monitoring, recordin
 ./gradlew test
 
 # Run a single test class
-./gradlew test --tests WebControllerTest
+./gradlew test --tests "io.github.dsheirer.web.controller.WebControllerTest"
 
 # Run a specific test method
 ./gradlew test --tests "io.github.dsheirer.web.controller.WebControllerTest.testSpecificMethod"

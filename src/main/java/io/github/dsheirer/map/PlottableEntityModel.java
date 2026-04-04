@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 import javax.swing.table.AbstractTableModel;
 
@@ -103,31 +104,63 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
     {
         Runnable action = () ->
         {
-            int removedCount = 0;
+            TreeSet<Integer> removedIndices = new TreeSet<>();
+            List<PlottableEntityHistory> removedTracks = new ArrayList<>();
 
             for(PlottableEntityHistory track : tracksToDelete)
             {
                 int index = mEntityHistories.indexOf(track);
-                if(index >= 0)
+                if(index >= 0 && removedIndices.add(index))
                 {
-                    mEntityHistories.remove(track);
-                    mEntityHistoryMap.entrySet().removeIf(entry -> entry.getValue() == track);
-                    fireTableRowsDeleted(index, index);
-                    removedCount++;
-
-                    for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
-                    {
-                        listener.removePlottableEntity(track);
-                    }
+                    removedTracks.add(track);
                 }
             }
 
-            if(removedCount > 0)
+            if(removedTracks.isEmpty())
             {
+                return;
+            }
+
+            for(PlottableEntityHistory track : removedTracks)
+            {
+                mEntityHistories.remove(track);
+                mEntityHistoryMap.entrySet().removeIf(entry -> entry.getValue() == track);
+
                 for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
                 {
-                    listener.entitiesUpdated();
+                    listener.removePlottableEntity(track);
                 }
+            }
+
+            List<int[]> deletedRanges = new ArrayList<>();
+            int rangeStart = removedIndices.first();
+            int rangeEnd = rangeStart;
+
+            for(Integer index : removedIndices.tailSet(rangeStart, false))
+            {
+                if(index == rangeEnd + 1)
+                {
+                    rangeEnd = index;
+                }
+                else
+                {
+                    deletedRanges.add(new int[]{rangeStart, rangeEnd});
+                    rangeStart = index;
+                    rangeEnd = index;
+                }
+            }
+
+            deletedRanges.add(new int[]{rangeStart, rangeEnd});
+
+            for(int rangeIndex = deletedRanges.size() - 1; rangeIndex >= 0; rangeIndex--)
+            {
+                int[] deletedRange = deletedRanges.get(rangeIndex);
+                fireTableRowsDeleted(deletedRange[0], deletedRange[1]);
+            }
+
+            for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
+            {
+                listener.entitiesUpdated();
             }
         };
 

@@ -152,14 +152,12 @@ public class JmbeService
         mBuildError = null;
         mBuildProgress = 0;
         StringBuilder log = new StringBuilder();
-        AtomicBoolean successCalled = new AtomicBoolean(false);
 
         Runnable task = createBuildTask(release, libraryPath, line -> {
             recordBuildProgress(line, log);
             publishStatus();
         }, () -> {
             // Success callback — save path in preferences
-            successCalled.set(true);
             if(Files.exists(libraryPath))
             {
                 mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(libraryPath);
@@ -205,9 +203,13 @@ public class JmbeService
 
     private void recordBuildProgress(String line, StringBuilder log)
     {
-        log.append(line).append("\n");
+        if(line != null)
+        {
+            log.append(line).append("\n");
+        }
+
         mBuildLog = log.toString();
-        mBuildProgress = computeProgress(log.toString());
+        mBuildProgress = computeProgress(mBuildLog);
 
         if(line != null)
         {

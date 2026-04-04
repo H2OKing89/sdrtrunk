@@ -23,6 +23,7 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.directory.DirectoryPreference;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpStatus;
@@ -58,18 +59,46 @@ class RecordingServiceTest
     void getRecordingPath_rejectsTraversalSequences() throws Exception
     {
         Path recordingDir = Files.createDirectories(mTempDir.resolve("recordings"));
-
-        UserPreferences userPreferences = mock(UserPreferences.class);
-        DirectoryPreference directoryPreference = mock(DirectoryPreference.class);
-        when(userPreferences.getDirectoryPreference()).thenReturn(directoryPreference);
-        when(directoryPreference.getDirectoryRecording()).thenReturn(recordingDir);
-
-        RecordingService service = new RecordingService(userPreferences);
+        RecordingService service = createService(recordingDir);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
             () -> service.getRecordingPath("../../outside.wav"));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         assertEquals("Invalid file name: ../../outside.wav", exception.getReason());
+    }
+
+    @Test
+    void getRecordingPath_rejectsAdditionalTraversalEdgeCases() throws Exception
+    {
+        Path recordingDir = Files.createDirectories(mTempDir.resolve("recordings"));
+        RecordingService service = createService(recordingDir);
+
+        List<String> invalidNames = List.of(
+                "/etc/passwd",
+                "C:\\Windows\\system.ini",
+                "%2e%2e%2foutside.wav",
+                "%2e%2e%5coutside.wav",
+                "file.wav%00.txt",
+                "..\\..\\outside.wav",
+                "file.wav" + '\u0000' + ".txt"
+        );
+
+        for(String invalidName : invalidNames)
+        {
+            ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                    () -> service.getRecordingPath(invalidName));
+
+            assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        }
+    }
+
+    private RecordingService createService(Path recordingDir)
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        DirectoryPreference directoryPreference = mock(DirectoryPreference.class);
+        when(userPreferences.getDirectoryPreference()).thenReturn(directoryPreference);
+        when(directoryPreference.getDirectoryRecording()).thenReturn(recordingDir);
+        return new RecordingService(userPreferences);
     }
 }

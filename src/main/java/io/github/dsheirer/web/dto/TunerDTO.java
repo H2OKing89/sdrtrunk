@@ -35,7 +35,7 @@ public class TunerDTO
     private String name;
     private Long centerFrequencyHz;
     private Double sampleRate;
-    private boolean enabled;
+    private Boolean enabled;
     private String status;
 
     // ── All hardware tuners ───────────────────────────────────────────────────
@@ -91,8 +91,8 @@ public class TunerDTO
     public Double getSampleRate() { return sampleRate; }
     public void setSampleRate(Double sampleRate) { this.sampleRate = sampleRate; }
 
-    public boolean isEnabled() { return enabled; }
-    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public Boolean getEnabled() { return enabled; }
+    public void setEnabled(Boolean enabled) { this.enabled = enabled; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

@@ -19,13 +19,17 @@
 
 package io.github.dsheirer.web.service;
 
+import io.github.dsheirer.preference.application.ApplicationPreference;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -45,5 +49,20 @@ class PreferenceServiceTest
                         Map.of("mutationRateLimitRps", (long)Integer.MAX_VALUE + 1L)));
 
         verifyNoInteractions(webServerPreference);
+    }
+
+    @Test
+    void updatePreferences_rejectsOutOfRangeChannelAutoStartTimeout()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        ApplicationPreference applicationPreference = mock(ApplicationPreference.class);
+        when(userPreferences.getApplicationPreference()).thenReturn(applicationPreference);
+
+        PreferenceService service = new PreferenceService(userPreferences);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updatePreferences("application", Map.of("channelAutoStartTimeout", 31)));
+
+        verify(applicationPreference, never()).setChannelAutoStartTimeout(anyInt());
     }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelMapsApi, getApiErrorMessage, type ChannelMapDTO, type ChannelMapRangeDTO, type ChannelMapRequest } from '../api/client'
+import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
 interface EditableChannelMapRange extends ChannelMapRangeDTO {
   clientKey: string
@@ -41,6 +42,11 @@ export function ChannelMaps() {
   const [showCreate, setShowCreate] = useState(false)
   const [editing, setEditing] = useState<ChannelMapDTO | null>(null)
   const [mutationError, setMutationError] = useState<string | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    id: string
+    name: string
+    trigger: HTMLButtonElement | null
+  } | null>(null)
 
   const { data: maps = [], isLoading, error } = useQuery({
     queryKey: ['channel-maps'],
@@ -76,11 +82,19 @@ export function ChannelMaps() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => channelMapsApi.delete(id),
     onMutate: () => setMutationError(null),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channel-maps'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
+      setDeleteConfirm(null)
+    },
     onError: (error: unknown) => {
       setMutationError(getApiErrorMessage(error, 'Delete failed.'))
     },
   })
+
+  function closeDeleteModal() {
+    deleteMutation.reset()
+    setDeleteConfirm(null)
+  }
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
   if (error) return <p className="text-red-400">Failed to load channel maps</p>
@@ -130,14 +144,22 @@ export function ChannelMaps() {
               key={m.id}
               map={m}
               onEdit={() => { setEditing(m); setShowCreate(false) }}
-              onDelete={() => {
-                if (window.confirm(`Delete channel map "${m.name}"?`)) {
-                  deleteMutation.mutate(m.id)
-                }
-              }}
+              onDelete={(trigger) => setDeleteConfirm({ id: m.id, name: m.name, trigger })}
             />
           ))}
         </div>
+      )}
+
+      {deleteConfirm && (
+        <ConfirmationModal
+          title="Delete channel map?"
+          description={deleteConfirm.name}
+          confirmBusy={deleteMutation.isPending}
+          errorMessage={deleteMutation.isError ? 'Delete failed.' : null}
+          restoreFocusTo={deleteConfirm.trigger}
+          onConfirm={() => deleteMutation.mutate(deleteConfirm.id)}
+          onCancel={closeDeleteModal}
+        />
       )}
     </div>
   )
@@ -150,7 +172,7 @@ function ChannelMapCard({
 }: {
   map: ChannelMapDTO
   onEdit: () => void
-  onDelete: () => void
+  onDelete: (trigger: HTMLButtonElement | null) => void
 }) {
   return (
     <div className="rounded-lg border border-gray-800 bg-gray-900 p-4">
@@ -164,7 +186,7 @@ function ChannelMapCard({
             Edit
           </button>
           <button
-            onClick={onDelete}
+            onClick={(event) => onDelete(event.currentTarget)}
             className="px-3 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded"
           >
             Delete

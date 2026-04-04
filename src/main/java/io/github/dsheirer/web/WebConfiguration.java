@@ -281,9 +281,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public ChannelMapController channelMapController(ChannelMapService channelMapService)
+    public ChannelMapController channelMapController(ChannelMapService channelMapService,
+                                                     MutationRateLimiter mutationRateLimiter)
     {
-        return new ChannelMapController(channelMapService);
+        return new ChannelMapController(channelMapService, mutationRateLimiter);
     }
 
     @Bean
@@ -301,9 +302,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public PlaylistController playlistController(PlaylistService playlistService)
+    public PlaylistController playlistController(PlaylistService playlistService,
+                                                 MutationRateLimiter mutationRateLimiter)
     {
-        return new PlaylistController(playlistService);
+        return new PlaylistController(playlistService, mutationRateLimiter);
     }
 
     @Bean
@@ -347,9 +349,10 @@ public class WebConfiguration implements WebMvcConfigurer
 
     @Bean
     public CalibrationController calibrationController(CalibrationService calibrationService,
-                                                       SimpMessagingTemplate messaging)
+                                                       SimpMessagingTemplate messaging,
+                                                       MutationRateLimiter mutationRateLimiter)
     {
-        return new CalibrationController(calibrationService, messaging);
+        return new CalibrationController(calibrationService, messaging, mutationRateLimiter);
     }
 
     // ── Real-time event bridge ─────────────────────────────────────────────────
@@ -455,9 +458,9 @@ public class WebConfiguration implements WebMvcConfigurer
             .allowedHeaders("*")
             .allowCredentials(true);
 
-        for(String origin : origins)
+        if(origins.length > 0)
         {
-            registration.allowedOriginPatterns(origin);
+            registration.allowedOriginPatterns(origins);
         }
     }
 

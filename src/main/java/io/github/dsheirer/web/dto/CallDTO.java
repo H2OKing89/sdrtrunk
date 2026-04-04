@@ -33,10 +33,10 @@ public class CallDTO
     private String to;
     private String details;
     private Long frequencyHz;
-    private long timeStart;
+    private Long timeStart;
     private Long timeEnd;
     private Long duration;
-    private int timeslot;
+    private Integer timeslot;
 
     public CallDTO() {}
 
@@ -67,8 +67,8 @@ public class CallDTO
     public Long getFrequencyHz() { return frequencyHz; }
     public void setFrequencyHz(Long frequencyHz) { this.frequencyHz = frequencyHz; }
 
-    public long getTimeStart() { return timeStart; }
-    public void setTimeStart(long timeStart) { this.timeStart = timeStart; }
+    public Long getTimeStart() { return timeStart; }
+    public void setTimeStart(Long timeStart) { this.timeStart = timeStart; }
 
     public Long getTimeEnd() { return timeEnd; }
     public void setTimeEnd(Long timeEnd) { this.timeEnd = timeEnd; }
@@ -76,6 +76,6 @@ public class CallDTO
     public Long getDuration() { return duration; }
     public void setDuration(Long duration) { this.duration = duration; }
 
-    public int getTimeslot() { return timeslot; }
-    public void setTimeslot(int timeslot) { this.timeslot = timeslot; }
+    public Integer getTimeslot() { return timeslot; }
+    public void setTimeslot(Integer timeslot) { this.timeslot = timeslot; }
 }

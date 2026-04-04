@@ -152,6 +152,11 @@ public class CalibrationService
      */
     public CalibrationStatusDTO resetCalibrations()
     {
+        if(mRunning.get())
+        {
+            throw new IllegalStateException("A calibration run is already in progress");
+        }
+
         CalibrationManager.getInstance(mUserPreferences).reset();
         return getStatus();
     }

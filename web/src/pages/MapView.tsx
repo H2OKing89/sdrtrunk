@@ -21,6 +21,11 @@ function viewKey(view: MapViewSettingsDTO) {
 
 type PositionedMapEntity = MapEntityDTO & { latitude: number; longitude: number }
 
+type EntityLayerEntry = {
+  marker: L.CircleMarker | null
+  polyline: L.Polyline | null
+}
+
 function hasCoordinates(entity: MapEntityDTO): entity is PositionedMapEntity {
   return entity.latitude !== null && entity.longitude !== null
 }
@@ -71,22 +76,54 @@ function createPopupContent(entity: MapEntityDTO) {
   return root
 }
 
+function getEntityColor(entity: MapEntityDTO) {
+  return entity.aliasColor?.trim() || '#3b82f6'
+}
+
+function getTrackCoordinates(entity: MapEntityDTO, trackHistoryLength: number) {
+  return [...(entity.trackHistory ?? [])]
+    .slice(0, Math.max(1, trackHistoryLength))
+    .reverse()
+    .map((point) => [point.latitude, point.longitude] as L.LatLngExpression)
+}
+
+function applyMarkerStyle(marker: L.CircleMarker, color: string, isSelected: boolean) {
+  marker.setStyle({
+    color: isSelected ? '#f8fafc' : color,
+    weight: isSelected ? 3 : 2,
+    fillColor: color,
+    fillOpacity: 0.9,
+  })
+  marker.setRadius(isSelected ? 9 : 7)
+}
+
+function applyPolylineStyle(polyline: L.Polyline, color: string, isSelected: boolean) {
+  polyline.setStyle({
+    color,
+    weight: isSelected ? 4 : 2,
+    opacity: isSelected ? 0.9 : 0.65,
+  })
+}
+
 export function MapView() {
   const queryClient = useQueryClient()
   const captureRootRef = useRef<HTMLDivElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
-  const persistTimerRef = useRef<number | null>(null)
-  const lastPersistedViewRef = useRef(viewKey(DEFAULT_VIEW))
-  const hasAppliedSavedViewRef = useRef(false)
-
   const [entities, setEntities] = useState<MapEntityDTO[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [followId, setFollowId] = useState<string | null>(null)
   const [centerOnSelection, setCenterOnSelection] = useState(true)
   const [trackHistoryLength, setTrackHistoryLength] = useState(3)
   const [mutationError, setMutationError] = useState<string | null>(null)
+  const entityLayersRef = useRef<Map<string, EntityLayerEntry>>(new Map())
+  const entityMapRef = useRef<Map<string, MapEntityDTO>>(new Map())
+  const selectedIdRef = useRef<string | null>(null)
+  const trackHistoryLengthRef = useRef(trackHistoryLength)
+  const persistTimerRef = useRef<number | null>(null)
+  const lastPersistedViewRef = useRef(viewKey(DEFAULT_VIEW))
+  const hasAppliedSavedViewRef = useRef(false)
 
   const { data: initialEntities = [], isLoading: isLoadingEntities, error: entitiesError } = useQuery({
     queryKey: ['map', 'entities'],
@@ -144,9 +181,43 @@ export function MapView() {
     updateViewMutation.mutate(view)
   })
 
+  const handleMarkerClick = useEffectEvent((entityId: string, latLng: L.LatLng) => {
+    setSelectedId(entityId)
+    if (centerOnSelection && mapRef.current) {
+      mapRef.current.panTo(latLng)
+    }
+  })
+
+  const updateSelectionStyle = useEffectEvent((entityId: string | null, isSelected: boolean) => {
+    if (!entityId) {
+      return
+    }
+
+    const entry = entityLayersRef.current.get(entityId)
+    const entity = entityMapRef.current.get(entityId)
+    if (!entry || !entity) {
+      return
+    }
+
+    const color = getEntityColor(entity)
+    if (entry.marker) {
+      applyMarkerStyle(entry.marker, color, isSelected)
+      if (isSelected) {
+        entry.marker.bringToFront()
+      }
+    }
+    if (entry.polyline) {
+      applyPolylineStyle(entry.polyline, color, isSelected)
+    }
+  })
+
   useEffect(() => {
     setEntities(initialEntities)
   }, [initialEntities])
+
+  useEffect(() => {
+    trackHistoryLengthRef.current = trackHistoryLength
+  }, [trackHistoryLength])
 
   useEffect(() => {
     if (selectedId && !entities.some((entity) => entity.id === selectedId)) {
@@ -217,6 +288,8 @@ export function MapView() {
       map.remove()
       mapRef.current = null
       layerRef.current = null
+      entityLayersRef.current.clear()
+      entityMapRef.current.clear()
     }
   }, [])
 
@@ -232,53 +305,132 @@ export function MapView() {
   }, [savedView])
 
   useEffect(() => {
-    const map = mapRef.current
     const layerGroup = layerRef.current
-    if (!map || !layerGroup) {
+    if (!layerGroup) {
       return
     }
 
-    layerGroup.clearLayers()
+    entityMapRef.current = new Map(entities.map((entity) => [entity.id, entity]))
+    const nextIds = new Set<string>()
+    const currentSelectedId = selectedIdRef.current
 
     for (const entity of entities) {
-      const color = entity.aliasColor?.trim() || '#3b82f6'
-      const isSelected = entity.id === selectedId
-      const history = [...(entity.trackHistory ?? [])]
-        .slice(0, Math.max(1, trackHistoryLength))
-        .reverse()
-        .map((point) => [point.latitude, point.longitude] as L.LatLngExpression)
-      const coordinates = getEntityCoordinates(entity)
+      nextIds.add(entity.id)
 
-      if (history.length > 1) {
-        L.polyline(history, {
-          color,
-          weight: isSelected ? 4 : 2,
-          opacity: isSelected ? 0.9 : 0.65,
-        }).addTo(layerGroup)
+      const color = getEntityColor(entity)
+      const isSelected = entity.id === currentSelectedId
+      const coordinates = getEntityCoordinates(entity)
+      const history = getTrackCoordinates(entity, trackHistoryLengthRef.current)
+      const popupContent = createPopupContent(entity)
+      let entry = entityLayersRef.current.get(entity.id)
+
+      if (!entry) {
+        entry = { marker: null, polyline: null }
+        entityLayersRef.current.set(entity.id, entry)
       }
 
-      if (!coordinates) {
+      if (history.length > 1) {
+        if (entry.polyline) {
+          entry.polyline.setLatLngs(history)
+          applyPolylineStyle(entry.polyline, color, isSelected)
+        } else {
+          entry.polyline = L.polyline(history)
+          applyPolylineStyle(entry.polyline, color, isSelected)
+          entry.polyline.addTo(layerGroup)
+        }
+      } else if (entry.polyline) {
+        entry.polyline.off()
+        layerGroup.removeLayer(entry.polyline)
+        entry.polyline = null
+      }
+
+      if (coordinates) {
+        if (entry.marker) {
+          entry.marker.setLatLng(coordinates)
+          applyMarkerStyle(entry.marker, color, isSelected)
+          if (entry.marker.getPopup()) {
+            entry.marker.setPopupContent(popupContent)
+          } else {
+            entry.marker.bindPopup(popupContent)
+          }
+        } else {
+          entry.marker = L.circleMarker(coordinates)
+          applyMarkerStyle(entry.marker, color, isSelected)
+          entry.marker.bindPopup(popupContent)
+          entry.marker.on('click', () => handleMarkerClick(entity.id, entry.marker!.getLatLng()))
+          entry.marker.addTo(layerGroup)
+        }
+
+        if (isSelected) {
+          entry.marker.bringToFront()
+        }
+      } else if (entry.marker) {
+        entry.marker.off()
+        layerGroup.removeLayer(entry.marker)
+        entry.marker = null
+      }
+
+      if (!entry.marker && !entry.polyline) {
+        entityLayersRef.current.delete(entity.id)
+      }
+    }
+
+    for (const [entityId, entry] of entityLayersRef.current.entries()) {
+      if (nextIds.has(entityId)) {
         continue
       }
 
-      const marker = L.circleMarker(coordinates, {
-        radius: isSelected ? 9 : 7,
-        color: isSelected ? '#f8fafc' : color,
-        weight: isSelected ? 3 : 2,
-        fillColor: color,
-        fillOpacity: 0.9,
-      })
-
-      marker.bindPopup(createPopupContent(entity))
-      marker.on('click', () => {
-        setSelectedId(entity.id)
-        if (centerOnSelection) {
-          map.panTo(coordinates)
-        }
-      })
-      marker.addTo(layerGroup)
+      if (entry.marker) {
+        entry.marker.off()
+        layerGroup.removeLayer(entry.marker)
+      }
+      if (entry.polyline) {
+        entry.polyline.off()
+        layerGroup.removeLayer(entry.polyline)
+      }
+      entityLayersRef.current.delete(entityId)
     }
-  }, [entities, selectedId, centerOnSelection, trackHistoryLength])
+  }, [entities, handleMarkerClick])
+
+  useEffect(() => {
+    const layerGroup = layerRef.current
+    if (!layerGroup) {
+      return
+    }
+
+    for (const entity of entityMapRef.current.values()) {
+      const entry = entityLayersRef.current.get(entity.id)
+      if (!entry) {
+        continue
+      }
+
+      const history = getTrackCoordinates(entity, trackHistoryLength)
+      if (history.length > 1) {
+        if (entry.polyline) {
+          entry.polyline.setLatLngs(history)
+        } else {
+          entry.polyline = L.polyline(history)
+          applyPolylineStyle(entry.polyline, getEntityColor(entity), entity.id === selectedIdRef.current)
+          entry.polyline.addTo(layerGroup)
+        }
+      } else if (entry.polyline) {
+        entry.polyline.off()
+        layerGroup.removeLayer(entry.polyline)
+        entry.polyline = null
+      }
+    }
+  }, [trackHistoryLength])
+
+  useEffect(() => {
+    const previousSelectedId = selectedIdRef.current
+    if (previousSelectedId === selectedId) {
+      return
+    }
+
+    updateSelectionStyle(previousSelectedId, false)
+    updateSelectionStyle(selectedId, true)
+    selectedIdRef.current = selectedId
+  }, [selectedId, updateSelectionStyle])
 
   useEffect(() => {
     if (!followId) {

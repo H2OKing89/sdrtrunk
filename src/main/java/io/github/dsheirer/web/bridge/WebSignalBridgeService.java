@@ -54,7 +54,7 @@ public class WebSignalBridgeService
     private static final long PUBLISH_INTERVAL_MS = 250L;
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 5L;
 
-    /** Decay factor for exponential peak hold — decays ~3 dB/sec at 2 updates/sec. */
+    /** Peak-hold decay applied once per 250 ms publish cycle: 1.5 dB/update, about 6 dB/sec at 4 Hz. */
     private static final double PEAK_DECAY_DB = 1.5;
 
     private final ChannelProcessingManager mChannelProcessingManager;

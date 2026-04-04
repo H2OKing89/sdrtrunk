@@ -45,6 +45,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="text-xs text-gray-500 block">Web Console</span>
             </div>
             <span
+              aria-live="polite"
+              aria-atomic="true"
               className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium uppercase tracking-wide ${
                 connected
                   ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'

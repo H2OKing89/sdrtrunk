@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.ChannelDTO;
+import io.github.dsheirer.web.dto.ChannelTypeOptionsDTO;
 import io.github.dsheirer.web.dto.SystemInfoDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
@@ -216,5 +217,24 @@ class WebControllerTest
                 .andExpect(jsonPath("$.ignoreDataCalls").value(false))
                 .andExpect(jsonPath("$.modulation").value("C4FM"));
     }
+
+        @Test
+        void getChannelTypeOptions_returns200WithSupportedLists() throws Exception
+        {
+                when(mMockChannelService.getChannelTypeOptions()).thenReturn(new ChannelTypeOptionsDTO(
+                                List.of("AM", "DMR", "LTR"),
+                                List.of("DCS", "MDC1200"),
+                                List.of("AUDIO", "BASEBAND"),
+                                List.of("DECODED_MESSAGE", "CALL_EVENT")));
+
+                mChannelMvc.perform(get("/api/v1/channels/type-options")
+                                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.decoderTypes[0]").value("AM"))
+                                .andExpect(jsonPath("$.decoderTypes[2]").value("LTR"))
+                                .andExpect(jsonPath("$.auxiliaryDecoders[1]").value("MDC1200"))
+                                .andExpect(jsonPath("$.recordingTypes[1]").value("BASEBAND"))
+                                .andExpect(jsonPath("$.eventLogTypes[1]").value("CALL_EVENT"));
+        }
 
 }

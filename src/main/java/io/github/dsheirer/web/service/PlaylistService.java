@@ -24,6 +24,7 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.playlist.PlaylistPreference;
 import io.github.dsheirer.web.dto.PlaylistFileDTO;
 import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -40,6 +41,7 @@ import org.slf4j.LoggerFactory;
 public class PlaylistService
 {
     private static final Logger mLog = LoggerFactory.getLogger(PlaylistService.class);
+    private static final String PLAYLIST_EXTENSION = ".xml";
     private final PlaylistManager mPlaylistManager;
     private final UserPreferences mUserPreferences;
 
@@ -111,18 +113,14 @@ public class PlaylistService
      */
     public PlaylistFileDTO createPlaylist(String name) throws IOException
     {
-        if(name == null || name.isBlank())
-        {
-            throw new IllegalArgumentException("name must not be blank");
-        }
-        String filename = name.endsWith(".xml") ? name : name + ".xml";
+        String filename = normalizeNewPlaylistFilename(name);
         Path currentPlaylist = mUserPreferences.getPlaylistPreference().getPlaylist();
         Path dir = currentPlaylist != null ? currentPlaylist.toAbsolutePath().getParent() : null;
         if(dir == null)
         {
             dir = mUserPreferences.getDirectoryPreference().getDirectoryPlaylist();
         }
-        Path newPath = dir.resolve(filename);
+        Path newPath = resolveContainedPath(dir, filename);
 
         if(Files.exists(newPath))
         {
@@ -165,15 +163,11 @@ public class PlaylistService
      */
     public PlaylistFileDTO clonePlaylist(String sourceName, String newName) throws IOException
     {
-        if(newName == null || newName.isBlank())
-        {
-            throw new IllegalArgumentException("name must not be blank");
-        }
+        String filename = normalizeNewPlaylistFilename(newName);
 
         // Flush any pending changes to disk so the clone captures the latest state
         mPlaylistManager.saveNow();
 
-        String filename = newName.endsWith(".xml") ? newName : newName + ".xml";
         Path source = sourceName == null || sourceName.isBlank()
                 ? mUserPreferences.getPlaylistPreference().getPlaylist()
                 : resolvePlaylist(sourceName);
@@ -181,7 +175,7 @@ public class PlaylistService
         {
             throw new IllegalStateException("No active playlist is configured");
         }
-        Path cloned = source.getParent().resolve(filename);
+        Path cloned = resolveContainedPath(source.getParent(), filename);
 
         if(Files.exists(cloned))
         {
@@ -269,5 +263,52 @@ public class PlaylistService
         }
 
         throw new NoSuchElementException("Playlist not found: " + nameOrPath);
+    }
+
+    private static String normalizeNewPlaylistFilename(String name)
+    {
+        if(name == null || name.isBlank())
+        {
+            throw new IllegalArgumentException("name must not be blank");
+        }
+
+        String trimmed = name.trim();
+
+        try
+        {
+            Path candidate = Path.of(trimmed);
+            if(candidate.isAbsolute() || candidate.getNameCount() != 1 || trimmed.contains("..")
+                    || trimmed.contains("/") || trimmed.contains("\\"))
+            {
+                throw new IllegalArgumentException("Playlist name must not contain path separators or '..': "
+                        + trimmed);
+            }
+        }
+        catch(InvalidPathException e)
+        {
+            throw new IllegalArgumentException("Invalid playlist name: " + trimmed, e);
+        }
+
+        return trimmed.endsWith(PLAYLIST_EXTENSION) ? trimmed : trimmed + PLAYLIST_EXTENSION;
+    }
+
+    private static Path resolveContainedPath(Path parent, String filename) throws IOException
+    {
+        if(parent == null)
+        {
+            throw new IllegalStateException("Playlist directory is not configured");
+        }
+
+        Path normalizedParent = Files.exists(parent)
+                ? parent.toRealPath()
+                : parent.toAbsolutePath().normalize();
+        Path resolved = normalizedParent.resolve(filename).normalize();
+
+        if(!resolved.startsWith(normalizedParent))
+        {
+            throw new IllegalArgumentException("Playlist path resolves outside the playlist directory: " + filename);
+        }
+
+        return resolved;
     }
 }

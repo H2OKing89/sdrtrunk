@@ -36,6 +36,8 @@ import io.github.dsheirer.web.dto.MapTrackPointDTO;
 import io.github.dsheirer.web.dto.MapViewSettingsDTO;
 import java.awt.EventQueue;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -53,6 +55,8 @@ public class MapEntityService
     private static final int MAX_ZOOM = 16;
     private static final int DEFAULT_ZOOM = 7;
     private static final String NO_ALIAS_LIST = "(no alias list)";
+    private static final Base64.Encoder ENTITY_ID_ENCODER = Base64.getUrlEncoder().withoutPadding();
+    private static final String ENTITY_ID_SEPARATOR = ".";
 
     private final MapService mMapService;
     private final PlaylistManager mPlaylistManager;
@@ -187,7 +191,13 @@ public class MapEntityService
                 ? identifierCollection.getAliasListConfiguration() : null;
         Identifier<?> identifier = entityHistory.getIdentifier();
         String aliasListName = aliasList != null && aliasList.isValid() ? aliasList.toString() : NO_ALIAS_LIST;
-        return aliasListName + "|" + identifier;
+        return encodeEntityIdComponent(aliasListName) + ENTITY_ID_SEPARATOR
+                + encodeEntityIdComponent(String.valueOf(identifier));
+    }
+
+    private static String encodeEntityIdComponent(String value)
+    {
+        return ENTITY_ID_ENCODER.encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
 
     private MapViewSettingsDTO toViewDTO(MapViewSetting setting)

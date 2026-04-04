@@ -125,6 +125,13 @@ export interface ChannelRequest {
   autoStart?: boolean
 }
 
+export interface ChannelTypeOptionsDTO {
+  decoderTypes: string[]
+  auxiliaryDecoders: string[]
+  recordingTypes: string[]
+  eventLogTypes: string[]
+}
+
 export interface TunerDTO {
   id: string
   type: string
@@ -153,30 +160,31 @@ export const mapApi = {
 export const channelsApi = {
   getAll: () => apiClient.get<ChannelDTO[]>('/channels').then(r => r.data),
   getActive: () => apiClient.get<ChannelDTO[]>('/channels/active').then(r => r.data),
-  getById: (id: number) => apiClient.get<ChannelDTO>(`/channels/${id}`).then(r => r.data),
-  getByUuid: (uuid: string) => apiClient.get<ChannelDTO>(`/channels/uuid/${uuid}`).then(r => r.data),
+  getTypeOptions: () => apiClient.get<ChannelTypeOptionsDTO>('/channels/type-options').then(r => r.data),
+  getById: (id: number) => apiClient.get<ChannelDTO>(`/channels/${encodeURIComponent(String(id))}`).then(r => r.data),
+  getByUuid: (uuid: string) => apiClient.get<ChannelDTO>(`/channels/uuid/${encodeURIComponent(uuid)}`).then(r => r.data),
   getDecoderDefaults: (decoderType: string) =>
     apiClient.get<Record<string, unknown>>(`/channels/decoder-defaults/${encodeURIComponent(decoderType)}`).then(r => r.data),
   getEventHistory: (uuid: string) =>
-    apiClient.get<DecodeEventDTO[]>(`/channels/uuid/${uuid}/events`).then(r => r.data),
+    apiClient.get<DecodeEventDTO[]>(`/channels/uuid/${encodeURIComponent(uuid)}/events`).then(r => r.data),
   getMessageHistory: (uuid: string) =>
-    apiClient.get<MessageHistoryDTO[]>(`/channels/uuid/${uuid}/messages`).then(r => r.data),
+    apiClient.get<MessageHistoryDTO[]>(`/channels/uuid/${encodeURIComponent(uuid)}/messages`).then(r => r.data),
   create: (req: ChannelRequest) =>
     apiClient.post<ChannelDTO>('/channels', req).then(r => r.data),
   update: (uuid: string, req: ChannelRequest) =>
-    apiClient.put<ChannelDTO>(`/channels/${uuid}`, req).then(r => r.data),
-  delete: (uuid: string) => apiClient.delete(`/channels/${uuid}`),
-  start: (uuid: string) => apiClient.post<ChannelDTO>(`/channels/${uuid}/start`).then(r => r.data),
-  stop: (uuid: string) => apiClient.post<ChannelDTO>(`/channels/${uuid}/stop`).then(r => r.data),
+    apiClient.put<ChannelDTO>(`/channels/${encodeURIComponent(uuid)}`, req).then(r => r.data),
+  delete: (uuid: string) => apiClient.delete(`/channels/${encodeURIComponent(uuid)}`),
+  start: (uuid: string) => apiClient.post<ChannelDTO>(`/channels/${encodeURIComponent(uuid)}/start`).then(r => r.data),
+  stop: (uuid: string) => apiClient.post<ChannelDTO>(`/channels/${encodeURIComponent(uuid)}/stop`).then(r => r.data),
 }
 
 export const tunersApi = {
   getAll: () => apiClient.get<TunerDTO[]>('/tuners').then(r => r.data),
-  getById: (id: string) => apiClient.get<TunerDTO>(`/tuners/${id}`).then(r => r.data),
+  getById: (id: string) => apiClient.get<TunerDTO>(`/tuners/${encodeURIComponent(id)}`).then(r => r.data),
   setFrequency: (id: string, frequencyHz: number) =>
-    apiClient.put<TunerDTO>(`/tuners/${id}/frequency`, { frequencyHz }).then(r => r.data),
+    apiClient.put<TunerDTO>(`/tuners/${encodeURIComponent(id)}/frequency`, { frequencyHz }).then(r => r.data),
   setEnabled: (id: string, enabled: boolean) =>
-    apiClient.put<TunerDTO>(`/tuners/${id}/enabled`, { enabled }).then(r => r.data),
+    apiClient.put<TunerDTO>(`/tuners/${encodeURIComponent(id)}/enabled`, { enabled }).then(r => r.data),
 }
 
 // ── Channel Maps ──────────────────────────────────────────────────────────────

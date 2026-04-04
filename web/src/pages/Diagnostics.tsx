@@ -236,6 +236,7 @@ function LogViewer() {
   const { data: logLines = [], refetch, isFetching } = useQuery({
     queryKey: ['diagnostics', 'logs', lines, filter],
     queryFn: () => diagnosticsApi.getLogs(lines, filter || undefined),
+    enabled: false,
     refetchInterval: false,
   })
 
@@ -260,7 +261,7 @@ function LogViewer() {
           ))}
         </select>
         <button
-          onClick={() => refetch()}
+          onClick={() => { void refetch() }}
           disabled={isFetching}
           className="px-3 py-1 bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-white text-sm rounded font-medium"
         >

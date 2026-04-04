@@ -24,6 +24,7 @@ import io.github.dsheirer.controller.channel.ChannelEvent;
 import io.github.dsheirer.controller.channel.ChannelException;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
 import io.github.dsheirer.message.MessageDirection;
+import io.github.dsheirer.module.decode.DecoderType;
 import io.github.dsheirer.module.decode.am.DecodeConfigAM;
 import io.github.dsheirer.module.decode.analog.DecodeConfigAnalog;
 import io.github.dsheirer.module.decode.config.AuxDecodeConfiguration;
@@ -48,6 +49,7 @@ import io.github.dsheirer.source.config.SourceConfigTuner;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.WebDtoMapper;
 import io.github.dsheirer.web.dto.ChannelDTO;
+import io.github.dsheirer.web.dto.ChannelTypeOptionsDTO;
 import io.github.dsheirer.web.dto.DecodeEventDTO;
 import io.github.dsheirer.web.dto.MessageHistoryDTO;
 import io.github.dsheirer.web.dto.ChannelRequestDTO;
@@ -56,6 +58,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.EnumSet;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -103,6 +106,19 @@ public class ChannelService
                 .filter(Channel::isProcessing)
                 .map(this::toDTO)
                 .collect(Collectors.toList());
+    }
+
+    /** Returns supported type options for channel editor controls. */
+    public ChannelTypeOptionsDTO getChannelTypeOptions()
+    {
+        return new ChannelTypeOptionsDTO(
+                DecoderType.PRIMARY_DECODERS.stream().map(Enum::name).toList(),
+                DecoderType.AUX_DECODERS.stream().map(Enum::name).toList(),
+                EnumSet.allOf(RecorderType.class).stream().map(Enum::name).toList(),
+                EnumSet.allOf(EventLogType.class).stream()
+                        .filter(type -> type != EventLogType.BINARY_MESSAGE)
+                        .map(Enum::name)
+                        .toList());
     }
 
     /** Returns a single channel by its integer channel ID, or empty if not found. */

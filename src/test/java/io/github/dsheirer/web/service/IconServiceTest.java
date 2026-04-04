@@ -33,6 +33,21 @@ import static org.mockito.Mockito.when;
 class IconServiceTest
 {
     @Test
+    void getAllIcons_returnsEmptyImmutableSnapshot()
+    {
+        IconModel iconModel = mock(IconModel.class);
+        when(iconModel.iconsProperty()).thenReturn(FXCollections.observableArrayList());
+
+        IconService service = new IconService(iconModel);
+
+        java.util.List<IconDTO> icons = service.getAllIcons();
+
+        assertEquals(0, icons.size());
+        assertThrows(UnsupportedOperationException.class,
+                () -> icons.add(new IconDTO("Fire", "/icons/fire.png", false, false)));
+    }
+
+    @Test
     void getAllIcons_returnsImmutableSnapshot()
     {
         IconModel iconModel = mock(IconModel.class);
@@ -46,5 +61,23 @@ class IconServiceTest
         assertEquals(1, icons.size());
         assertEquals("Police", icons.get(0).name());
         assertThrows(UnsupportedOperationException.class, () -> icons.add(new IconDTO("Fire", "/icons/fire.png", false, false)));
+    }
+
+    @Test
+    void getAllIcons_preservesOrderingForMultipleIconsAndReturnsImmutableSnapshot()
+    {
+        IconModel iconModel = mock(IconModel.class);
+        Icon police = new Icon("Police", "/icons/police.png");
+        Icon fire = new Icon("Fire", "/icons/fire.png");
+        when(iconModel.iconsProperty()).thenReturn(FXCollections.observableArrayList(police, fire));
+
+        IconService service = new IconService(iconModel);
+
+        java.util.List<IconDTO> icons = service.getAllIcons();
+
+        assertEquals(2, icons.size());
+        assertEquals("Police", icons.get(0).name());
+        assertEquals("Fire", icons.get(1).name());
+        assertThrows(UnsupportedOperationException.class, () -> icons.remove(0));
     }
 }

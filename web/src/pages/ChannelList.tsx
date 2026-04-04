@@ -2,14 +2,28 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, getApiErrorMessage, type ChannelDTO, type ChannelRequest } from '../api/client'
+import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
+
+const DECODER_TYPE_LABELS: Record<string, string> = {
+  LTR_NET: 'LTR Net',
+  MPT1327: 'MPT-1327',
+  PASSPORT: 'Passport',
+  P25_PHASE1: 'P25 Phase 1',
+  P25_PHASE2: 'P25 Phase 2',
+}
+
+function formatDecoderTypeLabel(decoderType: string) {
+  return DECODER_TYPE_LABELS[decoderType] ?? decoderType
+}
 
 export function ChannelList() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  const { options: channelTypeOptions } = useChannelTypeOptions()
 
-  const { data: channels = [], isLoading, error } = useQuery({
+  const { data: channels = [], isPending, error } = useQuery({
     queryKey: ['channels'],
     queryFn: channelsApi.getAll,
     refetchInterval: 10_000,
@@ -27,7 +41,7 @@ export function ChannelList() {
     },
   })
 
-  if (isLoading) return <p className="text-gray-400">Loading…</p>
+  if (isPending) return <p className="text-gray-400">Loading…</p>
   if (error) return <p className="text-red-400">Failed to load channels</p>
 
   return (
@@ -50,6 +64,7 @@ export function ChannelList() {
 
       {showCreate && (
         <CreateChannelForm
+          decoderTypes={channelTypeOptions.decoderTypes}
           onCreate={req => createMutation.mutate(req)}
           isPending={createMutation.isPending}
           error={createError}
@@ -118,10 +133,12 @@ function ChannelRow({ channel: ch, onClick }: { channel: ChannelDTO; onClick: ()
 }
 
 function CreateChannelForm({
+  decoderTypes,
   onCreate,
   isPending,
   error,
 }: {
+  decoderTypes: string[]
   onCreate: (req: ChannelRequest) => void
   isPending: boolean
   error: string | null
@@ -169,6 +186,7 @@ function CreateChannelForm({
           <label className="block text-xs text-gray-400 mb-1">Name *</label>
           <input
             required
+            aria-required="true"
             value={form.name ?? ''}
             onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
@@ -177,26 +195,23 @@ function CreateChannelForm({
         <div>
           <label className="block text-xs text-gray-400 mb-1">Decoder Type *</label>
           <select
+            required
+            aria-required="true"
             value={form.decoderType ?? ''}
             onChange={e => { setForm(f => ({ ...f, decoderType: e.target.value || undefined })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           >
             <option value="">— None —</option>
-            <option value="AM">AM</option>
-            <option value="DMR">DMR</option>
-            <option value="LTR">LTR</option>
-            <option value="LTR_NET">LTR Net</option>
-            <option value="MPT1327">MPT-1327</option>
-            <option value="NBFM">NBFM</option>
-            <option value="PASSPORT">Passport</option>
-            <option value="P25_PHASE1">P25 Phase 1</option>
-            <option value="P25_PHASE2">P25 Phase 2</option>
+            {decoderTypes.map(decoderType => (
+              <option key={decoderType} value={decoderType}>{formatDecoderTypeLabel(decoderType)}</option>
+            ))}
           </select>
         </div>
         <div>
           <label className="block text-xs text-gray-400 mb-1">Frequency (Hz) *</label>
           <input
             type="number"
+            required
             aria-required="true"
             value={form.frequencyHz ?? ''}
             onChange={e => { setForm(f => ({ ...f, frequencyHz: e.target.value === '' ? undefined : Number(e.target.value) })); setFormError(null) }}

@@ -19,12 +19,11 @@
 
 package io.github.dsheirer.web.security;
 
-import com.google.common.cache.Cache;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
-import java.lang.reflect.Field;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -32,10 +31,38 @@ import static org.mockito.Mockito.when;
 class MutationRateLimiterTest
 {
     @Test
-    void bucketStore_usesEvictingCache() throws Exception
+    void bucketStore_evictsLeastRecentlyUsedBucketWhenCapacityExceeded()
     {
-        Field field = MutationRateLimiter.class.getDeclaredField("mBuckets");
-        assertTrue(Cache.class.isAssignableFrom(field.getType()));
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        WebServerPreference webServerPreference = mock(WebServerPreference.class);
+        when(userPreferences.getWebServerPreference()).thenReturn(webServerPreference);
+        when(webServerPreference.getMutationRateLimitRps()).thenReturn(1);
+
+        MutationRateLimiter limiter = new MutationRateLimiter(userPreferences);
+
+        assertTrue(limiter.tryAcquire("client-0"));
+
+        for(int index = 1; index <= 12_000; index++)
+        {
+            assertTrue(limiter.tryAcquire("client-" + index));
+        }
+
+        assertTrue(limiter.tryAcquire("client-0"));
+    }
+
+    @Test
+    void tryAcquire_enforcesRateLimitForSingleBucket()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        WebServerPreference webServerPreference = mock(WebServerPreference.class);
+        when(userPreferences.getWebServerPreference()).thenReturn(webServerPreference);
+        when(webServerPreference.getMutationRateLimitRps()).thenReturn(2);
+
+        MutationRateLimiter limiter = new MutationRateLimiter(userPreferences);
+
+        assertTrue(limiter.tryAcquire("client"));
+        assertTrue(limiter.tryAcquire("client"));
+        assertFalse(limiter.tryAcquire("client"));
     }
 
     @Test
@@ -49,6 +76,7 @@ class MutationRateLimiterTest
         MutationRateLimiter limiter = new MutationRateLimiter(userPreferences);
 
         assertTrue(limiter.tryAcquire((String)null));
-        assertTrue(limiter.tryAcquire("unknown"));
+        assertTrue(limiter.tryAcquire((String)null));
+        assertFalse(limiter.tryAcquire("unknown"));
     }
 }

@@ -21,6 +21,7 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.CalibrationStatusDTO;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.CalibrationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -43,6 +45,7 @@ class CalibrationControllerTest
 {
     private CalibrationService mMockCalibrationService;
     private SimpMessagingTemplate mMockMessaging;
+    private MutationRateLimiter mMockMutationRateLimiter;
     private MockMvc mMvc;
 
     @BeforeEach
@@ -50,9 +53,13 @@ class CalibrationControllerTest
     {
         mMockCalibrationService = mock(CalibrationService.class);
         mMockMessaging = mock(SimpMessagingTemplate.class);
+        mMockMutationRateLimiter = mock(MutationRateLimiter.class);
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
+
         mMvc = MockMvcBuilders
-                .standaloneSetup(new CalibrationController(mMockCalibrationService, mMockMessaging))
-            .setControllerAdvice(new GlobalExceptionHandler())
+                .standaloneSetup(new CalibrationController(mMockCalibrationService, mMockMessaging,
+                        mMockMutationRateLimiter))
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
@@ -72,11 +79,46 @@ class CalibrationControllerTest
     }
 
     @Test
-    void updatePreferences_usesSettersWithoutExtraStatusRead() throws Exception
+    void run_returns429WhenRateLimited() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+        mMvc.perform(post("/api/v1/calibration/run").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockCalibrationService);
+    }
+
+    @Test
+    void reset_returns429WhenRateLimited() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+        mMvc.perform(post("/api/v1/calibration/reset").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockCalibrationService);
+    }
+
+        @Test
+        void reset_returns409WhenCalibrationAlreadyRunning() throws Exception
+        {
+                CalibrationStatusDTO status = new CalibrationStatusDTO(true, false, true, 1, 12, "FFT", 42);
+                when(mMockCalibrationService.getStatus()).thenReturn(status);
+                when(mMockCalibrationService.resetCalibrations())
+                                .thenThrow(new IllegalStateException("A calibration run is already in progress"));
+
+                mMvc.perform(post("/api/v1/calibration/reset").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.running").value(true))
+                                .andExpect(jsonPath("$.percentComplete").value(42));
+        }
+
+    @Test
+    void updatePreferences_returnsFreshStatusAfterApplyingChanges() throws Exception
     {
         CalibrationStatusDTO updated = new CalibrationStatusDTO(false, true, false, 0, 12, null, 0);
-        when(mMockCalibrationService.setVectorEnabled(false)).thenReturn(updated);
-        when(mMockCalibrationService.setHideDialog(true)).thenReturn(updated);
+        when(mMockCalibrationService.getStatus()).thenReturn(updated);
 
         mMvc.perform(put("/api/v1/calibration/preferences")
                 .accept(MediaType.APPLICATION_JSON_VALUE)
@@ -93,7 +135,7 @@ class CalibrationControllerTest
 
         verify(mMockCalibrationService).setVectorEnabled(false);
         verify(mMockCalibrationService).setHideDialog(true);
-        verify(mMockCalibrationService, never()).getStatus();
+        verify(mMockCalibrationService).getStatus();
     }
 
     @Test

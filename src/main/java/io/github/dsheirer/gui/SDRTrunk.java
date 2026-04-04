@@ -255,15 +255,17 @@ public class SDRTrunk implements Listener<TunerEvent>
 
         mWebServerManager = new WebServerManager(mPlaylistManager, mTunerManager, mUserPreferences,
             mResourceMonitor, mIconModel, mapService, mSettingsManager);
-        try
-        {
-            mWebServerManager.start();
-        }
-        catch(Exception e)
-        {
-            mLog.warn("WebServerManager failed to start — sdrtrunk will continue without the web server: {}",
-                    e.getMessage(), e);
-        }
+        ThreadPool.CACHED.execute(() -> {
+            try
+            {
+                mWebServerManager.start();
+            }
+            catch(Exception e)
+            {
+                mLog.warn("WebServerManager failed to start — sdrtrunk will continue without the web server: {}",
+                        e.getMessage(), e);
+            }
+        });
 
         if(GraphicsEnvironment.isHeadless())
         {

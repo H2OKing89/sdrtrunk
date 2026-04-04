@@ -1,0 +1,195 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * *****************************************************************************
+ */
+
+package io.github.dsheirer.web.controller;
+
+import io.github.dsheirer.web.dto.PlaylistFileDTO;
+import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import io.github.dsheirer.web.security.MutationRateLimiter;
+import io.github.dsheirer.web.service.PlaylistService;
+import java.io.IOException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class PlaylistControllerTest
+{
+    private PlaylistService mMockPlaylistService;
+    private MutationRateLimiter mMockMutationRateLimiter;
+    private MockMvc mMvc;
+
+    @BeforeEach
+    void setUp()
+    {
+        mMockPlaylistService = mock(PlaylistService.class);
+        mMockMutationRateLimiter = mock(MutationRateLimiter.class);
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
+
+        mMvc = MockMvcBuilders
+                .standaloneSetup(new PlaylistController(mMockPlaylistService, mMockMutationRateLimiter))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+    }
+
+    @Test
+    void switchActivePlaylist_blankName_returns400ProblemDetail() throws Exception
+    {
+        mMvc.perform(post("/api/v1/playlists/active")
+                                                .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"   "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("name must not be blank"));
+
+        verifyNoInteractions(mMockPlaylistService);
+    }
+
+    @Test
+    void clonePlaylist_blankSourceName_returns400ProblemDetail() throws Exception
+    {
+        mMvc.perform(post("/api/v1/playlists/clone")
+                                                .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"copy","sourceName":"   "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("sourceName must not be blank"));
+
+        verifyNoInteractions(mMockPlaylistService);
+    }
+
+    @Test
+    void switchActivePlaylist_returns429_whenRateLimited() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+        mMvc.perform(post("/api/v1/playlists/active")
+                                                .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"default.xml"}
+                                """))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockPlaylistService);
+    }
+
+    @Test
+    void createPlaylist_returns429_whenRateLimited() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+        mMvc.perform(post("/api/v1/playlists")
+                                                .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"new-playlist"}
+                                """))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockPlaylistService);
+    }
+
+    @Test
+    void clonePlaylist_returns429_whenRateLimited() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+        mMvc.perform(post("/api/v1/playlists/clone")
+                                                .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"copy","sourceName":"default.xml"}
+                                """))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockPlaylistService);
+    }
+
+    @Test
+    void deletePlaylist_returns429_whenRateLimited() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+        mMvc.perform(delete("/api/v1/playlists")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .param("name", "default.xml"))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockPlaylistService);
+    }
+
+    @Test
+    void switchActivePlaylist_ioFailure_returns500ProblemDetail() throws Exception
+    {
+        when(mMockPlaylistService.switchActivePlaylist("default.xml"))
+                .thenThrow(new IOException("disk unavailable"));
+
+        mMvc.perform(post("/api/v1/playlists/active")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":" default.xml "}
+                                """))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.detail").value("Unable to switch active playlist: disk unavailable"));
+    }
+
+    @Test
+    void deletePlaylist_blankName_returns400ProblemDetail() throws Exception
+    {
+        mMvc.perform(delete("/api/v1/playlists")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .param("name", "   "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("name must not be blank"));
+
+        verifyNoInteractions(mMockPlaylistService);
+    }
+
+    @Test
+    void createPlaylist_success_returns201() throws Exception
+    {
+        when(mMockPlaylistService.createPlaylist("new-playlist"))
+                .thenReturn(new PlaylistFileDTO("new-playlist.xml", "/tmp/new-playlist.xml", false));
+
+        mMvc.perform(post("/api/v1/playlists")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"new-playlist"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("new-playlist.xml"));
+    }
+}

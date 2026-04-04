@@ -214,6 +214,7 @@ All endpoints return `application/json`. `401` if auth is enabled and token is m
 | GET | `/channels` | List all channels (`?system=`, `?site=`, `?active=`) |
 | GET | `/channels/active` | Active processing channels only |
 | GET | `/channels/{id}` | Single channel |
+| GET | `/channels/type-options` | Supported decoder, auxiliary decoder, recorder, and event-log names for channel editors so the web UI stays aligned with backend enums |
 | GET | `/channels/decoder-defaults/{decoderType}` | Decoder-specific default configuration map used to hydrate the web channel editor without hardcoding defaults in the client |
 | POST | `/channels` | Create channel (dispatched on FX thread) |
 | PUT | `/channels/{id}` | Update channel |

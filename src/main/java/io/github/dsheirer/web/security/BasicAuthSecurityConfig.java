@@ -19,14 +19,21 @@
 
 package io.github.dsheirer.web.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import jakarta.servlet.http.HttpServletResponse;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -51,12 +58,15 @@ import org.springframework.security.web.SecurityFilterChain;
 public class BasicAuthSecurityConfig
 {
     private static final Logger mLog = LoggerFactory.getLogger(BasicAuthSecurityConfig.class);
+    private static final String DISABLED_AUTH_USERNAME = "disabled-auth-user";
 
     private final UserPreferences mUserPreferences;
+    private final ObjectMapper mObjectMapper;
 
-    public BasicAuthSecurityConfig(UserPreferences userPreferences)
+    public BasicAuthSecurityConfig(UserPreferences userPreferences, ObjectMapper objectMapper)
     {
         mUserPreferences = userPreferences;
+        mObjectMapper = objectMapper;
     }
 
     @Bean
@@ -70,9 +80,19 @@ public class BasicAuthSecurityConfig
     {
         WebServerPreference prefs = mUserPreferences.getWebServerPreference();
         String username = prefs.getUsername();
-        if(username == null || username.isBlank())
+        boolean authEnabled = prefs.isAuthEnabled();
+
+        if(authEnabled)
         {
-            throw new IllegalStateException("Missing WebServerPreference username for userDetailsService");
+            if(username == null || username.isBlank())
+            {
+                throw new IllegalStateException("Missing WebServerPreference username for userDetailsService");
+            }
+        }
+        else if(username == null || username.isBlank())
+        {
+            username = DISABLED_AUTH_USERNAME;
+            mLog.debug("Using default in-memory username '{}' because web auth is disabled", username);
         }
 
         String storedPasswordHash = prefs.getPasswordHash();
@@ -87,7 +107,7 @@ public class BasicAuthSecurityConfig
         {
             password = storedPasswordHash;
         }
-        else if(prefs.isAuthEnabled())
+        else if(authEnabled)
         {
             throw new IllegalStateException("Missing WebServerPreference credentials for userDetailsService: " +
                     "no password hash configured for username '" + username + "'. Set SDRTRUNK_WEB_PASSWORD " +
@@ -125,9 +145,16 @@ public class BasicAuthSecurityConfig
     public AuthenticationEntryPoint authenticationEntryPoint()
     {
         return (request, response, authException) -> {
+            ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                    "Authentication required");
+            problemDetail.setTitle("Unauthorized");
+            problemDetail.setType(URI.create("urn:sdrtrunk:error:unauthorized"));
+
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json");
-            response.getWriter().write("{\"status\":401,\"error\":\"Unauthorized\"}");
+            response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"sdrtrunk\"");
+            mObjectMapper.writeValue(response.getWriter(), problemDetail);
         };
     }
 

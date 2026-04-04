@@ -234,13 +234,29 @@ public class Alias
 
     public void setUuid(String uuid)
     {
-        if(uuid != null)
+        if(uuid == null)
         {
-            // Validation only: parse to verify the string is a well-formed UUID; the
-            // parsed UUID object is discarded and the original string is stored in mUuid.
-            UUID.fromString(uuid);
+            mUuid = null;
+            return;
         }
-        mUuid = uuid;
+
+        try
+        {
+            UUID.fromString(uuid);
+            mUuid = uuid;
+        }
+        catch(IllegalArgumentException e)
+        {
+            if(mUuid == null || mUuid.isBlank())
+            {
+                mUuid = UUID.randomUUID().toString();
+                mLog.warn("Invalid alias UUID '{}' — no existing UUID, generated new '{}'.", uuid, mUuid);
+            }
+            else
+            {
+                mLog.warn("Ignoring invalid alias UUID '{}' — keeping existing '{}'.", uuid, mUuid);
+            }
+        }
     }
 
     @JacksonXmlProperty(isAttribute = true, localName = "name")

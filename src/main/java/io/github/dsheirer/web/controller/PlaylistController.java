@@ -19,11 +19,14 @@
 
 package io.github.dsheirer.web.controller;
 
-import io.github.dsheirer.web.dto.ErrorDTO;
 import io.github.dsheirer.web.dto.PlaylistFileDTO;
+import io.github.dsheirer.web.exception.BadRequestException;
+import io.github.dsheirer.web.exception.InternalServerException;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.PlaylistService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -45,6 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PlaylistController
 {
     private final PlaylistService mPlaylistService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
     /** Request body for switch-active and create/clone operations. */
     @SuppressWarnings("unused")
@@ -74,29 +78,47 @@ public class PlaylistController
         }
     }
 
-    public PlaylistController(PlaylistService playlistService)
+    public PlaylistController(PlaylistService playlistService, MutationRateLimiter mutationRateLimiter)
     {
         mPlaylistService = playlistService;
-    }
-
-    private boolean hasInvalidName(NameRequest req)
-    {
-        return req == null || req.getName() == null || req.getName().isBlank();
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     private static String normalizeRequiredName(String value)
     {
-        return value.trim();
+        if(value == null)
+        {
+            throw new BadRequestException("name must not be blank");
+        }
+
+        String normalized = value.trim();
+        if(normalized.isEmpty())
+        {
+            throw new BadRequestException("name must not be blank");
+        }
+
+        return normalized;
     }
 
-    private static String validateCloneSource(NameRequest req)
+    private static String normalizeOptionalSourceName(NameRequest req)
     {
         if(req == null || req.getSourceName() == null)
         {
             return null;
         }
 
-        return req.getSourceName().isBlank() ? "sourceName must not be blank" : null;
+        String normalized = req.getSourceName().trim();
+        if(normalized.isEmpty())
+        {
+            throw new BadRequestException("sourceName must not be blank");
+        }
+
+        return normalized;
+    }
+
+    private static InternalServerException playlistOperationFailed(String action, IOException e)
+    {
+        return new InternalServerException("Unable to " + action + ": " + e.getMessage(), e);
     }
 
     @GetMapping
@@ -120,79 +142,78 @@ public class PlaylistController
 
     @PostMapping("/active")
     @Operation(summary = "Switch to a different playlist (triggers full reload)")
-    public ResponseEntity<?> switchActivePlaylist(@RequestBody NameRequest req)
+    public ResponseEntity<PlaylistFileDTO> switchActivePlaylist(@RequestBody NameRequest req,
+                                                                HttpServletRequest request)
     {
-        if(hasInvalidName(req))
+        if(!mMutationRateLimiter.tryAcquire(request))
         {
-            return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
+
         try
         {
-            return ResponseEntity.ok(mPlaylistService.switchActivePlaylist(normalizeRequiredName(req.getName())));
+            return ResponseEntity.ok(mPlaylistService.switchActivePlaylist(
+                    normalizeRequiredName(req != null ? req.getName() : null)));
         }
         catch(IOException e)
         {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ErrorDTO(e.getMessage()));
+            throw playlistOperationFailed("switch active playlist", e);
         }
     }
 
     @PostMapping
     @Operation(summary = "Create a new empty playlist file")
-    public ResponseEntity<?> createPlaylist(@RequestBody NameRequest req)
+    public ResponseEntity<PlaylistFileDTO> createPlaylist(@RequestBody NameRequest req,
+                                                          HttpServletRequest request)
     {
-        if(hasInvalidName(req))
+        if(!mMutationRateLimiter.tryAcquire(request))
         {
-            return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
+
         try
         {
-            PlaylistFileDTO created = mPlaylistService.createPlaylist(normalizeRequiredName(req.getName()));
+            PlaylistFileDTO created = mPlaylistService.createPlaylist(
+                    normalizeRequiredName(req != null ? req.getName() : null));
             return ResponseEntity.status(HttpStatus.CREATED).body(created);
         }
         catch(IOException e)
         {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ErrorDTO(e.getMessage()));
+            throw playlistOperationFailed("create playlist", e);
         }
     }
 
     @PostMapping("/clone")
     @Operation(summary = "Clone a playlist to a new file")
-    public ResponseEntity<?> clonePlaylist(@RequestBody NameRequest req)
+    public ResponseEntity<PlaylistFileDTO> clonePlaylist(@RequestBody NameRequest req,
+                                                         HttpServletRequest request)
     {
-        if(hasInvalidName(req))
+        if(!mMutationRateLimiter.tryAcquire(request))
         {
-            return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
-        }
-
-        String sourceError = validateCloneSource(req);
-        if(sourceError != null)
-        {
-            return ResponseEntity.badRequest().body(new ErrorDTO(sourceError));
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
 
         try
         {
             PlaylistFileDTO cloned = mPlaylistService.clonePlaylist(
-                    req.getSourceName() != null ? req.getSourceName().trim() : null,
-                    normalizeRequiredName(req.getName()));
+                    normalizeOptionalSourceName(req),
+                    normalizeRequiredName(req != null ? req.getName() : null));
             return ResponseEntity.status(HttpStatus.CREATED).body(cloned);
         }
         catch(IOException e)
         {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ErrorDTO(e.getMessage()));
+            throw playlistOperationFailed("clone playlist", e);
         }
     }
 
     @DeleteMapping
     @Operation(summary = "Delete a named playlist file (rejected if it is the active playlist)")
-    public ResponseEntity<?> deletePlaylist(@RequestParam String name)
+    public ResponseEntity<Void> deletePlaylist(@RequestParam(required = true) String name,
+                                               HttpServletRequest request)
     {
-        if(name.isBlank())
+        if(!mMutationRateLimiter.tryAcquire(request))
         {
-            return ResponseEntity.badRequest().body(new ErrorDTO("name must not be blank"));
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
 
         try
@@ -202,8 +223,7 @@ public class PlaylistController
         }
         catch(IOException e)
         {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ErrorDTO(e.getMessage()));
+            throw playlistOperationFailed("delete playlist", e);
         }
     }
 

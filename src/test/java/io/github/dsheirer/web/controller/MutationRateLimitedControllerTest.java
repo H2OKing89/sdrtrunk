@@ -34,6 +34,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -123,7 +124,7 @@ class MutationRateLimitedControllerTest
     @Test
     void deleteIcon_returns429_whenRateLimited() throws Exception
     {
-        mIconMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/icons/test"))
+        mIconMvc.perform(delete("/api/v1/icons/test"))
                 .andExpect(status().isTooManyRequests());
 
         verifyNoInteractions(mMockIconService);

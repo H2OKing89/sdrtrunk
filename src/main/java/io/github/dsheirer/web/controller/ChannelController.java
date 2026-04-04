@@ -22,6 +22,7 @@ package io.github.dsheirer.web.controller;
 import io.github.dsheirer.controller.channel.ChannelException;
 import io.github.dsheirer.web.dto.ChannelDTO;
 import io.github.dsheirer.web.dto.ChannelRequestDTO;
+import io.github.dsheirer.web.dto.ChannelTypeOptionsDTO;
 import io.github.dsheirer.web.dto.DecodeEventDTO;
 import io.github.dsheirer.web.dto.ErrorDTO;
 import io.github.dsheirer.web.dto.MessageHistoryDTO;
@@ -95,6 +96,13 @@ public class ChannelController
     public ResponseEntity<List<ChannelDTO>> getActiveChannels()
     {
         return ResponseEntity.ok(mChannelService.getActiveChannels());
+    }
+
+    @GetMapping("/type-options")
+    @Operation(summary = "Get supported decoder, auxiliary decoder, recorder, and event-log types for channel editors")
+    public ResponseEntity<ChannelTypeOptionsDTO> getChannelTypeOptions()
+    {
+        return ResponseEntity.ok(mChannelService.getChannelTypeOptions());
     }
 
     @GetMapping("/{id}")

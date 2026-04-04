@@ -39,8 +39,8 @@ import javafx.application.Platform;
  */
 public class FxThreadHelper
 {
-    private static volatile long sTimeoutSeconds = 5;
-    private static volatile boolean sHeadless = false;
+    private static final ThreadLocal<Long> sTimeoutSeconds = ThreadLocal.withInitial(() -> 5L);
+    private static final ThreadLocal<Boolean> sHeadless = ThreadLocal.withInitial(() -> false);
 
     /**
      * Configures the maximum seconds to wait for the JavaFX thread to execute a dispatched task.
@@ -52,7 +52,7 @@ public class FxThreadHelper
         {
             throw new IllegalArgumentException("Timeout must be positive, got: " + seconds);
         }
-        sTimeoutSeconds = seconds;
+        sTimeoutSeconds.set(seconds);
     }
 
     /**
@@ -61,7 +61,7 @@ public class FxThreadHelper
      */
     public static void setHeadless(boolean headless)
     {
-        sHeadless = headless;
+        sHeadless.set(headless);
     }
 
     /**
@@ -106,7 +106,7 @@ public class FxThreadHelper
         }
         catch(IllegalStateException e)
         {
-            if(sHeadless || java.awt.GraphicsEnvironment.isHeadless() || !isFxToolkitInitialized())
+            if(sHeadless.get() || java.awt.GraphicsEnvironment.isHeadless() || !isFxToolkitInitialized())
             {
                 task.run();
                 return;
@@ -116,7 +116,7 @@ public class FxThreadHelper
 
         try
         {
-            if(!latch.await(sTimeoutSeconds, TimeUnit.SECONDS))
+            if(!latch.await(sTimeoutSeconds.get(), TimeUnit.SECONDS))
             {
                 cancelled.set(true);
                 throw new RuntimeException("Timed out waiting for FX thread dispatch");

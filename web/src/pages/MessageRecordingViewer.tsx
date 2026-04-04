@@ -4,6 +4,7 @@ import { getApiErrorMessage, recordingsApi, type DecodedMessageDTO } from '../ap
 
 const PROTOCOLS = ['P25P1', 'P25P2', 'DMR'] as const
 type Protocol = typeof PROTOCOLS[number]
+const STABLE_KEY_DELIMITER = '\u0000'
 
 function buildStableMessages(messages: DecodedMessageDTO[]) {
   const seen = new Map<string, number>()
@@ -14,13 +15,13 @@ function buildStableMessages(messages: DecodedMessageDTO[]) {
       Number.isFinite(message.timestampMs) ? message.timestampMs : 'na',
       message.valid,
       message.summary,
-    ].join('|')
+    ].join(STABLE_KEY_DELIMITER)
     const occurrence = (seen.get(baseKey) ?? 0) + 1
     seen.set(baseKey, occurrence)
 
     return {
       ...message,
-      stableKey: occurrence === 1 ? baseKey : `${baseKey}|${occurrence}`,
+      stableKey: occurrence === 1 ? baseKey : `${baseKey}${STABLE_KEY_DELIMITER}${occurrence}`,
     }
   })
 }
@@ -70,6 +71,15 @@ export function MessageRecordingViewer() {
     decodeMutation.mutate({ file, proto: protocol })
   }
 
+  function handleDropZoneKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+      return
+    }
+
+    event.preventDefault()
+    fileInputRef.current?.click()
+  }
+
   const messages = useMemo(
     () => buildStableMessages(decodeMutation.data ?? []),
     [decodeMutation.data],
@@ -112,7 +122,11 @@ export function MessageRecordingViewer() {
 
       {/* Drop zone */}
       <div
+        role="button"
+        tabIndex={0}
+        aria-label={`Select a ${protocol} .bits recording to decode`}
         onClick={() => fileInputRef.current?.click()}
+        onKeyDown={handleDropZoneKeyDown}
         onDragOver={e => { e.preventDefault(); setDragOver(true) }}
         onDragLeave={() => setDragOver(false)}
         onDrop={e => {

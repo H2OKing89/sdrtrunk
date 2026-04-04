@@ -206,7 +206,7 @@ export function PlaylistManager() {
                           deleteMutation.mutate(p.name)
                         }
                       }}
-                      disabled={p.active || pendingDeleteName === p.name}
+                      disabled={p.active || pendingDeleteName === p.name || pendingSwitchName === p.name}
                       className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded disabled:opacity-40"
                     >
                       {pendingDeleteName === p.name ? 'Deleting…' : 'Delete'}

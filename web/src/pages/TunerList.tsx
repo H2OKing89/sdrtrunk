@@ -9,13 +9,13 @@ const STATUS_COLOR = {
 } satisfies Record<TunerDTO['status'], string>
 
 export function TunerList() {
-  const { data: tuners = [], isLoading, error } = useQuery({
+  const { data: tuners = [], isPending, error } = useQuery({
     queryKey: ['tuners'],
     queryFn: tunersApi.getAll,
     refetchInterval: 10_000,
   })
 
-  if (isLoading) return <p className="text-gray-400">Loading…</p>
+  if (isPending) return <p className="text-gray-400">Loading…</p>
   if (error) return <p className="text-red-400">Failed to load tuners</p>
 
   return (

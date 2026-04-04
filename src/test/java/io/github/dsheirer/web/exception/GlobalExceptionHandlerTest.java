@@ -50,6 +50,8 @@ class GlobalExceptionHandlerTest
         bindingResult.addError(new FieldError("request", "ssn", "123456789", false, null, null, "too long"));
         bindingResult.addError(new FieldError("request", "socialSecurityNumber", "123-45-6789", false, null,
                 null, "too long"));
+        bindingResult.addError(new FieldError("request", "authorizationHeader", "Basic abcdef", false, null,
+            null, "too long"));
         bindingResult.addError(new FieldError("request", "key", "plain-value", false, null, null, "too long"));
         bindingResult.addError(new FieldError("request", "keyboardLayout", "us", false, null, null, "too long"));
 
@@ -71,6 +73,7 @@ class GlobalExceptionHandlerTest
         assertRedacted(errors, "pin");
         assertRedacted(errors, "ssn");
         assertRedacted(errors, "socialSecurityNumber");
+        assertRedacted(errors, "authorizationHeader");
         assertVisible(errors, "key", "plain-value");
         assertVisible(errors, "keyboardLayout", "us");
     }

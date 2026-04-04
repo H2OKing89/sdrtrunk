@@ -19,22 +19,34 @@
 
 package io.github.dsheirer.web.dto;
 
-import jakarta.validation.constraints.Positive;
-import java.lang.reflect.Field;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChannelRequestDTOTest
 {
     @Test
-    void frequencyHz_requiresPositiveValue() throws Exception
+    void frequencyHz_requiresPositiveValue()
     {
-        Field field = ChannelRequestDTO.class.getDeclaredField("frequencyHz");
-        Positive positive = field.getAnnotation(Positive.class);
+        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
+        {
+            Validator validator = validatorFactory.getValidator();
+            ChannelRequestDTO dto = new ChannelRequestDTO();
+            dto.setName("Test Channel");
+            dto.setFrequencyHz(0L);
 
-        assertNotNull(positive);
-        assertEquals("frequencyHz must be > 0", positive.message());
+            Set<ConstraintViolation<ChannelRequestDTO>> violations = validator.validate(dto);
+
+            assertFalse(violations.isEmpty());
+            assertTrue(violations.stream().anyMatch(violation ->
+                    "frequencyHz".equals(violation.getPropertyPath().toString()) &&
+                            "frequencyHz must be > 0".equals(violation.getMessage())));
+        }
     }
 }

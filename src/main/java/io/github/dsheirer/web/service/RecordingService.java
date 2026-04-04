@@ -28,6 +28,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
@@ -153,7 +154,12 @@ public class RecordingService
         {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File name must not be blank");
         }
-        if(fileName.contains("/") || fileName.contains("\\"))
+
+        String normalized = fileName.toLowerCase(Locale.ROOT);
+
+        if(fileName.contains("/") || fileName.contains("\\") || fileName.indexOf('\u0000') >= 0 ||
+                normalized.contains("%2f") || normalized.contains("%5c") || normalized.contains("%2e%2e") ||
+                normalized.contains("%00"))
         {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file name: " + fileName);
         }

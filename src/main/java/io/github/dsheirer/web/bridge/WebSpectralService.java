@@ -81,6 +81,9 @@ public class WebSpectralService extends AbstractWebSocketHandler
     /** Binary frame header size in bytes (int64 + float32 + uint16). */
     private static final int FRAME_HEADER_BYTES = 14;
 
+    /** Maximum FFT bin count representable by the uint16 frame header field. */
+    private static final int MAX_HEADER_BIN_COUNT = 0xFFFF;
+
     private final DiscoveredTunerModel mDiscoveredTunerModel;
 
     /** Active per-tuner sessions, keyed by tunerId. */
@@ -104,6 +107,32 @@ public class WebSpectralService extends AbstractWebSocketHandler
     public int getFrameRate()
     {
         return DEFAULT_FRAME_RATE;
+    }
+
+    static BinaryMessage buildSpectrumFrame(long centerHz, float sampleRate, float[] results)
+    {
+        Objects.requireNonNull(results, "results must not be null");
+
+        int binCount = results.length;
+
+        if(binCount > MAX_HEADER_BIN_COUNT)
+        {
+            throw new IllegalArgumentException("Spectrum bin count " + binCount +
+                    " exceeds uint16 header capacity of " + MAX_HEADER_BIN_COUNT);
+        }
+
+        int totalBytes = FRAME_HEADER_BYTES + binCount * Float.BYTES;
+        ByteBuffer buf = ByteBuffer.allocate(totalBytes).order(ByteOrder.BIG_ENDIAN);
+        buf.putLong(centerHz);
+        buf.putFloat(sampleRate);
+        buf.putChar((char)binCount);
+
+        for(float db : results)
+        {
+            buf.putFloat(db);
+        }
+
+        return new BinaryMessage(buf.array());
     }
 
     // ── WebSocketHandler ─────────────────────────────────────────────────────
@@ -345,18 +374,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
                 return;
             }
 
-            int binCount = results.length;
-            int totalBytes = FRAME_HEADER_BYTES + binCount * Float.BYTES;
-            ByteBuffer buf = ByteBuffer.allocate(totalBytes).order(ByteOrder.BIG_ENDIAN);
-            buf.putLong(centerHz);
-            buf.putFloat(sampleRate);
-            buf.putChar((char) binCount);
-            for(float db : results)
-            {
-                buf.putFloat(db);
-            }
-
-            BinaryMessage message = new BinaryMessage(Objects.requireNonNull(buf.array()));
+            BinaryMessage message = buildSpectrumFrame(centerHz, sampleRate, results);
 
             for(WebSocketSession session : mSessions)
             {

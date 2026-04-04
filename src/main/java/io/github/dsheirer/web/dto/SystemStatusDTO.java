@@ -19,7 +19,6 @@
 
 package io.github.dsheirer.web.dto;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
@@ -32,10 +31,6 @@ public record SystemStatusDTO(
         @JsonProperty("heapTotalMb") long heapTotalMb,
         @JsonProperty("threadCount") int threadCount,
         @JsonProperty("activeChannels") int activeChannels,
-        @JsonProperty("activeTuners") int activeTuners)
+    @JsonProperty("activeTuners") int activeTuners)
 {
-    @JsonCreator
-    public SystemStatusDTO
-    {
-    }
 }
