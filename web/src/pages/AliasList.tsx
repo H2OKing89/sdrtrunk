@@ -1,17 +1,33 @@
 import { useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { aliasesApi, type AliasDTO } from '../api/client'
+import { aliasesApi, type AliasDTO, type AliasIdentifierDTO } from '../api/client'
 
 const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
 const MAX_WARNED_ALIAS_FALLBACK_KEYS = 500
+
+function formatIdentifier(id: AliasIdentifierDTO): string {
+  const type = id.type ?? 'UNKNOWN'
+  if (id.value !== null && id.value !== undefined && id.protocol) {
+    return `${id.protocol}:${id.value}`
+  }
+  if (id.minValue !== null && id.minValue !== undefined && id.maxValue !== null && id.maxValue !== undefined && id.protocol) {
+    return `${id.protocol}:${id.minValue}–${id.maxValue}`
+  }
+  if (id.esn) return `ESN:${id.esn}`
+  if (id.channelName) return id.channelName
+  if (id.dcsCode) return `DCS:${id.dcsCode}`
+  if (id.displayValue) return id.displayValue
+  if (id.status !== null && id.status !== undefined) return `${type}:${id.status}`
+  return type
+}
 
 function getAliasRowKey(alias: AliasDTO, warnedFallbackKeys: Set<string>): string {
   if (alias.uuid) {
     return alias.uuid
   }
 
-  const fallbackKey = `${alias.aliasListName ?? ''}:${alias.name ?? ''}:${[...(alias.identifiers ?? [])].map(String).sort().join('|')}`
+  const fallbackKey = `${alias.aliasListName ?? ''}:${alias.name ?? ''}:${[...(alias.identifiers ?? [])].map(formatIdentifier).sort().join('|')}`
 
   if (!warnedFallbackKeys.has(fallbackKey)) {
     if (warnedFallbackKeys.size >= MAX_WARNED_ALIAS_FALLBACK_KEYS) {
@@ -139,13 +155,13 @@ function AliasRow({ alias }: { alias: AliasDTO }) {
   const identifierBadges = (() => {
     const identifierOccurrences = new Map<string, number>()
     return visibleIdentifiers.map(id => {
-      const idKey = String(id)
-      const occurrence = (identifierOccurrences.get(idKey) ?? 0) + 1
-      identifierOccurrences.set(idKey, occurrence)
+      const label = formatIdentifier(id)
+      const occurrence = (identifierOccurrences.get(label) ?? 0) + 1
+      identifierOccurrences.set(label, occurrence)
 
       return {
-        id,
-        key: occurrence === 1 ? idKey : `${idKey}:${occurrence}`,
+        label,
+        key: occurrence === 1 ? label : `${label}:${occurrence}`,
       }
     })
   })()
@@ -157,9 +173,9 @@ function AliasRow({ alias }: { alias: AliasDTO }) {
       <td className="px-4 py-2 text-gray-400">{alias.aliasListName || '—'}</td>
       <td className="px-4 py-2 text-gray-400 max-w-xs">
         <div className="flex flex-wrap gap-1">
-          {identifierBadges.map(({ id, key }) => (
+          {identifierBadges.map(({ label, key }) => (
             <span key={key} className="inline-block bg-gray-800 rounded px-1.5 py-0.5 text-xs text-gray-300">
-              {id}
+              {label}
             </span>
           ))}
           {identifiers.length > 5 && (

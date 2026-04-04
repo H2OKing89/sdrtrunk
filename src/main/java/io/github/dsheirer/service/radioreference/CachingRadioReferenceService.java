@@ -29,12 +29,15 @@ import io.github.dsheirer.rrapi.RadioReferenceException;
 import io.github.dsheirer.rrapi.RadioReferenceService;
 import io.github.dsheirer.rrapi.type.AgencyInfo;
 import io.github.dsheirer.rrapi.type.AuthorizationInformation;
+import io.github.dsheirer.rrapi.type.Country;
+import io.github.dsheirer.rrapi.type.CountryInfo;
 import io.github.dsheirer.rrapi.type.CountyInfo;
 import io.github.dsheirer.rrapi.type.Frequency;
 import io.github.dsheirer.rrapi.type.Site;
 import io.github.dsheirer.rrapi.type.StateInfo;
 import io.github.dsheirer.rrapi.type.SystemInformation;
 import io.github.dsheirer.rrapi.type.Talkgroup;
+import io.github.dsheirer.rrapi.type.TalkgroupCategory;
 
 import java.util.List;
 
@@ -43,13 +46,16 @@ import java.util.List;
  */
 public class CachingRadioReferenceService extends RadioReferenceService
 {
+    private volatile List<Country> mCountriesCache;
     private LoadingCache<Integer,AgencyInfo> mAgencyInfoCache;
+    private LoadingCache<Integer,CountryInfo> mCountryInfoCache;
     private LoadingCache<Integer,CountyInfo> mCountyInfoCache;
     private LoadingCache<Integer,StateInfo> mStateInfoCache;
     private LoadingCache<Integer,SystemInformation> mSystemInfoCache;
     private LoadingCache<Integer,List<Site>> mSystemSitesCache;
     private LoadingCache<Integer,List<Frequency>> mSubCategoryFrequencyCache;
     private LoadingCache<Integer,List<Talkgroup>> mTalkgroupCache;
+    private LoadingCache<Integer,List<TalkgroupCategory>> mTalkgroupCategoryCache;
 
     /**
      * Constructs an instance of the service
@@ -69,6 +75,17 @@ public class CachingRadioReferenceService extends RadioReferenceService
                 public AgencyInfo load(Integer key) throws Exception
                 {
                     return CachingRadioReferenceService.super.getAgencyInfo(key);
+                }
+            });
+
+        mCountryInfoCache = CacheBuilder.newBuilder()
+            .maximumSize(100)
+            .build(new CacheLoader<Integer,CountryInfo>()
+            {
+                @Override
+                public CountryInfo load(Integer key) throws Exception
+                {
+                    return CachingRadioReferenceService.super.getCountryInfo(key);
                 }
             });
 
@@ -137,6 +154,45 @@ public class CachingRadioReferenceService extends RadioReferenceService
                     return CachingRadioReferenceService.super.getTalkgroups(key);
                 }
             });
+
+        mTalkgroupCategoryCache = CacheBuilder.newBuilder()
+            .maximumSize(100)
+            .build(new CacheLoader<Integer,List<TalkgroupCategory>>()
+            {
+                @Override
+                public List<TalkgroupCategory> load(Integer key) throws Exception
+                {
+                    return CachingRadioReferenceService.super.getTalkgroupCategories(key);
+                }
+            });
+    }
+
+    @Override
+    public List<Country> getCountries() throws RadioReferenceException
+    {
+        List<Country> cached = mCountriesCache;
+
+        if(cached != null)
+        {
+            return cached;
+        }
+
+        cached = super.getCountries();
+        mCountriesCache = cached;
+        return cached;
+    }
+
+    @Override
+    public CountryInfo getCountryInfo(int countryId) throws RadioReferenceException
+    {
+        try
+        {
+            return mCountryInfoCache.get(countryId);
+        }
+        catch(Exception e)
+        {
+            return CachingRadioReferenceService.super.getCountryInfo(countryId);
+        }
     }
 
     @Override
@@ -228,6 +284,19 @@ public class CachingRadioReferenceService extends RadioReferenceService
         catch(Exception e)
         {
             return CachingRadioReferenceService.super.getTalkgroups(systemId);
+        }
+    }
+
+    @Override
+    public List<TalkgroupCategory> getTalkgroupCategories(int systemId) throws RadioReferenceException
+    {
+        try
+        {
+            return mTalkgroupCategoryCache.get(systemId);
+        }
+        catch(Exception e)
+        {
+            return CachingRadioReferenceService.super.getTalkgroupCategories(systemId);
         }
     }
 }

@@ -5,6 +5,7 @@
 out/
 .directory
 .settings
+.env
 
 ## File-based project format:
 *.iws

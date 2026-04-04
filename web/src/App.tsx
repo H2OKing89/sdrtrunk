@@ -22,6 +22,7 @@ const Settings = lazy(() => import('./pages/Settings').then(module => ({ default
 const SpectrumView = lazy(() => import('./pages/SpectrumView').then(module => ({ default: module.SpectrumView })))
 const RecordingList = lazy(() => import('./pages/RecordingList').then(module => ({ default: module.RecordingList })))
 const MessageRecordingViewer = lazy(() => import('./pages/MessageRecordingViewer').then(module => ({ default: module.MessageRecordingViewer })))
+const RadioReference = lazy(() => import('./pages/RadioReference').then(module => ({ default: module.RadioReference })))
 
 function LoginRedirect() {
   const location = useLocation()
@@ -49,9 +50,9 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <Suspense fallback={fallback}>
-        {isAuthenticated ? (
-          <AppShell>
+      {isAuthenticated ? (
+        <AppShell>
+          <Suspense fallback={fallback}>
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />
@@ -66,6 +67,7 @@ export default function App() {
               <Route path="/broadcasts" element={<Broadcasts />} />
               <Route path="/playlists" element={<PlaylistManager />} />
               <Route path="/icons" element={<IconManager />} />
+              <Route path="/integrations/radioreference" element={<RadioReference />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/settings/:section" element={<Settings />} />
               <Route path="/spectrum" element={<SpectrumView />} />
@@ -76,14 +78,16 @@ export default function App() {
               <Route path="/login" element={<AuthenticatedLoginRedirect />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
-          </AppShell>
-        ) : (
+          </Suspense>
+        </AppShell>
+      ) : (
+        <Suspense fallback={fallback}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="*" element={<LoginRedirect />} />
           </Routes>
-        )}
-      </Suspense>
+        </Suspense>
+      )}
     </BrowserRouter>
   )
 }

@@ -15,6 +15,7 @@ const navItems = [
   { to: '/channel-maps', label: 'Channel Maps' },
   { to: '/broadcasts', label: 'Broadcasts' },
   { to: '/playlists', label: 'Playlists' },
+  { to: '/integrations/radioreference', label: 'RadioReference' },
   { to: '/icons', label: 'Icons' },
   { to: '/recordings', label: 'Recordings' },
   { to: '/settings', label: 'Settings' },

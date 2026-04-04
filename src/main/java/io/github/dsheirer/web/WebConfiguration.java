@@ -57,6 +57,7 @@ import io.github.dsheirer.web.service.ChannelMapService;
 import io.github.dsheirer.web.service.ChannelService;
 import io.github.dsheirer.web.service.DiagnosticsService;
 import io.github.dsheirer.web.service.IconService;
+import io.github.dsheirer.web.service.IntegrationService;
 import io.github.dsheirer.web.service.JmbeService;
 import io.github.dsheirer.web.service.MapEntityService;
 import io.github.dsheirer.web.service.MessageRecordingService;
@@ -135,6 +136,13 @@ public class WebConfiguration implements WebMvcConfigurer
     public AliasService aliasService(PlaylistManager playlistManager)
     {
         return new AliasService(playlistManager);
+    }
+
+    @Bean
+    public IntegrationService integrationService(PlaylistManager playlistManager,
+                                                 UserPreferences userPreferences)
+    {
+        return new IntegrationService(playlistManager, userPreferences);
     }
 
     @Bean

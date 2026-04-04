@@ -297,6 +297,24 @@ export const iconsApi = {
     apiClient.delete(`/icons/${encodeURIComponent(name)}`),
 }
 
+export interface AliasIdentifierDTO {
+  type: string
+  protocol: string | null
+  value: number | null
+  minValue: number | null
+  maxValue: number | null
+  wacn: number | null
+  system: number | null
+  status: number | null
+  channelName: string | null
+  priority: number | null
+  esn: string | null
+  dcsCode: string | null
+  loJackId: string | null
+  loJackFunction: string | null
+  displayValue: string | null
+}
+
 export interface AliasDTO {
   uuid: string | null
   name: string
@@ -306,7 +324,7 @@ export interface AliasDTO {
   recordable: boolean
   streamable: boolean
   priority: number
-  identifiers: string[]
+  identifiers: AliasIdentifierDTO[]
 }
 
 export interface AliasRequest {
@@ -326,6 +344,143 @@ export const aliasesApi = {
   update: (uuid: string, req: AliasRequest) =>
     apiClient.put<AliasDTO>(`/aliases/${uuid}`, req).then(r => r.data),
   delete: (uuid: string) => apiClient.delete(`/aliases/${uuid}`),
+}
+
+export interface RadioReferenceLoginStatusDTO {
+  userName: string | null
+  accountExpires: string | null
+  loginStatus: string
+  available: boolean
+  premiumAccount: boolean
+  hasStoredCredentials: boolean
+  storeCredentials: boolean
+  encryptedTalkgroupsDoNotMonitor: boolean
+}
+
+export interface RadioReferenceLocationDTO {
+  id: number
+  name: string
+}
+
+export interface RadioReferenceSystemSummaryDTO {
+  systemId: number
+  name: string | null
+  type: string | null
+  flavor: string | null
+  voice: string | null
+  supported: boolean
+}
+
+export interface RadioReferenceSiteFrequencyDTO {
+  frequencyHz: number
+  logicalChannelNumber: number
+  channelId: string | null
+  use: string | null
+  control: boolean
+  alternate: boolean
+}
+
+export interface RadioReferenceSiteDTO {
+  siteId: number
+  description: string | null
+  countyName: string | null
+  systemFormatted: string | null
+  rfssFormatted: string | null
+  siteFormatted: string | null
+  modulation: string | null
+  simulcast: boolean
+  frequencies: RadioReferenceSiteFrequencyDTO[]
+}
+
+export interface RadioReferenceTalkgroupCategoryDTO {
+  talkgroupCategoryId: number
+  name: string | null
+}
+
+export interface RadioReferenceTalkgroupDTO {
+  talkgroupId: number
+  formattedValue: string | null
+  alphaTag: string | null
+  description: string | null
+  mode: string | null
+  encryption: string | null
+  categoryId: number | null
+  categoryName: string | null
+  aliased: boolean
+  tags: string[]
+}
+
+export interface RadioReferenceSystemDetailsDTO {
+  systemId: number
+  name: string | null
+  type: string | null
+  flavor: string | null
+  voice: string | null
+  supported: boolean
+  hybridMotorolaP25: boolean
+  ltr: boolean
+  sites: RadioReferenceSiteDTO[]
+  talkgroupCategories: RadioReferenceTalkgroupCategoryDTO[]
+  talkgroups: RadioReferenceTalkgroupDTO[]
+}
+
+export interface RadioReferenceBrowserDTO {
+  status: RadioReferenceLoginStatusDTO
+  systemScope: string
+  selectedCountryId: number | null
+  selectedStateId: number | null
+  selectedCountyId: number | null
+  selectedSystemId: number | null
+  countries: RadioReferenceLocationDTO[]
+  states: RadioReferenceLocationDTO[]
+  counties: RadioReferenceLocationDTO[]
+  systems: RadioReferenceSystemSummaryDTO[]
+  selectedSystem: RadioReferenceSystemDetailsDTO | null
+}
+
+export interface RadioReferenceLoginRequest {
+  username: string
+  password: string
+  storeCredentials: boolean
+}
+
+export interface RadioReferenceBrowseParams {
+  countryId?: number
+  stateId?: number
+  countyId?: number
+  systemId?: number
+}
+
+export interface RadioReferenceImportRequest {
+  countryId?: number
+  stateId?: number
+  countyId?: number
+  systemId: number
+  aliasListName: string
+  siteIds: number[]
+  talkgroupIds: number[]
+  importChannels: boolean
+  importTalkgroups: boolean
+  channelMode?: string
+  channelGrouping?: string
+  markEncryptedTalkgroupsDoNotMonitor: boolean
+}
+
+export interface RadioReferenceImportResultDTO {
+  channelsCreated: number
+  channelsSkipped: number
+  aliasesCreated: number
+  aliasesSkipped: number
+  warnings: string[]
+}
+
+export const radioReferenceApi = {
+  login: (req: RadioReferenceLoginRequest) =>
+    apiClient.post<RadioReferenceLoginStatusDTO>('/integrations/radioreference/login', req).then(r => r.data),
+  getSystems: (params: RadioReferenceBrowseParams = {}) =>
+    apiClient.get<RadioReferenceBrowserDTO>('/integrations/radioreference/systems', { params }).then(r => r.data),
+  importSystem: (req: RadioReferenceImportRequest) =>
+    apiClient.post<RadioReferenceImportResultDTO>('/integrations/radioreference/import', req).then(r => r.data),
 }
 
 // ── Real-time STOMP DTOs ──────────────────────────────────────────────────────
