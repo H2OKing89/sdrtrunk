@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class BasicAuthSecurityConfigTest
+class JwtSecurityConfigTest
 {
     @Test
     void userDetailsService_throwsClearExceptionWhenAuthEnabledAndHashMissing()
@@ -52,7 +52,7 @@ class BasicAuthSecurityConfigTest
         when(prefs.getPasswordHash()).thenReturn("");
         when(prefs.isAuthEnabled()).thenReturn(true);
 
-        BasicAuthSecurityConfig config = newConfig(userPreferences, null);
+        JwtSecurityConfig config = newConfig(userPreferences, null);
 
         IllegalStateException exception = assertThrows(IllegalStateException.class,
                 () -> config.userDetailsService(config.passwordEncoder()));
@@ -70,7 +70,7 @@ class BasicAuthSecurityConfigTest
         when(prefs.getUsername()).thenReturn("admin");
         when(prefs.getPasswordHash()).thenReturn("");
 
-        BasicAuthSecurityConfig config = newConfig(userPreferences, "ci-password");
+        JwtSecurityConfig config = newConfig(userPreferences, "ci-password");
         PasswordEncoder encoder = config.passwordEncoder();
 
         UserDetailsService userDetailsService = config.userDetailsService(encoder);
@@ -89,7 +89,7 @@ class BasicAuthSecurityConfigTest
         when(prefs.getPasswordHash()).thenReturn("");
         when(prefs.isAuthEnabled()).thenReturn(false);
 
-        BasicAuthSecurityConfig config = newConfig(userPreferences, null);
+        JwtSecurityConfig config = newConfig(userPreferences, null);
 
         UserDetailsService userDetailsService = config.userDetailsService(config.passwordEncoder());
         String encodedPassword = userDetailsService.loadUserByUsername("admin").getPassword();
@@ -109,7 +109,7 @@ class BasicAuthSecurityConfigTest
         when(prefs.getPasswordHash()).thenReturn("");
         when(prefs.isAuthEnabled()).thenReturn(false);
 
-        BasicAuthSecurityConfig config = newConfig(userPreferences, null);
+        JwtSecurityConfig config = newConfig(userPreferences, null);
 
         UserDetailsService userDetailsService = config.userDetailsService(config.passwordEncoder());
         String encodedPassword = userDetailsService.loadUserByUsername("disabled-auth-user").getPassword();
@@ -126,7 +126,7 @@ class BasicAuthSecurityConfigTest
         when(userPreferences.getWebServerPreference()).thenReturn(prefs);
 
         ObjectMapper objectMapper = newObjectMapper();
-        BasicAuthSecurityConfig config = newConfig(userPreferences, null);
+        JwtSecurityConfig config = newConfig(userPreferences, null);
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -140,12 +140,13 @@ class BasicAuthSecurityConfigTest
         assertEquals("Authentication required", body.get("detail").asText());
         assertEquals(401, body.get("status").asInt());
         assertEquals("urn:sdrtrunk:error:unauthorized", body.get("type").asText());
-        assertEquals("Basic realm=\"sdrtrunk\"", response.getHeader("WWW-Authenticate"));
+        // JWT security does not set WWW-Authenticate: Basic — confirm the old Basic header is gone.
+        assertFalse(response.containsHeader("WWW-Authenticate"));
     }
 
-    private static BasicAuthSecurityConfig newConfig(UserPreferences userPreferences, String passwordOverride)
+    private static JwtSecurityConfig newConfig(UserPreferences userPreferences, String passwordOverride)
     {
-        return new BasicAuthSecurityConfig(userPreferences, newObjectMapper())
+        return new JwtSecurityConfig(userPreferences, newObjectMapper())
         {
             @Override
             String getPasswordOverride()

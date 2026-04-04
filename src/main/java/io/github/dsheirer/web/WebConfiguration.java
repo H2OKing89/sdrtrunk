@@ -35,6 +35,7 @@ import io.github.dsheirer.web.bridge.WebSignalBridgeService;
 import io.github.dsheirer.web.bridge.WebSpectralService;
 import io.github.dsheirer.web.controller.AliasController;
 import io.github.dsheirer.web.controller.CalibrationController;
+import io.github.dsheirer.web.controller.AuthController;
 import io.github.dsheirer.web.controller.DiagnosticsController;
 import io.github.dsheirer.web.controller.MapController;
 import io.github.dsheirer.web.controller.RecordingController;
@@ -67,12 +68,15 @@ import io.github.dsheirer.web.service.RecordingService;
 import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import io.github.dsheirer.web.security.JwtAuthenticationFilter;
+import io.github.dsheirer.web.security.JwtService;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.apache.catalina.connector.Connector;
 import org.springframework.lang.NonNull;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -439,6 +443,27 @@ public class WebConfiguration implements WebMvcConfigurer
     public GlobalExceptionHandler globalExceptionHandler()
     {
         return new GlobalExceptionHandler();
+    }
+
+    // ── JWT auth infrastructure ───────────────────────────────────────────────
+
+    @Bean
+    public JwtService jwtService(UserPreferences userPreferences)
+    {
+        return new JwtService(userPreferences);
+    }
+
+    @Bean
+    public JwtAuthenticationFilter jwtAuthenticationFilter(JwtService jwtService)
+    {
+        return new JwtAuthenticationFilter(jwtService);
+    }
+
+    @Bean
+    public AuthController authController(JwtService jwtService,
+                                          AuthenticationManager authenticationManager)
+    {
+        return new AuthController(jwtService, authenticationManager);
     }
 
     // ── Tomcat connector — allow percent-encoded slashes in path variables ────

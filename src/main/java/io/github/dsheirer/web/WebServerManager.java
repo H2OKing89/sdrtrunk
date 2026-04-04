@@ -27,7 +27,7 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import io.github.dsheirer.settings.SettingsManager;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
-import io.github.dsheirer.web.security.BasicAuthSecurityConfig;
+import io.github.dsheirer.web.security.JwtSecurityConfig;
 import java.security.SecureRandom;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
@@ -51,7 +51,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
  * printed once to stdout/log, and its bcrypt hash is persisted in {@link WebServerPreference}.
  */
 @SpringBootApplication(
-    scanBasePackageClasses = {WebServerManager.class, BasicAuthSecurityConfig.class},
+    scanBasePackageClasses = {WebServerManager.class, JwtSecurityConfig.class},
     exclude = {SecurityAutoConfiguration.class, UserDetailsServiceAutoConfiguration.class}
 )
 public class WebServerManager

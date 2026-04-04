@@ -31,10 +31,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -46,25 +48,30 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
- * Phase 1 security: HTTP Basic authentication with bcrypt-hashed password stored in
- * {@link WebServerPreference}.  When auth is disabled in preferences all API paths are
- * permitted without credentials — useful for local development.
+ * Phase 7 security: JWT access-token + {@code httpOnly} refresh-cookie authentication.
  *
- * The full JWT access-token + httpOnly refresh-cookie design is the Phase 7 target.
+ * <p>When auth is enabled every {@code /api/**} request must carry a valid
+ * {@code Authorization: Bearer <access_token>} header, except for {@code /api/v1/auth/**}
+ * which is always public.  When auth is disabled all requests are permitted — useful for
+ * local development.
+ *
+ * <p>STOMP ({@code /ws/**}), binary WebSocket ({@code /ws/audio}, {@code /ws/spectrum}),
+ * and static assets remain intentionally unauthenticated in the LAN-only deployment model.
  */
 @Configuration
 @EnableWebSecurity
-public class BasicAuthSecurityConfig
+public class JwtSecurityConfig
 {
-    private static final Logger mLog = LoggerFactory.getLogger(BasicAuthSecurityConfig.class);
+    private static final Logger mLog = LoggerFactory.getLogger(JwtSecurityConfig.class);
     private static final String DISABLED_AUTH_USERNAME = "disabled-auth-user";
 
     private final UserPreferences mUserPreferences;
     private final ObjectMapper mObjectMapper;
 
-    public BasicAuthSecurityConfig(UserPreferences userPreferences, ObjectMapper objectMapper)
+    public JwtSecurityConfig(UserPreferences userPreferences, ObjectMapper objectMapper)
     {
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
         mObjectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
@@ -126,10 +133,6 @@ public class BasicAuthSecurityConfig
                     username + "'");
         }
 
-        // SDRTRUNK_WEB_PASSWORD (env var) supplies a plaintext password for CI/development use.
-        // In production the password is stored as a BCrypt hash in WebServerPreference and read
-        // directly. If auth is enabled and neither source is populated, fail fast with a clear
-        // configuration error instead of constructing a user with a blank password.
         return new InMemoryUserDetailsManager(
                 User.withUsername(username)
                     .password(password)
@@ -137,9 +140,15 @@ public class BasicAuthSecurityConfig
                     .build());
     }
 
-    String getPasswordOverride()
+    /** Exposed so {@link io.github.dsheirer.web.controller.AuthController} can authenticate logins. */
+    @Bean
+    public AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
+                                                        PasswordEncoder passwordEncoder)
     {
-        return System.getenv("SDRTRUNK_WEB_PASSWORD");
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+        provider.setUserDetailsService(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        return new ProviderManager(provider);
     }
 
     @Bean
@@ -154,13 +163,14 @@ public class BasicAuthSecurityConfig
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
             response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"sdrtrunk\"");
             mObjectMapper.writeValue(response.getWriter(), problemDetail);
         };
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, AuthenticationEntryPoint authenticationEntryPoint)
+    public SecurityFilterChain filterChain(HttpSecurity http,
+                                            AuthenticationEntryPoint authenticationEntryPoint,
+                                            JwtAuthenticationFilter jwtAuthenticationFilter)
         throws Exception
     {
         WebServerPreference prefs = mUserPreferences.getWebServerPreference();
@@ -171,6 +181,8 @@ public class BasicAuthSecurityConfig
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authz -> authz
+                    // Auth endpoints (login, refresh, logout) are always public.
+                    .requestMatchers("/api/v1/auth/**").permitAll()
                     // OpenAPI / Swagger and static assets are always public.
                     .requestMatchers(
                         "/api/v1/swagger-ui/**",
@@ -182,17 +194,17 @@ public class BasicAuthSecurityConfig
                         "/*.js", "/*.css", "/*.ico", "/*.png", "/*.svg",
                         "/*.woff2", "/*.woff", "/*.ttf",
                         "/index.html", "/",
-                        // STOMP/SockJS WebSocket endpoint — intentionally unauthenticated in the
-                        // current LAN-only deployment model because SockJS polling does not carry
-                        // the per-request Basic Auth header reliably enough for the existing setup.
-                        // Do not expose this endpoint to untrusted networks without a proper
-                        // STOMP-level authentication interceptor or a stronger auth scheme.
+                        // STOMP/SockJS and binary WebSocket endpoints — intentionally unauthenticated
+                        // in the current LAN-only deployment model.  Access tokens are short-lived
+                        // (15 min) so the exposure window is minimal.  Do not expose these endpoints
+                        // to untrusted networks.
                         "/ws/**"
                     ).permitAll()
                     .requestMatchers("/api/**").authenticated()
                     .anyRequest().permitAll()
                 )
-                .httpBasic(basic -> basic.authenticationEntryPoint(authenticationEntryPoint));
+                .exceptionHandling(exc -> exc.authenticationEntryPoint(authenticationEntryPoint))
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         }
         else
         {
@@ -203,5 +215,12 @@ public class BasicAuthSecurityConfig
         }
 
         return http.build();
+    }
+
+    // ── Package-private for test use ──────────────────────────────────────────
+
+    String getPasswordOverride()
+    {
+        return System.getenv("SDRTRUNK_WEB_PASSWORD");
     }
 }

@@ -23,7 +23,9 @@ import com.google.common.net.InetAddresses;
 import io.github.dsheirer.preference.Preference;
 import io.github.dsheirer.preference.PreferenceType;
 import io.github.dsheirer.sample.Listener;
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.prefs.Preferences;
 import org.slf4j.Logger;
@@ -49,6 +51,7 @@ public class WebServerPreference extends Preference
 
     private static final String PREF_CORS_ALLOWED_ORIGINS = "web.server.cors.allowed.origins";
     private static final String PREF_TRUST_X_FORWARDED_FOR = "web.server.trust.x.forwarded.for";
+    private static final String PREF_JWT_SECRET_BASE64 = "web.server.jwt.secret.base64";
     private static final String DEFAULT_CORS_ALLOWED_ORIGINS =
             "http://localhost:5173,http://127.0.0.1:5173";
 
@@ -366,6 +369,50 @@ public class WebServerPreference extends Preference
     public void setTrustXForwardedFor(boolean trustXForwardedFor)
     {
         mPreferences.putBoolean(PREF_TRUST_X_FORWARDED_FOR, trustXForwardedFor);
+        notifyPreferenceUpdated();
+    }
+
+    /**
+     * Base64-encoded 256-bit HMAC secret used to sign and verify JWT tokens.
+     *
+     * <p>Resolution order:
+     * <ol>
+     *   <li>Environment variable {@code SDRTRUNK_WEB_JWT_SECRET} (Base64-encoded bytes)</li>
+     *   <li>Stored preference {@code web.server.jwt.secret.base64}</li>
+     *   <li>Auto-generated: a fresh 32-byte secret is generated via {@link SecureRandom},
+     *       Base64-encoded, persisted to the preferences store, and returned.</li>
+     * </ol>
+     */
+    public String getJwtSecretBase64()
+    {
+        String envVar = System.getenv("SDRTRUNK_WEB_JWT_SECRET");
+        if(envVar != null && !envVar.isBlank())
+        {
+            return envVar.trim();
+        }
+
+        String stored = mPreferences.get(PREF_JWT_SECRET_BASE64, "");
+        if(stored != null && !stored.isBlank())
+        {
+            return stored;
+        }
+
+        // First use — generate and persist a 256-bit (32-byte) secret.
+        byte[] secretBytes = new byte[32];
+        new SecureRandom().nextBytes(secretBytes);
+        String generated = Base64.getEncoder().encodeToString(secretBytes);
+        mPreferences.put(PREF_JWT_SECRET_BASE64, generated);
+        LOGGER.info("Generated and persisted a new JWT signing secret");
+        return generated;
+    }
+
+    public void setJwtSecretBase64(String secretBase64)
+    {
+        if(secretBase64 == null || secretBase64.isBlank())
+        {
+            throw new IllegalArgumentException("jwtSecretBase64 must not be null or blank");
+        }
+        mPreferences.put(PREF_JWT_SECRET_BASE64, secretBase64.trim());
         notifyPreferenceUpdated();
     }
 }

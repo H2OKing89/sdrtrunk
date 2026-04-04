@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
-import { utf8ToBase64 } from '../utils/encoding'
+import { authApi } from '../api/client'
 import { sanitizeRedirectPath } from '../utils/routing'
 
 export function Login() {
   const navigate = useNavigate()
   const location = useLocation()
-  const login = useAuthStore(s => s.login)
+  const setAccessToken = useAuthStore(s => s.setAccessToken)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -20,29 +20,22 @@ export function Login() {
     setLoading(true)
 
     try {
-      // Attempt a real API call to validate credentials before storing them
-      const credentials = utf8ToBase64(`${username}:${password}`)
-      const response = await fetch('/api/v1/system/info', {
-        headers: { Authorization: `Basic ${credentials}` },
-      })
-
-      if (response.status === 401) {
-        setPassword('')
-        setError('Invalid username or password')
-        return
-      }
-      if (!response.ok) {
-        setPassword('')
-        setError(`Server error: ${response.status}`)
-        return
-      }
-
-      login(username, password)
+      const { accessToken, expiresIn } = await authApi.login(username, password)
+      setAccessToken(accessToken, expiresIn, username)
       navigate(redirectTarget, { replace: true })
-    } catch (err) {
-      console.warn('Login: failed to reach sdrtrunk server', err)
+    } catch (err: unknown) {
       setPassword('')
-      setError('Cannot reach sdrtrunk server — is it running?')
+      if (
+        err &&
+        typeof err === 'object' &&
+        'response' in err &&
+        (err as { response?: { status?: number } }).response?.status === 401
+      ) {
+        setError('Invalid username or password')
+      } else {
+        console.warn('Login: failed to reach sdrtrunk server', err)
+        setError('Cannot reach sdrtrunk server — is it running?')
+      }
     } finally {
       setLoading(false)
     }

@@ -20,22 +20,74 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
 
-// Attach Basic auth header from in-memory store on every request
+// ── Auth API — separate axios instance (no interceptors to avoid refresh loops) ──
+
+export interface AuthTokenDTO {
+  accessToken: string
+  expiresIn: number
+}
+
+const authClient = axios.create({
+  baseURL: '/api/v1/auth',
+  headers: { 'Content-Type': 'application/json' },
+})
+
+export const authApi = {
+  login: (username: string, password: string) =>
+    authClient.post<AuthTokenDTO>('/token', { username, password }).then(r => r.data),
+  refresh: () =>
+    authClient.post<AuthTokenDTO>('/refresh').then(r => r.data),
+  logout: () =>
+    authClient.post('/logout').then(() => undefined),
+}
+
+// ── Bearer token request interceptor ─────────────────────────────────────────
+
 apiClient.interceptors.request.use((config) => {
-  const credentials = useAuthStore.getState().credentials
-  if (credentials) {
-    config.headers['Authorization'] = `Basic ${credentials}`
+  const accessToken = useAuthStore.getState().accessToken
+  if (accessToken) {
+    config.headers['Authorization'] = `Bearer ${accessToken}`
   }
   return config
 })
 
-// On 401, clear auth state so the login screen reappears
+// ── Silent refresh on 401 ─────────────────────────────────────────────────────
+
+// Tracks whether a refresh is already in flight to avoid parallel refresh races.
+let refreshPromise: Promise<string | null> | null = null
+
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      useAuthStore.getState().logout()
+  async (error) => {
+    const originalRequest = error.config
+
+    if (error.response?.status === 401 && !originalRequest._retried) {
+      originalRequest._retried = true
+
+      if (!refreshPromise) {
+        refreshPromise = authApi.refresh()
+          .then(({ accessToken, expiresIn }) => {
+            const { username } = useAuthStore.getState()
+            useAuthStore.getState().setAccessToken(accessToken, expiresIn, username ?? '')
+            return accessToken
+          })
+          .catch(() => {
+            useAuthStore.getState().logout()
+            refreshPromise = null
+            return null
+          })
+          .finally(() => {
+            refreshPromise = null
+          })
+      }
+
+      const newToken = await refreshPromise
+      if (newToken) {
+        originalRequest.headers['Authorization'] = `Bearer ${newToken}`
+        return apiClient(originalRequest)
+      }
     }
+
     return Promise.reject(error)
   },
 )

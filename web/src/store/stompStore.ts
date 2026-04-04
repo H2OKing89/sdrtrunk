@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
+import { useAuthStore } from './authStore'
 
 interface StompState {
   client: Client | null
@@ -18,9 +19,12 @@ export const useStompStore = create<StompState>((set, get) => ({
   connect: () => {
     if (get().client) return
     const generation = get().generation + 1
+    const accessToken = useAuthStore.getState().accessToken
+    const connectHeaders: Record<string, string> = accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
     const client = new Client({
       webSocketFactory: () => new SockJS('/ws/stomp'),
       reconnectDelay: 5_000,
+      connectHeaders,
       onConnect: () => {
         if (get().client === client && get().generation === generation) {
           set({ connected: true })

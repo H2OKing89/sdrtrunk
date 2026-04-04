@@ -1,94 +1,25 @@
 import { create } from 'zustand'
-import { utf8ToBase64 } from '../utils/encoding'
-
-const AUTH_SESSION_STORAGE_KEY = 'sdrtrunk.web.basic-auth'
-
-function readSessionAuth() {
-  if (typeof window === 'undefined') {
-    return {
-      isAuthenticated: false,
-      username: null,
-      credentials: null,
-    }
-  }
-
-  try {
-    const raw = window.sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY)
-    if (!raw) {
-      return {
-        isAuthenticated: false,
-        username: null,
-        credentials: null,
-      }
-    }
-
-    const parsed = JSON.parse(raw) as { username?: unknown; credentials?: unknown }
-    const username = typeof parsed.username === 'string' && parsed.username.trim() ? parsed.username : null
-    const credentials = typeof parsed.credentials === 'string' && parsed.credentials.trim() ? parsed.credentials : null
-
-    if (!username || !credentials) {
-      window.sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
-      return {
-        isAuthenticated: false,
-        username: null,
-        credentials: null,
-      }
-    }
-
-    return {
-      isAuthenticated: true,
-      username,
-      credentials,
-    }
-  } catch {
-    window.sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
-    return {
-      isAuthenticated: false,
-      username: null,
-      credentials: null,
-    }
-  }
-}
-
-function writeSessionAuth(username: string, credentials: string) {
-  if (typeof window === 'undefined') {
-    return
-  }
-
-  window.sessionStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ username, credentials }))
-}
-
-function clearSessionAuth() {
-  if (typeof window === 'undefined') {
-    return
-  }
-
-  window.sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
-}
-
-const initialAuthState = readSessionAuth()
 
 interface AuthState {
   isAuthenticated: boolean
   username: string | null
-  // Phase 1: HTTP Basic. Keep credentials only for the current browser tab so deep links and
-  // reloads work without persisting auth across browser restarts.
-  credentials: string | null  // base64("user:pass") for Authorization header
-  login: (username: string, password: string) => void
+  // Phase 7: JWT Bearer token stored in module memory only — never written to
+  // sessionStorage or localStorage.  A page reload requires re-login.
+  accessToken: string | null
+  setAccessToken: (token: string, expiresIn: number, username: string) => void
   logout: () => void
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  ...initialAuthState,
+  isAuthenticated: false,
+  username: null,
+  accessToken: null,
 
-  login: (username, password) => {
-    const credentials = utf8ToBase64(`${username}:${password}`)
-    writeSessionAuth(username, credentials)
-    set({ isAuthenticated: true, username, credentials })
+  setAccessToken: (token, _expiresIn, username) => {
+    set({ isAuthenticated: true, username, accessToken: token })
   },
 
   logout: () => {
-    clearSessionAuth()
-    set({ isAuthenticated: false, username: null, credentials: null })
+    set({ isAuthenticated: false, username: null, accessToken: null })
   },
 }))

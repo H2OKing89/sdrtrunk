@@ -26,7 +26,7 @@ export function useAudioStream(
   channelUuid: string | null | undefined,
   playing: boolean,
 ) {
-  const credentials = useAuthStore(s => s.credentials)
+  const accessToken = useAuthStore(s => s.accessToken)
   const setStreamState = useAudioStore(s => s.setStreamState)
   const abortRef = useRef<AbortController | null>(null)
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -89,22 +89,14 @@ export function useAudioStream(
         MediaSource.isTypeSupported(MIME_TYPE)
 
       if (!useMediaSource) {
-        // <audio src> cannot send custom headers, so embed Basic-auth credentials in the URL
-        // when auth is enabled so the browser can authenticate the media request.
+        // <audio src> cannot send custom headers.  Access tokens are short-lived (15 min)
+        // and the audio endpoint runs only on the local LAN, so we embed the token as a
+        // query parameter when one is available rather than using browser credential storage.
         let src = audioApi.streamUrl(uuid)
-        if (credentials) {
-          try {
-            const decoded = atob(credentials)
-            const sep = decoded.indexOf(':')
-            if (sep !== -1) {
-              const abs = new URL(src, window.location.href)
-              abs.username = encodeURIComponent(decoded.slice(0, sep))
-              abs.password = encodeURIComponent(decoded.slice(sep + 1))
-              src = abs.toString()
-            }
-          } catch {
-            // Malformed credentials; fall through to unauthenticated URL.
-          }
+        if (accessToken) {
+          const abs = new URL(src, window.location.href)
+          abs.searchParams.set('token', accessToken)
+          src = abs.toString()
         }
         el.src = src
         el.load()
@@ -196,7 +188,7 @@ export function useAudioStream(
 
         const url = audioApi.streamUrl(uuid)
         const headers: Record<string, string> = {}
-        if (credentials) headers['Authorization'] = `Basic ${credentials}`
+        if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`
 
         let response: Response
         try {
@@ -289,7 +281,7 @@ export function useAudioStream(
     }
 
     await doConnect()
-  }, [cleanupObjectUrl, credentials, audioRef, playing, setStreamState, stopStream])
+  }, [cleanupObjectUrl, accessToken, audioRef, playing, setStreamState, stopStream])
 
   useEffect(() => {
     if (playing && channelUuid !== undefined) {
