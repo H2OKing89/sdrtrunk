@@ -29,6 +29,7 @@ import io.github.dsheirer.web.dto.SystemInfoDTO;
 import io.github.dsheirer.web.dto.SystemPathsDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -51,10 +52,10 @@ public class SystemService
                          TunerManager tunerManager,
                          UserPreferences userPreferences)
     {
-        mResourceMonitor = resourceMonitor;
-        mPlaylistManager = playlistManager;
-        mTunerManager = tunerManager;
-        mUserPreferences = userPreferences;
+        mResourceMonitor = Objects.requireNonNull(resourceMonitor, "resourceMonitor must not be null");
+        mPlaylistManager = Objects.requireNonNull(playlistManager, "playlistManager must not be null");
+        mTunerManager = Objects.requireNonNull(tunerManager, "tunerManager must not be null");
+        mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
     }
 
     public SystemStatusDTO getStatus()

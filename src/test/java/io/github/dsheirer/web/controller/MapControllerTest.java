@@ -29,10 +29,12 @@ import io.github.dsheirer.web.service.MapEntityService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -172,6 +174,7 @@ class MapControllerTest
         dto.setLatitude(40.123456);
         dto.setLongitude(-75.654321);
         dto.setZoom(11);
+                ArgumentCaptor<MapViewSettingsDTO> requestCaptor = ArgumentCaptor.forClass(MapViewSettingsDTO.class);
 
         when(mMockMapEntityService.updateMapView(any(MapViewSettingsDTO.class))).thenReturn(dto);
 
@@ -190,7 +193,10 @@ class MapControllerTest
                 .andExpect(jsonPath("$.longitude").value(-75.654321))
                 .andExpect(jsonPath("$.zoom").value(11));
 
-        verify(mMockMapEntityService).updateMapView(any(MapViewSettingsDTO.class));
+        verify(mMockMapEntityService).updateMapView(requestCaptor.capture());
+        assertEquals(40.123456, requestCaptor.getValue().getLatitude());
+        assertEquals(-75.654321, requestCaptor.getValue().getLongitude());
+        assertEquals(11, requestCaptor.getValue().getZoom());
     }
 
     @Test
@@ -212,4 +218,40 @@ class MapControllerTest
 
         verify(mMockMapEntityService, never()).updateMapView(any(MapViewSettingsDTO.class));
     }
+
+                @Test
+                void updateView_invalidLatitude_returns422() throws Exception
+                {
+                                mMvc.perform(put("/api/v1/map/view")
+                                                                                                .accept(MediaType.APPLICATION_JSON_VALUE)
+                                                                                                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                                                                                                .content("""
+                                                                                                                                {
+                                                                                                                                        "latitude": 95.0,
+                                                                                                                                        "longitude": -75.654321,
+                                                                                                                                        "zoom": 11
+                                                                                                                                }
+                                                                                                                                """))
+                                                                .andExpect(status().isUnprocessableEntity());
+
+                                verify(mMockMapEntityService, never()).updateMapView(any(MapViewSettingsDTO.class));
+                }
+
+                @Test
+                void updateView_invalidZoom_returns422() throws Exception
+                {
+                                mMvc.perform(put("/api/v1/map/view")
+                                                                                                .accept(MediaType.APPLICATION_JSON_VALUE)
+                                                                                                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                                                                                                .content("""
+                                                                                                                                {
+                                                                                                                                        "latitude": 40.123456,
+                                                                                                                                        "longitude": -75.654321,
+                                                                                                                                        "zoom": 31
+                                                                                                                                }
+                                                                                                                                """))
+                                                                .andExpect(status().isUnprocessableEntity());
+
+                                verify(mMockMapEntityService, never()).updateMapView(any(MapViewSettingsDTO.class));
+                }
 }

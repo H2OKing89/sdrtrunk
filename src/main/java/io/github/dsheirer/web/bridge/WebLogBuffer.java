@@ -30,7 +30,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
@@ -96,18 +95,22 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
     {
         String lowerFilter = (filter != null && !filter.isBlank()) ? filter.toLowerCase(Locale.ROOT) : null;
         List<String> result = new ArrayList<>();
+        List<String> snapshot;
+
         synchronized(mBuffer)
         {
-            Iterator<String> iterator = mBuffer.descendingIterator();
-            while(iterator.hasNext() && result.size() < count)
+            snapshot = new ArrayList<>(mBuffer);
+        }
+
+        for(int index = snapshot.size() - 1; index >= 0 && result.size() < count; index--)
+        {
+            String line = snapshot.get(index);
+            if(lowerFilter == null || line.toLowerCase(Locale.ROOT).contains(lowerFilter))
             {
-                String line = iterator.next();
-                if(lowerFilter == null || line.toLowerCase(Locale.ROOT).contains(lowerFilter))
-                {
-                    result.add(line);
-                }
+                result.add(line);
             }
         }
+
         Collections.reverse(result);
         return result;
     }

@@ -20,26 +20,48 @@
 package io.github.dsheirer.web.service;
 
 import io.github.dsheirer.preference.UserPreferences;
-import java.lang.reflect.Field;
-import java.util.concurrent.atomic.AtomicBoolean;
+import io.github.dsheirer.util.ThreadPool;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
 class CalibrationServiceTest
 {
     @Test
-    void resetCalibrations_rejectsWhileRunIsActive() throws Exception
+    void resetCalibrations_rejectsWhileRunIsActive()
     {
         CalibrationService service = new CalibrationService(mock(UserPreferences.class));
-        Field runningField = CalibrationService.class.getDeclaredField("mRunning");
-        runningField.setAccessible(true);
-        ((AtomicBoolean)runningField.get(service)).set(true);
+        service.setRunningForTest(true);
 
         IllegalStateException exception = assertThrows(IllegalStateException.class, service::resetCalibrations);
 
         assertEquals("A calibration run is already in progress", exception.getMessage());
+    }
+
+    @Test
+    void startCalibration_resetsStateWhenExecutorRejects() throws Exception
+    {
+        CalibrationService service = new CalibrationService(mock(UserPreferences.class));
+        ExecutorService originalExecutor = ThreadPool.CACHED;
+        ExecutorService rejectingExecutor = mock(ExecutorService.class);
+        doThrow(new RejectedExecutionException("reject")).when(rejectingExecutor).execute(any(Runnable.class));
+        ThreadPool.CACHED = rejectingExecutor;
+
+        try
+        {
+            assertThrows(RejectedExecutionException.class, () -> service.startCalibration(null));
+            assertFalse(service.isRunningForTest());
+        }
+        finally
+        {
+            ThreadPool.CACHED = originalExecutor;
+        }
     }
 }

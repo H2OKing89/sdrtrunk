@@ -134,6 +134,8 @@ export function AudioPlayer() {
         max={1}
         step={0.02}
         value={muted ? 0 : volume}
+        aria-label="Volume"
+        aria-valuetext={`${Math.round((muted ? 0 : volume) * 100)}%`}
         onChange={e => {
           const v = parseFloat(e.target.value)
           setVolume(v)

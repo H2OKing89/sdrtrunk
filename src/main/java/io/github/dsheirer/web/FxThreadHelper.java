@@ -21,6 +21,7 @@ package io.github.dsheirer.web;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Platform;
 
@@ -39,8 +40,9 @@ import javafx.application.Platform;
  */
 public class FxThreadHelper
 {
-    private static final ThreadLocal<Long> sTimeoutSeconds = ThreadLocal.withInitial(() -> 5L);
-    private static final ThreadLocal<Boolean> sHeadless = ThreadLocal.withInitial(() -> false);
+    private static final AtomicLong sTimeoutSeconds = new AtomicLong(5L);
+    private static final AtomicBoolean sHeadless =
+            new AtomicBoolean(Boolean.getBoolean("java.awt.headless") || java.awt.GraphicsEnvironment.isHeadless());
 
     /**
      * Configures the maximum seconds to wait for the JavaFX thread to execute a dispatched task.

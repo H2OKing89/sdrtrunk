@@ -40,17 +40,42 @@ function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: s
     enabled: !!tunerId,
   })
 
+  const tunerInfoTunerId = tunerInfo?.tunerId
+  const tunerInfoTunerName = tunerInfo?.tunerName
+  const tunerInfoCenterFrequencyHz = tunerInfo?.centerFrequencyHz
+  const tunerInfoSampleRateHz = tunerInfo?.sampleRateHz
+  const tunerInfoBinCount = tunerInfo?.binCount
+  const tunerInfoFrameRate = tunerInfo?.frameRate
+
   useEffect(() => {
-    if (!tunerInfo) return
+    if (
+      tunerInfoTunerId == null
+      || tunerInfoTunerName == null
+      || tunerInfoCenterFrequencyHz == null
+      || tunerInfoSampleRateHz == null
+      || tunerInfoBinCount == null
+      || tunerInfoFrameRate == null
+    ) {
+      return
+    }
+
     setMeta({
-      tunerId: tunerInfo.tunerId,
-      tunerName: tunerInfo.tunerName,
-      centerFrequencyHz: tunerInfo.centerFrequencyHz,
-      sampleRateHz: tunerInfo.sampleRateHz,
-      binCount: tunerInfo.binCount,
-      frameRate: tunerInfo.frameRate,
+      tunerId: tunerInfoTunerId,
+      tunerName: tunerInfoTunerName,
+      centerFrequencyHz: tunerInfoCenterFrequencyHz,
+      sampleRateHz: tunerInfoSampleRateHz,
+      binCount: tunerInfoBinCount,
+      frameRate: tunerInfoFrameRate,
     })
-  }, [tunerInfo, setMeta])
+  }, [
+    setMeta,
+    tunerInfoBinCount,
+    tunerInfoCenterFrequencyHz,
+    tunerInfoFrameRate,
+    tunerInfoSampleRateHz,
+    tunerInfoTunerId,
+    tunerInfoTunerName,
+  ])
 
   // Connect the binary WebSocket
   useSpectrumStream(tunerId)

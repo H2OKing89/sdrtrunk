@@ -39,13 +39,17 @@ export function Dashboard() {
   const [activeChannels, setActiveChannels] = useState<Map<string, ChannelStateDTO>>(new Map())
 
   useEffect(() => {
-    if (statusSeed && !liveStatus) {
+    if (!statusSeed || connected) {
+      return
+    }
+
+    if (statusSeed) {
       setLiveStatus(statusSeed)
     }
-  }, [statusSeed, liveStatus])
+  }, [connected, statusSeed])
 
   useEffect(() => {
-    if (activeSeed.length === 0 || activeChannels.size > 0) {
+    if (connected) {
       return
     }
 
@@ -60,7 +64,7 @@ export function Dashboard() {
       })
     }
     setActiveChannels(seeded)
-  }, [activeSeed, activeChannels.size])
+  }, [activeSeed, connected])
 
   useStompSubscription('/topic/system/status', msg => {
     try {

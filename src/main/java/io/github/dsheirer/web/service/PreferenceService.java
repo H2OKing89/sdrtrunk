@@ -421,11 +421,17 @@ public class PreferenceService
     private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, String fieldName)
     {
         String normalized = value == null ? null : value.trim().toUpperCase(java.util.Locale.ROOT);
+
+        if(normalized == null || normalized.isEmpty())
+        {
+            throw new IllegalArgumentException("Invalid value for " + fieldName + ": " + value);
+        }
+
         try
         {
             return Enum.valueOf(type, normalized);
         }
-        catch(IllegalArgumentException | NullPointerException e)
+        catch(IllegalArgumentException e)
         {
             throw new IllegalArgumentException("Invalid value for " + fieldName + ": " + value, e);
         }

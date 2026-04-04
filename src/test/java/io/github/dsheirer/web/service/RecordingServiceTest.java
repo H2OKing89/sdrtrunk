@@ -24,6 +24,7 @@ import io.github.dsheirer.preference.directory.DirectoryPreference;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpStatus;
@@ -75,6 +76,7 @@ class RecordingServiceTest
         RecordingService service = createService(recordingDir);
 
         List<String> invalidNames = List.of(
+                "..outside.wav",
                 "/etc/passwd",
                 "C:\\Windows\\system.ini",
                 "%2e%2e%2foutside.wav",
@@ -90,6 +92,27 @@ class RecordingServiceTest
                     () -> service.getRecordingPath(invalidName));
 
             assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        }
+    }
+
+    @Test
+    void listRecordings_usesRootLocaleForExtensionMatching() throws Exception
+    {
+        Path recordingDir = Files.createDirectories(mTempDir.resolve("recordings"));
+        Files.createFile(recordingDir.resolve("AUDIO.BITS"));
+        RecordingService service = createService(recordingDir);
+        Locale originalLocale = Locale.getDefault();
+
+        try
+        {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+
+            assertEquals(List.of("AUDIO.BITS"),
+                    service.listRecordings().stream().map(recording -> recording.fileName()).toList());
+        }
+        finally
+        {
+            Locale.setDefault(originalLocale);
         }
     }
 

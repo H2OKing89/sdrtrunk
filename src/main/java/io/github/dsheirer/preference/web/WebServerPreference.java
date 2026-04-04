@@ -232,7 +232,7 @@ public class WebServerPreference extends Preference
 
     public void setKeystorePath(String keystorePath)
     {
-        mPreferences.put(PREF_KEYSTORE_PATH, keystorePath);
+        mPreferences.put(PREF_KEYSTORE_PATH, keystorePath == null ? "" : keystorePath);
         notifyPreferenceUpdated();
     }
 

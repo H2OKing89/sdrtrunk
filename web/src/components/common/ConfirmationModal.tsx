@@ -4,6 +4,7 @@ interface ConfirmationModalProps {
   title: string
   description: ReactNode
   confirmLabel?: string
+  confirmBusyLabel?: string
   cancelLabel?: string
   confirmBusy?: boolean
   errorMessage?: string | null
@@ -16,6 +17,7 @@ export function ConfirmationModal({
   title,
   description,
   confirmLabel = 'Delete',
+  confirmBusyLabel,
   cancelLabel = 'Cancel',
   confirmBusy = false,
   errorMessage = null,
@@ -27,6 +29,7 @@ export function ConfirmationModal({
   const descriptionId = useId()
   const confirmButtonRef = useRef<HTMLButtonElement | null>(null)
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null)
+  const busyConfirmLabel = confirmBusyLabel ?? `${confirmLabel}…`
 
   useEffect(() => {
     cancelButtonRef.current?.focus()
@@ -78,7 +81,7 @@ export function ConfirmationModal({
             disabled={confirmBusy}
             className="flex-1 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-md text-sm font-medium"
           >
-            {confirmBusy ? 'Deleting…' : confirmLabel}
+            {confirmBusy ? busyConfirmLabel : confirmLabel}
           </button>
           <button
             ref={cancelButtonRef}

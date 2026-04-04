@@ -22,31 +22,6 @@ package io.github.dsheirer.web.dto;
 /**
  * DTO for a Java Sound audio output device.
  */
-public class AudioDeviceDTO
+public record AudioDeviceDTO(String name, String description, boolean active)
 {
-    private final String mName;
-    private final String mDescription;
-    private final boolean mActive;
-
-    public AudioDeviceDTO(String name, String description, boolean active)
-    {
-        mName = name;
-        mDescription = description;
-        mActive = active;
-    }
-
-    public String getName()
-    {
-        return mName;
-    }
-
-    public String getDescription()
-    {
-        return mDescription;
-    }
-
-    public boolean isActive()
-    {
-        return mActive;
-    }
 }

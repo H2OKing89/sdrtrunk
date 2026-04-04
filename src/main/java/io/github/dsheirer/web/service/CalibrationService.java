@@ -28,7 +28,7 @@ import io.github.dsheirer.vector.calibrate.CalibrationManager;
 import io.github.dsheirer.web.dto.CalibrationStatusDTO;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.RejectedExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -43,8 +43,9 @@ public class CalibrationService
     private static final String CALIBRATION_STATUS_TOPIC = "/topic/calibration/status";
 
     private final UserPreferences mUserPreferences;
-    private final AtomicBoolean mRunning = new AtomicBoolean(false);
-    private volatile String mCurrentCalibration = null;
+    private final Object mStateLock = new Object();
+    private boolean mRunning = false;
+    private String mCurrentCalibration = null;
     private int mCompletedCount = 0;
     private int mTotalPending = 0;
 
@@ -62,21 +63,21 @@ public class CalibrationService
         VectorCalibrationPreference pref = mUserPreferences.getVectorCalibrationPreference();
         int pendingCount = manager.getUncalibrated().size();
         int totalCount = manager.getCalibrationTypes().size();
-        boolean running = mRunning.get();
+        CalibrationProgressSnapshot snapshot;
+
+        synchronized(mStateLock)
+        {
+            snapshot = new CalibrationProgressSnapshot(mRunning, mCurrentCalibration, mCompletedCount, mTotalPending);
+        }
+
         int percentComplete = 0;
-        int completed;
-        int total;
-        synchronized(this)
+        if(snapshot.running() && snapshot.totalPending() > 0)
         {
-            completed = mCompletedCount;
-            total = mTotalPending;
+            percentComplete = (int)Math.round(100.0 * snapshot.completedCount() / snapshot.totalPending());
         }
-        if(running && total > 0)
-        {
-            percentComplete = (int)Math.round(100.0 * completed / total);
-        }
-        return new CalibrationStatusDTO(pref.isVectorEnabled(), pref.isHideCalibrationDialog(), running,
-                pendingCount, totalCount, mCurrentCalibration, percentComplete);
+
+        return new CalibrationStatusDTO(pref.isVectorEnabled(), pref.isHideCalibrationDialog(), snapshot.running(),
+                pendingCount, totalCount, snapshot.currentCalibration(), percentComplete);
     }
 
     /**
@@ -88,61 +89,90 @@ public class CalibrationService
      */
     public void startCalibration(SimpMessagingTemplate messaging)
     {
-        if(!mRunning.compareAndSet(false, true))
+        synchronized(mStateLock)
         {
-            throw new IllegalStateException("A calibration run is already in progress");
-        }
+            if(mRunning)
+            {
+                throw new IllegalStateException("A calibration run is already in progress");
+            }
 
-        mCurrentCalibration = null;
-        synchronized(this)
-        {
+            mRunning = true;
+            mCurrentCalibration = null;
             mCompletedCount = 0;
             mTotalPending = 0;
         }
 
-        ThreadPool.CACHED.execute(() ->
+        try
         {
-            try
+            ThreadPool.CACHED.execute(() -> runCalibrationTask(messaging));
+        }
+        catch(RejectedExecutionException e)
+        {
+            synchronized(mStateLock)
             {
-                CalibrationManager manager = CalibrationManager.getInstance(mUserPreferences);
-                List<Calibration> pending = manager.getUncalibrated();
-                synchronized(CalibrationService.this)
-                {
-                    mTotalPending = pending.size();
-                }
+                mRunning = false;
+                mCurrentCalibration = null;
+                mCompletedCount = 0;
+                mTotalPending = 0;
+            }
 
-                for(Calibration calibration : pending)
+            mLog.error("Calibration run rejected by executor", e);
+            throw e;
+        }
+    }
+
+    private void runCalibrationTask(SimpMessagingTemplate messaging)
+    {
+        try
+        {
+            CalibrationManager manager = CalibrationManager.getInstance(mUserPreferences);
+            List<Calibration> pending = manager.getUncalibrated();
+
+            synchronized(mStateLock)
+            {
+                mTotalPending = pending.size();
+            }
+
+            for(Calibration calibration : pending)
+            {
+                synchronized(mStateLock)
                 {
                     mCurrentCalibration = calibration.getType().toString();
-                    publish(messaging);
-
-                    try
-                    {
-                        calibration.calibrate();
-                    }
-                    catch(CalibrationException ce)
-                    {
-                        mLog.error("Calibration error for {}", calibration.getType(), ce);
-                    }
-
-                    synchronized(CalibrationService.this)
-                    {
-                        mCompletedCount++;
-                    }
-                    publish(messaging);
                 }
-            }
-            catch(Throwable t)
-            {
-                mLog.error("Unexpected error during calibration run", t);
-            }
-            finally
-            {
-                mRunning.set(false);
-                mCurrentCalibration = null;
+
+                publish(messaging);
+
+                try
+                {
+                    calibration.calibrate();
+                }
+                catch(CalibrationException ce)
+                {
+                    mLog.error("Calibration error for {}", calibration.getType(), ce);
+                }
+
+                synchronized(mStateLock)
+                {
+                    mCompletedCount++;
+                }
+
                 publish(messaging);
             }
-        });
+        }
+        catch(Throwable t)
+        {
+            mLog.error("Unexpected error during calibration run", t);
+        }
+        finally
+        {
+            synchronized(mStateLock)
+            {
+                mRunning = false;
+                mCurrentCalibration = null;
+            }
+
+            publish(messaging);
+        }
     }
 
     /**
@@ -152,12 +182,16 @@ public class CalibrationService
      */
     public CalibrationStatusDTO resetCalibrations()
     {
-        if(mRunning.get())
+        synchronized(mStateLock)
         {
-            throw new IllegalStateException("A calibration run is already in progress");
+            if(mRunning)
+            {
+                throw new IllegalStateException("A calibration run is already in progress");
+            }
+
+            CalibrationManager.getInstance(mUserPreferences).reset();
         }
 
-        CalibrationManager.getInstance(mUserPreferences).reset();
         return getStatus();
     }
 
@@ -185,13 +219,41 @@ public class CalibrationService
         return getStatus();
     }
 
+    void setRunningForTest(boolean running)
+    {
+        synchronized(mStateLock)
+        {
+            mRunning = running;
+        }
+    }
+
+    boolean isRunningForTest()
+    {
+        synchronized(mStateLock)
+        {
+            return mRunning;
+        }
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private void publish(SimpMessagingTemplate messaging)
     {
         if(messaging != null)
         {
-            messaging.convertAndSend(CALIBRATION_STATUS_TOPIC, getStatus());
+            try
+            {
+                messaging.convertAndSend(CALIBRATION_STATUS_TOPIC, getStatus());
+            }
+            catch(Exception e)
+            {
+                mLog.error("Failed to publish calibration status update", e);
+            }
         }
+    }
+
+    private record CalibrationProgressSnapshot(boolean running, String currentCalibration,
+                                               int completedCount, int totalPending)
+    {
     }
 }

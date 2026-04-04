@@ -19,10 +19,13 @@
 
 package io.github.dsheirer.controller.channel.map;
 
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class ChannelMapTest
 {
@@ -38,18 +41,36 @@ class ChannelMapTest
     }
 
     @Test
-    void setUuid_rejectsMalformedValue()
+    void setUuid_invalidWithoutExisting_generatesNewUuid()
     {
         ChannelMap channelMap = new ChannelMap();
 
-        assertThrows(IllegalArgumentException.class, () -> channelMap.setUuid("not-a-uuid"));
+        channelMap.setUuid("not-a-uuid");
+
+        assertNotNull(channelMap.getUuid());
+        assertDoesNotThrow(() -> UUID.fromString(channelMap.getUuid()));
     }
 
     @Test
-    void setUuid_rejectsNullValue()
+    void setUuid_invalidWithExisting_keepsExistingUuid()
     {
         ChannelMap channelMap = new ChannelMap();
+        String uuid = "9d746982-332f-4447-99cb-4b3f8b2e0054";
 
-        assertThrows(IllegalArgumentException.class, () -> channelMap.setUuid(null));
+        channelMap.setUuid(uuid);
+        channelMap.setUuid("not-a-uuid");
+
+        assertEquals(uuid, channelMap.getUuid());
+    }
+
+    @Test
+    void setUuid_nullClearsUuid()
+    {
+        ChannelMap channelMap = new ChannelMap();
+        channelMap.setUuid("9d746982-332f-4447-99cb-4b3f8b2e0054");
+
+        channelMap.setUuid(null);
+
+        assertNull(channelMap.getUuid());
     }
 }

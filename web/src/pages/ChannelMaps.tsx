@@ -325,10 +325,10 @@ function ChannelMapForm({
         </div>
         {ranges.map((r) => (
           <div key={r.clientKey} className="grid grid-cols-5 gap-2 mb-2 items-center">
-            <RangeField label="First" value={r.first} min={0} onChange={v => updateRange(r.clientKey, 'first', v)} />
-            <RangeField label="Last" value={r.last} min={1} onChange={v => updateRange(r.clientKey, 'last', v)} />
-            <RangeField label="Base (Hz)" value={r.baseFrequencyHz} min={0} onChange={v => updateRange(r.clientKey, 'baseFrequencyHz', v)} />
-            <RangeField label="Step (Hz)" value={r.stepSizeHz} min={1} onChange={v => updateRange(r.clientKey, 'stepSizeHz', v)} />
+            <RangeField id={`${r.clientKey}-first`} label="First" value={r.first} min={0} onChange={v => updateRange(r.clientKey, 'first', v)} />
+            <RangeField id={`${r.clientKey}-last`} label="Last" value={r.last} min={1} onChange={v => updateRange(r.clientKey, 'last', v)} />
+            <RangeField id={`${r.clientKey}-base`} label="Base (Hz)" value={r.baseFrequencyHz} min={0} onChange={v => updateRange(r.clientKey, 'baseFrequencyHz', v)} />
+            <RangeField id={`${r.clientKey}-step`} label="Step (Hz)" value={r.stepSizeHz} min={1} onChange={v => updateRange(r.clientKey, 'stepSizeHz', v)} />
             <button
               type="button"
               onClick={() => removeRange(r.clientKey)}
@@ -364,11 +364,13 @@ function ChannelMapForm({
 }
 
 function RangeField({
+  id,
   label,
   value,
   min,
   onChange,
 }: {
+  id: string
   label: string
   value: number
   min: number
@@ -376,8 +378,9 @@ function RangeField({
 }) {
   return (
     <div>
-      <label className="block text-xs text-gray-500 mb-1">{label}</label>
+      <label htmlFor={id} className="block text-xs text-gray-500 mb-1">{label}</label>
       <input
+        id={id}
         type="number"
         min={min}
         value={value}

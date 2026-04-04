@@ -23,6 +23,7 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "^0.95.0",
     "@tailwindcss/vite": "^4.2.2",
     "@types/leaflet": "^1.9.21",
     "@types/react": "^19.0.0",
@@ -34,10 +35,10 @@
     "autoprefixer": "^10.4.20",
     "eslint": "^9.0.0",
     "eslint-plugin-react-hooks": "^7.0.1",
-    "@hey-api/openapi-ts": "0.95.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vitest": "^4.1.2"
   }
 }

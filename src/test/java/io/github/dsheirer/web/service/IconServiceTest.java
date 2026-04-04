@@ -60,6 +60,9 @@ class IconServiceTest
 
         assertEquals(1, icons.size());
         assertEquals("Police", icons.get(0).name());
+        assertEquals("/icons/police.png", icons.get(0).path());
+        assertEquals(false, icons.get(0).defaultIcon());
+        assertEquals(false, icons.get(0).standardIcon());
         assertThrows(UnsupportedOperationException.class, () -> icons.add(new IconDTO("Fire", "/icons/fire.png", false, false)));
     }
 

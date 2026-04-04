@@ -206,12 +206,12 @@ export type ChannelMapRequest = Omit<ChannelMapDTO, 'id'>
 
 export const channelMapsApi = {
   getAll: () => apiClient.get<ChannelMapDTO[]>('/channel-maps').then(r => r.data),
-  getById: (id: string) => apiClient.get<ChannelMapDTO>(`/channel-maps/${id}`).then(r => r.data),
+  getById: (id: string) => apiClient.get<ChannelMapDTO>(`/channel-maps/${encodeURIComponent(id)}`).then(r => r.data),
   create: (req: ChannelMapRequest) =>
     apiClient.post<ChannelMapDTO>('/channel-maps', req).then(r => r.data),
   update: (id: string, req: ChannelMapRequest) =>
-    apiClient.put<ChannelMapDTO>(`/channel-maps/${id}`, req).then(r => r.data),
-  delete: (id: string) => apiClient.delete(`/channel-maps/${id}`),
+    apiClient.put<ChannelMapDTO>(`/channel-maps/${encodeURIComponent(id)}`, req).then(r => r.data),
+  delete: (id: string) => apiClient.delete(`/channel-maps/${encodeURIComponent(id)}`),
 }
 
 // ── Preferences ───────────────────────────────────────────────────────────────
@@ -250,16 +250,16 @@ export type BroadcastRequest = Omit<BroadcastConfigDTO, 'id'>
 export const broadcastsApi = {
   getAll: () => apiClient.get<BroadcastConfigDTO[]>('/broadcasts').then(r => r.data),
   getTypes: () => apiClient.get<string[]>('/broadcasts/types').then(r => r.data),
-  getById: (id: string) => apiClient.get<BroadcastConfigDTO>(`/broadcasts/${id}`).then(r => r.data),
+  getById: (id: string) => apiClient.get<BroadcastConfigDTO>(`/broadcasts/${encodeURIComponent(id)}`).then(r => r.data),
   create: (req: BroadcastRequest) =>
     apiClient.post<BroadcastConfigDTO>('/broadcasts', req).then(r => r.data),
   update: (id: string, req: Partial<BroadcastRequest>) =>
-    apiClient.put<BroadcastConfigDTO>(`/broadcasts/${id}`, req).then(r => r.data),
-  delete: (id: string) => apiClient.delete(`/broadcasts/${id}`),
+    apiClient.put<BroadcastConfigDTO>(`/broadcasts/${encodeURIComponent(id)}`, req).then(r => r.data),
+  delete: (id: string) => apiClient.delete(`/broadcasts/${encodeURIComponent(id)}`),
   getAliasLists: (id: string) =>
-    apiClient.get<string[]>(`/broadcasts/${id}/alias-lists`).then(r => r.data),
+    apiClient.get<string[]>(`/broadcasts/${encodeURIComponent(id)}/alias-lists`).then(r => r.data),
   setAliasLists: (id: string, aliasListNames: string[]) =>
-    apiClient.put<string[]>(`/broadcasts/${id}/alias-lists`, aliasListNames).then(r => r.data),
+    apiClient.put<string[]>(`/broadcasts/${encodeURIComponent(id)}/alias-lists`, aliasListNames).then(r => r.data),
 }
 
 export interface PlaylistFileDTO {

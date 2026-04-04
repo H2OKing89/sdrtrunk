@@ -4,7 +4,6 @@
  * correctly encoded rather than the Latin-1-only btoa() built-in.
  */
 export function utf8ToBase64(str: string): string {
-  return btoa(
-    Array.from(new TextEncoder().encode(str), byte => String.fromCharCode(byte)).join('')
-  )
+  const encoded = new TextEncoder().encode(str)
+  return btoa(String.fromCharCode(...encoded))
 }

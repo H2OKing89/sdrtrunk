@@ -24,6 +24,10 @@ import io.github.dsheirer.web.dto.TunerDTO;
 import io.github.dsheirer.web.service.TunerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
@@ -51,16 +55,24 @@ public class TunerController
     private final TunerService mTunerService;
 
     /** Typed request body for the set-frequency endpoint. */
-    private record FrequencyRequest(Long frequencyHz) {}
+    private record FrequencyRequest(@NotNull(message = "frequencyHz is required")
+                                    @Positive(message = "frequencyHz must be a positive integer")
+                                    Long frequencyHz) {}
 
     /** Typed request body for the set-frequency-by-name endpoint (avoids encoded-slash issue in path). */
-    private record FrequencyByNameRequest(String tunerId, Long frequencyHz) {}
+    private record FrequencyByNameRequest(@NotBlank(message = "tunerId is required") String tunerId,
+                                          @NotNull(message = "frequencyHz is required")
+                                          @Positive(message = "frequencyHz must be a positive integer")
+                                          Long frequencyHz) {}
 
     /** Typed request body for the set-enabled endpoint. */
-    private record EnabledRequest(Boolean enabled) {}
+    private record EnabledRequest(@NotNull(message = "enabled field is required") Boolean enabled) {}
 
     /** Typed request body for creating a recording tuner. */
-    private record AddRecordingRequest(String recordingPath, Long centerFrequencyHz) {}
+    private record AddRecordingRequest(@NotBlank(message = "recordingPath is required") String recordingPath,
+                                       @NotNull(message = "centerFrequencyHz is required")
+                                       @Positive(message = "centerFrequencyHz must be a positive integer")
+                                       Long centerFrequencyHz) {}
 
     public TunerController(TunerService tunerService)
     {
@@ -86,16 +98,11 @@ public class TunerController
     @PutMapping("/{id}/frequency")
     @Operation(summary = "Retune to the specified frequency (Hz)")
     public ResponseEntity<TunerDTO> setFrequency(@PathVariable String id,
-                                                  @RequestBody FrequencyRequest request)
+                                                 @Valid @RequestBody FrequencyRequest request)
     {
-        Long frequencyHz = request.frequencyHz();
-        if(frequencyHz == null || frequencyHz <= 0)
-        {
-            throw new IllegalArgumentException("frequencyHz must be a positive integer");
-        }
         try
         {
-            return mTunerService.setFrequency(id, frequencyHz)
+            return mTunerService.setFrequency(id, request.frequencyHz())
                     .map(ResponseEntity::ok)
                     .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + id));
         }
@@ -107,20 +114,11 @@ public class TunerController
 
     @PutMapping("/frequency")
     @Operation(summary = "Retune by name (tunerId in body — avoids %2F path encoding issues)")
-    public ResponseEntity<TunerDTO> setFrequencyByName(@RequestBody FrequencyByNameRequest request)
+    public ResponseEntity<TunerDTO> setFrequencyByName(@Valid @RequestBody FrequencyByNameRequest request)
     {
-        if(request.tunerId() == null || request.tunerId().isBlank())
-        {
-            throw new IllegalArgumentException("tunerId is required");
-        }
-        Long frequencyHz = request.frequencyHz();
-        if(frequencyHz == null || frequencyHz <= 0)
-        {
-            throw new IllegalArgumentException("frequencyHz must be a positive integer");
-        }
         try
         {
-            return mTunerService.setFrequency(request.tunerId(), frequencyHz)
+            return mTunerService.setFrequency(request.tunerId(), request.frequencyHz())
                     .map(ResponseEntity::ok)
                     .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + request.tunerId()));
         }
@@ -133,14 +131,9 @@ public class TunerController
     @PutMapping("/{id}/enabled")
     @Operation(summary = "Enable or disable a tuner")
     public ResponseEntity<TunerDTO> setEnabled(@PathVariable String id,
-                                                @RequestBody EnabledRequest request)
+                                               @Valid @RequestBody EnabledRequest request)
     {
-        Boolean enabled = request.enabled();
-        if(enabled == null)
-        {
-            throw new IllegalArgumentException("enabled field is required");
-        }
-        return mTunerService.setEnabled(id, enabled)
+        return mTunerService.setEnabled(id, request.enabled())
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + id));
     }
@@ -164,16 +157,8 @@ public class TunerController
 
     @PostMapping
     @Operation(summary = "Add a new recording-based tuner from a WAV file path")
-    public ResponseEntity<TunerDTO> addRecordingTuner(@RequestBody AddRecordingRequest request)
+    public ResponseEntity<TunerDTO> addRecordingTuner(@Valid @RequestBody AddRecordingRequest request)
     {
-        if(request.recordingPath() == null || request.recordingPath().isBlank())
-        {
-            throw new IllegalArgumentException("recordingPath is required");
-        }
-        if(request.centerFrequencyHz() == null || request.centerFrequencyHz() <= 0)
-        {
-            throw new IllegalArgumentException("centerFrequencyHz must be a positive integer");
-        }
         TunerDTO created = mTunerService.addRecordingTuner(request.recordingPath(), request.centerFrequencyHz());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }

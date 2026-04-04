@@ -102,6 +102,12 @@ public class WebServerManager
             return;
         }
 
+        if((mServerThread != null && mServerThread.isAlive()) || mContextRef.get() != null)
+        {
+            mLog.info("Web server start requested while an embedded server is already running or starting — skipping duplicate startup");
+            return;
+        }
+
         ensurePasswordConfigured(prefs);
 
         mServerThread = new Thread(() -> {

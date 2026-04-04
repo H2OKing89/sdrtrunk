@@ -937,6 +937,7 @@ function JmbeSection() {
 
   const isBuilding = buildStatus?.building ?? data?.building ?? false
   const buildOutput = buildStatus?.buildError ?? buildStatus?.buildLog ?? (isBuilding ? 'Starting…' : 'Build complete.')
+  const hasBuildLog = (buildStatus?.buildLog?.length ?? 0) > 0
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -1026,7 +1027,7 @@ function JmbeSection() {
         )}
 
         {/* Build log */}
-        {(buildStatus?.buildLog || (!isBuilding && buildStatus)) && (
+        {(hasBuildLog || (!isBuilding && !!buildStatus)) && (
           <div className="mt-3">
             <p className="text-xs text-gray-400 mb-1">Build log</p>
             <pre

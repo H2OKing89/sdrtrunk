@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, playlistsApi, type PlaylistFileDTO } from '../api/client'
+import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
 export function PlaylistManager() {
   const queryClient = useQueryClient()
@@ -13,6 +14,10 @@ export function PlaylistManager() {
   const [switchError, setSwitchError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [pendingSwitchName, setPendingSwitchName] = useState<string | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    name: string
+    trigger: HTMLButtonElement | null
+  } | null>(null)
 
   const { data: playlists = [], isLoading, error } = useQuery({
     queryKey: ['playlists'],
@@ -64,9 +69,15 @@ export function PlaylistManager() {
     onError: (err: unknown) => {
       setDeleteError(getApiErrorMessage(err, 'Failed to delete playlist.'))
     },
+    onSettled: () => setDeleteConfirm(null),
   })
 
-  const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables ?? null : null
+  const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables : null
+
+  function closeDeleteModal() {
+    deleteMutation.reset()
+    setDeleteConfirm(null)
+  }
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
   if (error) return <p className="text-red-400">Failed to load playlists.</p>
@@ -201,11 +212,7 @@ export function PlaylistManager() {
                       Clone
                     </button>
                     <button
-                      onClick={() => {
-                        if (window.confirm(`Delete playlist "${p.name}"?`)) {
-                          deleteMutation.mutate(p.name)
-                        }
-                      }}
+                      onClick={(event) => setDeleteConfirm({ name: p.name, trigger: event.currentTarget })}
                       disabled={p.active || pendingDeleteName === p.name || pendingSwitchName === p.name}
                       className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded disabled:opacity-40"
                     >
@@ -217,6 +224,17 @@ export function PlaylistManager() {
             ))}
           </tbody>
         </table>
+      )}
+
+      {deleteConfirm && (
+        <ConfirmationModal
+          title="Delete playlist?"
+          description={deleteConfirm.name}
+          confirmBusy={deleteMutation.isPending}
+          restoreFocusTo={deleteConfirm.trigger}
+          onConfirm={() => deleteMutation.mutate(deleteConfirm.name)}
+          onCancel={closeDeleteModal}
+        />
       )}
     </div>
   )

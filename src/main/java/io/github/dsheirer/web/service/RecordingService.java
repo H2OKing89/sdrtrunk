@@ -144,7 +144,7 @@ public class RecordingService
 
     private static boolean isSupportedRecordingFile(String name)
     {
-        String lower = name.toLowerCase();
+        String lower = name.toLowerCase(Locale.ROOT);
         return lower.endsWith(".mp3") || lower.endsWith(".wav") || lower.endsWith(".bits");
     }
 
@@ -157,7 +157,7 @@ public class RecordingService
 
         String normalized = fileName.toLowerCase(Locale.ROOT);
 
-        if(fileName.contains("/") || fileName.contains("\\") || fileName.indexOf('\u0000') >= 0 ||
+        if(fileName.contains("..") || fileName.contains("/") || fileName.contains("\\") || fileName.indexOf('\u0000') >= 0 ||
                 normalized.contains("%2f") || normalized.contains("%5c") || normalized.contains("%2e%2e") ||
                 normalized.contains("%00"))
         {

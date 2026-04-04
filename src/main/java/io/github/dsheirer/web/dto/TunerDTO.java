@@ -131,4 +131,17 @@ public class TunerDTO
 
     public String getRecordingPath() { return recordingPath; }
     public void setRecordingPath(String recordingPath) { this.recordingPath = recordingPath; }
+
+    @Override
+    public String toString()
+    {
+        return "TunerDTO{" +
+                "id='" + id + '\'' +
+                ", type='" + type + '\'' +
+                ", name='" + name + '\'' +
+                ", enabled=" + enabled +
+                ", status='" + status + '\'' +
+                ", centerFrequencyHz=" + centerFrequencyHz +
+                '}';
+    }
 }

@@ -78,7 +78,8 @@ class Phase3ControllerTest
                 .andExpect(jsonPath("$[0].timeStart").value(1_234_567_890L))
                 .andExpect(jsonPath("$[0].eventType").value("CALL_GROUP"))
                 .andExpect(jsonPath("$[0].from").value("1201"))
-                .andExpect(jsonPath("$[0].to").value("Fire Dispatch"));
+                .andExpect(jsonPath("$[0].to").value("Fire Dispatch"))
+                .andExpect(jsonPath("$[0].details").value("Unit voice grant"));
     }
 
     @Test
@@ -96,6 +97,7 @@ class Phase3ControllerTest
 
         mMvc.perform(get("/api/v1/channels/uuid/channel-1/messages").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].timestamp").value(1_234_567_890L))
                 .andExpect(jsonPath("$[0].protocol").value("APCO25"))
                 .andExpect(jsonPath("$[0].valid").value(true))
                 .andExpect(jsonPath("$[0].timeslot").value(1))

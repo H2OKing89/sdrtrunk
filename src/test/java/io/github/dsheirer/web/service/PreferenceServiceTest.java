@@ -21,11 +21,14 @@ package io.github.dsheirer.web.service;
 
 import io.github.dsheirer.preference.application.ApplicationPreference;
 import io.github.dsheirer.preference.UserPreferences;
+import io.github.dsheirer.preference.event.DecodeEventPreference;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -64,5 +67,21 @@ class PreferenceServiceTest
                 () -> service.updatePreferences("application", Map.of("channelAutoStartTimeout", 31)));
 
         verify(applicationPreference, never()).setChannelAutoStartTimeout(anyInt());
+    }
+
+    @Test
+    void updatePreferences_rejectsBlankEnumValues()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        DecodeEventPreference decodeEventPreference = mock(DecodeEventPreference.class);
+        when(userPreferences.getDecodeEventPreference()).thenReturn(decodeEventPreference);
+
+        PreferenceService service = new PreferenceService(userPreferences);
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.updatePreferences("display", Map.of("timestampFormat", "   ")));
+
+        assertEquals("Invalid value for timestampFormat:    ", exception.getMessage());
+        verify(decodeEventPreference, never()).setTimestampFormat(any());
     }
 }

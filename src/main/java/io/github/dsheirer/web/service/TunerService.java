@@ -254,7 +254,22 @@ public class TunerService
         {
             // Validate unsupported fields before applying any hardware state.
             rejectUnsupported(req, EnumSet.of(TunerField.LNA_MIXER_AGC, TunerField.ANTENNA_SELECTION));
-            if(req.getBiasTEnabled() != null) rtl.setBiasT(req.getBiasTEnabled());
+
+            try
+            {
+                if(req.getBiasTEnabled() != null)
+                {
+                    rtl.setBiasT(req.getBiasTEnabled());
+                }
+            }
+            catch(IllegalArgumentException e)
+            {
+                throw e;
+            }
+            catch(Exception e)
+            {
+                throw new SourceException("RTL2832 hardware error: " + e.getMessage(), e);
+            }
         }
         else if(controller instanceof HydraSdrTunerController hydra)
         {
@@ -346,10 +361,6 @@ public class TunerService
                     rejectUnsupported(req, EnumSet.of(TunerField.BIAS_T, TunerField.LNA_MIXER_AGC,
                             TunerField.IF_GAIN, TunerField.MIXER_GAIN, TunerField.ANTENNA_SELECTION));
                 }
-            }
-            catch(IllegalArgumentException e)
-            {
-                throw e;
             }
             catch(Exception e)
             {

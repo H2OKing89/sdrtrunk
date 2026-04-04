@@ -74,18 +74,19 @@ class PlaylistControllerTest
     }
 
     @Test
-    void clonePlaylist_blankSourceName_returns400ProblemDetail() throws Exception
+    void clonePlaylist_blankSourceName_treatedAsAbsent() throws Exception
     {
+        when(mMockPlaylistService.clonePlaylist(null, "copy"))
+                .thenReturn(new PlaylistFileDTO("copy.xml", "/tmp/copy.xml", false));
+
         mMvc.perform(post("/api/v1/playlists/clone")
-                                                .accept(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"copy","sourceName":"   "}
                                 """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("sourceName must not be blank"));
-
-        verifyNoInteractions(mMockPlaylistService);
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("copy.xml"));
     }
 
     @Test

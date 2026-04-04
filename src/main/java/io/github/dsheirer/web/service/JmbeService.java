@@ -51,9 +51,7 @@ public class JmbeService
     private final UserPreferences mUserPreferences;
     private final SimpMessagingTemplate mMessaging;
     private final AtomicBoolean mBuilding = new AtomicBoolean(false);
-    private volatile String mBuildLog = null;
-    private volatile String mBuildError = null;
-    private volatile int mBuildProgress = 0;
+    private volatile BuildProgressState mBuildState = new BuildProgressState(null, 0, null);
 
     public JmbeService(UserPreferences userPreferences, SimpMessagingTemplate messaging)
     {
@@ -68,12 +66,13 @@ public class JmbeService
         Path path = prefs.getPathJmbeLibrary();
         boolean installed = path != null && Files.exists(path);
         String pathStr = path != null ? path.toAbsolutePath().toString() : null;
+        BuildProgressState buildState = mBuildState;
 
         JmbeStatusDTO dto = new JmbeStatusDTO(installed, pathStr);
         dto.setBuilding(mBuilding.get());
-        dto.setBuildProgress(mBuildProgress);
-        dto.setBuildLog(mBuildLog);
-        dto.setBuildError(mBuildError);
+        dto.setBuildProgress(buildState.buildProgress());
+        dto.setBuildLog(buildState.buildLog());
+        dto.setBuildError(buildState.buildError());
         return dto;
     }
 
@@ -103,7 +102,8 @@ public class JmbeService
             throw new IllegalArgumentException("JMBE file not found: " + path);
         }
         mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(jmbePath);
-        mBuildError = null;
+        BuildProgressState buildState = mBuildState;
+        mBuildState = new BuildProgressState(buildState.buildLog(), buildState.buildProgress(), null);
         mLog.info("JMBE library path updated to '{}'", jmbePath);
         return getStatus();
     }
@@ -148,9 +148,7 @@ public class JmbeService
         }
         Path libraryPath = libraryDir.resolve(jarName);
 
-        mBuildLog = null;
-        mBuildError = null;
-        mBuildProgress = 0;
+        mBuildState = new BuildProgressState(null, 0, null);
         StringBuilder log = new StringBuilder();
 
         Runnable task = createBuildTask(release, libraryPath, line -> {
@@ -163,8 +161,7 @@ public class JmbeService
                 mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(libraryPath);
                 mLog.info("JMBE library installed at '{}'", libraryPath);
             }
-            mBuildError = null;
-            mBuildProgress = 100;
+            mBuildState = new BuildProgressState(log.toString(), 100, null);
             publishStatus();
         });
 
@@ -175,9 +172,10 @@ public class JmbeService
             }
             catch(Throwable t)
             {
-                mBuildError = formatBuildError(t);
-                log.append(mBuildError).append("\n");
-                mBuildLog = log.toString();
+                String buildError = formatBuildError(t);
+                log.append(buildError).append("\n");
+                BuildProgressState buildState = mBuildState;
+                mBuildState = new BuildProgressState(log.toString(), buildState.buildProgress(), buildError);
                 mLog.error("JMBE build task failed", t);
             }
             finally
@@ -208,17 +206,19 @@ public class JmbeService
             log.append(line).append("\n");
         }
 
-        mBuildLog = log.toString();
-        mBuildProgress = computeProgress(mBuildLog);
+        String buildLog = log.toString();
+        String buildError = mBuildState.buildError();
 
         if(line != null)
         {
             String trimmed = line.trim();
             if(trimmed.regionMatches(true, 0, "Failed:", 0, "Failed:".length()))
             {
-                mBuildError = trimmed;
+                buildError = trimmed;
             }
         }
+
+        mBuildState = new BuildProgressState(buildLog, computeProgress(buildLog), buildError);
     }
 
     private void publishStatus()
@@ -251,5 +251,9 @@ public class JmbeService
     private static @NonNull Object nonNullPayload(JmbeStatusDTO update)
     {
         return Objects.requireNonNull(update);
+    }
+
+    private record BuildProgressState(String buildLog, int buildProgress, String buildError)
+    {
     }
 }

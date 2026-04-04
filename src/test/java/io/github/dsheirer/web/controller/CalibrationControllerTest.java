@@ -156,4 +156,22 @@ class CalibrationControllerTest
         verify(mMockCalibrationService, never()).setVectorEnabled(any(Boolean.class));
         verify(mMockCalibrationService, never()).setHideDialog(any(Boolean.class));
     }
+
+        @Test
+        void updatePreferences_returns429WhenRateLimited() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mMvc.perform(put("/api/v1/calibration/preferences")
+                                                .accept(MediaType.APPLICATION_JSON_VALUE)
+                                                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                                                .content("""
+                                                                {
+                                                                  "vectorEnabled": false
+                                                                }
+                                                                """))
+                                .andExpect(status().isTooManyRequests());
+
+                verifyNoInteractions(mMockCalibrationService);
+        }
 }

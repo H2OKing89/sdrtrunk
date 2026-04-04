@@ -143,7 +143,7 @@ public static <T> T runOnFxThread(Callable<T> callable, long timeoutMs) throws E
 implementation 'org.springframework.boot:spring-boot-starter-web:3.4.3'
 implementation 'org.springframework.boot:spring-boot-starter-websocket:3.4.3'
 implementation 'org.springframework.boot:spring-boot-starter-security:3.4.3'
-implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.x' // OpenAPI
+implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.16' // OpenAPI
 // jjwt for stateless API token auth
 implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
 runtimeOnly    'io.jsonwebtoken:jjwt-impl:0.12.6'

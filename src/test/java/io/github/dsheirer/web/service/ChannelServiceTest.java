@@ -19,17 +19,43 @@
 
 package io.github.dsheirer.web.service;
 
+import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
+import io.github.dsheirer.controller.channel.ChannelModel;
 import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.source.config.SourceConfigNone;
+import io.github.dsheirer.web.FxThreadHelper;
+import io.github.dsheirer.web.dto.ChannelRequestDTO;
 import io.github.dsheirer.web.dto.ChannelTypeOptionsDTO;
 import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class ChannelServiceTest
 {
+        @BeforeEach
+        void enableHeadless()
+        {
+                FxThreadHelper.setHeadless(true);
+        }
+
+        @AfterEach
+        void disableHeadless()
+        {
+                FxThreadHelper.setHeadless(false);
+        }
+
     @Test
     void getChannelTypeOptions_returnsSupportedRuntimeLists()
     {
@@ -47,4 +73,63 @@ class ChannelServiceTest
         assertEquals(List.of("DECODED_MESSAGE", "TRAFFIC_DECODED_MESSAGE", "CALL_EVENT", "TRAFFIC_CALL_EVENT"),
                 options.eventLogTypes());
     }
+
+        @Test
+        void createChannel_parsesStringEncodedDecoderIntegers()
+        {
+                PlaylistManager playlistManager = mock(PlaylistManager.class);
+                ChannelModel channelModel = mock(ChannelModel.class);
+                when(playlistManager.getChannelModel()).thenReturn(channelModel);
+
+                ChannelService service = new ChannelService(playlistManager, mock(ChannelProcessingManager.class));
+                ChannelRequestDTO request = new ChannelRequestDTO();
+                request.setName("Analog Test");
+                request.setDecoderType("NBFM");
+                request.setDecoderConfig(Map.of("talkgroup", "321"));
+
+                assertEquals(321, ((Number)service.createChannel(request).getDecoderConfig().get("talkgroup")).intValue());
+                verify(channelModel).addChannel(any(Channel.class));
+        }
+
+        @Test
+        void createChannel_usesDecoderIntegerDefaultWhenStringCannotBeParsed()
+        {
+                PlaylistManager playlistManager = mock(PlaylistManager.class);
+                ChannelModel channelModel = mock(ChannelModel.class);
+                when(playlistManager.getChannelModel()).thenReturn(channelModel);
+
+                ChannelService service = new ChannelService(playlistManager, mock(ChannelProcessingManager.class));
+                ChannelRequestDTO request = new ChannelRequestDTO();
+                request.setName("Analog Test");
+                request.setDecoderType("NBFM");
+                request.setDecoderConfig(Map.of("talkgroup", "abc"));
+
+                assertEquals(1, ((Number)service.createChannel(request).getDecoderConfig().get("talkgroup")).intValue());
+        }
+
+        @Test
+        void updateChannel_rejectsFrequencyUpdatesForNonTunerSources()
+        {
+                PlaylistManager playlistManager = mock(PlaylistManager.class);
+                ChannelModel channelModel = mock(ChannelModel.class);
+                Channel existing = new Channel("Existing");
+                SourceConfigNone sourceConfiguration = new SourceConfigNone();
+                existing.setUuid("00000000-0000-0000-0000-000000000501");
+                existing.setSourceConfiguration(sourceConfiguration);
+
+                when(playlistManager.getChannelModel()).thenReturn(channelModel);
+                when(channelModel.getChannels()).thenReturn(List.of(existing));
+
+                ChannelService service = new ChannelService(playlistManager, mock(ChannelProcessingManager.class));
+                ChannelRequestDTO request = new ChannelRequestDTO();
+                request.setFrequencyHz(851_012_500L);
+
+                IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                                () -> service.updateChannel(existing.getUuid(), request));
+
+                assertEquals("Cannot set frequencyHz when channel source is not a tuner: SourceConfigNone",
+                                exception.getMessage());
+                assertSame(sourceConfiguration, existing.getSourceConfiguration());
+                verify(channelModel, never()).receive(any());
+        }
 }

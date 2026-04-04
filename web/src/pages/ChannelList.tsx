@@ -107,6 +107,7 @@ function ChannelRow({ channel: ch, onClick }: { channel: ChannelDTO; onClick: ()
     ? `${(ch.frequencyList[0] / 1_000_000).toFixed(4)} MHz${ch.frequencyList.length > 1 ? ` (+${ch.frequencyList.length - 1})` : ''}`
     : '—'
 
+  const decoderLabel = ch.decoderType ? formatDecoderTypeLabel(ch.decoderType) : '—'
   const systemSite = [ch.system, ch.site].filter(Boolean).join(' / ') || '—'
 
   return (
@@ -116,7 +117,7 @@ function ChannelRow({ channel: ch, onClick }: { channel: ChannelDTO; onClick: ()
     >
       <td className="px-4 py-3 text-white font-medium">{ch.name}</td>
       <td className="px-4 py-3 text-gray-400">{systemSite}</td>
-      <td className="px-4 py-3 text-gray-400">{ch.decoderType ?? '—'}</td>
+      <td className="px-4 py-3 text-gray-400">{decoderLabel}</td>
       <td className="px-4 py-3 text-gray-400">{freqMhz}</td>
       <td className="px-4 py-3">
         {ch.processing ? (

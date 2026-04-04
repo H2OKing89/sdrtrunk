@@ -25,10 +25,10 @@ import io.github.dsheirer.web.dto.AudioDeviceDTO;
 import io.github.dsheirer.web.service.AudioService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -40,7 +40,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 
 /**
  * REST endpoints for audio streaming and audio output device management.
@@ -84,7 +84,7 @@ public class AudioController
      * Streams all decoded audio from every active channel as a continuous chunked MP3 response.
      */
     @GetMapping(value = "/stream/all", produces = "audio/mpeg")
-    public StreamingResponseBody streamAll()
+    public ResponseEntity<ResponseBodyEmitter> streamAll()
     {
         return buildStreamingBody(null);
     }
@@ -93,15 +93,32 @@ public class AudioController
      * Streams decoded audio for the given channel UUID as a continuous chunked MP3 response.
      */
     @GetMapping(value = "/stream/{channelUuid}", produces = "audio/mpeg")
-    public StreamingResponseBody streamChannel(@PathVariable String channelUuid)
+    public ResponseEntity<ResponseBodyEmitter> streamChannel(@PathVariable String channelUuid)
     {
         return buildStreamingBody(channelUuid);
     }
 
-    private StreamingResponseBody buildStreamingBody(String channelUuid)
+    private ResponseEntity<ResponseBodyEmitter> buildStreamingBody(String channelUuid)
     {
+        ResponseBodyEmitter emitter = new ResponseBodyEmitter(0L);
         StreamConsumer consumer = mWebAudioService.registerStream(channelUuid);
-        return (OutputStream out) -> {
+
+        AtomicBoolean cleanedUp = new AtomicBoolean(false);
+        Runnable cleanup = () -> {
+            if(cleanedUp.compareAndSet(false, true))
+            {
+                mWebAudioService.unregisterStream(consumer);
+            }
+        };
+
+        emitter.onCompletion(cleanup);
+        emitter.onTimeout(() -> {
+            cleanup.run();
+            emitter.complete();
+        });
+        emitter.onError(error -> cleanup.run());
+
+        Thread writer = new Thread(() -> {
             try
             {
                 while(!consumer.isClosed())
@@ -109,8 +126,7 @@ public class AudioController
                     byte[] chunk = consumer.getQueue().poll(1L, TimeUnit.SECONDS);
                     if(chunk != null && chunk.length > 0)
                     {
-                        out.write(chunk);
-                        out.flush();
+                        emitter.send(chunk, MediaType.APPLICATION_OCTET_STREAM);
                     }
                 }
             }
@@ -118,15 +134,34 @@ public class AudioController
             {
                 mLog.debug("Audio stream client disconnected: channelUuid={}", channelUuid);
             }
+            catch(IllegalStateException e)
+            {
+                mLog.debug("Audio stream emitter closed: channelUuid={}", channelUuid);
+            }
             catch(InterruptedException e)
             {
                 Thread.currentThread().interrupt();
             }
             finally
             {
-                mWebAudioService.unregisterStream(consumer);
+                cleanup.run();
+                try
+                {
+                    emitter.complete();
+                }
+                catch(IllegalStateException ignored)
+                {
+                    // Emitter already completed by the container callback.
+                }
             }
-        };
+        }, "audio-stream-" + consumer.getId());
+
+        writer.setDaemon(true);
+        writer.start();
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("audio/mpeg"))
+                .body(emitter);
     }
 
     // ── Device management ─────────────────────────────────────────────────────

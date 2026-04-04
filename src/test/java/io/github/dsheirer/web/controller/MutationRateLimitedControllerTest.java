@@ -67,12 +67,12 @@ class MutationRateLimitedControllerTest
                 .build();
 
         mJmbeMvc = MockMvcBuilders
-            .standaloneSetup(new JmbeController(mMockJmbeService, mMockMutationRateLimiter))
-            .setControllerAdvice(exceptionHandler)
-            .build();
+                .standaloneSetup(new JmbeController(mMockJmbeService, mMockMutationRateLimiter))
+                .setControllerAdvice(exceptionHandler)
+                .build();
 
         mIconMvc = MockMvcBuilders
-            .standaloneSetup(new IconController(mMockIconService, mMockMutationRateLimiter))
+                .standaloneSetup(new IconController(mMockIconService, mMockMutationRateLimiter))
                 .setControllerAdvice(exceptionHandler)
                 .build();
     }
@@ -108,6 +108,21 @@ class MutationRateLimitedControllerTest
     {
         mJmbeMvc.perform(post("/api/v1/jmbe/download"))
                 .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockJmbeService);
+    }
+
+    @Test
+    void setPath_blankPath_returns400_whenValidationFails() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
+
+        mJmbeMvc.perform(put("/api/v1/jmbe/path")
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
+                        .content("""
+                                {"path":"   "}
+                                """))
+                .andExpect(status().isBadRequest());
 
         verifyNoInteractions(mMockJmbeService);
     }

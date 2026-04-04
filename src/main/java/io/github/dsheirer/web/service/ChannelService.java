@@ -330,6 +330,11 @@ public class ChannelService
             {
                 existing.setFrequency(req.getFrequencyHz());
             }
+            else if(channel.getSourceConfiguration() != null)
+            {
+                throw new IllegalArgumentException("Cannot set frequencyHz when channel source is not a tuner: " +
+                        channel.getSourceConfiguration().getClass().getSimpleName());
+            }
             else
             {
                 SourceConfigTuner src = new SourceConfigTuner();
@@ -542,7 +547,32 @@ public class ChannelService
     private static int getInt(Map<String, Object> m, String key, int def)
     {
         Object v = m.get(key);
-        return v instanceof Number n ? n.intValue() : def;
+
+        if(v instanceof Number n)
+        {
+            return n.intValue();
+        }
+
+        if(v instanceof String s)
+        {
+            String trimmed = s.trim();
+
+            if(trimmed.isEmpty())
+            {
+                return def;
+            }
+
+            try
+            {
+                return Integer.parseInt(trimmed);
+            }
+            catch(NumberFormatException e)
+            {
+                return def;
+            }
+        }
+
+        return def;
     }
 
     private static boolean getBool(Map<String, Object> m, String key, boolean def)

@@ -110,7 +110,7 @@ public class PlaylistController
         String normalized = req.getSourceName().trim();
         if(normalized.isEmpty())
         {
-            throw new BadRequestException("sourceName must not be blank");
+            return null;
         }
 
         return normalized;

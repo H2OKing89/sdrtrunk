@@ -35,9 +35,13 @@ import javafx.util.Callback;
 import java.util.UUID;
 
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class ChannelMap
 {
+    private static final Logger mLog = LoggerFactory.getLogger(ChannelMap.class);
+
     private StringProperty mName = new SimpleStringProperty();
     private BooleanProperty mValidProperty = new SimpleBooleanProperty();
     private String mUuid;
@@ -113,16 +117,36 @@ public class ChannelMap
         return mUuid;
     }
 
+    /**
+     * Sets the REST identity UUID.
+     * <p>
+     * A {@code null} value clears the UUID. Invalid values are ignored when an existing UUID is
+     * present, or replaced with a newly generated UUID when no UUID has been assigned yet.
+     */
     public void setUuid(String uuid)
     {
+        if(uuid == null)
+        {
+            mUuid = null;
+            return;
+        }
+
         try
         {
             UUID.fromString(uuid);
             mUuid = uuid;
         }
-        catch(NullPointerException | IllegalArgumentException e)
+        catch(IllegalArgumentException e)
         {
-            throw new IllegalArgumentException("Invalid UUID for channel map: '" + uuid + "'", e);
+            if(mUuid == null || mUuid.isBlank())
+            {
+                mUuid = UUID.randomUUID().toString();
+                mLog.warn("Invalid channel map UUID '{}' — no existing UUID, generated new '{}'.", uuid, mUuid);
+            }
+            else
+            {
+                mLog.warn("Ignoring invalid channel map UUID '{}' — keeping existing '{}'.", uuid, mUuid);
+            }
         }
     }
 

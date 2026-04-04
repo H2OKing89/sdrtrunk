@@ -355,7 +355,9 @@ class Phase2ControllerTest
 
         mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[\"EMS\"]")
+                .content("""
+                        {"aliasListNames":["EMS"]}
+                        """)
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0]").value("EMS"));
@@ -369,7 +371,9 @@ class Phase2ControllerTest
 
         mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[\"EMS\"]")
+                .content("""
+                        {"aliasListNames":["EMS"]}
+                        """)
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
     }
@@ -389,7 +393,9 @@ class Phase2ControllerTest
     {
         mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[\"\", \"EMS\"]")
+                .content("""
+                        {"aliasListNames":["", "EMS"]}
+                        """)
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnprocessableEntity());
     }
@@ -399,7 +405,9 @@ class Phase2ControllerTest
     {
         mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[null, \"EMS\"]")
+                .content("""
+                        {"aliasListNames":[null, "EMS"]}
+                        """)
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnprocessableEntity());
     }
@@ -412,7 +420,9 @@ class Phase2ControllerTest
 
         mBroadcastMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[]")
+                .content("""
+                        {"aliasListNames":[]}
+                        """)
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
@@ -703,6 +713,36 @@ class Phase2ControllerTest
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnprocessableEntity());
     }
+
+        @Test
+        void setFrequency_missingFrequency_returns422() throws Exception
+        {
+                mTunerMvc.perform(put("/api/v1/tuners/rtl-001/frequency")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}")
+                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isUnprocessableEntity());
+        }
+
+        @Test
+        void setFrequencyByName_blankTunerId_returns422() throws Exception
+        {
+                mTunerMvc.perform(put("/api/v1/tuners/frequency")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"tunerId\":\"   \",\"frequencyHz\":162550000}")
+                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isUnprocessableEntity());
+        }
+
+        @Test
+        void setEnabled_missingEnabled_returns422() throws Exception
+        {
+                mTunerMvc.perform(put("/api/v1/tuners/rtl-001/enabled")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}")
+                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isUnprocessableEntity());
+        }
 
     @Test
     void removeRecordingTuner_found_returns204() throws Exception

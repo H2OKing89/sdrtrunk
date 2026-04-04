@@ -38,6 +38,8 @@ return mPlaylistManager.getChannelModel().getChannels()
         .toList();
 ```
 
+The problem in the wrong example is streaming directly from the `ObservableList` itself, which is a live FX-thread-affine collection. `toList()` is not the bug; snapshot the list first with `List.copyOf(observableList)` and only then call `.stream()` / `.toList()`.
+
 `List.copyOf(observableList)` captures a snapshot that is safe to stream from a Tomcat thread without holding a lock on the FX-thread-affine collection.
 
 ## toDTO Helper Pattern

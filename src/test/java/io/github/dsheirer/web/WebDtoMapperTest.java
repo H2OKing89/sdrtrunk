@@ -71,6 +71,7 @@ class WebDtoMapperTest
         assertEquals(Long.valueOf(160L), dto.getTimeEnd());
         assertEquals(Long.valueOf(60L), dto.getDuration());
         assertEquals(Integer.valueOf(2), dto.getTimeslot());
+        // The expected lifecycle event value comes from WebDtoMapper.callLifecycleEvent().
         assertEquals("call.updated", dto.getEvent());
     }
 }

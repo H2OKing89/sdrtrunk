@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+
 interface Props {
   minDb: number
   maxDb: number
@@ -28,8 +30,17 @@ export function SpectrumControls({
   // minimum below maxDb - 1, and maxDbMin keeps the adjusted maximum above minDb + 1.
   const minDbMax = Math.max(minFloor, Math.min(maxCeiling - 1, maxDb - 1))
   const maxDbMin = Math.min(maxCeiling, Math.max(minFloor + 1, minDb + 1))
-  const safeMinDb = Math.min(minDb, minDbMax)
-  const safeMaxDb = Math.max(maxDb, maxDbMin)
+  const safeMinDb = Math.max(minFloor, Math.min(minDb, minDbMax))
+  const safeMaxDb = Math.min(maxCeiling, Math.max(maxDb, maxDbMin))
+
+  useEffect(() => {
+    if (safeMinDb !== minDb) {
+      onMinDbChange(safeMinDb)
+    }
+    if (safeMaxDb !== maxDb) {
+      onMaxDbChange(safeMaxDb)
+    }
+  }, [maxDb, minDb, onMaxDbChange, onMinDbChange, safeMaxDb, safeMinDb])
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-400">

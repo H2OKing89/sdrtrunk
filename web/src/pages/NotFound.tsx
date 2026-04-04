@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 
 export function NotFound() {
   const location = useLocation()
-  const attemptedPath = `${location.pathname}${location.search}${location.hash}` || '/'
+  const attemptedPath = `${location.pathname}${location.search}${location.hash}`
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6 rounded-2xl border border-gray-800 bg-gray-900/70 p-8">

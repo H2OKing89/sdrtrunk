@@ -22,13 +22,19 @@ export function useStompSubscription(
 
   useEffect(() => {
     if (!enabled || !client || !connected) return
-    let sub
+    let sub: { unsubscribe: () => void } | null = null
     try {
       sub = client.subscribe(topic, msg => handlerRef.current(msg))
     } catch (error) {
       console.warn(`useStompSubscription: failed to subscribe to ${topic}`, error)
       return
     }
-    return () => sub.unsubscribe()
+    return () => {
+      try {
+        sub?.unsubscribe()
+      } catch (error) {
+        console.warn(`useStompSubscription: failed to unsubscribe from ${topic}`, error)
+      }
+    }
   }, [topic, enabled, client, connected])
 }

@@ -166,6 +166,15 @@ export function MessageRecordingViewer() {
       )}
 
       {/* Results */}
+      {decodeMutation.isSuccess && messages.length === 0 && (
+        <div className="rounded-lg border border-gray-800 bg-gray-900/80 p-8 text-center">
+          <p className="text-base font-medium text-white">No messages decoded</p>
+          <p className="mt-2 text-sm text-gray-400">
+            Try a different protocol selection or confirm that the recording contains decodable traffic.
+          </p>
+        </div>
+      )}
+
       {messages.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center gap-4">

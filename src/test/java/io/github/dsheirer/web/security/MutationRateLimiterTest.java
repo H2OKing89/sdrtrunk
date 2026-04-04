@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 class MutationRateLimiterTest
 {
     @Test
-    void bucketStore_evictsLeastRecentlyUsedBucketWhenCapacityExceeded()
+    void bucketStore_allowsNewBucketsWhenCapacityExceeded()
     {
         UserPreferences userPreferences = mock(UserPreferences.class);
         WebServerPreference webServerPreference = mock(WebServerPreference.class);

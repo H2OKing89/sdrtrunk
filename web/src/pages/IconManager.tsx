@@ -34,8 +34,8 @@ export function IconManager() {
     },
   })
 
-  const pendingDefaultName = setDefaultMutation.isPending ? setDefaultMutation.variables ?? null : null
-  const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables ?? null : null
+  const pendingDefaultName = setDefaultMutation.isPending ? setDefaultMutation.variables : null
+  const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables : null
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
   if (error) return <p className="text-red-400">Failed to load icons.</p>

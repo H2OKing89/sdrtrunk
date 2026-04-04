@@ -1,7 +1,7 @@
 # Project Memory
 
 This file is a lightweight project-tracking and developer-context log for work that does not yet belong in long-form docs.
-File future roadmap items in [WEB_PLATFORM_PLAN.md](/home/quentin/sdrtrunk/WEB_PLATFORM_PLAN.md) or the issue tracker, and relocate stable architecture or user-facing guidance to [README.md](/home/quentin/sdrtrunk/README.md) or [CLAUDE.md](/home/quentin/sdrtrunk/CLAUDE.md).
+File future roadmap items in [WEB_PLATFORM_PLAN.md](./WEB_PLATFORM_PLAN.md) or the issue tracker, and relocate stable architecture or user-facing guidance to [README.md](./README.md) or [CLAUDE.md](./CLAUDE.md).
 
 ## Maintenance
 

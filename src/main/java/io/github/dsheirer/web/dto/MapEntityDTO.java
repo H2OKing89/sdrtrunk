@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.dto;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Map entity snapshot for the web console.
@@ -123,6 +124,8 @@ public class MapEntityDTO
 
     public void setTrackHistory(List<MapTrackPointDTO> trackHistory)
     {
-        this.trackHistory = trackHistory == null ? List.of() : List.copyOf(trackHistory);
+        this.trackHistory = trackHistory == null
+                ? List.of()
+                : List.copyOf(trackHistory.stream().filter(Objects::nonNull).toList());
     }
 }

@@ -39,8 +39,8 @@ export function Login() {
 
       login(username, password)
       navigate(redirectTarget, { replace: true })
-    } catch {
-      console.warn('Login: failed to reach sdrtrunk server')
+    } catch (err) {
+      console.warn('Login: failed to reach sdrtrunk server', err)
       setPassword('')
       setError('Cannot reach sdrtrunk server — is it running?')
     } finally {

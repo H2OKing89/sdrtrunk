@@ -85,7 +85,7 @@ public class AudioService
      * Persists a new active audio output device by name.  The first device whose mixer name
      * equals {@code name} is selected; throws {@code 404} when no match is found.
      *
-     * @param name mixer name as returned by {@link AudioDeviceDTO#getName()}
+    * @param name mixer name as returned by {@link AudioDeviceDTO#name()}
      * @return the newly activated device
      * @throws NoSuchElementException when the name does not match any available device
      */

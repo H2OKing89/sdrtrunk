@@ -371,7 +371,7 @@ public class WebConfiguration implements WebMvcConfigurer
         if(webPrefs != null)
         {
             long configured = webPrefs.getEventBatchMs();
-            if(configured > 0)
+            if(configured >= 0)
             {
                 batchMs = configured;
             }
@@ -446,21 +446,26 @@ public class WebConfiguration implements WebMvcConfigurer
     // ── CORS ──────────────────────────────────────────────────────────────────
 
     @Override
-        public void addCorsMappings(@NonNull CorsRegistry registry)
+    public void addCorsMappings(@NonNull CorsRegistry registry)
     {
         String[] origins = java.util.Arrays.stream(mCorsAllowedOrigins.split(","))
                 .map(String::trim)
-            .filter(origin -> !origin.isBlank())
+                .filter(origin -> !origin.isBlank())
                 .toArray(String[]::new);
 
         CorsRegistration registration = registry.addMapping("/api/**")
-            .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-            .allowedHeaders("*")
-            .allowCredentials(true);
+                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedHeaders("*")
+                .allowCredentials(true);
 
         if(origins.length > 0)
         {
             registration.allowedOriginPatterns(origins);
+        }
+        else
+        {
+            LOGGER.warn("WebConfiguration.addCorsMappings: no valid CORS origins were configured from '{}' for /api/**; leaving CorsRegistration without explicit allowedOriginPatterns",
+                    mCorsAllowedOrigins);
         }
     }
 

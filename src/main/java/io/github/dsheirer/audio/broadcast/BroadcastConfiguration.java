@@ -189,6 +189,12 @@ public abstract class BroadcastConfiguration
         return mUuid;
     }
 
+    /**
+     * Sets the REST identity UUID.
+     * <p>
+     * A {@code null} value clears the UUID. Invalid values are ignored when an existing UUID is
+     * present, or replaced with a newly generated UUID when no UUID has been assigned yet.
+     */
     public void setUuid(String uuid)
     {
         if(uuid == null)

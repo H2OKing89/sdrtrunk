@@ -82,7 +82,7 @@ class WebEventBridgeServiceTest
 
         AtomicReference<Listener<IDecodeEvent>> decodeListener = new AtomicReference<>();
         doAnswer(invocation -> {
-            decodeListener.set(decodeListener(invocation));
+            decodeListener.set(extractDecodeListener(invocation));
             return null;
         }).when(processingChain).addDecodeEventListener(any());
 
@@ -138,7 +138,7 @@ class WebEventBridgeServiceTest
     }
 
     @SuppressWarnings("null")
-    private static Listener<IDecodeEvent> decodeListener(org.mockito.invocation.InvocationOnMock invocation)
+    private static Listener<IDecodeEvent> extractDecodeListener(org.mockito.invocation.InvocationOnMock invocation)
     {
         return invocation.getArgument(0);
     }

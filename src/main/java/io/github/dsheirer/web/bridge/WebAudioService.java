@@ -58,8 +58,8 @@ import org.slf4j.LoggerFactory;
  * {@link WebEventBridgeService}.
  *
  * <p>Each stream consumer ({@link StreamConsumer}) has a bounded queue that the
- * {@link io.github.dsheirer.web.controller.AudioController} drains via a {@code StreamingResponseBody}
- * servlet.
+ * {@link io.github.dsheirer.web.controller.AudioController} drains from an async HTTP response
+ * writer.
  *
  * <p>Audio segments are processed only after they are marked complete (all PCM buffers present).
  * A 5-second silent MP3 keepalive is written to every idle consumer so that the browser's
@@ -240,9 +240,17 @@ public class WebAudioService
         {
             return;
         }
+
         consumer.close();
-        mConsumers.remove(consumer);
-        mLog.debug("WebAudioService: unregistered stream consumer id={}", consumer.getId());
+
+        if(mConsumers.remove(consumer))
+        {
+            mLog.debug("WebAudioService: unregistered stream consumer id={}", consumer.getId());
+        }
+        else
+        {
+            mLog.debug("WebAudioService: stream consumer id={} was already unregistered", consumer.getId());
+        }
     }
 
     // ── Per-chain audio listener management ──────────────────────────────────

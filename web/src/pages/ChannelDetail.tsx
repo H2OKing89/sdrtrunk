@@ -488,20 +488,6 @@ function MessageCard({ message }: { message: MessageHistoryDTO }) {
   )
 }
 
-function fallbackDecoderConfigDefaults(decoderType: string): Record<string, unknown> {
-  switch (decoderType) {
-    case 'P25_PHASE1': return { trafficChannelPoolSize: 20, ignoreDataCalls: false, modulation: 'C4FM' }
-    case 'P25_PHASE2': return { trafficChannelPoolSize: 20, ignoreDataCalls: false, autoDetectScrambleParameters: true }
-    case 'DMR': return { trafficChannelPoolSize: 20, ignoreDataCalls: true, ignoreCRCChecksums: false, useCompressedTalkgroups: false }
-    case 'MPT1327': return { channelMapName: '', callTimeoutSeconds: 30, trafficChannelPoolSize: 20, sync: 'NORMAL' }
-    case 'LTR': return { messageDirection: 'OSW' }
-    case 'LTR_NET': return { messageDirection: 'OSW' }
-    case 'NBFM': return { bandwidth: 'BW_12_5', talkgroup: 1, audioFilter: true }
-    case 'AM': return { bandwidth: 'BW_25_0', talkgroup: 1, squelchThreshold: -78, squelchAutoTrack: true }
-    default: return {}
-  }
-}
-
 function DecoderConfigFields({
   decoderType,
   config,
@@ -742,11 +728,14 @@ function ChannelEditor({ channel }: { channel: ChannelDTO }) {
         ))
       }
     } catch (error) {
-      console.warn(`ChannelDetail: failed loading decoder defaults for ${decoderType}, using fallback defaults`, error)
+      console.warn(
+        `ChannelDetail: failed loading decoder defaults for ${decoderType}, keeping an empty config until the backend can supply authoritative defaults`,
+        error,
+      )
       if (decoderDefaultsRequestRef.current === requestId) {
         setForm(f => (
           f.decoderType === decoderType
-            ? { ...f, decoderConfig: fallbackDecoderConfigDefaults(decoderType) }
+            ? { ...f, decoderConfig: {} }
             : f
         ))
       }

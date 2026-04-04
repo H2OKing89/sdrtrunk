@@ -123,8 +123,14 @@ public class CalibrationController
 
     @PutMapping("/preferences")
     @Operation(summary = "Update vectorEnabled and/or hideDialog preferences")
-    public ResponseEntity<CalibrationStatusDTO> updatePreferences(@RequestBody PreferencesRequest req)
+    public ResponseEntity<CalibrationStatusDTO> updatePreferences(@RequestBody PreferencesRequest req,
+                                                                  HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         boolean changeRequested = false;
 
         if(req != null && req.vectorEnabled() != null)

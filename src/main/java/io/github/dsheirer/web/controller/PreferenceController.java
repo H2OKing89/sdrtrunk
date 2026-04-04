@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.controller;
 
+import io.github.dsheirer.web.dto.PreferenceUpdateRequest;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.PreferenceService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,8 +28,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -57,13 +56,6 @@ public class PreferenceController
 {
     private final PreferenceService mPreferenceService;
     private final MutationRateLimiter mMutationRateLimiter;
-
-    private record PreferenceUpdateRequest(
-            @NotNull(message = "updates must be provided")
-            @NotEmpty(message = "updates must not be empty")
-            Map<String, Object> updates)
-    {
-    }
 
     public PreferenceController(PreferenceService preferenceService, MutationRateLimiter mutationRateLimiter)
     {

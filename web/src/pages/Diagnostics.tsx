@@ -126,12 +126,13 @@ function Sparkline({ values, max, color }: { values: number[]; max: number; colo
   const step = width / (MAX_HISTORY - 1)
   // Pad left with empty steps so the line grows from right as samples arrive
   const offset = MAX_HISTORY - count
+  const safeDenom = Math.max(1, max)
 
   const pts = values
     .map((v, i) => {
       const x = (offset + i) * step
       const safeValue = Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0
-      const y = height - (safeValue / max) * height
+      const y = height - (safeValue / safeDenom) * height
       return `${x},${y}`
     })
     .join(' ')

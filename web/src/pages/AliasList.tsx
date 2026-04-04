@@ -1,19 +1,27 @@
+import { useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { aliasesApi, type AliasDTO } from '../api/client'
 
 const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
-const warnedAliasFallbackKeys = new Set<string>()
+const MAX_WARNED_ALIAS_FALLBACK_KEYS = 500
 
-function getAliasRowKey(alias: AliasDTO): string {
+function getAliasRowKey(alias: AliasDTO, warnedFallbackKeys: Set<string>): string {
   if (alias.uuid) {
     return alias.uuid
   }
 
   const fallbackKey = `${alias.aliasListName ?? ''}:${alias.name ?? ''}:${[...(alias.identifiers ?? [])].map(String).sort().join('|')}`
 
-  if (!warnedAliasFallbackKeys.has(fallbackKey)) {
-    warnedAliasFallbackKeys.add(fallbackKey)
+  if (!warnedFallbackKeys.has(fallbackKey)) {
+    if (warnedFallbackKeys.size >= MAX_WARNED_ALIAS_FALLBACK_KEYS) {
+      const oldestKey = warnedFallbackKeys.values().next().value
+      if (oldestKey) {
+        warnedFallbackKeys.delete(oldestKey)
+      }
+    }
+
+    warnedFallbackKeys.add(fallbackKey)
     console.warn('AliasList: missing alias uuid, using fallback row key', {
       name: alias.name,
       aliasListName: alias.aliasListName,
@@ -28,6 +36,7 @@ export function AliasList() {
   const navigate = useNavigate()
   const { listName } = useParams<{ listName?: string }>()
   const selectedList = listName ?? null
+  const warnedAliasFallbackKeysRef = useRef(new Set<string>())
 
   const { data: listNames = [], isLoading: listsLoading } = useQuery({
     queryKey: ['aliases', 'lists'],
@@ -101,7 +110,7 @@ export function AliasList() {
               <tbody className="divide-y divide-gray-800">
                 {aliases.map(alias => (
                   <AliasRow
-                    key={getAliasRowKey(alias)}
+                    key={getAliasRowKey(alias, warnedAliasFallbackKeysRef.current)}
                     alias={alias}
                   />
                 ))}

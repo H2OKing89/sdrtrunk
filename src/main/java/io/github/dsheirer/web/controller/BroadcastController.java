@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.BroadcastConfigDTO;
+import io.github.dsheirer.web.dto.SetAliasListsRequest;
 import io.github.dsheirer.web.service.BroadcastService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -120,12 +121,8 @@ public class BroadcastController
                        + "lists, and removes it from aliases in removed lists. Returns the "
                        + "updated set of assigned alias-list names.")
     public ResponseEntity<List<String>> setAliasLists(@PathVariable String id,
-                                                       @RequestBody List<String> aliasListNames)
+                                                       @Valid @RequestBody SetAliasListsRequest request)
     {
-        if(aliasListNames == null || aliasListNames.stream().anyMatch(s -> s == null || s.isBlank()))
-        {
-            throw new IllegalArgumentException("aliasListNames must be a non-null list of non-blank strings");
-        }
-        return ResponseEntity.ok(mBroadcastService.setAliasListsForBroadcast(id, aliasListNames));
+        return ResponseEntity.ok(mBroadcastService.setAliasListsForBroadcast(id, request.getAliasListNames()));
     }
 }

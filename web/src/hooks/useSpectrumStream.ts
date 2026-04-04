@@ -4,6 +4,12 @@ import { useSpectrumStore, type SpectrumMeta } from '../store/spectrumStore'
 const MAX_BACKOFF_MS = 16_000
 const INITIAL_BACKOFF_MS = 500
 
+function withReconnectJitter(delay: number) {
+  const jitterWindow = Math.max(100, Math.round(delay * 0.2))
+  const jitter = Math.floor(Math.random() * (jitterWindow * 2 + 1)) - jitterWindow
+  return Math.max(INITIAL_BACKOFF_MS, Math.min(MAX_BACKOFF_MS, delay + jitter))
+}
+
 /**
  * Manages the binary WebSocket connection to `/ws/spectrum`.
  *
@@ -100,8 +106,9 @@ export function useSpectrumStream(tunerId: string | null) {
         setStatus('disconnected')
 
         const delay = backoffRef.current
+        const reconnectDelay = withReconnectJitter(delay)
         backoffRef.current = Math.min(delay * 2, MAX_BACKOFF_MS)
-        reconnectTimerRef.current = setTimeout(connect, delay)
+        reconnectTimerRef.current = setTimeout(connect, reconnectDelay)
       }
     }
 

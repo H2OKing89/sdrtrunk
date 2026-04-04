@@ -139,7 +139,7 @@ public class JmbeDownloadTask implements Runnable
             {
                 try
                 {
-                    Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rwxr--r--");
+                    Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rwx------");
                     Files.setPosixFilePermissions(script, perms);
                 }
                 catch(UnsupportedOperationException ignored)

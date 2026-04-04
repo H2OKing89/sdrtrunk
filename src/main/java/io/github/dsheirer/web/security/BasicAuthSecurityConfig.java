@@ -197,6 +197,7 @@ public class BasicAuthSecurityConfig
         {
             http
                 .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authz -> authz.anyRequest().permitAll());
         }
 
