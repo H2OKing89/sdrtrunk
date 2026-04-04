@@ -22,9 +22,11 @@ package io.github.dsheirer.web.controller;
 import io.github.dsheirer.web.dto.BroadcastConfigDTO;
 import io.github.dsheirer.web.dto.SetAliasListsRequest;
 import io.github.dsheirer.web.service.BroadcastService;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
@@ -47,10 +49,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class BroadcastController
 {
     private final BroadcastService mBroadcastService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
-    public BroadcastController(BroadcastService broadcastService)
+    public BroadcastController(BroadcastService broadcastService, MutationRateLimiter mutationRateLimiter)
     {
         mBroadcastService = broadcastService;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @GetMapping
@@ -78,25 +82,39 @@ public class BroadcastController
 
     @PostMapping
     @Operation(summary = "Create a new broadcast configuration")
-    public ResponseEntity<BroadcastConfigDTO> createBroadcastConfig(@Valid @RequestBody BroadcastConfigDTO req)
+    public ResponseEntity<?> createBroadcastConfig(@Valid @RequestBody BroadcastConfigDTO req,
+                                                    HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(mBroadcastService.createBroadcastConfig(req));
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Update broadcast configuration name, host, port, and/or enabled state")
-    public ResponseEntity<BroadcastConfigDTO> updateBroadcastConfig(@PathVariable String id,
-                                                                     @Valid @RequestBody BroadcastConfigDTO req)
+    public ResponseEntity<?> updateBroadcastConfig(@PathVariable String id,
+                                                    @Valid @RequestBody BroadcastConfigDTO req,
+                                                    HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return mBroadcastService.updateBroadcastConfig(id, req)
-                .map(ResponseEntity::ok)
+                .map(dto -> (ResponseEntity<?>) ResponseEntity.ok(dto))
                 .orElseThrow(() -> new NoSuchElementException("Broadcast config not found: " + id));
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a broadcast configuration (stops active stream if running)")
-    public ResponseEntity<Void> deleteBroadcastConfig(@PathVariable String id)
+    public ResponseEntity<?> deleteBroadcastConfig(@PathVariable String id, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         if(!mBroadcastService.deleteBroadcastConfig(id))
         {
             throw new NoSuchElementException("Broadcast config not found: " + id);
@@ -120,9 +138,14 @@ public class BroadcastController
                description = "Adds a BROADCAST_CHANNEL identifier to all aliases in newly-added "
                        + "lists, and removes it from aliases in removed lists. Returns the "
                        + "updated set of assigned alias-list names.")
-    public ResponseEntity<List<String>> setAliasLists(@PathVariable String id,
-                                                       @Valid @RequestBody SetAliasListsRequest request)
+    public ResponseEntity<?> setAliasLists(@PathVariable String id,
+                                            @Valid @RequestBody SetAliasListsRequest request,
+                                            HttpServletRequest httpRequest)
     {
+        if(!mMutationRateLimiter.tryAcquire(httpRequest))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return ResponseEntity.ok(mBroadcastService.setAliasListsForBroadcast(id, request.getAliasListNames()));
     }
 }

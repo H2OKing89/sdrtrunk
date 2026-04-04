@@ -19,6 +19,22 @@ function formatHz(hz: number): string {
   return `${hz} Hz`
 }
 
+function buildSpectrumPath(tunerId: string): string {
+  return `/spectrum/${encodeURIComponent(tunerId)}`
+}
+
+function decodeTunerRouteParam(tunerId: string | undefined): string | undefined {
+  if (!tunerId) {
+    return tunerId
+  }
+
+  try {
+    return decodeURIComponent(tunerId)
+  } catch {
+    return tunerId
+  }
+}
+
 /** Inner component — receives a resolved tunerId and streams its spectrum. */
 function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: string }) {
   const captureRef = useRef<HTMLDivElement>(null)
@@ -153,6 +169,7 @@ function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: s
  */
 export function SpectrumView() {
   const { tunerId: routeTunerId } = useParams<{ tunerId?: string }>()
+  const decodedRouteTunerId = decodeTunerRouteParam(routeTunerId)
 
   const { data: tuners = [], isLoading } = useQuery({
     queryKey: ['spectrum', 'tuners'],
@@ -161,7 +178,7 @@ export function SpectrumView() {
     refetchInterval: 30_000,
   })
 
-  const activeTunerId = routeTunerId ?? tuners[0]?.tunerId ?? null
+  const activeTunerId = decodedRouteTunerId ?? tuners[0]?.tunerId ?? null
   const activeTuner = tuners.find((t) => t.tunerId === activeTunerId)
 
   if (isLoading) {
@@ -185,7 +202,7 @@ export function SpectrumView() {
           {tuners.map((t) => (
             <Link
               key={t.tunerId}
-              to={`/spectrum/${t.tunerId}`}
+              to={buildSpectrumPath(t.tunerId)}
               className={`block px-3 py-2 rounded text-sm truncate transition-colors ${
                 t.tunerId === activeTunerId
                   ? 'bg-cyan-900 text-cyan-200'

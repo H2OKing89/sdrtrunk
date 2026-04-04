@@ -21,9 +21,11 @@ package io.github.dsheirer.web.service;
 
 import io.github.dsheirer.alias.Alias;
 import io.github.dsheirer.alias.AliasModel;
+import io.github.dsheirer.alias.id.broadcast.BroadcastChannel;
 import io.github.dsheirer.audio.broadcast.BroadcastConfiguration;
 import io.github.dsheirer.audio.broadcast.BroadcastModel;
 import io.github.dsheirer.audio.broadcast.broadcastify.BroadcastifyCallConfiguration;
+import io.github.dsheirer.audio.broadcast.icecast.IcecastHTTPConfiguration;
 import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
 import io.github.dsheirer.controller.channel.ChannelEvent;
@@ -41,6 +43,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -261,6 +265,9 @@ class ServicePersistenceTest
         PlaylistManager pm = mock(PlaylistManager.class);
         BroadcastModel broadcastModel = mock(BroadcastModel.class);
         when(pm.getBroadcastModel()).thenReturn(broadcastModel);
+        AliasModel aliasModel = mock(AliasModel.class);
+        when(pm.getAliasModel()).thenReturn(aliasModel);
+        when(aliasModel.getAliases()).thenReturn(List.of());
 
         BroadcastService service = new BroadcastService(pm);
         BroadcastConfigDTO req = new BroadcastConfigDTO();
@@ -277,21 +284,106 @@ class ServicePersistenceTest
     }
 
     @Test
+    void createBroadcastConfig_appliesTypeSpecificFields()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        BroadcastModel broadcastModel = mock(BroadcastModel.class);
+        AliasModel aliasModel = mock(AliasModel.class);
+        when(pm.getBroadcastModel()).thenReturn(broadcastModel);
+        when(pm.getAliasModel()).thenReturn(aliasModel);
+        when(aliasModel.getAliases()).thenReturn(List.of());
+
+        BroadcastService service = new BroadcastService(pm);
+        BroadcastConfigDTO req = new BroadcastConfigDTO();
+        req.setName("Ops Feed");
+        req.setType("ICECAST_HTTP");
+        req.setHost("icecast.example.com");
+        req.setPort(8443);
+        req.setEnabled(true);
+        req.setMountPoint("ops");
+        req.setPassword("secret");
+        req.setGenre("Scanner");
+        req.setDescription("County dispatch");
+        req.setBitRate(32);
+
+        service.createBroadcastConfig(req);
+
+        org.mockito.ArgumentCaptor<BroadcastConfiguration> captor = org.mockito.ArgumentCaptor.forClass(BroadcastConfiguration.class);
+        verify(broadcastModel).addBroadcastConfiguration(captor.capture());
+
+        IcecastHTTPConfiguration created = assertInstanceOf(IcecastHTTPConfiguration.class, captor.getValue());
+        assertEquals("Ops Feed", created.getName());
+        assertEquals("icecast.example.com", created.getHost());
+        assertEquals(8443, created.getPort());
+        assertEquals("/ops", created.getMountPoint());
+        assertEquals("secret", created.getPassword());
+        assertEquals("Scanner", created.getGenre());
+        assertEquals("County dispatch", created.getDescription());
+        assertEquals(32, created.getBitRate());
+    }
+
+    @Test
+    void updateBroadcastConfig_renamesAssignedAliasIdentifiersAndReturnsAliasLists()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        BroadcastModel broadcastModel = mock(BroadcastModel.class);
+        AliasModel aliasModel = mock(AliasModel.class);
+        when(pm.getBroadcastModel()).thenReturn(broadcastModel);
+        when(pm.getAliasModel()).thenReturn(aliasModel);
+
+        String broadcastUuid = "00000000-0000-0000-0000-000000000457";
+        BroadcastifyCallConfiguration config = new BroadcastifyCallConfiguration();
+        config.setUuid(broadcastUuid);
+        config.setName("Old Feed");
+        config.setEnabled(true);
+        when(broadcastModel.getBroadcastConfigurations()).thenReturn(List.of(config));
+
+        Alias alias = new Alias("Ops Dispatch");
+        alias.setAliasListName("Ops");
+        BroadcastChannel channel = new BroadcastChannel();
+        channel.setChannelName("Old Feed");
+        alias.addAliasID(channel);
+        when(aliasModel.getAliases()).thenReturn(List.of(alias));
+
+        BroadcastService service = new BroadcastService(pm);
+        BroadcastConfigDTO req = new BroadcastConfigDTO();
+        req.setName("New Feed");
+        req.setEnabled(true);
+
+        BroadcastConfigDTO updated = service.updateBroadcastConfig(broadcastUuid, req).orElseThrow();
+
+        assertTrue(alias.getAliasIdentifiers().stream().anyMatch(id -> id instanceof BroadcastChannel bc && "New Feed".equals(bc.getChannelName())));
+        assertFalse(alias.getAliasIdentifiers().stream().anyMatch(id -> id instanceof BroadcastChannel bc && "Old Feed".equals(bc.getChannelName())));
+        assertEquals(List.of("Ops"), updated.getAliasListNames());
+    }
+
+    @Test
     void deleteBroadcastConfig_callsRemoveBroadcastConfigAndSchedulesSave()
     {
         PlaylistManager pm = mock(PlaylistManager.class);
         BroadcastModel broadcastModel = mock(BroadcastModel.class);
+        AliasModel aliasModel = mock(AliasModel.class);
         String broadcastUuid = "00000000-0000-0000-0000-000000000456";
 
         BroadcastifyCallConfiguration config = new BroadcastifyCallConfiguration();
         config.setUuid(broadcastUuid);
+        config.setName("Ops Feed");
         when(pm.getBroadcastModel()).thenReturn(broadcastModel);
+        when(pm.getAliasModel()).thenReturn(aliasModel);
         when(broadcastModel.getBroadcastConfigurations()).thenReturn(List.of(config));
+
+        Alias alias = new Alias("Ops Dispatch");
+        alias.setAliasListName("Ops");
+        BroadcastChannel channel = new BroadcastChannel();
+        channel.setChannelName("Ops Feed");
+        alias.addAliasID(channel);
+        when(aliasModel.getAliases()).thenReturn(List.of(alias));
 
         BroadcastService service = new BroadcastService(pm);
         boolean deleted = service.deleteBroadcastConfig(broadcastUuid);
 
         assertTrue(deleted);
+        assertFalse(alias.getAliasIdentifiers().stream().anyMatch(id -> id instanceof BroadcastChannel bc && "Ops Feed".equals(bc.getChannelName())));
         org.mockito.InOrder inOrder = inOrder(broadcastModel, pm);
         inOrder.verify(broadcastModel).removeBroadcastConfiguration(config);
         inOrder.verify(pm).schedulePlaylistSave();

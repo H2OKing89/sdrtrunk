@@ -21,22 +21,42 @@ package io.github.dsheirer.web.service;
 
 import io.github.dsheirer.icon.Icon;
 import io.github.dsheirer.icon.IconModel;
+import io.github.dsheirer.properties.SystemProperties;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.IconDTO;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Service facade over {@link IconModel}.
  */
 public class IconService
 {
+    private static final Pattern UNSAFE_FILE_STEM = Pattern.compile("[^A-Za-z0-9._-]+");
+    private static final Set<String> SUPPORTED_EXTENSIONS = Set.of("png", "jpg", "jpeg", "gif");
+
     private final IconModel mIconModel;
+    private final Path mManagedIconDirectory;
 
     public IconService(IconModel iconModel)
     {
+        this(iconModel, SystemProperties.getInstance().getApplicationFolder("settings").resolve("icons"));
+    }
+
+    IconService(IconModel iconModel, Path managedIconDirectory)
+    {
         mIconModel = iconModel;
+        mManagedIconDirectory = managedIconDirectory.toAbsolutePath().normalize();
     }
 
     // ── Reads ─────────────────────────────────────────────────────────────────
@@ -57,7 +77,77 @@ public class IconService
         return icon == null ? Optional.empty() : Optional.of(toDTO(icon));
     }
 
+    /** Returns the icon image content for preview/download. */
+    public IconImage getIconImage(String name) throws IOException
+    {
+        return readIconImage(findByName(name));
+    }
+
     // ── Writes ────────────────────────────────────────────────────────────────
+
+    /**
+     * Creates a new custom icon backed by a managed on-disk image file.
+     */
+    public IconDTO createIcon(String name, String originalFileName, byte[] imageBytes,
+                              boolean setAsDefault) throws IOException
+    {
+        String normalizedName = normalizeName(name);
+        ensureNameAvailable(normalizedName, null);
+
+        Path storedPath = writeManagedIconFile(normalizedName, originalFileName, imageBytes);
+        Icon icon = new Icon(normalizedName, storedPath.toString());
+
+        FxThreadHelper.runOnFxThread(() ->
+        {
+            mIconModel.addIcon(icon);
+
+            if(setAsDefault)
+            {
+                mIconModel.setDefaultIcon(icon);
+            }
+        });
+
+        return toDTO(icon);
+    }
+
+    /**
+     * Updates a custom icon's display name and/or replaces the managed image file.
+     */
+    public IconDTO updateIcon(String currentName, String newName, String originalFileName,
+                              byte[] imageBytes) throws IOException
+    {
+        Icon icon = findByName(currentName);
+        ensureEditable(icon, currentName);
+
+        String normalizedName = normalizeName(newName == null || newName.isBlank() ? currentName : newName);
+        ensureNameAvailable(normalizedName, icon);
+
+        Path previousManagedPath = resolveManagedIconPath(icon.getPath());
+        Path updatedPath = null;
+
+        if(imageBytes != null && imageBytes.length > 0)
+        {
+            updatedPath = writeManagedIconFile(normalizedName, originalFileName, imageBytes);
+        }
+
+        Path finalUpdatedPath = updatedPath;
+        FxThreadHelper.runOnFxThread(() ->
+        {
+            icon.setName(normalizedName);
+
+            if(finalUpdatedPath != null)
+            {
+                icon.setPath(finalUpdatedPath.toString());
+            }
+        });
+
+        if(previousManagedPath != null && finalUpdatedPath != null && !previousManagedPath.equals(finalUpdatedPath))
+        {
+            deleteManagedFile(previousManagedPath);
+        }
+
+        return toDTO(icon);
+    }
 
     /**
      * Sets the default icon by name.
@@ -99,11 +189,143 @@ public class IconService
             throw new IllegalArgumentException("Cannot delete the current default icon: " + name);
         }
 
+        Path managedIconPath = resolveManagedIconPath(icon.getPath());
+
         FxThreadHelper.runOnFxThread(() ->
                 mIconModel.removeIcon(icon));
+
+        deleteManagedFile(managedIconPath);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private String normalizeName(String name)
+    {
+        if(name == null || name.isBlank())
+        {
+            throw new IllegalArgumentException("name must not be blank");
+        }
+
+        return name.trim();
+    }
+
+    private void ensureNameAvailable(String name, Icon current)
+    {
+        for(Icon icon : List.copyOf(mIconModel.iconsProperty()))
+        {
+            if(icon != current && name.equals(icon.getName()))
+            {
+                throw new IllegalArgumentException("An icon with that name already exists: " + name);
+            }
+        }
+    }
+
+    private void ensureEditable(Icon icon, String name)
+    {
+        if(icon.getStandardIcon())
+        {
+            throw new IllegalArgumentException("Cannot edit a standard/built-in icon: " + name);
+        }
+        if(icon.getDefaultIcon())
+        {
+            throw new IllegalArgumentException("Cannot edit the current default icon: " + name);
+        }
+    }
+
+    private Path writeManagedIconFile(String iconName, String originalFileName,
+                                      byte[] imageBytes) throws IOException
+    {
+        if(imageBytes == null || imageBytes.length == 0)
+        {
+            throw new IllegalArgumentException("An icon image file is required");
+        }
+
+        String extension = resolveExtension(originalFileName);
+        Files.createDirectories(mManagedIconDirectory);
+
+        Path destination = mManagedIconDirectory.resolve(buildManagedFileName(iconName, extension))
+                .toAbsolutePath()
+                .normalize();
+
+        if(!destination.startsWith(mManagedIconDirectory))
+        {
+            throw new IllegalArgumentException("Invalid icon storage path");
+        }
+
+        Files.write(destination, imageBytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE);
+        return destination;
+    }
+
+    private String resolveExtension(String originalFileName)
+    {
+        if(originalFileName == null || originalFileName.isBlank())
+        {
+            throw new IllegalArgumentException("Icon file must include a supported extension");
+        }
+
+        int dot = originalFileName.lastIndexOf('.');
+        if(dot < 0 || dot == originalFileName.length() - 1)
+        {
+            throw new IllegalArgumentException("Icon file must include a supported extension");
+        }
+
+        String extension = originalFileName.substring(dot + 1).toLowerCase(Locale.ROOT);
+
+        if(!SUPPORTED_EXTENSIONS.contains(extension))
+        {
+            throw new IllegalArgumentException("Unsupported icon file type: " + extension);
+        }
+
+        return extension;
+    }
+
+    private String buildManagedFileName(String iconName, String extension)
+    {
+        String stem = UNSAFE_FILE_STEM.matcher(iconName.trim()).replaceAll("_");
+
+        if(stem.isBlank())
+        {
+            stem = "icon";
+        }
+
+        return stem + "-" + Integer.toUnsignedString(iconName.hashCode(), 16) + "." + extension;
+    }
+
+    private Path resolveManagedIconPath(String iconPath)
+    {
+        if(iconPath == null || iconPath.isBlank())
+        {
+            return null;
+        }
+
+        try
+        {
+            Path path = Path.of(iconPath).toAbsolutePath().normalize();
+            return path.startsWith(mManagedIconDirectory) ? path : null;
+        }
+        catch(InvalidPathException e)
+        {
+            return null;
+        }
+    }
+
+    private void deleteManagedFile(Path path)
+    {
+        if(path == null)
+        {
+            return;
+        }
+
+        try
+        {
+            Files.deleteIfExists(path);
+        }
+        catch(IOException e)
+        {
+            throw new IllegalStateException("Failed to delete icon file: " + path, e);
+        }
+    }
 
     private Icon findByName(String name)
     {
@@ -118,10 +340,68 @@ public class IconService
                 .orElseThrow(() -> new NoSuchElementException("Icon not found: " + name));
     }
 
+    private IconImage readIconImage(Icon icon) throws IOException
+    {
+        String path = icon.getPath();
+
+        if(path == null || path.isBlank())
+        {
+            throw new NoSuchElementException("Icon has no image path: " + icon.getName());
+        }
+
+        if(path.startsWith("images"))
+        {
+            String resourcePath = path.startsWith("/") ? path : "/" + path;
+
+            try(InputStream inputStream = Icon.class.getResourceAsStream(resourcePath))
+            {
+                if(inputStream == null)
+                {
+                    throw new NoSuchElementException("Icon resource not found: " + icon.getName());
+                }
+
+                return new IconImage(resolveContentType(resourcePath), inputStream.readAllBytes());
+            }
+        }
+
+        Path filePath = Path.of(path);
+
+        if(!Files.exists(filePath))
+        {
+            throw new NoSuchElementException("Icon file not found: " + filePath);
+        }
+
+        return new IconImage(resolveContentType(filePath.toString()), Files.readAllBytes(filePath));
+    }
+
+    private String resolveContentType(String path)
+    {
+        String lower = path.toLowerCase(Locale.ROOT);
+
+        if(lower.endsWith(".png"))
+        {
+            return "image/png";
+        }
+        if(lower.endsWith(".gif"))
+        {
+            return "image/gif";
+        }
+        if(lower.endsWith(".jpg") || lower.endsWith(".jpeg"))
+        {
+            return "image/jpeg";
+        }
+
+        return "application/octet-stream";
+    }
+
     // ── Mapping ───────────────────────────────────────────────────────────────
 
     private IconDTO toDTO(Icon icon)
     {
         return new IconDTO(icon.getName(), icon.getPath(), icon.getDefaultIcon(), icon.getStandardIcon());
+    }
+
+    public record IconImage(String contentType, byte[] bytes)
+    {
     }
 }

@@ -32,9 +32,13 @@ export function ChannelList() {
   const createMutation = useMutation({
     mutationFn: (req: ChannelRequest) => channelsApi.create(req),
     onMutate: () => setCreateError(null),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['channels'] })
+    onSuccess: (createdChannel) => {
+      void queryClient.invalidateQueries({ queryKey: ['channels'] })
+      setCreateError(null)
       setShowCreate(false)
+
+      const channelRouteId = createdChannel.uuid ?? String(createdChannel.id)
+      navigate(`/channels/${channelRouteId}`, { state: { openEditor: true } })
     },
     onError: (error: unknown) => {
       setCreateError(getApiErrorMessage(error, 'Failed to create channel.'))

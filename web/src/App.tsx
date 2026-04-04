@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
+import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { useAuthStore } from './store/authStore'
 import { sanitizeRedirectPath } from './utils/routing'
 
@@ -52,8 +53,9 @@ export default function App() {
     <BrowserRouter>
       {isAuthenticated ? (
         <AppShell>
-          <Suspense fallback={fallback}>
-            <Routes>
+          <ErrorBoundary>
+            <Suspense fallback={fallback}>
+              <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/monitoring" element={<NowPlaying />} />
@@ -79,15 +81,16 @@ export default function App() {
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
-        </AppShell>
+        </ErrorBoundary>
+      </AppShell>
       ) : (
-        <Suspense fallback={fallback}>
+        <ErrorBoundary>
+          <Suspense fallback={fallback}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="*" element={<LoginRedirect />} />
           </Routes>
-        </Suspense>
-      )}
+        </Suspense>        </ErrorBoundary>      )}
     </BrowserRouter>
   )
 }

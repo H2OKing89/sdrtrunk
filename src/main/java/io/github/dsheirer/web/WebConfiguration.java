@@ -265,9 +265,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public ChannelController channelController(ChannelService channelService)
+    public ChannelController channelController(ChannelService channelService,
+                                               MutationRateLimiter mutationRateLimiter)
     {
-        return new ChannelController(channelService);
+        return new ChannelController(channelService, mutationRateLimiter);
     }
 
     @Bean
@@ -304,9 +305,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public BroadcastController broadcastController(BroadcastService broadcastService)
+    public BroadcastController broadcastController(BroadcastService broadcastService,
+                                                   MutationRateLimiter mutationRateLimiter)
     {
-        return new BroadcastController(broadcastService);
+        return new BroadcastController(broadcastService, mutationRateLimiter);
     }
 
     @Bean

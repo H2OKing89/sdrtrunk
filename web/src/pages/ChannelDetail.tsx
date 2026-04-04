@@ -1,5 +1,5 @@
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useParams, useNavigate } from 'react-router-dom'
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useBlocker, useLocation, useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type DecodeEventDTO, type MessageHistoryDTO, type SignalQualityDTO } from '../api/client'
 import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
@@ -46,6 +46,11 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 }
 
+interface ChannelDetailLocationState {
+  handoffCall?: CallDTO
+  openEditor?: boolean
+}
+
 export function ChannelDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -55,7 +60,12 @@ export function ChannelDetail() {
   const [liveEvents, setLiveEvents] = useState<StableEvent[]>([])
   const [signal, setSignal] = useState<SignalQualityDTO | null>(null)
   const [historySeeded, setHistorySeeded] = useState(false)
-  const handoffCall = (location.state as { handoffCall?: CallDTO } | null)?.handoffCall
+  // Shared ref so ChannelEditor can advertise dirty state and the delete mutation
+  // can clear it before programmatic navigation, preventing a spurious blocker dialog.
+  const editorIsDirtyRef = useRef(false)
+  const locationState = location.state as ChannelDetailLocationState | null
+  const handoffCall = locationState?.handoffCall
+  const shouldOpenEditor = locationState?.openEditor === true
   const channelIdentifier = id ?? null
   const routeUsesUuid = channelIdentifier !== null && isUuid(channelIdentifier)
 
@@ -173,6 +183,8 @@ export function ChannelDetail() {
     onSuccess: () => {
       setMutationError(null)
       queryClient.invalidateQueries({ queryKey: ['channels'] })
+      // Clear the editor dirty flag so the blocker doesn't intercept the programmatic navigation.
+      editorIsDirtyRef.current = false
       navigate('/channels')
     },
     onError: (e) => setMutationError(e instanceof Error ? e.message : 'Delete failed'),
@@ -383,7 +395,12 @@ export function ChannelDetail() {
 
       </div>
 
-      <ChannelEditor key={channel.uuid ?? String(channel.id)} channel={channel} />
+      <ChannelEditor
+        key={channel.uuid ?? String(channel.id)}
+        channel={channel}
+        initiallyOpen={shouldOpenEditor}
+        isDirtyRef={editorIsDirtyRef}
+      />
     </div>
   )
 }
@@ -650,10 +667,18 @@ function CheckboxGroup({
   )
 }
 
-function ChannelEditor({ channel }: { channel: ChannelDTO }) {
+function ChannelEditor({
+  channel,
+  initiallyOpen,
+  isDirtyRef,
+}: {
+  channel: ChannelDTO
+  initiallyOpen?: boolean
+  isDirtyRef: React.MutableRefObject<boolean>
+}) {
   const queryClient = useQueryClient()
   const { options: channelTypeOptions } = useChannelTypeOptions()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initiallyOpen ?? false)
   const [loadingDecoderDefaults, setLoadingDecoderDefaults] = useState(false)
   const decoderDefaultsRequestRef = useRef(0)
   const canEdit = !!channel.uuid
@@ -749,6 +774,36 @@ function ChannelEditor({ channel }: { channel: ChannelDTO }) {
   const handleConfigChange = (key: string, value: unknown) => {
     setForm(f => ({ ...f, decoderConfig: { ...(f.decoderConfig ?? {}), [key]: value } }))
   }
+
+  // Dirty detection: compare current form against channel's persisted values.
+  const isDirty = open && JSON.stringify(form) !== JSON.stringify({
+    name: channel.name,
+    system: channel.system ?? '',
+    site: channel.site ?? '',
+    aliasListName: channel.aliasListName ?? '',
+    frequencyHz: channel.frequencyList[0] ?? 0,
+    decoderType: channel.decoderType ?? undefined,
+    decoderConfig: channel.decoderConfig ?? undefined,
+    auxiliaryDecoders: channel.auxiliaryDecoders ?? [],
+    recordingTypes: channel.recordingTypes ?? [],
+    eventLogTypes: channel.eventLogTypes ?? [],
+    autoStart: channel.autoStart,
+  })
+  // Keep a ref so the blocker function reads the current value at navigation time,
+  // not the stale closure value from the last render.
+  isDirtyRef.current = isDirty
+
+  const blocker = useBlocker(() => isDirtyRef.current)
+
+  useEffect(() => {
+    if (blocker.state === 'blocked') {
+      if (window.confirm('You have unsaved channel edits. Leave without saving?')) {
+        blocker.proceed()
+      } else {
+        blocker.reset()
+      }
+    }
+  }, [blocker])
 
   if (!canEdit) {
     return <p className="text-sm text-gray-500">This channel cannot be edited from the web console until it has a UUID.</p>

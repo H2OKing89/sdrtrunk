@@ -1,10 +1,58 @@
-import { useRef } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { aliasesApi, type AliasDTO, type AliasIdentifierDTO } from '../api/client'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useBlocker, useNavigate, useParams } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  aliasesApi,
+  getApiErrorMessage,
+  type AliasActionDTO,
+  type AliasDTO,
+  type AliasIdentifierDTO,
+  type AliasRequest,
+} from '../api/client'
 
 const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
 const MAX_WARNED_ALIAS_FALLBACK_KEYS = 500
+const NEW_ALIAS_KEY = '__new_alias__'
+const WRITABLE_IDENTIFIER_TYPES = [
+  'TALKGROUP',
+  'TALKGROUP_RANGE',
+  'RADIO_ID',
+  'RADIO_ID_RANGE',
+  'P25_FULLY_QUALIFIED_TALKGROUP',
+  'P25_FULLY_QUALIFIED_RADIO_ID',
+  'ESN',
+  'BROADCAST_CHANNEL',
+] as const
+const TALKGROUP_PROTOCOL_OPTIONS = ['AM', 'APCO25', 'DMR', 'FLEETSYNC', 'LTR', 'LTR_NET', 'MDC1200', 'MPT1327', 'NBFM', 'PASSPORT'] as const
+const RADIO_ID_PROTOCOL_OPTIONS = ['APCO25', 'DMR', 'PASSPORT'] as const
+
+type WritableIdentifierType = (typeof WRITABLE_IDENTIFIER_TYPES)[number]
+
+interface EditableAliasIdentifier {
+  type: WritableIdentifierType
+  protocol: string
+  value: string
+  minValue: string
+  maxValue: string
+  wacn: string
+  system: string
+  esn: string
+  channelName: string
+}
+
+interface AliasDraft {
+  uuid: string | null
+  name: string
+  aliasListName: string
+  group: string
+  colorHex: string
+  identifiers: EditableAliasIdentifier[]
+  unsupportedIdentifiers: AliasIdentifierDTO[]
+  priority: number
+  recordable: boolean
+  streamable: boolean
+  actions: AliasActionDTO[]
+}
 
 function formatIdentifier(id: AliasIdentifierDTO): string {
   const type = id.type ?? 'UNKNOWN'
@@ -48,11 +96,257 @@ function getAliasRowKey(alias: AliasDTO, warnedFallbackKeys: Set<string>): strin
   return fallbackKey
 }
 
+function formatAction(action: AliasActionDTO): string {
+  if (action.type === 'CLIP' && action.path) {
+    return `CLIP: ${action.path}`
+  }
+
+  if (action.type === 'SCRIPT' && action.script) {
+    return `SCRIPT: ${action.script}`
+  }
+
+  return action.type ?? 'UNKNOWN'
+}
+
+function isWritableIdentifierType(type: string | null | undefined): type is WritableIdentifierType {
+  return typeof type === 'string' && WRITABLE_IDENTIFIER_TYPES.includes(type as WritableIdentifierType)
+}
+
+function isWritableIdentifier(identifier: AliasIdentifierDTO): boolean {
+  return isWritableIdentifierType(identifier.type)
+}
+
+function getProtocolOptions(type: WritableIdentifierType): readonly string[] {
+  switch (type) {
+    case 'TALKGROUP':
+    case 'TALKGROUP_RANGE':
+      return TALKGROUP_PROTOCOL_OPTIONS
+    case 'RADIO_ID':
+    case 'RADIO_ID_RANGE':
+      return RADIO_ID_PROTOCOL_OPTIONS
+    default:
+      return []
+  }
+}
+
+function createEditableIdentifier(type: WritableIdentifierType = 'TALKGROUP'): EditableAliasIdentifier {
+  return {
+    type,
+    protocol: getProtocolOptions(type)[0] ?? 'APCO25',
+    value: '',
+    minValue: '',
+    maxValue: '',
+    wacn: '',
+    system: '',
+    esn: '',
+    channelName: '',
+  }
+}
+
+function toEditableIdentifier(identifier: AliasIdentifierDTO): EditableAliasIdentifier {
+  const editable = createEditableIdentifier(identifier.type as WritableIdentifierType)
+
+  return {
+    ...editable,
+    protocol: identifier.protocol ?? editable.protocol,
+    value: identifier.value != null ? String(identifier.value) : '',
+    minValue: identifier.minValue != null ? String(identifier.minValue) : '',
+    maxValue: identifier.maxValue != null ? String(identifier.maxValue) : '',
+    wacn: identifier.wacn != null ? String(identifier.wacn) : '',
+    system: identifier.system != null ? String(identifier.system) : '',
+    esn: identifier.esn ?? '',
+    channelName: identifier.channelName ?? '',
+  }
+}
+
+function normalizeColorHex(value: string): string {
+  const trimmed = value.trim()
+  return trimmed.startsWith('#') ? trimmed : `#${trimmed}`
+}
+
+function createAliasDraft(alias: AliasDTO | null, selectedList: string | null, listNames: string[]): AliasDraft {
+  if (alias) {
+    const editableIdentifiers = alias.identifiers.filter(isWritableIdentifier).map(toEditableIdentifier)
+    const unsupportedIdentifiers = alias.identifiers.filter((identifier) => !isWritableIdentifier(identifier))
+
+    return {
+      uuid: alias.uuid,
+      name: alias.name ?? '',
+      aliasListName: alias.aliasListName ?? selectedList ?? listNames[0] ?? '',
+      group: alias.group ?? '',
+      colorHex: alias.colorHex ?? '',
+      identifiers: editableIdentifiers,
+      unsupportedIdentifiers,
+      priority: alias.priority,
+      recordable: alias.recordable,
+      streamable: alias.streamable,
+      actions: alias.actions ?? [],
+    }
+  }
+
+  return {
+    uuid: null,
+    name: '',
+    aliasListName: selectedList ?? listNames[0] ?? '',
+    group: '',
+    colorHex: '',
+    identifiers: [],
+    unsupportedIdentifiers: [],
+    priority: 0,
+    recordable: true,
+    streamable: true,
+    actions: [],
+  }
+}
+
+function matchesSearch(alias: AliasDTO, searchTerm: string): boolean {
+  const query = searchTerm.trim().toLowerCase()
+
+  if (!query) {
+    return true
+  }
+
+  const haystacks = [
+    alias.name,
+    alias.group,
+    alias.aliasListName,
+    ...alias.identifiers.map(formatIdentifier),
+    ...alias.actions.map(formatAction),
+  ]
+
+  return haystacks.some((value) => value?.toLowerCase().includes(query))
+}
+
+function parseIntegerField(value: string, label: string): { value?: number; error?: string } {
+  const trimmed = value.trim()
+
+  if (!trimmed) {
+    return { error: `${label} is required.` }
+  }
+
+  const parsed = Number.parseInt(trimmed, 10)
+  if (!Number.isInteger(parsed)) {
+    return { error: `${label} must be an integer.` }
+  }
+
+  return { value: parsed }
+}
+
+function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number): { dto?: AliasIdentifierDTO; error?: string } {
+  const label = `Identifier ${index + 1}`
+
+  switch (identifier.type) {
+    case 'TALKGROUP': {
+      const value = parseIntegerField(identifier.value, `${label} value`)
+      if (value.error) return { error: value.error }
+      return { dto: { type: identifier.type, protocol: identifier.protocol, value: value.value ?? null, minValue: null, maxValue: null, wacn: null, system: null, status: null, channelName: null, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+    }
+    case 'TALKGROUP_RANGE': {
+      const minValue = parseIntegerField(identifier.minValue, `${label} min value`)
+      if (minValue.error) return { error: minValue.error }
+      const maxValue = parseIntegerField(identifier.maxValue, `${label} max value`)
+      if (maxValue.error) return { error: maxValue.error }
+      if ((minValue.value ?? 0) > (maxValue.value ?? 0)) {
+        return { error: `${label} must have min value less than or equal to max value.` }
+      }
+      return { dto: { type: identifier.type, protocol: identifier.protocol, value: null, minValue: minValue.value ?? null, maxValue: maxValue.value ?? null, wacn: null, system: null, status: null, channelName: null, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+    }
+    case 'RADIO_ID': {
+      const value = parseIntegerField(identifier.value, `${label} value`)
+      if (value.error) return { error: value.error }
+      return { dto: { type: identifier.type, protocol: identifier.protocol, value: value.value ?? null, minValue: null, maxValue: null, wacn: null, system: null, status: null, channelName: null, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+    }
+    case 'RADIO_ID_RANGE': {
+      const minValue = parseIntegerField(identifier.minValue, `${label} min value`)
+      if (minValue.error) return { error: minValue.error }
+      const maxValue = parseIntegerField(identifier.maxValue, `${label} max value`)
+      if (maxValue.error) return { error: maxValue.error }
+      if ((minValue.value ?? 0) > (maxValue.value ?? 0)) {
+        return { error: `${label} must have min value less than or equal to max value.` }
+      }
+      return { dto: { type: identifier.type, protocol: identifier.protocol, value: null, minValue: minValue.value ?? null, maxValue: maxValue.value ?? null, wacn: null, system: null, status: null, channelName: null, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+    }
+    case 'P25_FULLY_QUALIFIED_TALKGROUP':
+    case 'P25_FULLY_QUALIFIED_RADIO_ID': {
+      const wacn = parseIntegerField(identifier.wacn, `${label} WACN`)
+      if (wacn.error) return { error: wacn.error }
+      const system = parseIntegerField(identifier.system, `${label} system`)
+      if (system.error) return { error: system.error }
+      const value = parseIntegerField(identifier.value, `${label} value`)
+      if (value.error) return { error: value.error }
+      return { dto: { type: identifier.type, protocol: null, value: value.value ?? null, minValue: null, maxValue: null, wacn: wacn.value ?? null, system: system.value ?? null, status: null, channelName: null, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+    }
+    case 'ESN': {
+      const esn = identifier.esn.trim()
+      if (!esn) {
+        return { error: `${label} ESN is required.` }
+      }
+      return { dto: { type: identifier.type, protocol: null, value: null, minValue: null, maxValue: null, wacn: null, system: null, status: null, channelName: null, priority: null, esn, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+    }
+    case 'BROADCAST_CHANNEL': {
+      const channelName = identifier.channelName.trim()
+      if (!channelName) {
+        return { error: `${label} channel name is required.` }
+      }
+      return { dto: { type: identifier.type, protocol: null, value: null, minValue: null, maxValue: null, wacn: null, system: null, status: null, channelName, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+    }
+  }
+}
+
+function buildAliasRequest(draft: AliasDraft, existingAlias: AliasDTO | null): { request?: AliasRequest; error?: string } {
+  const name = draft.name.trim()
+  if (!name) {
+    return { error: 'Alias name is required.' }
+  }
+
+  const aliasListName = draft.aliasListName.trim()
+  if (!aliasListName) {
+    return { error: 'Alias list name is required.' }
+  }
+
+  const colorHex = draft.colorHex.trim()
+  if (colorHex && !COLOR_HEX_RE.test(colorHex.startsWith('#') ? colorHex : `#${colorHex}`)) {
+    return { error: 'Color must be a 3-, 6-, or 8-digit hex value.' }
+  }
+
+  if (!colorHex && existingAlias?.colorHex) {
+    return { error: 'Clearing an alias color is not supported by the current API yet.' }
+  }
+
+  const request: AliasRequest = {
+    name,
+    aliasListName,
+    group: draft.group.trim() || undefined,
+    colorHex: colorHex ? normalizeColorHex(colorHex) : undefined,
+  }
+
+  if (!existingAlias || draft.unsupportedIdentifiers.length === 0) {
+    const identifiers: AliasIdentifierDTO[] = []
+    for (const [index, identifier] of draft.identifiers.entries()) {
+      const result = buildIdentifierDTO(identifier, index)
+      if (result.error) {
+        return { error: result.error }
+      }
+      identifiers.push(result.dto as AliasIdentifierDTO)
+    }
+    request.identifiers = identifiers
+  }
+
+  return { request }
+}
+
 export function AliasList() {
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const { listName } = useParams<{ listName?: string }>()
   const selectedList = listName ?? null
   const warnedAliasFallbackKeysRef = useRef(new Set<string>())
+  const [searchTerm, setSearchTerm] = useState('')
+  const [selectedAliasKey, setSelectedAliasKey] = useState<string | null>(null)
+  const [draft, setDraft] = useState<AliasDraft | null>(null)
+  const [mutationError, setMutationError] = useState<string | null>(null)
+  const savedDraftRef = useRef<string | null>(null)
+  const isDirtyRef = useRef(false)
 
   const { data: listNames = [], isLoading: listsLoading } = useQuery({
     queryKey: ['aliases', 'lists'],
@@ -67,8 +361,174 @@ export function AliasList() {
     refetchInterval: 30_000,
   })
 
+  const filteredAliases = useMemo(
+    () => aliases.filter((alias) => matchesSearch(alias, searchTerm)),
+    [aliases, searchTerm],
+  )
+
+  const selectedAlias = useMemo(() => {
+    if (!selectedAliasKey || selectedAliasKey === NEW_ALIAS_KEY) {
+      return null
+    }
+
+    return aliases.find((alias) => getAliasRowKey(alias, warnedAliasFallbackKeysRef.current) === selectedAliasKey) ?? null
+  }, [aliases, selectedAliasKey])
+
+  useEffect(() => {
+    savedDraftRef.current = null
+    setSelectedAliasKey(null)
+    setDraft(null)
+    setMutationError(null)
+  }, [selectedList])
+
+  useEffect(() => {
+    if (selectedAliasKey && selectedAliasKey !== NEW_ALIAS_KEY && !selectedAlias) {
+      savedDraftRef.current = null
+      setSelectedAliasKey(null)
+      setDraft(null)
+    }
+  }, [selectedAlias, selectedAliasKey])
+
+  const createMutation = useMutation({
+    mutationFn: (request: AliasRequest) => aliasesApi.create(request),
+    onMutate: () => setMutationError(null),
+    onSuccess: (createdAlias) => {
+      void queryClient.invalidateQueries({ queryKey: ['aliases'] })
+      if (selectedList && createdAlias.aliasListName && createdAlias.aliasListName !== selectedList) {
+        isDirtyRef.current = false
+        void navigate(`/aliases/${encodeURIComponent(createdAlias.aliasListName)}`)
+      }
+      const newDraft = createAliasDraft(createdAlias, createdAlias.aliasListName, listNames)
+      savedDraftRef.current = JSON.stringify(newDraft)
+      setSelectedAliasKey(getAliasRowKey(createdAlias, warnedAliasFallbackKeysRef.current))
+      setDraft(newDraft)
+    },
+    onError: (error: unknown) => {
+      setMutationError(getApiErrorMessage(error, 'Failed to create alias.'))
+    },
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: ({ uuid, request }: { uuid: string; request: AliasRequest }) => aliasesApi.update(uuid, request),
+    onMutate: () => setMutationError(null),
+    onSuccess: (updatedAlias) => {
+      void queryClient.invalidateQueries({ queryKey: ['aliases'] })
+      if (selectedList && updatedAlias.aliasListName && updatedAlias.aliasListName !== selectedList) {
+        isDirtyRef.current = false
+        void navigate(`/aliases/${encodeURIComponent(updatedAlias.aliasListName)}`)
+      }
+      const newDraft = createAliasDraft(updatedAlias, updatedAlias.aliasListName, listNames)
+      savedDraftRef.current = JSON.stringify(newDraft)
+      setSelectedAliasKey(getAliasRowKey(updatedAlias, warnedAliasFallbackKeysRef.current))
+      setDraft(newDraft)
+    },
+    onError: (error: unknown) => {
+      setMutationError(getApiErrorMessage(error, 'Failed to update alias.'))
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (uuid: string) => aliasesApi.delete(uuid),
+    onMutate: () => setMutationError(null),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['aliases'] })
+      savedDraftRef.current = null
+      setSelectedAliasKey(null)
+      setDraft(null)
+    },
+    onError: (error: unknown) => {
+      setMutationError(getApiErrorMessage(error, 'Failed to delete alias.'))
+    },
+  })
+
+  function selectAlias(alias: AliasDTO) {
+    const d = createAliasDraft(alias, selectedList, listNames)
+    savedDraftRef.current = JSON.stringify(d)
+    setSelectedAliasKey(getAliasRowKey(alias, warnedAliasFallbackKeysRef.current))
+    setDraft(d)
+    setMutationError(null)
+  }
+
+  function startCreateAlias() {
+    const d = createAliasDraft(null, selectedList, listNames)
+    savedDraftRef.current = JSON.stringify(d)
+    setSelectedAliasKey(NEW_ALIAS_KEY)
+    setDraft(d)
+    setMutationError(null)
+  }
+
+  function resetDraft() {
+    if (selectedAliasKey === NEW_ALIAS_KEY) {
+      const d = createAliasDraft(null, selectedList, listNames)
+      savedDraftRef.current = JSON.stringify(d)
+      setDraft(d)
+      setMutationError(null)
+      return
+    }
+
+    if (selectedAlias) {
+      const d = createAliasDraft(selectedAlias, selectedList, listNames)
+      savedDraftRef.current = JSON.stringify(d)
+      setDraft(d)
+      setMutationError(null)
+    }
+  }
+
+  function handleSave() {
+    if (!draft) {
+      return
+    }
+
+    const existingAlias = selectedAliasKey && selectedAliasKey !== NEW_ALIAS_KEY ? selectedAlias : null
+    const result = buildAliasRequest(draft, existingAlias)
+
+    if (result.error) {
+      setMutationError(result.error)
+      return
+    }
+
+    if (selectedAliasKey === NEW_ALIAS_KEY) {
+      createMutation.mutate(result.request as AliasRequest)
+      return
+    }
+
+    if (!draft.uuid) {
+      setMutationError('This alias cannot be updated from the web console until it has a UUID.')
+      return
+    }
+
+    updateMutation.mutate({ uuid: draft.uuid, request: result.request as AliasRequest })
+  }
+
+  function handleDelete() {
+    if (!draft?.uuid) {
+      setMutationError('This alias cannot be deleted from the web console until it has a UUID.')
+      return
+    }
+
+    if (window.confirm(`Delete alias "${draft.name}"?`)) {
+      deleteMutation.mutate(draft.uuid)
+    }
+  }
+
+  const mutationPending = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending
+
+  // Dirty detection for unsaved alias changes.
+  const isDirty = draft !== null && JSON.stringify(draft) !== savedDraftRef.current
+  isDirtyRef.current = isDirty
+  const blocker = useBlocker(() => isDirtyRef.current)
+  useEffect(() => {
+    if (blocker.state === 'blocked') {
+      if (window.confirm('You have unsaved alias changes. Leave without saving?')) {
+        blocker.proceed()
+      } else {
+        blocker.reset()
+      }
+    }
+  }, [blocker])
+
   return (
-    <div className="flex gap-4 h-full">
+    <div className="flex gap-4 h-full min-h-0">
       {/* Sidebar – alias list names */}
       <aside className="w-52 shrink-0 space-y-1">
         <p className="text-xs uppercase tracking-wider text-gray-500 px-2 mb-2">Alias Lists</p>
@@ -99,54 +559,282 @@ export function AliasList() {
       </aside>
 
       {/* Main table */}
-      <div className="flex-1 space-y-4 min-w-0">
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold text-white">
-            {selectedList ?? 'All Aliases'}
-          </h1>
-          <span className="text-sm text-gray-400">{aliases.length} aliases</span>
+      <div className="flex-1 min-w-0 space-y-4 min-h-0">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+          <div>
+            <h1 className="text-xl font-bold text-white">{selectedList ?? 'All Aliases'}</h1>
+            <p className="mt-1 text-sm text-gray-500">
+              Create, edit, and curate aliases from the web console instead of treating them as a read-only report.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 xl:justify-end">
+            <input
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search aliases, identifiers, actions…"
+              className="min-w-72 rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+            />
+            <button
+              onClick={startCreateAlias}
+              className="rounded bg-blue-700 px-3 py-2 text-sm text-white hover:bg-blue-600 transition-colors"
+            >
+              + New Alias
+            </button>
+          </div>
         </div>
 
-        {aliasesLoading ? (
-          <p className="text-gray-400">Loading…</p>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border border-gray-800">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-900 text-gray-400 uppercase text-xs tracking-wide">
-                <tr>
-                  <th className="px-4 py-3 text-left">Name</th>
-                  <th className="px-4 py-3 text-left">Group</th>
-                  <th className="px-4 py-3 text-left">List</th>
-                  <th className="px-4 py-3 text-left">Identifiers</th>
-                  <th className="px-4 py-3 text-left">Priority</th>
-                  <th className="px-4 py-3 text-left">Rec</th>
-                  <th className="px-4 py-3 text-left">Stream</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-800">
-                {aliases.map(alias => (
-                  <AliasRow
-                    key={getAliasRowKey(alias, warnedAliasFallbackKeysRef.current)}
-                    alias={alias}
-                  />
-                ))}
-                {aliases.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
-                      No aliases found
-                    </td>
-                  </tr>
+        <div className="grid gap-4 min-h-0 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
+          <section className="min-w-0 overflow-hidden rounded-lg border border-gray-800 bg-gray-950">
+            <div className="flex items-center justify-between border-b border-gray-800 bg-gray-900 px-4 py-3">
+              <span className="text-sm font-medium text-white">Aliases</span>
+              <span className="text-xs text-gray-400">{filteredAliases.length} shown</span>
+            </div>
+            {aliasesLoading ? (
+              <p className="p-4 text-gray-400">Loading…</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-900 text-gray-400 uppercase text-xs tracking-wide">
+                    <tr>
+                      <th className="px-4 py-3 text-left">Name</th>
+                      <th className="px-4 py-3 text-left">Group</th>
+                      <th className="px-4 py-3 text-left">List</th>
+                      <th className="px-4 py-3 text-left">Identifiers</th>
+                      <th className="px-4 py-3 text-left">Flags</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-800">
+                    {filteredAliases.map((alias) => (
+                      <AliasRow
+                        key={getAliasRowKey(alias, warnedAliasFallbackKeysRef.current)}
+                        alias={alias}
+                        selected={getAliasRowKey(alias, warnedAliasFallbackKeysRef.current) === selectedAliasKey}
+                        onClick={() => selectAlias(alias)}
+                      />
+                    ))}
+                    {filteredAliases.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
+                          No aliases match the current filter.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="min-w-0 rounded-lg border border-gray-800 bg-gray-900 p-4 space-y-4">
+            {!draft ? (
+              <div className="flex h-full min-h-96 items-center justify-center rounded-lg border border-dashed border-gray-800 bg-gray-950 text-center text-sm text-gray-500">
+                Select an alias to edit it, or create a new alias.
+              </div>
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-white">
+                      {selectedAliasKey === NEW_ALIAS_KEY ? 'New Alias' : draft.name || 'Edit Alias'}
+                    </h2>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Metadata edits are always supported. Identifier editing currently supports talkgroups, radio IDs, P25 fully-qualified IDs, ESNs, and broadcast channels.
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-gray-800 px-2 py-1 text-xs text-gray-300">
+                    {selectedAliasKey === NEW_ALIAS_KEY ? 'Creating' : 'Editing'}
+                  </span>
+                </div>
+
+                {mutationError && <p className="text-sm text-red-400">{mutationError}</p>}
+
+                <div className="grid gap-3 md:grid-cols-2">
+                  <Field label="Alias Name *">
+                    <input
+                      value={draft.name}
+                      onChange={(event) => setDraft((current) => current ? { ...current, name: event.target.value } : current)}
+                      className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+                    />
+                  </Field>
+
+                  <Field label="Alias List *">
+                    <>
+                      <input
+                        list="alias-list-options"
+                        value={draft.aliasListName}
+                        onChange={(event) => setDraft((current) => current ? { ...current, aliasListName: event.target.value } : current)}
+                        className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+                      />
+                      <datalist id="alias-list-options">
+                        {listNames.map((name) => (
+                          <option key={name} value={name} />
+                        ))}
+                      </datalist>
+                    </>
+                  </Field>
+
+                  <Field label="Group">
+                    <input
+                      value={draft.group}
+                      onChange={(event) => setDraft((current) => current ? { ...current, group: event.target.value } : current)}
+                      className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+                    />
+                  </Field>
+
+                  <Field label="Color Hex">
+                    <div className="flex items-center gap-3">
+                      <input
+                        value={draft.colorHex}
+                        onChange={(event) => setDraft((current) => current ? { ...current, colorHex: event.target.value } : current)}
+                        placeholder="#38bdf8"
+                        className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+                      />
+                      <span
+                        className="h-8 w-8 rounded border border-gray-700"
+                        style={{ backgroundColor: draft.colorHex && COLOR_HEX_RE.test(draft.colorHex.startsWith('#') ? draft.colorHex : `#${draft.colorHex}`) ? normalizeColorHex(draft.colorHex) : 'transparent' }}
+                      />
+                    </div>
+                  </Field>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <SummaryCard label="Priority" value={String(draft.priority)} />
+                  <SummaryCard label="Recordable" value={draft.recordable ? 'Yes' : 'No'} />
+                  <SummaryCard label="Streamable" value={draft.streamable ? 'Yes' : 'No'} />
+                  <SummaryCard label="Actions" value={draft.actions.length > 0 ? `${draft.actions.length}` : 'None'} />
+                </div>
+
+                {draft.actions.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs uppercase tracking-wide text-gray-500">Configured Actions</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {draft.actions.map((action, index) => (
+                        <span key={`${action.type}-${index}`} className="rounded-full border border-gray-700 px-2 py-1 text-xs text-gray-300">
+                          {formatAction(action)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 )}
-              </tbody>
-            </table>
-          </div>
-        )}
+
+                <div className="space-y-3 rounded-lg border border-gray-800 bg-gray-950 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">Identifiers</h3>
+                      <p className="text-xs text-gray-500">
+                        Edit supported identifier types directly. Unsupported legacy identifier types are preserved but remain read-only.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setDraft((current) => current ? { ...current, identifiers: [...current.identifiers, createEditableIdentifier()] } : current)}
+                      disabled={draft.unsupportedIdentifiers.length > 0}
+                      className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white hover:bg-gray-700 disabled:opacity-50 transition-colors"
+                    >
+                      + Add Identifier
+                    </button>
+                  </div>
+
+                  {draft.unsupportedIdentifiers.length > 0 && (
+                    <div className="rounded border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-200">
+                      This alias includes identifier types the current write API cannot persist safely. You can still edit basic alias metadata, but identifier editing is locked to avoid data loss.
+                    </div>
+                  )}
+
+                  {draft.identifiers.length === 0 ? (
+                    <p className="text-sm text-gray-500">No editable identifiers configured.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {draft.identifiers.map((identifier, index) => (
+                        <EditableIdentifierCard
+                          key={`${identifier.type}-${index}`}
+                          identifier={identifier}
+                          index={index}
+                          disabled={draft.unsupportedIdentifiers.length > 0}
+                          onChange={(nextIdentifier) => setDraft((current) => {
+                            if (!current) {
+                              return current
+                            }
+                            const identifiers = [...current.identifiers]
+                            identifiers[index] = nextIdentifier
+                            return { ...current, identifiers }
+                          })}
+                          onRemove={() => setDraft((current) => {
+                            if (!current) {
+                              return current
+                            }
+                            return {
+                              ...current,
+                              identifiers: current.identifiers.filter((_, identifierIndex) => identifierIndex !== index),
+                            }
+                          })}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {draft.unsupportedIdentifiers.length > 0 && (
+                    <div className="space-y-2 border-t border-gray-800 pt-3">
+                      <p className="text-xs uppercase tracking-wide text-gray-500">Read-Only Unsupported Identifiers</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {draft.unsupportedIdentifiers.map((identifier, index) => (
+                          <span key={`${identifier.type}-${index}`} className="rounded-full border border-gray-700 px-2 py-1 text-xs text-gray-300">
+                            {formatIdentifier(identifier)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {!draft.uuid && selectedAliasKey !== NEW_ALIAS_KEY && (
+                  <div className="rounded border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-200">
+                    This alias does not have a UUID yet, so update and delete actions are disabled from the web console.
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={handleSave}
+                    disabled={mutationPending || (!draft.uuid && selectedAliasKey !== NEW_ALIAS_KEY)}
+                    className="rounded bg-blue-700 px-4 py-2 text-sm text-white hover:bg-blue-600 disabled:opacity-50 transition-colors"
+                  >
+                    {createMutation.isPending || updateMutation.isPending ? 'Saving…' : 'Save Alias'}
+                  </button>
+                  <button
+                    onClick={resetDraft}
+                    disabled={mutationPending}
+                    className="rounded bg-gray-800 px-4 py-2 text-sm text-white hover:bg-gray-700 disabled:opacity-50 transition-colors"
+                  >
+                    Reset
+                  </button>
+                  {selectedAliasKey !== NEW_ALIAS_KEY && (
+                    <button
+                      onClick={handleDelete}
+                      disabled={deleteMutation.isPending || !draft.uuid}
+                      className="rounded bg-red-900 px-4 py-2 text-sm text-white hover:bg-red-800 disabled:opacity-50 transition-colors"
+                    >
+                      {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   )
 }
 
-function AliasRow({ alias }: { alias: AliasDTO }) {
+function AliasRow({
+  alias,
+  selected,
+  onClick,
+}: {
+  alias: AliasDTO
+  selected: boolean
+  onClick: () => void
+}) {
   const colorStyle = alias.colorHex && COLOR_HEX_RE.test(alias.colorHex)
     ? { borderLeft: `4px solid ${alias.colorHex}` }
     : {}
@@ -167,7 +855,11 @@ function AliasRow({ alias }: { alias: AliasDTO }) {
   })()
 
   return (
-    <tr className="bg-gray-950 hover:bg-gray-900 transition-colors" style={colorStyle}>
+    <tr
+      className={`cursor-pointer transition-colors ${selected ? 'bg-blue-950/40' : 'bg-gray-950 hover:bg-gray-900'}`}
+      style={colorStyle}
+      onClick={onClick}
+    >
       <td className="px-4 py-2 text-white font-medium">{alias.name || '—'}</td>
       <td className="px-4 py-2 text-gray-400">{alias.group || '—'}</td>
       <td className="px-4 py-2 text-gray-400">{alias.aliasListName || '—'}</td>
@@ -185,17 +877,186 @@ function AliasRow({ alias }: { alias: AliasDTO }) {
           )}
         </div>
       </td>
-      <td className="px-4 py-2 text-gray-400">{alias.priority}</td>
       <td className="px-4 py-2">
-        {alias.recordable
-          ? <span className="text-green-400 text-xs">YES</span>
-          : <span className="text-gray-600 text-xs">no</span>}
-      </td>
-      <td className="px-4 py-2">
-        {alias.streamable
-          ? <span className="text-blue-400 text-xs">YES</span>
-          : <span className="text-gray-600 text-xs">no</span>}
+        <div className="flex flex-wrap gap-1.5">
+          <span className="rounded-full bg-gray-800 px-2 py-1 text-xs text-gray-300">P{alias.priority}</span>
+          <span className={`rounded-full px-2 py-1 text-xs ${alias.recordable ? 'bg-emerald-950 text-emerald-300' : 'bg-gray-800 text-gray-500'}`}>
+            Rec {alias.recordable ? 'On' : 'Off'}
+          </span>
+          <span className={`rounded-full px-2 py-1 text-xs ${alias.streamable ? 'bg-blue-950 text-blue-300' : 'bg-gray-800 text-gray-500'}`}>
+            Stream {alias.streamable ? 'On' : 'Off'}
+          </span>
+        </div>
       </td>
     </tr>
+  )
+}
+
+function EditableIdentifierCard({
+  identifier,
+  index,
+  disabled,
+  onChange,
+  onRemove,
+}: {
+  identifier: EditableAliasIdentifier
+  index: number
+  disabled: boolean
+  onChange: (identifier: EditableAliasIdentifier) => void
+  onRemove: () => void
+}) {
+  const protocolOptions = getProtocolOptions(identifier.type)
+
+  function update<K extends keyof EditableAliasIdentifier>(key: K, value: EditableAliasIdentifier[K]) {
+    onChange({ ...identifier, [key]: value })
+  }
+
+  return (
+    <div className="rounded-lg border border-gray-800 bg-gray-900 p-3 space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium text-white">Identifier {index + 1}</span>
+        <div className="flex items-center gap-2">
+          <select
+            value={identifier.type}
+            onChange={(event) => onChange(createEditableIdentifier(event.target.value as WritableIdentifierType))}
+            disabled={disabled}
+            className="rounded border border-gray-700 bg-gray-950 px-2 py-1 text-sm text-white"
+          >
+            {WRITABLE_IDENTIFIER_TYPES.map((type) => (
+              <option key={type} value={type}>{type}</option>
+            ))}
+          </select>
+          <button
+            onClick={onRemove}
+            disabled={disabled}
+            className="rounded bg-red-950 px-2 py-1 text-xs text-red-200 hover:bg-red-900 disabled:opacity-50 transition-colors"
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+
+      {(identifier.type === 'TALKGROUP' || identifier.type === 'TALKGROUP_RANGE' || identifier.type === 'RADIO_ID' || identifier.type === 'RADIO_ID_RANGE') && (
+        <Field label="Protocol">
+          <select
+            value={identifier.protocol}
+            onChange={(event) => update('protocol', event.target.value)}
+            disabled={disabled}
+            className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+          >
+            {protocolOptions.map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
+        </Field>
+      )}
+
+      {(identifier.type === 'TALKGROUP' || identifier.type === 'RADIO_ID') && (
+        <Field label="Value">
+          <input
+            value={identifier.value}
+            onChange={(event) => update('value', event.target.value)}
+            disabled={disabled}
+            inputMode="numeric"
+            className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+          />
+        </Field>
+      )}
+
+      {(identifier.type === 'TALKGROUP_RANGE' || identifier.type === 'RADIO_ID_RANGE') && (
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label="Min Value">
+            <input
+              value={identifier.minValue}
+              onChange={(event) => update('minValue', event.target.value)}
+              disabled={disabled}
+              inputMode="numeric"
+              className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+            />
+          </Field>
+          <Field label="Max Value">
+            <input
+              value={identifier.maxValue}
+              onChange={(event) => update('maxValue', event.target.value)}
+              disabled={disabled}
+              inputMode="numeric"
+              className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+            />
+          </Field>
+        </div>
+      )}
+
+      {(identifier.type === 'P25_FULLY_QUALIFIED_TALKGROUP' || identifier.type === 'P25_FULLY_QUALIFIED_RADIO_ID') && (
+        <div className="grid gap-3 md:grid-cols-3">
+          <Field label="WACN">
+            <input
+              value={identifier.wacn}
+              onChange={(event) => update('wacn', event.target.value)}
+              disabled={disabled}
+              inputMode="numeric"
+              className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+            />
+          </Field>
+          <Field label="System">
+            <input
+              value={identifier.system}
+              onChange={(event) => update('system', event.target.value)}
+              disabled={disabled}
+              inputMode="numeric"
+              className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+            />
+          </Field>
+          <Field label="Value">
+            <input
+              value={identifier.value}
+              onChange={(event) => update('value', event.target.value)}
+              disabled={disabled}
+              inputMode="numeric"
+              className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+            />
+          </Field>
+        </div>
+      )}
+
+      {identifier.type === 'ESN' && (
+        <Field label="ESN">
+          <input
+            value={identifier.esn}
+            onChange={(event) => update('esn', event.target.value)}
+            disabled={disabled}
+            className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+          />
+        </Field>
+      )}
+
+      {identifier.type === 'BROADCAST_CHANNEL' && (
+        <Field label="Channel Name">
+          <input
+            value={identifier.channelName}
+            onChange={(event) => update('channelName', event.target.value)}
+            disabled={disabled}
+            className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+          />
+        </Field>
+      )}
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block space-y-1">
+      <span className="text-xs text-gray-400">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+function SummaryCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-gray-800 bg-gray-950 px-3 py-2">
+      <div className="text-[11px] uppercase tracking-wide text-gray-500">{label}</div>
+      <div className="mt-1 text-sm text-white">{value}</div>
+    </div>
   )
 }

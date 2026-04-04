@@ -107,6 +107,7 @@ public class BroadcastService
             config.setPort(req.getPort());
         }
         config.setEnabled(req.isEnabled());
+        applyTypeSpecificUpdates(config, req);
         mPlaylistManager.getBroadcastModel().addBroadcastConfiguration(config);
         mPlaylistManager.schedulePlaylistSave();
         return toDTO(config);
@@ -124,6 +125,7 @@ public class BroadcastService
             return Optional.empty();
         }
         BroadcastConfiguration config = match.get();
+        String previousName = config.getName();
         if(req.getName() != null && !req.getName().isBlank())
         {
             config.setName(req.getName());
@@ -138,6 +140,12 @@ public class BroadcastService
         }
         config.setEnabled(req.isEnabled());
         applyTypeSpecificUpdates(config, req);
+
+        if(previousName != null && !previousName.equals(config.getName()))
+        {
+            migrateBroadcastChannelAssignments(previousName, config.getName());
+        }
+
         mPlaylistManager.schedulePlaylistSave();
         return Optional.of(toDTO(config));
     }
@@ -149,8 +157,10 @@ public class BroadcastService
         {
             return false;
         }
+        String broadcastName = match.get().getName();
         FxThreadHelper.runOnFxThread(() ->
         {
+            removeBroadcastChannelAssignments(broadcastName);
             mPlaylistManager.getBroadcastModel().removeBroadcastConfiguration(match.get());
             mPlaylistManager.schedulePlaylistSave();
         });
@@ -167,16 +177,7 @@ public class BroadcastService
     {
         BroadcastConfiguration config = findByUuid(uuid)
                 .orElseThrow(() -> new NoSuchElementException("No broadcast config with id: " + uuid));
-        String broadcastName = config.getName();
-
-        return List.copyOf(mPlaylistManager.getAliasModel().getAliases())
-                .stream()
-                .filter(alias -> hasBroadcastChannelId(alias, broadcastName))
-                .map(Alias::getAliasListName)
-                .filter(Objects::nonNull)
-                .distinct()
-                .sorted()
-                .collect(Collectors.toList());
+        return getAliasListsForBroadcastName(config.getName());
     }
 
     /**
@@ -242,6 +243,65 @@ public class BroadcastService
         return alias.getAliasIdentifiers().stream()
                 .anyMatch(id -> id instanceof BroadcastChannel bc
                         && broadcastName.equals(bc.getChannelName()));
+    }
+
+    private List<String> getAliasListsForBroadcastName(String broadcastName)
+    {
+        if(broadcastName == null)
+        {
+            return List.of();
+        }
+
+        return List.copyOf(mPlaylistManager.getAliasModel().getAliases())
+                .stream()
+                .filter(alias -> hasBroadcastChannelId(alias, broadcastName))
+                .map(Alias::getAliasListName)
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+    }
+
+    private void migrateBroadcastChannelAssignments(String previousName, String currentName)
+    {
+        if(previousName == null || currentName == null || previousName.equals(currentName))
+        {
+            return;
+        }
+
+        for(Alias alias : List.copyOf(mPlaylistManager.getAliasModel().getAliases()))
+        {
+            for(AliasID id : alias.getAliasIdentifiers())
+            {
+                if(id instanceof BroadcastChannel broadcastChannel && previousName.equals(broadcastChannel.getChannelName()))
+                {
+                    broadcastChannel.setChannelName(currentName);
+                }
+            }
+        }
+    }
+
+    private void removeBroadcastChannelAssignments(String broadcastName)
+    {
+        if(broadcastName == null)
+        {
+            return;
+        }
+
+        for(Alias alias : List.copyOf(mPlaylistManager.getAliasModel().getAliases()))
+        {
+            List<AliasID> toRemove = new ArrayList<>();
+
+            for(AliasID id : alias.getAliasIdentifiers())
+            {
+                if(id instanceof BroadcastChannel broadcastChannel && broadcastName.equals(broadcastChannel.getChannelName()))
+                {
+                    toRemove.add(id);
+                }
+            }
+
+            toRemove.forEach(alias::removeAliasID);
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -333,6 +393,7 @@ public class BroadcastService
                 if(req.getPassword() != null) c.setPassword(req.getPassword());
                 if(req.getGenre() != null) c.setGenre(req.getGenre());
                 if(req.getDescription() != null) c.setDescription(req.getDescription());
+                if(req.getBitRate() != null) c.setBitRate(req.getBitRate());
             }
             case SHOUTCAST_V2 ->
             {
@@ -340,6 +401,7 @@ public class BroadcastService
                 if(req.getPassword() != null) c.setPassword(req.getPassword());
                 if(req.getStreamId() != null) c.setStreamID(req.getStreamId());
                 if(req.getUserId() != null) c.setUserID(req.getUserId());
+                if(req.getBitRate() != null) c.setBitRate(req.getBitRate());
                 if(req.getGenre() != null) c.setGenre(req.getGenre());
             }
             default -> { /* no type-specific fields */ }
@@ -395,6 +457,7 @@ public class BroadcastService
                 ShoutcastV1Configuration c = (ShoutcastV1Configuration) config;
                 dto.setGenre(c.getGenre());
                 dto.setDescription(c.getDescription());
+                dto.setBitRate(c.getBitRate());
             }
             case SHOUTCAST_V2 ->
             {
@@ -406,6 +469,8 @@ public class BroadcastService
             }
             default -> { /* no type-specific fields */ }
         }
+
+        dto.setAliasListNames(getAliasListsForBroadcastName(config.getName()));
 
         return dto;
     }

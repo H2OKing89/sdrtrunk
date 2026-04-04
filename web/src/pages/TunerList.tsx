@@ -1,12 +1,94 @@
-import { useQuery } from '@tanstack/react-query'
-import { tunersApi, type TunerDTO } from '../api/client'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getApiErrorMessage, tunersApi, type TunerDTO } from '../api/client'
 
-const STATUS_COLOR = {
+const STATUS_COLOR: Record<string, string> = {
   ENABLED: 'text-green-400',
   ERROR: 'text-red-400',
   DISABLED: 'text-gray-500',
   REMOVED: 'text-yellow-500',
-} satisfies Record<TunerDTO['status'], string>
+}
+
+const RSP_AGC_OPTIONS = ['ENABLE', 'DISABLE'] as const
+const RSP2_ANTENNA_OPTIONS = ['ANT_A', 'ANT_B', 'HIGH_Z'] as const
+
+interface TunerHardwareFormState {
+  frequencyCorrection: string
+  biasTEnabled: boolean
+  lnaGain: string
+  ifGain: string
+  mixerGain: string
+  lnaAgc: boolean
+  mixerAgc: boolean
+  agcMode: string
+  basebandGainReduction: string
+  antennaSelection: string
+}
+
+function formatFrequencyMhz(frequencyHz: number | null | undefined, digits = 4): string {
+  if (frequencyHz == null) {
+    return 'N/A'
+  }
+
+  return (frequencyHz / 1_000_000).toFixed(digits)
+}
+
+function toFrequencyInputValue(frequencyHz: number | null | undefined): string {
+  if (frequencyHz == null) {
+    return ''
+  }
+
+  return (frequencyHz / 1_000_000).toFixed(6).replace(/\.?0+$/, '')
+}
+
+function parseFrequencyMhzInput(value: string): number | null {
+  const parsed = Number(value.trim())
+
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return null
+  }
+
+  return Math.round(parsed * 1_000_000)
+}
+
+function buildSpectrumPath(tunerId: string): string {
+  return `/spectrum/${encodeURIComponent(tunerId)}`
+}
+
+function createHardwareFormState(tuner: TunerDTO): TunerHardwareFormState {
+  return {
+    frequencyCorrection: tuner.frequencyCorrection?.toString() ?? '',
+    biasTEnabled: tuner.biasTEnabled ?? false,
+    lnaGain: tuner.lnaGain?.toString() ?? '',
+    ifGain: tuner.ifGain?.toString() ?? '',
+    mixerGain: tuner.mixerGain?.toString() ?? '',
+    lnaAgc: tuner.lnaAgc ?? false,
+    mixerAgc: tuner.mixerAgc ?? false,
+    agcMode: tuner.agcMode ?? 'DISABLE',
+    basebandGainReduction: tuner.basebandGainReduction?.toString() ?? '',
+    antennaSelection: tuner.antennaSelection ?? 'ANT_A',
+  }
+}
+
+function hasHardwareControls(tuner: TunerDTO): boolean {
+  return [
+    tuner.frequencyCorrection,
+    tuner.biasTEnabled,
+    tuner.lnaGain,
+    tuner.ifGain,
+    tuner.mixerGain,
+    tuner.lnaAgc,
+    tuner.mixerAgc,
+    tuner.agcMode,
+    tuner.basebandGainReduction,
+    tuner.antennaSelection,
+  ].some((value) => value != null)
+}
+
+function patchTunerList(existing: TunerDTO[] | undefined, updated: TunerDTO): TunerDTO[] | undefined {
+  return existing?.map((tuner) => tuner.id === updated.id ? updated : tuner)
+}
 
 export function TunerList() {
   const { data: tuners = [], isPending, error } = useQuery({
@@ -21,43 +103,440 @@ export function TunerList() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-white">Tuners</h1>
+        <div>
+          <h1 className="text-xl font-bold text-white">Tuners</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Retune, enable, and adjust supported device controls without leaving the tuner surface.
+          </p>
+        </div>
         <span className="text-sm text-gray-400">{tuners.length} discovered</span>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {tuners.map(t => (
-          <TunerCard key={t.id} tuner={t} />
+      <div className="space-y-4">
+        {tuners.map((tuner) => (
+          <TunerCard key={tuner.id} tuner={tuner} />
         ))}
         {tuners.length === 0 && (
-          <p className="text-gray-500 col-span-full">No tuners discovered</p>
+          <p className="rounded-lg border border-gray-800 bg-gray-900 p-6 text-gray-500">No tuners discovered</p>
         )}
       </div>
     </div>
   )
 }
 
-function TunerCard({ tuner: t }: { tuner: TunerDTO }) {
-  const freqMhz = t.centerFrequencyHz != null
-    ? (t.centerFrequencyHz / 1_000_000).toFixed(4)
-    : 'N/A'
-  const sampleMhz = t.sampleRate != null
-    ? (t.sampleRate / 1_000_000).toFixed(2)
-    : 'N/A'
+function TunerCard({ tuner }: { tuner: TunerDTO }) {
+  const queryClient = useQueryClient()
+  const [showControls, setShowControls] = useState(false)
+  const [frequencyInput, setFrequencyInput] = useState(() => toFrequencyInputValue(tuner.centerFrequencyHz))
+  const [hardwareForm, setHardwareForm] = useState<TunerHardwareFormState>(() => createHardwareFormState(tuner))
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  const statusColor = STATUS_COLOR[t.status] ?? 'text-gray-400'
+  const statusColor = STATUS_COLOR[tuner.status] ?? 'text-gray-400'
+  const canMutate = tuner.status !== 'REMOVED'
+  const hasAdvancedControls = hasHardwareControls(tuner)
+
+  function syncUpdatedTuner(updated: TunerDTO) {
+    queryClient.setQueryData<TunerDTO[]>(['tuners'], (existing) => patchTunerList(existing, updated))
+    setFrequencyInput(toFrequencyInputValue(updated.centerFrequencyHz))
+    setHardwareForm(createHardwareFormState(updated))
+  }
+
+  const enabledMutation = useMutation({
+    mutationFn: (enabled: boolean) => tunersApi.setEnabled(tuner.id, enabled),
+    onMutate: () => setErrorMessage(null),
+    onSuccess: syncUpdatedTuner,
+    onError: (error: unknown) => {
+      setErrorMessage(getApiErrorMessage(error, 'Failed to update tuner state.'))
+    },
+  })
+
+  const frequencyMutation = useMutation({
+    mutationFn: (frequencyHz: number) => tunersApi.setFrequency(tuner.id, frequencyHz),
+    onMutate: () => setErrorMessage(null),
+    onSuccess: syncUpdatedTuner,
+    onError: (error: unknown) => {
+      setErrorMessage(getApiErrorMessage(error, 'Failed to retune tuner.'))
+    },
+  })
+
+  const hardwareMutation = useMutation({
+    mutationFn: (request: Partial<TunerDTO>) => tunersApi.update(tuner.id, request),
+    onMutate: () => setErrorMessage(null),
+    onSuccess: syncUpdatedTuner,
+    onError: (error: unknown) => {
+      setErrorMessage(getApiErrorMessage(error, 'Failed to update tuner controls.'))
+    },
+  })
+
+  function toggleControls() {
+    if (!showControls) {
+      setFrequencyInput(toFrequencyInputValue(tuner.centerFrequencyHz))
+      setHardwareForm(createHardwareFormState(tuner))
+      setErrorMessage(null)
+    }
+
+    setShowControls((current) => !current)
+  }
+
+  function handleFrequencySave() {
+    const frequencyHz = parseFrequencyMhzInput(frequencyInput)
+
+    if (frequencyHz == null) {
+      setErrorMessage('Enter a positive center frequency in MHz.')
+      return
+    }
+
+    frequencyMutation.mutate(frequencyHz)
+  }
+
+  function handleHardwareSave() {
+    const request: Partial<TunerDTO> = {}
+
+    if (tuner.frequencyCorrection != null) {
+      const value = Number(hardwareForm.frequencyCorrection)
+      if (!Number.isFinite(value)) {
+        setErrorMessage('Frequency correction must be a valid number.')
+        return
+      }
+      request.frequencyCorrection = value
+    }
+
+    if (tuner.biasTEnabled != null) {
+      request.biasTEnabled = hardwareForm.biasTEnabled
+    }
+
+    if (tuner.lnaGain != null) {
+      const value = Number.parseInt(hardwareForm.lnaGain, 10)
+      if (!Number.isInteger(value)) {
+        setErrorMessage('LNA gain must be an integer.')
+        return
+      }
+      request.lnaGain = value
+    }
+
+    if (tuner.ifGain != null) {
+      const value = Number.parseInt(hardwareForm.ifGain, 10)
+      if (!Number.isInteger(value)) {
+        setErrorMessage('IF gain must be an integer.')
+        return
+      }
+      request.ifGain = value
+    }
+
+    if (tuner.mixerGain != null) {
+      const value = Number.parseInt(hardwareForm.mixerGain, 10)
+      if (!Number.isInteger(value)) {
+        setErrorMessage('Mixer gain must be an integer.')
+        return
+      }
+      request.mixerGain = value
+    }
+
+    if (tuner.lnaAgc != null) {
+      request.lnaAgc = hardwareForm.lnaAgc
+    }
+
+    if (tuner.mixerAgc != null) {
+      request.mixerAgc = hardwareForm.mixerAgc
+    }
+
+    if (tuner.agcMode != null) {
+      if (!RSP_AGC_OPTIONS.includes(hardwareForm.agcMode as (typeof RSP_AGC_OPTIONS)[number])) {
+        setErrorMessage('AGC mode must be ENABLE or DISABLE.')
+        return
+      }
+      request.agcMode = hardwareForm.agcMode
+    }
+
+    if (tuner.basebandGainReduction != null) {
+      const value = Number.parseInt(hardwareForm.basebandGainReduction, 10)
+      if (!Number.isInteger(value)) {
+        setErrorMessage('Baseband gain reduction must be an integer.')
+        return
+      }
+      request.basebandGainReduction = value
+    }
+
+    if (tuner.antennaSelection != null) {
+      if (!RSP2_ANTENNA_OPTIONS.includes(hardwareForm.antennaSelection as (typeof RSP2_ANTENNA_OPTIONS)[number])) {
+        setErrorMessage('Select a valid RSP2 antenna input.')
+        return
+      }
+      request.antennaSelection = hardwareForm.antennaSelection
+    }
+
+    hardwareMutation.mutate(request)
+  }
 
   return (
-    <div className="bg-gray-900 rounded-lg p-4 border border-gray-800 space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="font-bold text-white truncate">{t.name ?? t.type}</span>
-        <span className={`text-xs font-medium ${statusColor}`}>{t.status}</span>
+    <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4 space-y-4">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-white truncate">{tuner.name || tuner.type}</h2>
+            <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${statusColor} bg-gray-950`}>
+              {tuner.status}
+            </span>
+            <span className={`rounded-full px-2 py-1 text-[11px] ${tuner.enabled ? 'bg-emerald-950 text-emerald-300' : 'bg-gray-800 text-gray-400'}`}>
+              {tuner.enabled ? 'Enabled' : 'Disabled'}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-gray-500">{tuner.type}</p>
+        </div>
+
+        <div className="flex flex-wrap gap-2 xl:justify-end">
+          <Link
+            to={buildSpectrumPath(tuner.id)}
+            className="px-3 py-1.5 rounded bg-cyan-900 text-cyan-100 text-sm hover:bg-cyan-800 transition-colors"
+          >
+            View Spectrum
+          </Link>
+          <button
+            onClick={toggleControls}
+            className="px-3 py-1.5 rounded bg-gray-800 text-white text-sm hover:bg-gray-700 transition-colors"
+          >
+            {showControls ? 'Hide Controls' : 'Show Controls'}
+          </button>
+          <button
+            onClick={() => enabledMutation.mutate(!tuner.enabled)}
+            disabled={!canMutate || enabledMutation.isPending || frequencyMutation.isPending || hardwareMutation.isPending}
+            className="px-3 py-1.5 rounded bg-blue-700 text-white text-sm hover:bg-blue-600 disabled:opacity-50 transition-colors"
+          >
+            {enabledMutation.isPending ? 'Updating…' : tuner.enabled ? 'Disable' : 'Enable'}
+          </button>
+        </div>
       </div>
-      <div className="text-xs text-gray-500">{t.type}</div>
-      <div className="text-sm text-gray-400 space-y-1">
-        <div>Center: <span className="text-gray-200">{freqMhz} MHz</span></div>
-        <div>Sample rate: <span className="text-gray-200">{sampleMhz} MHz</span></div>
+
+      <div className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryItem label="Center Frequency">
+          <span className="text-gray-200">{formatFrequencyMhz(tuner.centerFrequencyHz)} MHz</span>
+        </SummaryItem>
+        <SummaryItem label="Sample Rate">
+          <span className="text-gray-200">{formatFrequencyMhz(tuner.sampleRate, 2)} MHz</span>
+        </SummaryItem>
+        {tuner.frequencyCorrection != null && (
+          <SummaryItem label="Frequency Correction">
+            <span className="text-gray-200">{tuner.frequencyCorrection.toFixed(2)} ppm</span>
+          </SummaryItem>
+        )}
+        {tuner.recordingPath && (
+          <SummaryItem label="Recording Source">
+            <span className="break-all font-mono text-xs text-gray-300">{tuner.recordingPath}</span>
+          </SummaryItem>
+        )}
       </div>
+
+      {errorMessage && <p className="text-sm text-red-400">{errorMessage}</p>}
+
+      {showControls && (
+        <div className="rounded-xl border border-gray-700 bg-gray-950/80 p-4 space-y-4">
+          <div className="space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold text-white">Retune</h3>
+              <p className="text-xs text-gray-500">Adjust the tuner center frequency without leaving the control surface.</p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+              <Field label="Center Frequency (MHz)">
+                <input
+                  value={frequencyInput}
+                  onChange={(event) => setFrequencyInput(event.target.value)}
+                  placeholder="851.012500"
+                  inputMode="decimal"
+                  className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+                />
+              </Field>
+              <button
+                onClick={handleFrequencySave}
+                disabled={!canMutate || frequencyMutation.isPending || enabledMutation.isPending || hardwareMutation.isPending}
+                className="px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-600 disabled:opacity-50 transition-colors"
+              >
+                {frequencyMutation.isPending ? 'Saving…' : 'Save Frequency'}
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-gray-800 pt-4">
+            <div>
+              <h3 className="text-sm font-semibold text-white">Device Controls</h3>
+              <p className="text-xs text-gray-500">Only controls supported by this tuner type are shown.</p>
+            </div>
+
+            {hasAdvancedControls ? (
+              <>
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {tuner.frequencyCorrection != null && (
+                    <Field label="Frequency Correction (ppm)">
+                      <input
+                        value={hardwareForm.frequencyCorrection}
+                        onChange={(event) => setHardwareForm((current) => ({ ...current, frequencyCorrection: event.target.value }))}
+                        inputMode="decimal"
+                        className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+                      />
+                    </Field>
+                  )}
+
+                  {tuner.lnaGain != null && (
+                    <Field label="LNA Gain">
+                      <input
+                        value={hardwareForm.lnaGain}
+                        onChange={(event) => setHardwareForm((current) => ({ ...current, lnaGain: event.target.value }))}
+                        inputMode="numeric"
+                        className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+                      />
+                    </Field>
+                  )}
+
+                  {tuner.ifGain != null && (
+                    <Field label="IF Gain">
+                      <input
+                        value={hardwareForm.ifGain}
+                        onChange={(event) => setHardwareForm((current) => ({ ...current, ifGain: event.target.value }))}
+                        inputMode="numeric"
+                        className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+                      />
+                    </Field>
+                  )}
+
+                  {tuner.mixerGain != null && (
+                    <Field label="Mixer Gain">
+                      <input
+                        value={hardwareForm.mixerGain}
+                        onChange={(event) => setHardwareForm((current) => ({ ...current, mixerGain: event.target.value }))}
+                        inputMode="numeric"
+                        className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+                      />
+                    </Field>
+                  )}
+
+                  {tuner.basebandGainReduction != null && (
+                    <Field label="Baseband Gain Reduction">
+                      <input
+                        value={hardwareForm.basebandGainReduction}
+                        onChange={(event) => setHardwareForm((current) => ({ ...current, basebandGainReduction: event.target.value }))}
+                        inputMode="numeric"
+                        className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+                      />
+                    </Field>
+                  )}
+
+                  {tuner.agcMode != null && (
+                    <Field label="AGC Mode">
+                      <select
+                        value={hardwareForm.agcMode}
+                        onChange={(event) => setHardwareForm((current) => ({ ...current, agcMode: event.target.value }))}
+                        className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+                      >
+                        {RSP_AGC_OPTIONS.map((option) => (
+                          <option key={option} value={option}>{option}</option>
+                        ))}
+                      </select>
+                    </Field>
+                  )}
+
+                  {tuner.antennaSelection != null && (
+                    <Field label="Antenna Input">
+                      <select
+                        value={hardwareForm.antennaSelection}
+                        onChange={(event) => setHardwareForm((current) => ({ ...current, antennaSelection: event.target.value }))}
+                        className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+                      >
+                        {RSP2_ANTENNA_OPTIONS.map((option) => (
+                          <option key={option} value={option}>{option}</option>
+                        ))}
+                      </select>
+                    </Field>
+                  )}
+
+                  {tuner.biasTEnabled != null && (
+                    <CheckboxField
+                      label="Bias-T Power"
+                      checked={hardwareForm.biasTEnabled}
+                      onChange={(checked) => setHardwareForm((current) => ({ ...current, biasTEnabled: checked }))}
+                    />
+                  )}
+
+                  {tuner.lnaAgc != null && (
+                    <CheckboxField
+                      label="LNA AGC"
+                      checked={hardwareForm.lnaAgc}
+                      onChange={(checked) => setHardwareForm((current) => ({ ...current, lnaAgc: checked }))}
+                    />
+                  )}
+
+                  {tuner.mixerAgc != null && (
+                    <CheckboxField
+                      label="Mixer AGC"
+                      checked={hardwareForm.mixerAgc}
+                      onChange={(checked) => setHardwareForm((current) => ({ ...current, mixerAgc: checked }))}
+                    />
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={handleHardwareSave}
+                    disabled={!canMutate || hardwareMutation.isPending || enabledMutation.isPending || frequencyMutation.isPending}
+                    className="px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-600 disabled:opacity-50 transition-colors"
+                  >
+                    {hardwareMutation.isPending ? 'Saving Controls…' : 'Save Controls'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setHardwareForm(createHardwareFormState(tuner))
+                      setErrorMessage(null)
+                    }}
+                    className="px-4 py-2 rounded bg-gray-800 text-white text-sm hover:bg-gray-700 transition-colors"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-gray-500">No device-specific controls are exposed for this tuner yet.</p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
+  )
+}
+
+function SummaryItem({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-gray-800 bg-gray-950/60 p-3">
+      <div className="text-[11px] uppercase tracking-wide text-gray-500">{label}</div>
+      <div className="mt-1 text-sm text-white">{children}</div>
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block space-y-1">
+      <span className="text-xs text-gray-400">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+function CheckboxField({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className="flex items-center gap-3 rounded border border-gray-800 bg-gray-900 px-3 py-2 text-sm text-gray-200">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="h-4 w-4 rounded"
+      />
+      <span>{label}</span>
+    </label>
   )
 }

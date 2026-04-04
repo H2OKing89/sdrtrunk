@@ -22,6 +22,7 @@ package io.github.dsheirer.web.controller;
 import io.github.dsheirer.web.dto.IconDTO;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.IconService;
+import java.io.IOException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -31,23 +32,24 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.UriUtils;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
- * REST controller for icon listing, deletion, and default-icon management.
- *
- * Icon uploads are omitted: the backend stores icons as PNG files on disk with paths
- * tracked in IconModel's XML store. A multipart upload endpoint can be added in Phase 7.
+ * REST controller for icon listing, preview, upload, update, deletion, and default-icon management.
  */
 @RestController
 @RequestMapping("/api/v1/icons")
@@ -79,6 +81,53 @@ public class IconController
         return mIconService.getDefaultIcon()
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("No default icon configured"));
+    }
+
+    @GetMapping("/{name}/image")
+    @Operation(summary = "Get the raw image content for an icon preview")
+    public ResponseEntity<byte[]> getIconImage(@PathVariable String name) throws IOException
+    {
+        IconService.IconImage image = mIconService.getIconImage(decodeAndValidateName(name));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(Objects.requireNonNull(image.contentType())))
+                .contentLength(image.bytes().length)
+                .body(image.bytes());
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Create a new custom icon from an uploaded image file")
+    public ResponseEntity<IconDTO> createIcon(@RequestParam("name") String name,
+                                              @RequestParam("file") MultipartFile file,
+                                              @RequestParam(value = "setAsDefault", defaultValue = "false") boolean setAsDefault,
+                                              HttpServletRequest request) throws IOException
+    {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(mIconService.createIcon(validateName(name), file.getOriginalFilename(), file.getBytes(), setAsDefault));
+    }
+
+    @PutMapping(value = "/{name}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Rename a custom icon and/or replace its image file")
+    public ResponseEntity<IconDTO> updateIcon(@PathVariable String name,
+                                              @RequestParam(value = "newName", required = false) String newName,
+                                              @RequestParam(value = "file", required = false) MultipartFile file,
+                                              HttpServletRequest request) throws IOException
+    {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        String validatedNewName = newName == null || newName.isBlank() ? null : validateName(newName);
+        String originalFileName = file != null ? file.getOriginalFilename() : null;
+        byte[] imageBytes = file != null && !file.isEmpty() ? file.getBytes() : null;
+
+        return ResponseEntity.ok(mIconService.updateIcon(decodeAndValidateName(name), validatedNewName,
+                originalFileName, imageBytes));
     }
 
     @PutMapping("/{name}/default")
@@ -118,7 +167,13 @@ public class IconController
 
     private static String decodeAndValidateName(String rawName)
     {
-        String decoded = UriUtils.decode(Objects.requireNonNull(rawName), UTF_8);
+        String decoded = UriUtils.decode(Objects.requireNonNull(rawName), Objects.requireNonNull(UTF_8));
+        return validateName(decoded);
+    }
+
+    private static String validateName(String rawName)
+    {
+        String decoded = Objects.requireNonNull(rawName).trim();
         if(decoded.isBlank() || decoded.contains("..")
                 || !SAFE_ICON_NAME.matcher(decoded).matches())
         {

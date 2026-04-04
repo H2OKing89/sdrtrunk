@@ -4,22 +4,57 @@ import { useAuthStore } from '../store/authStore'
 import { useStompStore } from '../store/stompStore'
 import { AudioPlayer } from './audio/AudioPlayer'
 
-const navItems = [
-  { to: '/dashboard', label: 'Dashboard' },
-  { to: '/monitoring', label: 'Monitoring' },
-  { to: '/channels', label: 'Channels' },
-  { to: '/tuners', label: 'Tuners' },
-  { to: '/spectrum', label: 'Spectrum' },
-  { to: '/map', label: 'Map' },
-  { to: '/aliases', label: 'Aliases' },
-  { to: '/channel-maps', label: 'Channel Maps' },
-  { to: '/broadcasts', label: 'Broadcasts' },
-  { to: '/playlists', label: 'Playlists' },
-  { to: '/integrations/radioreference', label: 'RadioReference' },
-  { to: '/icons', label: 'Icons' },
-  { to: '/recordings', label: 'Recordings' },
-  { to: '/settings', label: 'Settings' },
-  { to: '/diagnostics', label: 'Diagnostics' },
+interface NavItem {
+  to: string
+  label: string
+}
+
+interface NavSection {
+  title: string
+  items: NavItem[]
+}
+
+const navSections: NavSection[] = [
+  {
+    title: 'Monitoring',
+    items: [
+      { to: '/dashboard', label: 'Dashboard' },
+      { to: '/monitoring', label: 'Monitoring' },
+      { to: '/tuners', label: 'Tuners' },
+      { to: '/spectrum', label: 'Spectrum' },
+      { to: '/map', label: 'Map' },
+    ],
+  },
+  {
+    title: 'Configuration',
+    items: [
+      { to: '/channels', label: 'Channels' },
+      { to: '/aliases', label: 'Aliases' },
+      { to: '/channel-maps', label: 'Channel Maps' },
+      { to: '/broadcasts', label: 'Broadcasts' },
+      { to: '/playlists', label: 'Playlists' },
+    ],
+  },
+  {
+    title: 'Assets',
+    items: [
+      { to: '/recordings', label: 'Recordings' },
+      { to: '/icons', label: 'Icons' },
+    ],
+  },
+  {
+    title: 'Integrations',
+    items: [
+      { to: '/integrations/radioreference', label: 'RadioReference' },
+    ],
+  },
+  {
+    title: 'System',
+    items: [
+      { to: '/settings', label: 'Settings' },
+      { to: '/diagnostics', label: 'Diagnostics' },
+    ],
+  },
 ]
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -60,21 +95,32 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <nav className="flex-1 p-2 space-y-1">
-          {navItems.map(item => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `block px-3 py-2 rounded text-sm font-medium transition-colors ` +
-                (isActive
-                  ? 'bg-blue-600 text-white'
-                  : 'text-gray-400 hover:text-white hover:bg-gray-800')
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
+        <nav className="flex-1 overflow-y-auto p-3">
+          <div className="space-y-5">
+            {navSections.map(section => (
+              <div key={section.title}>
+                <div className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">
+                  {section.title}
+                </div>
+                <div className="space-y-1">
+                  {section.items.map(item => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={({ isActive }) =>
+                        `block rounded px-3 py-2 text-sm font-medium transition-colors ` +
+                        (isActive
+                          ? 'bg-blue-600 text-white'
+                          : 'text-gray-400 hover:bg-gray-800 hover:text-white')
+                      }
+                    >
+                      {item.label}
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </nav>
 
         <div className="p-4 border-t border-gray-800 text-xs text-gray-500">

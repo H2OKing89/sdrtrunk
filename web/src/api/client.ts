@@ -139,7 +139,18 @@ export interface TunerDTO {
   centerFrequencyHz: number | null
   sampleRate: number | null
   enabled: boolean
-  status: 'ENABLED' | 'ERROR' | 'DISABLED' | 'REMOVED'
+  status: 'ENABLED' | 'ERROR' | 'DISABLED' | 'REMOVED' | string
+  frequencyCorrection?: number | null
+  biasTEnabled?: boolean | null
+  lnaGain?: number | null
+  ifGain?: number | null
+  mixerGain?: number | null
+  lnaAgc?: boolean | null
+  mixerAgc?: boolean | null
+  agcMode?: string | null
+  basebandGainReduction?: number | null
+  antennaSelection?: string | null
+  recordingPath?: string | null
 }
 
 export const systemApi = {
@@ -182,9 +193,11 @@ export const tunersApi = {
   getAll: () => apiClient.get<TunerDTO[]>('/tuners').then(r => r.data),
   getById: (id: string) => apiClient.get<TunerDTO>(`/tuners/${encodeURIComponent(id)}`).then(r => r.data),
   setFrequency: (id: string, frequencyHz: number) =>
-    apiClient.put<TunerDTO>(`/tuners/${encodeURIComponent(id)}/frequency`, { frequencyHz }).then(r => r.data),
+    apiClient.put<TunerDTO>('/tuners/frequency', { tunerId: id, frequencyHz }).then(r => r.data),
   setEnabled: (id: string, enabled: boolean) =>
     apiClient.put<TunerDTO>(`/tuners/${encodeURIComponent(id)}/enabled`, { enabled }).then(r => r.data),
+  update: (id: string, req: Partial<TunerDTO>) =>
+    apiClient.put<TunerDTO>(`/tuners/${encodeURIComponent(id)}`, req).then(r => r.data),
 }
 
 // ── Channel Maps ──────────────────────────────────────────────────────────────
@@ -230,13 +243,15 @@ export interface BroadcastConfigDTO {
   id: string
   name: string
   type: string
-  host: string
-  port: number
+  host: string | null
+  port: number | null
   enabled: boolean
   apiKey?: string | null
   systemId?: number | null
   mountPoint?: string | null
+  password?: string | null
   genre?: string | null
+  description?: string | null
   bitRate?: number | null
   feedId?: number | null
   systemName?: string | null
@@ -245,7 +260,24 @@ export interface BroadcastConfigDTO {
   aliasListNames?: string[] | null
 }
 
-export type BroadcastRequest = Omit<BroadcastConfigDTO, 'id'>
+export interface BroadcastRequest {
+  name: string
+  type: string
+  host: string | null
+  port: number | null
+  enabled: boolean
+  apiKey?: string | null
+  systemId?: number | null
+  mountPoint?: string | null
+  password?: string | null
+  genre?: string | null
+  description?: string | null
+  bitRate?: number | null
+  feedId?: number | null
+  systemName?: string | null
+  streamId?: number | null
+  userId?: string | null
+}
 
 export const broadcastsApi = {
   getAll: () => apiClient.get<BroadcastConfigDTO[]>('/broadcasts').then(r => r.data),
@@ -253,13 +285,13 @@ export const broadcastsApi = {
   getById: (id: string) => apiClient.get<BroadcastConfigDTO>(`/broadcasts/${encodeURIComponent(id)}`).then(r => r.data),
   create: (req: BroadcastRequest) =>
     apiClient.post<BroadcastConfigDTO>('/broadcasts', req).then(r => r.data),
-  update: (id: string, req: Partial<BroadcastRequest>) =>
+  update: (id: string, req: BroadcastRequest) =>
     apiClient.put<BroadcastConfigDTO>(`/broadcasts/${encodeURIComponent(id)}`, req).then(r => r.data),
   delete: (id: string) => apiClient.delete(`/broadcasts/${encodeURIComponent(id)}`),
   getAliasLists: (id: string) =>
     apiClient.get<string[]>(`/broadcasts/${encodeURIComponent(id)}/alias-lists`).then(r => r.data),
   setAliasLists: (id: string, aliasListNames: string[]) =>
-    apiClient.put<string[]>(`/broadcasts/${encodeURIComponent(id)}/alias-lists`, aliasListNames).then(r => r.data),
+    apiClient.put<string[]>(`/broadcasts/${encodeURIComponent(id)}/alias-lists`, { aliasListNames }).then(r => r.data),
 }
 
 export interface PlaylistFileDTO {
@@ -288,9 +320,47 @@ export interface IconDTO {
   standardIcon: boolean
 }
 
+export interface CreateIconRequest {
+  name: string
+  file: File
+  setAsDefault?: boolean
+}
+
+export interface UpdateIconRequest {
+  newName?: string
+  file?: File
+}
+
 export const iconsApi = {
   getAll: () => apiClient.get<IconDTO[]>('/icons').then(r => r.data),
   getDefault: () => apiClient.get<IconDTO>('/icons/default').then(r => r.data),
+  getImage: (name: string) =>
+    apiClient.get<Blob>(`/icons/${encodeURIComponent(name)}/image`, { responseType: 'blob' }).then(r => r.data),
+  create: ({ name, file, setAsDefault = false }: CreateIconRequest) => {
+    const formData = new FormData()
+    formData.set('name', name)
+    formData.set('file', file)
+    if (setAsDefault) {
+      formData.set('setAsDefault', 'true')
+    }
+
+    return apiClient.post<IconDTO>('/icons', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then(r => r.data)
+  },
+  update: (name: string, { newName, file }: UpdateIconRequest) => {
+    const formData = new FormData()
+    if (newName?.trim()) {
+      formData.set('newName', newName.trim())
+    }
+    if (file) {
+      formData.set('file', file)
+    }
+
+    return apiClient.put<IconDTO>(`/icons/${encodeURIComponent(name)}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then(r => r.data)
+  },
   setDefault: (name: string) =>
     apiClient.put<IconDTO>(`/icons/${encodeURIComponent(name)}/default`).then(r => r.data),
   delete: (name: string) =>
@@ -315,6 +385,12 @@ export interface AliasIdentifierDTO {
   displayValue: string | null
 }
 
+export interface AliasActionDTO {
+  type: string
+  path: string | null
+  script: string | null
+}
+
 export interface AliasDTO {
   uuid: string | null
   name: string
@@ -325,6 +401,7 @@ export interface AliasDTO {
   streamable: boolean
   priority: number
   identifiers: AliasIdentifierDTO[]
+  actions: AliasActionDTO[]
 }
 
 export interface AliasRequest {
@@ -332,6 +409,7 @@ export interface AliasRequest {
   aliasListName?: string
   group?: string
   colorHex?: string
+  identifiers?: AliasIdentifierDTO[]
 }
 
 export const aliasesApi = {
@@ -709,5 +787,5 @@ export const spectrumApi = {
   listTuners: () =>
     apiClient.get<TunerSpectralInfoDTO[]>('/spectrum').then((r) => r.data),
   getTuner: (tunerId: string) =>
-    apiClient.get<TunerSpectralInfoDTO>(`/spectrum/${tunerId}`).then((r) => r.data),
+    apiClient.get<TunerSpectralInfoDTO>(`/spectrum/${encodeURIComponent(tunerId)}`).then((r) => r.data),
 }

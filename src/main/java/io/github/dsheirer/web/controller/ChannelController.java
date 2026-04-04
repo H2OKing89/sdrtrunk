@@ -27,9 +27,11 @@ import io.github.dsheirer.web.dto.DecodeEventDTO;
 import io.github.dsheirer.web.dto.ErrorDTO;
 import io.github.dsheirer.web.dto.MessageHistoryDTO;
 import io.github.dsheirer.web.service.ChannelService;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -54,10 +56,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChannelController
 {
     private final ChannelService mChannelService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
-    public ChannelController(ChannelService channelService)
+    public ChannelController(ChannelService channelService, MutationRateLimiter mutationRateLimiter)
     {
         mChannelService = channelService;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @FunctionalInterface
@@ -147,26 +151,39 @@ public class ChannelController
 
     @PostMapping
     @Operation(summary = "Create a new channel")
-    public ResponseEntity<ChannelDTO> createChannel(@Valid @RequestBody ChannelRequestDTO req)
+    public ResponseEntity<?> createChannel(@Valid @RequestBody ChannelRequestDTO req, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         ChannelDTO created = mChannelService.createChannel(req);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/{uuid}")
     @Operation(summary = "Update an existing channel by UUID")
-    public ResponseEntity<ChannelDTO> updateChannel(@PathVariable String uuid,
-                                                     @Valid @RequestBody ChannelRequestDTO req)
+    public ResponseEntity<?> updateChannel(@PathVariable String uuid,
+                                            @Valid @RequestBody ChannelRequestDTO req,
+                                            HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return mChannelService.updateChannel(uuid, req)
-                .map(ResponseEntity::ok)
+                .map(dto -> (ResponseEntity<?>) ResponseEntity.ok(dto))
                 .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
     }
 
     @DeleteMapping("/{uuid}")
     @Operation(summary = "Delete a channel by UUID")
-    public ResponseEntity<Void> deleteChannel(@PathVariable String uuid)
+    public ResponseEntity<?> deleteChannel(@PathVariable String uuid, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         if(!mChannelService.deleteChannel(uuid))
         {
             throw new NoSuchElementException("Channel not found: " + uuid);
@@ -176,15 +193,23 @@ public class ChannelController
 
     @PostMapping("/{uuid}/start")
     @Operation(summary = "Start processing a channel")
-    public ResponseEntity<?> startChannel(@PathVariable String uuid)
+    public ResponseEntity<?> startChannel(@PathVariable String uuid, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return handleChannelOperation(uuid, () -> mChannelService.startChannel(uuid));
     }
 
     @PostMapping("/{uuid}/stop")
     @Operation(summary = "Stop processing a channel")
-    public ResponseEntity<?> stopChannel(@PathVariable String uuid)
+    public ResponseEntity<?> stopChannel(@PathVariable String uuid, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return handleChannelOperation(uuid, () -> mChannelService.stopChannel(uuid));
     }
 }

@@ -1,113 +1,640 @@
-import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getApiErrorMessage, iconsApi, type IconDTO } from '../api/client'
+import { useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getApiErrorMessage, iconsApi, type IconDTO, type UpdateIconRequest } from '../api/client'
+
+type EditorMode = 'view' | 'create' | 'edit'
+
+interface IconDraft {
+  originalName: string | null
+  name: string
+  file: File | null
+  setAsDefault: boolean
+}
+
+function createEmptyDraft(): IconDraft {
+  return {
+    originalName: null,
+    name: '',
+    file: null,
+    setAsDefault: false,
+  }
+}
+
+function createEditDraft(icon: IconDTO): IconDraft {
+  return {
+    originalName: icon.name,
+    name: icon.name,
+    file: null,
+    setAsDefault: icon.defaultIcon,
+  }
+}
+
+function isEditableIcon(icon: IconDTO) {
+  return !icon.standardIcon && !icon.defaultIcon
+}
+
+function isCustomIcon(icon: IconDTO) {
+  return !icon.standardIcon
+}
+
+function getIconKind(icon: IconDTO) {
+  if (icon.defaultIcon) {
+    return 'Default'
+  }
+
+  if (icon.standardIcon) {
+    return 'Standard'
+  }
+
+  return 'Custom'
+}
+
+function extractFileName(path: string) {
+  const segments = path.split(/[\\/]/)
+  return segments[segments.length - 1] ?? path
+}
+
+function formatIconSource(icon: IconDTO) {
+  return icon.path.startsWith('images') ? 'Built-in asset' : extractFileName(icon.path)
+}
+
+function matchesSearch(icon: IconDTO, query: string) {
+  const normalized = query.trim().toLowerCase()
+
+  if (!normalized) {
+    return true
+  }
+
+  return [icon.name, icon.path, getIconKind(icon), formatIconSource(icon)]
+    .some((value) => value.toLowerCase().includes(normalized))
+}
 
 export function IconManager() {
   const queryClient = useQueryClient()
-  const [defaultError, setDefaultError] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [selectedIconName, setSelectedIconName] = useState<string | null>(null)
+  const [editorMode, setEditorMode] = useState<EditorMode>('view')
+  const [draft, setDraft] = useState<IconDraft>(createEmptyDraft())
+  const [mutationError, setMutationError] = useState<string | null>(null)
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
+  const [draftPreviewUrl, setDraftPreviewUrl] = useState<string | null>(null)
 
   const { data: icons = [], isLoading, error } = useQuery({
     queryKey: ['icons'],
     queryFn: iconsApi.getAll,
   })
 
+  const filteredIcons = useMemo(
+    () => icons.filter((icon) => matchesSearch(icon, searchTerm)),
+    [icons, searchTerm],
+  )
+
+  const selectedIcon = useMemo(
+    () => icons.find((icon) => icon.name === selectedIconName) ?? null,
+    [icons, selectedIconName],
+  )
+
+  const defaultIcon = useMemo(
+    () => icons.find((icon) => icon.defaultIcon) ?? null,
+    [icons],
+  )
+
+  useEffect(() => {
+    if (editorMode === 'create') {
+      return
+    }
+
+    if (selectedIconName && icons.some((icon) => icon.name === selectedIconName)) {
+      return
+    }
+
+    setSelectedIconName(icons[0]?.name ?? null)
+  }, [editorMode, icons, selectedIconName])
+
+  useEffect(() => {
+    if (icons.length === 0) {
+      setPreviewUrls({})
+      return
+    }
+
+    let active = true
+    const urlsToRevoke: string[] = []
+
+    void (async () => {
+      const next: Record<string, string> = {}
+
+      await Promise.all(icons.map(async (icon) => {
+        try {
+          const blob = await iconsApi.getImage(icon.name)
+          const objectUrl = URL.createObjectURL(blob)
+
+          if (!active) {
+            URL.revokeObjectURL(objectUrl)
+            return
+          }
+
+          urlsToRevoke.push(objectUrl)
+          next[icon.name] = objectUrl
+        } catch {
+          // Keep the icon row available even if its preview cannot be loaded.
+        }
+      }))
+
+      if (active) {
+        setPreviewUrls(next)
+      }
+    })()
+
+    return () => {
+      active = false
+      urlsToRevoke.forEach((url) => URL.revokeObjectURL(url))
+    }
+  }, [icons])
+
+  useEffect(() => {
+    if (!draft.file) {
+      setDraftPreviewUrl(null)
+      return
+    }
+
+    const objectUrl = URL.createObjectURL(draft.file)
+    setDraftPreviewUrl(objectUrl)
+
+    return () => {
+      URL.revokeObjectURL(objectUrl)
+    }
+  }, [draft.file])
+
+  const createMutation = useMutation({
+    mutationFn: ({ name, file, setAsDefault }: { name: string; file: File; setAsDefault: boolean }) =>
+      iconsApi.create({ name, file, setAsDefault }),
+    onMutate: () => setMutationError(null),
+    onSuccess: (icon) => {
+      void queryClient.invalidateQueries({ queryKey: ['icons'] })
+      setSelectedIconName(icon.name)
+      setEditorMode('view')
+      setDraft(createEmptyDraft())
+    },
+    onError: (errorValue: unknown) => {
+      setMutationError(getApiErrorMessage(errorValue, 'Failed to upload icon.'))
+    },
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: ({ name, request }: { name: string; request: UpdateIconRequest }) =>
+      iconsApi.update(name, request),
+    onMutate: () => setMutationError(null),
+    onSuccess: (icon) => {
+      void queryClient.invalidateQueries({ queryKey: ['icons'] })
+      setSelectedIconName(icon.name)
+      setEditorMode('view')
+      setDraft(createEmptyDraft())
+    },
+    onError: (errorValue: unknown) => {
+      setMutationError(getApiErrorMessage(errorValue, 'Failed to update icon.'))
+    },
+  })
+
   const setDefaultMutation = useMutation({
     mutationFn: (name: string) => iconsApi.setDefault(name),
-    onMutate: () => {
-      setDefaultError(null)
+    onMutate: () => setMutationError(null),
+    onSuccess: (icon) => {
+      void queryClient.invalidateQueries({ queryKey: ['icons'] })
+      setSelectedIconName(icon.name)
+      setEditorMode('view')
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['icons'] }),
-    onError: (error: unknown) => {
-      setDefaultError(getApiErrorMessage(error, 'Failed to set default icon.'))
+    onError: (errorValue: unknown) => {
+      setMutationError(getApiErrorMessage(errorValue, 'Failed to set default icon.'))
     },
   })
 
   const deleteMutation = useMutation({
     mutationFn: (name: string) => iconsApi.delete(name),
-    onMutate: () => {
-      setDeleteError(null)
+    onMutate: () => setMutationError(null),
+    onSuccess: (_value, deletedName) => {
+      void queryClient.invalidateQueries({ queryKey: ['icons'] })
+      if (selectedIconName === deletedName) {
+        setSelectedIconName(null)
+        setEditorMode('view')
+      }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['icons'] }),
-    onError: (error: unknown) => {
-      setDeleteError(getApiErrorMessage(error, 'Failed to delete icon.'))
+    onError: (errorValue: unknown) => {
+      setMutationError(getApiErrorMessage(errorValue, 'Failed to delete icon.'))
     },
   })
 
+  function selectIcon(icon: IconDTO) {
+    setSelectedIconName(icon.name)
+    setEditorMode('view')
+    setDraft(createEmptyDraft())
+    setMutationError(null)
+  }
+
+  function startCreate() {
+    setEditorMode('create')
+    setDraft(createEmptyDraft())
+    setMutationError(null)
+  }
+
+  function startEdit(icon: IconDTO) {
+    setSelectedIconName(icon.name)
+    setEditorMode('edit')
+    setDraft(createEditDraft(icon))
+    setMutationError(null)
+  }
+
+  function resetDraft() {
+    if (editorMode === 'edit' && selectedIcon) {
+      setDraft(createEditDraft(selectedIcon))
+      setMutationError(null)
+      return
+    }
+
+    if (editorMode === 'create') {
+      setDraft(createEmptyDraft())
+      setMutationError(null)
+    }
+  }
+
+  function handleSave() {
+    const trimmedName = draft.name.trim()
+
+    if (!trimmedName) {
+      setMutationError('Icon name is required.')
+      return
+    }
+
+    if (editorMode === 'create') {
+      if (!draft.file) {
+        setMutationError('Choose an image file to upload.')
+        return
+      }
+
+      createMutation.mutate({
+        name: trimmedName,
+        file: draft.file,
+        setAsDefault: draft.setAsDefault,
+      })
+      return
+    }
+
+    if (editorMode === 'edit' && draft.originalName) {
+      const renamed = trimmedName !== draft.originalName
+
+      if (!renamed && !draft.file) {
+        setMutationError('Change the name or choose a replacement image.')
+        return
+      }
+
+      updateMutation.mutate({
+        name: draft.originalName,
+        request: {
+          newName: renamed ? trimmedName : undefined,
+          file: draft.file ?? undefined,
+        },
+      })
+    }
+  }
+
+  function handleDelete(icon: IconDTO) {
+    if (window.confirm(`Delete icon "${icon.name}"?`)) {
+      deleteMutation.mutate(icon.name)
+    }
+  }
+
   const pendingDefaultName = setDefaultMutation.isPending ? setDefaultMutation.variables : null
   const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables : null
+  const customIconCount = icons.filter(isCustomIcon).length
+  const standardIconCount = icons.filter((icon) => icon.standardIcon).length
+  const selectedPreviewUrl = draftPreviewUrl ?? (selectedIcon ? previewUrls[selectedIcon.name] ?? null : null)
 
-  if (isLoading) return <p className="text-gray-400">Loading…</p>
-  if (error) return <p className="text-red-400">Failed to load icons.</p>
+  if (isLoading) {
+    return <p className="text-gray-400">Loading…</p>
+  }
+
+  if (error) {
+    return <p className="text-red-400">Failed to load icons.</p>
+  }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-white">Icon Manager</h1>
-        <span className="text-sm text-gray-400">{icons.length} icons</span>
+    <div className="space-y-4 min-h-0">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-white">Icon Manager</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Preview built-in and custom icons, upload new assets, and replace custom icon images without dropping back to the desktop editor.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 xl:justify-end">
+          <input
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="Search icon names or paths…"
+            className="min-w-72 rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+          />
+          <button
+            onClick={startCreate}
+            className="rounded bg-blue-700 px-3 py-2 text-sm text-white transition-colors hover:bg-blue-600"
+          >
+            + Upload Icon
+          </button>
+        </div>
       </div>
 
-      {icons.length === 0 ? (
-        <p className="text-gray-500 text-sm">No icons found.</p>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard label="Total Icons" value={String(icons.length)} />
+        <SummaryCard label="Custom Icons" value={String(customIconCount)} />
+        <SummaryCard label="Built-In Icons" value={String(standardIconCount)} />
+        <SummaryCard label="Default Icon" value={defaultIcon?.name ?? 'Unassigned'} />
+      </div>
+
+      <div className="grid gap-4 min-h-0 xl:grid-cols-[minmax(0,1.15fr)_minmax(380px,0.85fr)]">
+        <section className="min-w-0 overflow-hidden rounded-lg border border-gray-800 bg-gray-950">
+          <div className="flex items-center justify-between border-b border-gray-800 bg-gray-900 px-4 py-3">
+            <span className="text-sm font-medium text-white">Available Icons</span>
+            <span className="text-xs text-gray-400">{filteredIcons.length} shown</span>
+          </div>
+
+          {filteredIcons.length === 0 ? (
+            <p className="p-4 text-sm text-gray-500">No icons match the current filter.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-900 text-xs uppercase tracking-wide text-gray-400">
+                  <tr>
+                    <th className="px-4 py-3 text-left">Preview</th>
+                    <th className="px-4 py-3 text-left">Name</th>
+                    <th className="px-4 py-3 text-left">Source</th>
+                    <th className="px-4 py-3 text-left">Type</th>
+                    <th className="px-4 py-3 text-left">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-800">
+                  {filteredIcons.map((icon) => (
+                    <tr
+                      key={icon.name}
+                      className={`cursor-pointer transition-colors ${selectedIconName === icon.name ? 'bg-blue-950/40' : 'bg-gray-950 hover:bg-gray-900'}`}
+                      onClick={() => selectIcon(icon)}
+                    >
+                      <td className="px-4 py-3">
+                        <IconPreview src={previewUrls[icon.name] ?? null} label={icon.name} compact />
+                      </td>
+                      <td className="px-4 py-3 font-medium text-white">{icon.name}</td>
+                      <td className="px-4 py-3 text-sm text-gray-400">{formatIconSource(icon)}</td>
+                      <td className="px-4 py-3">
+                        <span className={`rounded-full px-2 py-1 text-xs ${icon.defaultIcon ? 'bg-blue-950 text-blue-300' : icon.standardIcon ? 'bg-gray-800 text-gray-300' : 'bg-emerald-950 text-emerald-300'}`}>
+                          {getIconKind(icon)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-2" onClick={(event) => event.stopPropagation()}>
+                          <button
+                            onClick={() => setDefaultMutation.mutate(icon.name)}
+                            disabled={icon.defaultIcon || pendingDefaultName === icon.name || pendingDeleteName === icon.name}
+                            className="rounded bg-blue-900 px-2 py-1 text-xs text-white transition-colors hover:bg-blue-800 disabled:opacity-40"
+                          >
+                            {pendingDefaultName === icon.name ? 'Setting…' : 'Set Default'}
+                          </button>
+                          <button
+                            onClick={() => handleDelete(icon)}
+                            disabled={icon.standardIcon || icon.defaultIcon || pendingDeleteName === icon.name || pendingDefaultName === icon.name}
+                            className="rounded bg-red-900 px-2 py-1 text-xs text-white transition-colors hover:bg-red-800 disabled:opacity-40"
+                          >
+                            {pendingDeleteName === icon.name ? 'Deleting…' : 'Delete'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="min-w-0 rounded-lg border border-gray-800 bg-gray-900 p-4 space-y-4">
+          {(editorMode === 'create' || (editorMode === 'edit' && selectedIcon)) ? (
+            <>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-semibold text-white">
+                    {editorMode === 'create' ? 'Upload New Icon' : 'Edit Custom Icon'}
+                  </h2>
+                  <p className="mt-1 text-sm text-gray-500">
+                    {editorMode === 'create'
+                      ? 'Add a named custom icon asset to the shared icon library.'
+                      : 'Rename this custom icon and optionally replace its underlying image file.'}
+                  </p>
+                </div>
+                <span className="rounded-full bg-gray-800 px-2 py-1 text-xs text-gray-300">
+                  {editorMode === 'create' ? 'Creating' : 'Editing'}
+                </span>
+              </div>
+
+              {mutationError && <p className="text-sm text-red-400">{mutationError}</p>}
+
+              <div className="rounded-lg border border-gray-800 bg-gray-950 p-4">
+                <IconPreview src={draftPreviewUrl ?? (selectedIcon ? previewUrls[selectedIcon.name] ?? null : null)} label={draft.name || selectedIcon?.name || 'Icon preview'} large />
+              </div>
+
+              <div className="space-y-3 rounded-lg border border-gray-800 bg-gray-950 p-4">
+                <Field label="Icon Name *">
+                  <input
+                    value={draft.name}
+                    onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                    className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
+                  />
+                </Field>
+
+                <Field label={editorMode === 'create' ? 'Image File *' : 'Replacement Image'}>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/gif"
+                    onChange={(event) => setDraft((current) => ({ ...current, file: event.target.files?.[0] ?? null }))}
+                    className="block w-full text-sm text-gray-300 file:mr-3 file:rounded file:border-0 file:bg-blue-900 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-blue-800"
+                  />
+                </Field>
+
+                <p className="text-xs text-gray-500">
+                  Supported formats: PNG, JPG, JPEG, and GIF.
+                  {editorMode === 'edit' ? ' Leave the file picker blank to keep the existing image.' : ''}
+                </p>
+
+                {editorMode === 'create' && (
+                  <label className="flex items-start gap-3 rounded border border-gray-800 bg-gray-900 px-3 py-3 text-sm text-gray-200">
+                    <input
+                      type="checkbox"
+                      checked={draft.setAsDefault}
+                      onChange={(event) => setDraft((current) => ({ ...current, setAsDefault: event.target.checked }))}
+                      className="mt-0.5 h-4 w-4 rounded"
+                    />
+                    <span>
+                      <span className="block font-medium text-white">Set as default after upload</span>
+                      <span className="mt-1 block text-xs text-gray-500">
+                        Use the uploaded icon as the fallback icon for aliases that do not specify one.
+                      </span>
+                    </span>
+                  </label>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={handleSave}
+                  disabled={createMutation.isPending || updateMutation.isPending}
+                  className="rounded bg-blue-700 px-4 py-2 text-sm text-white transition-colors hover:bg-blue-600 disabled:opacity-50"
+                >
+                  {createMutation.isPending || updateMutation.isPending
+                    ? 'Saving…'
+                    : editorMode === 'create'
+                      ? 'Upload Icon'
+                      : 'Save Changes'}
+                </button>
+                <button
+                  onClick={resetDraft}
+                  disabled={createMutation.isPending || updateMutation.isPending}
+                  className="rounded bg-gray-800 px-4 py-2 text-sm text-white transition-colors hover:bg-gray-700 disabled:opacity-50"
+                >
+                  Reset
+                </button>
+                <button
+                  onClick={() => {
+                    setEditorMode('view')
+                    setDraft(createEmptyDraft())
+                    setMutationError(null)
+                  }}
+                  className="rounded bg-gray-800 px-4 py-2 text-sm text-white transition-colors hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : selectedIcon ? (
+            <>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-semibold text-white">{selectedIcon.name}</h2>
+                  <p className="mt-1 text-sm text-gray-500">
+                    Review icon details, preview the current image, and manage default/delete actions from one place.
+                  </p>
+                </div>
+                <span className={`rounded-full px-2 py-1 text-xs ${selectedIcon.defaultIcon ? 'bg-blue-950 text-blue-300' : selectedIcon.standardIcon ? 'bg-gray-800 text-gray-300' : 'bg-emerald-950 text-emerald-300'}`}>
+                  {getIconKind(selectedIcon)}
+                </span>
+              </div>
+
+              {mutationError && <p className="text-sm text-red-400">{mutationError}</p>}
+
+              <div className="rounded-lg border border-gray-800 bg-gray-950 p-4">
+                <IconPreview src={selectedPreviewUrl} label={selectedIcon.name} large />
+              </div>
+
+              <div className="space-y-3 rounded-lg border border-gray-800 bg-gray-950 p-4">
+                <SummaryCard label="Source" value={formatIconSource(selectedIcon)} />
+                <SummaryCard label="Path" value={selectedIcon.path} />
+              </div>
+
+              {selectedIcon.standardIcon ? (
+                <div className="rounded border border-gray-800 bg-gray-950 p-3 text-sm text-gray-300">
+                  Built-in icons can be previewed and set as default, but they cannot be renamed or deleted from the web console.
+                </div>
+              ) : selectedIcon.defaultIcon ? (
+                <div className="rounded border border-blue-900 bg-blue-950/40 p-3 text-sm text-blue-200">
+                  This custom icon is currently the default. Set a different default icon before replacing or deleting it.
+                </div>
+              ) : (
+                <div className="rounded border border-emerald-900 bg-emerald-950/30 p-3 text-sm text-emerald-200">
+                  This is a custom icon, so you can rename it or replace its uploaded image.
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => startCreate()}
+                  className="rounded bg-blue-700 px-4 py-2 text-sm text-white transition-colors hover:bg-blue-600"
+                >
+                  Upload Another Icon
+                </button>
+                {isEditableIcon(selectedIcon) && (
+                  <button
+                    onClick={() => startEdit(selectedIcon)}
+                    className="rounded bg-gray-800 px-4 py-2 text-sm text-white transition-colors hover:bg-gray-700"
+                  >
+                    Edit Icon
+                  </button>
+                )}
+                <button
+                  onClick={() => setDefaultMutation.mutate(selectedIcon.name)}
+                  disabled={selectedIcon.defaultIcon || pendingDefaultName === selectedIcon.name}
+                  className="rounded bg-blue-900 px-4 py-2 text-sm text-white transition-colors hover:bg-blue-800 disabled:opacity-40"
+                >
+                  {pendingDefaultName === selectedIcon.name ? 'Setting…' : 'Set Default'}
+                </button>
+                <button
+                  onClick={() => handleDelete(selectedIcon)}
+                  disabled={selectedIcon.standardIcon || selectedIcon.defaultIcon || pendingDeleteName === selectedIcon.name}
+                  className="rounded bg-red-900 px-4 py-2 text-sm text-white transition-colors hover:bg-red-800 disabled:opacity-40"
+                >
+                  {pendingDeleteName === selectedIcon.name ? 'Deleting…' : 'Delete'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="flex h-full min-h-96 items-center justify-center rounded-lg border border-dashed border-gray-800 bg-gray-950 text-center text-sm text-gray-500">
+              Select an icon to inspect it, or upload a new custom icon.
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+function SummaryCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-gray-800 bg-gray-950 px-3 py-2">
+      <div className="text-[11px] uppercase tracking-wide text-gray-500">{label}</div>
+      <div className="mt-1 break-all text-sm text-white">{value}</div>
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block space-y-1">
+      <span className="text-xs text-gray-400">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+function IconPreview({
+  src,
+  label,
+  compact = false,
+  large = false,
+}: {
+  src: string | null
+  label: string
+  compact?: boolean
+  large?: boolean
+}) {
+  const sizeClass = large
+    ? 'h-40 w-full rounded-lg'
+    : compact
+      ? 'h-10 w-10 rounded'
+      : 'h-16 w-16 rounded-md'
+
+  return (
+    <div className={`flex items-center justify-center overflow-hidden border border-gray-800 bg-gray-900 ${sizeClass}`}>
+      {src ? (
+        <img
+          src={src}
+          alt={label}
+          className={`h-full w-full ${large ? 'object-contain p-3' : 'object-contain p-1'}`}
+        />
       ) : (
-        <>
-          <table className="w-full text-sm">
-          <thead>
-            <tr className="text-xs text-gray-500 uppercase border-b border-gray-800">
-              <th className="text-left pb-2 pr-4">Name</th>
-              <th className="text-left pb-2 pr-4">Path</th>
-              <th className="text-left pb-2 pr-4">Flags</th>
-              <th className="pb-2" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-800">
-            {icons.map((icon: IconDTO) => (
-              <tr key={icon.name} className="text-gray-300">
-                <td className="py-2 pr-4 font-medium">{icon.name}</td>
-                <td className="py-2 pr-4 font-mono text-xs text-gray-500 max-w-xs truncate">{icon.path}</td>
-                <td className="py-2 pr-4">
-                  <div className="flex gap-1.5 flex-wrap">
-                    {icon.defaultIcon && (
-                      <span className="text-xs font-semibold text-blue-400 bg-blue-900/40 rounded px-1.5 py-0.5">
-                        Default
-                      </span>
-                    )}
-                    {icon.standardIcon && (
-                      <span className="text-xs text-gray-400 bg-gray-800 rounded px-1.5 py-0.5">
-                        Standard
-                      </span>
-                    )}
-                  </div>
-                </td>
-                <td className="py-2">
-                  <div className="flex justify-end gap-2">
-                    <button
-                      onClick={() => setDefaultMutation.mutate(icon.name)}
-                      disabled={icon.defaultIcon || pendingDefaultName === icon.name || pendingDeleteName === icon.name}
-                      className="px-2 py-1 bg-blue-900 hover:bg-blue-800 text-white text-xs rounded disabled:opacity-40"
-                    >
-                      {pendingDefaultName === icon.name ? 'Setting…' : 'Set Default'}
-                    </button>
-                    <button
-                      onClick={() => {
-                        if (window.confirm(`Delete icon "${icon.name}"?`)) {
-                          deleteMutation.mutate(icon.name)
-                        }
-                      }}
-                      disabled={icon.standardIcon || icon.defaultIcon || pendingDeleteName === icon.name || pendingDefaultName === icon.name}
-                      className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded disabled:opacity-40"
-                    >
-                      {pendingDeleteName === icon.name ? 'Deleting…' : 'Delete'}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          </table>
-          {defaultError && <p className="text-red-400 text-sm">{defaultError}</p>}
-          {deleteError && <p className="text-red-400 text-sm">{deleteError}</p>}
-        </>
+        <span className="px-2 text-center text-[11px] uppercase tracking-wide text-gray-500">Preview unavailable</span>
       )}
     </div>
   )
