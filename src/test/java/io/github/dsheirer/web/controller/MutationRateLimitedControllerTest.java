@@ -113,7 +113,7 @@ class MutationRateLimitedControllerTest
     }
 
     @Test
-    void setPath_blankPath_returns400_whenValidationFails() throws Exception
+    void setPath_blankPath_returns422_whenValidationFails() throws Exception
     {
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
 
@@ -122,7 +122,7 @@ class MutationRateLimitedControllerTest
                         .content("""
                                 {"path":"   "}
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableEntity());
 
         verifyNoInteractions(mMockJmbeService);
     }

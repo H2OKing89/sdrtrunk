@@ -29,15 +29,19 @@ export function ConfirmationModal({
   const descriptionId = useId()
   const confirmButtonRef = useRef<HTMLButtonElement | null>(null)
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null)
+  const restoreFocusToRef = useRef(restoreFocusTo)
   const busyConfirmLabel = confirmBusyLabel ?? `${confirmLabel}…`
+
+  // Keep the ref current so the cleanup always focuses the latest element.
+  restoreFocusToRef.current = restoreFocusTo
 
   useEffect(() => {
     cancelButtonRef.current?.focus()
 
     return () => {
-      restoreFocusTo?.focus()
+      restoreFocusToRef.current?.focus()
     }
-  }, [restoreFocusTo])
+  }, [])
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {

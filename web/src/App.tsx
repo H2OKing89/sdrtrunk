@@ -56,30 +56,30 @@ export default function App() {
           <ErrorBoundary>
             <Suspense fallback={fallback}>
               <Routes>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/monitoring" element={<NowPlaying />} />
-              <Route path="/channels" element={<ChannelList />} />
-              <Route path="/channels/:id" element={<ChannelDetail />} />
-              <Route path="/tuners" element={<TunerList />} />
-              <Route path="/map" element={<MapView />} />
-              <Route path="/aliases" element={<AliasList />} />
-              <Route path="/aliases/:listName" element={<AliasList />} />
-              <Route path="/channel-maps" element={<ChannelMaps />} />
-              <Route path="/broadcasts" element={<Broadcasts />} />
-              <Route path="/playlists" element={<PlaylistManager />} />
-              <Route path="/icons" element={<IconManager />} />
-              <Route path="/integrations/radioreference" element={<RadioReference />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/settings/:section" element={<Settings />} />
-              <Route path="/spectrum" element={<SpectrumView />} />
-              <Route path="/spectrum/:tunerId" element={<SpectrumView />} />
-              <Route path="/diagnostics" element={<Diagnostics />} />
-              <Route path="/recordings" element={<RecordingList />} />
-              <Route path="/recordings/viewer" element={<MessageRecordingViewer />} />
-              <Route path="/login" element={<AuthenticatedLoginRedirect />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
+                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/monitoring" element={<NowPlaying />} />
+                <Route path="/channels" element={<ChannelList />} />
+                <Route path="/channels/:id" element={<ChannelDetail />} />
+                <Route path="/tuners" element={<TunerList />} />
+                <Route path="/map" element={<MapView />} />
+                <Route path="/aliases" element={<AliasList />} />
+                <Route path="/aliases/:listName" element={<AliasList />} />
+                <Route path="/channel-maps" element={<ChannelMaps />} />
+                <Route path="/broadcasts" element={<Broadcasts />} />
+                <Route path="/playlists" element={<PlaylistManager />} />
+                <Route path="/icons" element={<IconManager />} />
+                <Route path="/integrations/radioreference" element={<RadioReference />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route path="/settings/:section" element={<Settings />} />
+                <Route path="/spectrum" element={<SpectrumView />} />
+                <Route path="/spectrum/:tunerId" element={<SpectrumView />} />
+                <Route path="/diagnostics" element={<Diagnostics />} />
+                <Route path="/recordings" element={<RecordingList />} />
+                <Route path="/recordings/viewer" element={<MessageRecordingViewer />} />
+                <Route path="/login" element={<AuthenticatedLoginRedirect />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
           </Suspense>
         </ErrorBoundary>
       </AppShell>
@@ -90,7 +90,9 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="*" element={<LoginRedirect />} />
           </Routes>
-        </Suspense>        </ErrorBoundary>      )}
+        </Suspense>
+      </ErrorBoundary>
+      )}
     </BrowserRouter>
   )
 }

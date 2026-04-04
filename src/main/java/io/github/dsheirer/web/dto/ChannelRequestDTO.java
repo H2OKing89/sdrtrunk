@@ -33,7 +33,11 @@ public class ChannelRequestDTO
     private String system;
     private String site;
     private String aliasListName;
-    @Positive(message = "frequencyHz must be > 0")
+    /**
+     * Frequency in Hz. May be {@code null} when no tuner source is configured for this channel.
+     * When specified, must be a positive value.
+     */
+    @Positive(message = "frequencyHz must be > 0 when specified")
     private Long frequencyHz;
     private String decoderType;
     private Map<String, Object> decoderConfig;

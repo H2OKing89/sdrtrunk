@@ -218,6 +218,7 @@ function CreateChannelForm({
             type="number"
             required
             aria-required="true"
+            step="1000"
             value={form.frequencyHz ?? ''}
             onChange={e => { setForm(f => ({ ...f, frequencyHz: e.target.value === '' ? undefined : Number(e.target.value) })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"

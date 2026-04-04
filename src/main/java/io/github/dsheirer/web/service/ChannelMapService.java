@@ -64,9 +64,11 @@ public class ChannelMapService
         ChannelMap map = new ChannelMap(name);
         map.setUuid(UUID.randomUUID().toString());
         applyRanges(map, req.getRanges());
-        FxThreadHelper.runOnFxThread(
-                () -> mPlaylistManager.getChannelMapModel().addChannelMap(map));
-        mPlaylistManager.schedulePlaylistSave();
+        FxThreadHelper.runOnFxThread(() ->
+        {
+            mPlaylistManager.getChannelMapModel().addChannelMap(map);
+            mPlaylistManager.schedulePlaylistSave();
+        });
         return toDTO(map);
     }
 
@@ -84,8 +86,8 @@ public class ChannelMapService
                 map.nameProperty().set(req.getName().trim());
             }
             applyRanges(map, req.getRanges());
+            mPlaylistManager.schedulePlaylistSave();
         });
-        mPlaylistManager.schedulePlaylistSave();
         return Optional.of(toDTO(map));
     }
 

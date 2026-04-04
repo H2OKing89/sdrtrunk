@@ -21,6 +21,7 @@ package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
@@ -35,11 +36,15 @@ public class RadioReferenceImportRequestDTO
     private Integer mSystemId;
     @NotBlank
     private String mAliasListName;
+    @Size(max = 500, message = "siteIds must not exceed 500 entries")
     private List<Integer> mSiteIds;
+    @Size(max = 2000, message = "talkgroupIds must not exceed 2000 entries")
     private List<Integer> mTalkgroupIds;
     private Boolean mImportChannels;
     private Boolean mImportTalkgroups;
+    @Size(max = 64, message = "channelMode must not exceed 64 characters")
     private String mChannelMode;
+    @Size(max = 64, message = "channelGrouping must not exceed 64 characters")
     private String mChannelGrouping;
     private Boolean mMarkEncryptedTalkgroupsDoNotMonitor;
 

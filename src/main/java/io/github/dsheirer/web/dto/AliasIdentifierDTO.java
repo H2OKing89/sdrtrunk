@@ -19,6 +19,8 @@
 
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * Discriminated-union representation of a single {@link io.github.dsheirer.alias.id.AliasID}.
  *
@@ -47,6 +49,7 @@ package io.github.dsheirer.web.dto;
  */
 public class AliasIdentifierDTO
 {
+    @NotBlank(message = "type is required")
     private String type;
     private String protocol;
     private Integer value;

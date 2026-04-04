@@ -232,9 +232,9 @@ public class BroadcastService
                     toRemove.forEach(alias::removeAliasID);
                 }
             }
+            mPlaylistManager.schedulePlaylistSave();
         });
 
-        mPlaylistManager.schedulePlaylistSave();
         return getAliasListsForBroadcast(uuid);
     }
 
@@ -269,16 +269,20 @@ public class BroadcastService
             return;
         }
 
-        for(Alias alias : List.copyOf(mPlaylistManager.getAliasModel().getAliases()))
+        List<Alias> aliases = List.copyOf(mPlaylistManager.getAliasModel().getAliases());
+        FxThreadHelper.runOnFxThread(() ->
         {
-            for(AliasID id : alias.getAliasIdentifiers())
+            for(Alias alias : aliases)
             {
-                if(id instanceof BroadcastChannel broadcastChannel && previousName.equals(broadcastChannel.getChannelName()))
+                for(AliasID id : alias.getAliasIdentifiers())
                 {
-                    broadcastChannel.setChannelName(currentName);
+                    if(id instanceof BroadcastChannel broadcastChannel && previousName.equals(broadcastChannel.getChannelName()))
+                    {
+                        broadcastChannel.setChannelName(currentName);
+                    }
                 }
             }
-        }
+        });
     }
 
     private void removeBroadcastChannelAssignments(String broadcastName)

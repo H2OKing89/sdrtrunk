@@ -100,19 +100,19 @@ class CalibrationControllerTest
         verifyNoInteractions(mMockCalibrationService);
     }
 
-        @Test
-        void reset_returns409WhenCalibrationAlreadyRunning() throws Exception
-        {
-                CalibrationStatusDTO status = new CalibrationStatusDTO(true, false, true, 1, 12, "FFT", 42);
-                when(mMockCalibrationService.getStatus()).thenReturn(status);
-                when(mMockCalibrationService.resetCalibrations())
-                                .thenThrow(new IllegalStateException("A calibration run is already in progress"));
+    @Test
+    void reset_returns409WhenCalibrationAlreadyRunning() throws Exception
+    {
+        CalibrationStatusDTO status = new CalibrationStatusDTO(true, false, true, 1, 12, "FFT", 42);
+        when(mMockCalibrationService.getStatus()).thenReturn(status);
+        when(mMockCalibrationService.resetCalibrations())
+                .thenThrow(new IllegalStateException("A calibration run is already in progress"));
 
-                mMvc.perform(post("/api/v1/calibration/reset").accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isConflict())
-                                .andExpect(jsonPath("$.running").value(true))
-                                .andExpect(jsonPath("$.percentComplete").value(42));
-        }
+        mMvc.perform(post("/api/v1/calibration/reset").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.running").value(true))
+                .andExpect(jsonPath("$.percentComplete").value(42));
+    }
 
     @Test
     void updatePreferences_returnsFreshStatusAfterApplyingChanges() throws Exception
@@ -157,21 +157,21 @@ class CalibrationControllerTest
         verify(mMockCalibrationService, never()).setHideDialog(any(Boolean.class));
     }
 
-        @Test
-        void updatePreferences_returns429WhenRateLimited() throws Exception
-        {
-                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+    @Test
+    void updatePreferences_returns429WhenRateLimited() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
-                mMvc.perform(put("/api/v1/calibration/preferences")
-                                                .accept(MediaType.APPLICATION_JSON_VALUE)
-                                                .contentType(MediaType.APPLICATION_JSON_VALUE)
-                                                .content("""
-                                                                {
-                                                                  "vectorEnabled": false
-                                                                }
-                                                                """))
-                                .andExpect(status().isTooManyRequests());
+        mMvc.perform(put("/api/v1/calibration/preferences")
+                        .accept(MediaType.APPLICATION_JSON_VALUE)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
+                        .content("""
+                                {
+                                  "vectorEnabled": false
+                                }
+                                """))
+                .andExpect(status().isTooManyRequests());
 
-                verifyNoInteractions(mMockCalibrationService);
-        }
+        verifyNoInteractions(mMockCalibrationService);
+    }
 }

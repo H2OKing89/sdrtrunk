@@ -24,6 +24,7 @@ import io.github.dsheirer.util.ThreadPool;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,6 +47,7 @@ class CalibrationServiceTest
     }
 
     @Test
+    @ResourceLock("io.github.dsheirer.util.ThreadPool#CACHED")
     void startCalibration_resetsStateWhenExecutorRejects() throws Exception
     {
         CalibrationService service = new CalibrationService(mock(UserPreferences.class));

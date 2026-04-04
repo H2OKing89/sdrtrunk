@@ -42,7 +42,24 @@ public class FxThreadHelper
 {
     private static final AtomicLong sTimeoutSeconds = new AtomicLong(5L);
     private static final AtomicBoolean sHeadless =
-            new AtomicBoolean(Boolean.getBoolean("java.awt.headless") || java.awt.GraphicsEnvironment.isHeadless());
+            new AtomicBoolean(isHeadlessSafe());
+
+    /** Safely determines whether the runtime environment is headless, catching any security or AWT exception. */
+    private static boolean isHeadlessSafe()
+    {
+        if(Boolean.getBoolean("java.awt.headless"))
+        {
+            return true;
+        }
+        try
+        {
+            return java.awt.GraphicsEnvironment.isHeadless();
+        }
+        catch(Exception e)
+        {
+            return true;
+        }
+    }
 
     /**
      * Configures the maximum seconds to wait for the JavaFX thread to execute a dispatched task.

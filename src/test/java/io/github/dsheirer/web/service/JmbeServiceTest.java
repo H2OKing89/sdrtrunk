@@ -30,6 +30,7 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.Consumer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
@@ -47,20 +48,29 @@ import static org.mockito.Mockito.when;
 
 class JmbeServiceTest
 {
+    private UserPreferences mUserPreferences;
+    private JmbeLibraryPreference mJmbePreference;
+    private DirectoryPreference mDirectoryPreference;
+    private SimpMessagingTemplate mMessaging;
+
+    @BeforeEach
+    @SuppressWarnings("null")
+    void setUp()
+    {
+        mUserPreferences = mock(UserPreferences.class);
+        mJmbePreference = mock(JmbeLibraryPreference.class);
+        mDirectoryPreference = mock(DirectoryPreference.class);
+        mMessaging = mock(SimpMessagingTemplate.class);
+
+        when(mUserPreferences.getJmbeLibraryPreference()).thenReturn(mJmbePreference);
+        when(mUserPreferences.getDirectoryPreference()).thenReturn(mDirectoryPreference);
+        when(mDirectoryPreference.getDirectoryJmbe()).thenReturn(Path.of("/tmp"));
+        when(mJmbePreference.getPathJmbeLibrary()).thenReturn(null);
+    }
     @Test
     @SuppressWarnings("null")
     void startDownload_exposesBuildErrorFromFailedProgressAndClearsItOnSuccess()
     {
-        UserPreferences userPreferences = mock(UserPreferences.class);
-        JmbeLibraryPreference jmbePreference = mock(JmbeLibraryPreference.class);
-        DirectoryPreference directoryPreference = mock(DirectoryPreference.class);
-        SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
-
-        when(userPreferences.getJmbeLibraryPreference()).thenReturn(jmbePreference);
-        when(userPreferences.getDirectoryPreference()).thenReturn(directoryPreference);
-        when(directoryPreference.getDirectoryJmbe()).thenReturn(Path.of("/tmp"));
-        when(jmbePreference.getPathJmbeLibrary()).thenReturn(null);
-
         Release release = new Release(new Version(1, 2, 3, null), new JsonObject());
         Deque<java.util.function.Function<TestBuildCallbacks, Runnable>> taskFactories = new ArrayDeque<>();
         taskFactories.add(callbacks -> () -> callbacks.progress().accept("Failed: network unavailable"));
@@ -69,7 +79,7 @@ class JmbeServiceTest
             callbacks.onSuccess().run();
         });
 
-        TestJmbeService service = new TestJmbeService(userPreferences, messaging, release, taskFactories);
+        TestJmbeService service = new TestJmbeService(mUserPreferences, mMessaging, release, taskFactories);
 
         service.startDownload();
 
@@ -84,23 +94,13 @@ class JmbeServiceTest
         assertFalse(succeeded.isBuilding());
         assertNull(succeeded.getBuildError());
         assertEquals(100, succeeded.getBuildProgress());
-        verify(messaging, atLeastOnce()).convertAndSend(eq("/topic/jmbe/status"), any(Object.class));
+        verify(mMessaging, atLeastOnce()).convertAndSend(eq("/topic/jmbe/status"), any(Object.class));
     }
 
     @Test
     @SuppressWarnings("null")
     void startDownload_doesNotAppendLiteralNullForNullProgressLines()
     {
-        UserPreferences userPreferences = mock(UserPreferences.class);
-        JmbeLibraryPreference jmbePreference = mock(JmbeLibraryPreference.class);
-        DirectoryPreference directoryPreference = mock(DirectoryPreference.class);
-        SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
-
-        when(userPreferences.getJmbeLibraryPreference()).thenReturn(jmbePreference);
-        when(userPreferences.getDirectoryPreference()).thenReturn(directoryPreference);
-        when(directoryPreference.getDirectoryJmbe()).thenReturn(Path.of("/tmp"));
-        when(jmbePreference.getPathJmbeLibrary()).thenReturn(null);
-
         Release release = new Release(new Version(1, 2, 3, null), new JsonObject());
         Deque<java.util.function.Function<TestBuildCallbacks, Runnable>> taskFactories = new ArrayDeque<>();
         taskFactories.add(callbacks -> () -> {
@@ -109,7 +109,7 @@ class JmbeServiceTest
             callbacks.onSuccess().run();
         });
 
-        TestJmbeService service = new TestJmbeService(userPreferences, messaging, release, taskFactories);
+        TestJmbeService service = new TestJmbeService(mUserPreferences, mMessaging, release, taskFactories);
 
         service.startDownload();
 

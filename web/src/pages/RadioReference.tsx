@@ -888,8 +888,8 @@ export function RadioReference() {
                   )}
                   {importResult.warnings.length > 0 && (
                     <div className="mt-2 space-y-1 text-xs text-emerald-200/80">
-                      {importResult.warnings.map(warning => (
-                        <p key={warning}>{warning}</p>
+                      {importResult.warnings.map((warning, i) => (
+                        <p key={`${warning}-${i}`}>{warning}</p>
                       ))}
                     </div>
                   )}

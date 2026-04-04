@@ -35,4 +35,8 @@ public record RadioReferenceSiteDTO(
         boolean simulcast,
         List<RadioReferenceSiteFrequencyDTO> frequencies)
 {
+    public RadioReferenceSiteDTO
+    {
+        frequencies = frequencies == null ? List.of() : List.copyOf(frequencies);
+    }
 }

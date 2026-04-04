@@ -364,7 +364,12 @@ public class IconService
             }
         }
 
-        Path filePath = Path.of(path);
+        Path filePath = resolveManagedIconPath(path);
+
+        if(filePath == null)
+        {
+            throw new NoSuchElementException("Icon not contained in managed directory: " + icon.getName());
+        }
 
         if(!Files.exists(filePath))
         {

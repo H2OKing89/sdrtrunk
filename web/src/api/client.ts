@@ -420,8 +420,8 @@ export const aliasesApi = {
   create: (req: AliasRequest) =>
     apiClient.post<AliasDTO>('/aliases', req).then(r => r.data),
   update: (uuid: string, req: AliasRequest) =>
-    apiClient.put<AliasDTO>(`/aliases/${uuid}`, req).then(r => r.data),
-  delete: (uuid: string) => apiClient.delete(`/aliases/${uuid}`),
+    apiClient.put<AliasDTO>(`/aliases/${encodeURIComponent(uuid)}`, req).then(r => r.data),
+  delete: (uuid: string) => apiClient.delete(`/aliases/${encodeURIComponent(uuid)}`),
 }
 
 export interface RadioReferenceLoginStatusDTO {

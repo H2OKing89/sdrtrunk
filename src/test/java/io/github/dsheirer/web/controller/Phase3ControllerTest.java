@@ -22,6 +22,7 @@ package io.github.dsheirer.web.controller;
 import io.github.dsheirer.web.dto.DecodeEventDTO;
 import io.github.dsheirer.web.dto.MessageHistoryDTO;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.ChannelService;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -31,6 +32,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -49,8 +51,10 @@ class Phase3ControllerTest
     void setUp()
     {
         mMockChannelService = mock(ChannelService.class);
+        MutationRateLimiter mockRateLimiter = mock(MutationRateLimiter.class);
+        when(mockRateLimiter.tryAcquire(any())).thenReturn(true);
         mMvc = MockMvcBuilders
-                .standaloneSetup(new ChannelController(mMockChannelService))
+                .standaloneSetup(new ChannelController(mMockChannelService, mockRateLimiter))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

@@ -84,12 +84,12 @@ class Phase2ControllerTest
                 .build();
 
         mBroadcastMvc = MockMvcBuilders
-                .standaloneSetup(new BroadcastController(mMockBroadcastService))
+                .standaloneSetup(new BroadcastController(mMockBroadcastService, mMockMutationRateLimiter))
                 .setControllerAdvice(exceptionHandler)
                 .build();
 
         mTunerMvc = MockMvcBuilders
-                .standaloneSetup(new TunerController(mMockTunerService))
+                .standaloneSetup(new TunerController(mMockTunerService, mMockMutationRateLimiter))
                 .setControllerAdvice(exceptionHandler)
                 .build();
     }

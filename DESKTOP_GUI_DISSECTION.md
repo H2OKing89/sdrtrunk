@@ -1,5 +1,12 @@
 # sdrtrunk Desktop GUI Dissection
 
+<!--
+version: 1.0.0
+lastUpdated: 2026-04-04
+maintainer: Dennis Sheirer <dsheirer@users.noreply.github.com>
+reviewFrequency: 6 months
+CI: docs-check pipeline — validates that all linked .java paths exist under src/main/java
+-->
 ## Scope
 
 - This document is a static source-level dissection of the legacy desktop GUI as implemented under `src/main/java`.
@@ -943,7 +950,7 @@ These exist as real UI classes but are not wired into the main shell menus disco
 - [src/main/java/io/github/dsheirer/dsp/filter/design/FilterViewer.java](src/main/java/io/github/dsheirer/dsp/filter/design/FilterViewer.java)
 - [src/main/java/io/github/dsheirer/module/decode/event/ActivitySummaryFrame.java](src/main/java/io/github/dsheirer/module/decode/event/ActivitySummaryFrame.java)
 
-### 10.3 Dormant helper worth noting
+### 10.3 A dormant helper worth noting
 
 - [src/main/java/io/github/dsheirer/gui/RecentFilesMenu.java](src/main/java/io/github/dsheirer/gui/RecentFilesMenu.java) exists as a reusable JavaFX `Menu` helper, but no references were found in `src/main/java` during this pass.
 
@@ -973,4 +980,12 @@ The most important structural facts about the desktop GUI are:
    - the shared main spectral display,
    - additional detached spectrum frames from tuner editors.
 5. Much of the apparent complexity comes from factory-selected editor families rather than one enormous class per domain.
+
+---
+
+## Change Log
+
+| Version | Date | Notes |
+|---|---|---|
+| 1.0.0 | 2026-04-04 | Initial metadata entry. Update `lastUpdated` and bump version when major refactors change tracked file paths or GUI structure. |
 6. State persistence is built into both Swing and JavaFX layers, so the GUI tries to reopen with familiar sizes, locations, and visibility toggles.

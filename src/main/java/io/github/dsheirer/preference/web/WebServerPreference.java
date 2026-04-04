@@ -48,6 +48,7 @@ public class WebServerPreference extends Preference
     private static final String PREF_EVENT_BATCH_MS = "web.server.event.batch.ms";
 
     private static final String PREF_CORS_ALLOWED_ORIGINS = "web.server.cors.allowed.origins";
+    private static final String PREF_TRUST_X_FORWARDED_FOR = "web.server.trust.x.forwarded.for";
     private static final String DEFAULT_CORS_ALLOWED_ORIGINS =
             "http://localhost:5173,http://127.0.0.1:5173";
 
@@ -348,6 +349,23 @@ public class WebServerPreference extends Preference
             throw new IllegalArgumentException("No valid CORS origins remained after filtering");
         }
         mPreferences.put(PREF_CORS_ALLOWED_ORIGINS, String.join(",", validOrigins));
+        notifyPreferenceUpdated();
+    }
+
+    /**
+     * Whether the server is behind a trusted reverse proxy and may rely on the
+     * {@code X-Forwarded-For} header for client IP resolution (e.g. rate limiting).
+     * Defaults to {@code false} — set to {@code true} only when the server is
+     * behind a reverse proxy that scrubs and rewrites this header.
+     */
+    public boolean isTrustXForwardedFor()
+    {
+        return mPreferences.getBoolean(PREF_TRUST_X_FORWARDED_FOR, false);
+    }
+
+    public void setTrustXForwardedFor(boolean trustXForwardedFor)
+    {
+        mPreferences.putBoolean(PREF_TRUST_X_FORWARDED_FOR, trustXForwardedFor);
         notifyPreferenceUpdated();
     }
 }

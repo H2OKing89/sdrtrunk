@@ -28,20 +28,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.servlet.http.HttpServletRequest;
-import java.net.URI;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 
 /**
  * REST controller for JMBE library status, path configuration, and async download.
@@ -80,19 +75,6 @@ public class JmbeController
         }
 
         return ResponseEntity.ok(mJmbeService.setLibraryPath(req.path()));
-    }
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ProblemDetail handleValidation(MethodArgumentNotValidException ex)
-    {
-        FieldError fieldError = ex.getBindingResult().getFieldError();
-        String detail = fieldError != null && fieldError.getDefaultMessage() != null
-                ? fieldError.getDefaultMessage()
-                : "Validation failed";
-
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
-        pd.setType(URI.create("urn:sdrtrunk:error:bad-request"));
-        return pd;
     }
 
     @GetMapping("/releases/latest")

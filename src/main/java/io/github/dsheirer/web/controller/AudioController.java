@@ -126,7 +126,7 @@ public class AudioController
                     byte[] chunk = consumer.getQueue().poll(1L, TimeUnit.SECONDS);
                     if(chunk != null && chunk.length > 0)
                     {
-                        emitter.send(chunk, MediaType.APPLICATION_OCTET_STREAM);
+                        emitter.send(chunk, MediaType.parseMediaType("audio/mpeg"));
                     }
                 }
             }

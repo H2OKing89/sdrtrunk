@@ -117,7 +117,11 @@ public class AliasService
         Alias alias = new Alias(req.getName() != null ? req.getName() : "");
         alias.setUuid(UUID.randomUUID().toString());
         applyRequest(alias, req);
-        FxThreadHelper.runOnFxThread(() -> mPlaylistManager.getAliasModel().addAlias(alias));
+        FxThreadHelper.runOnFxThread(() ->
+        {
+            mPlaylistManager.getAliasModel().addAlias(alias);
+            mPlaylistManager.schedulePlaylistSave();
+        });
         return toDTO(alias);
     }
 
@@ -136,7 +140,11 @@ public class AliasService
             return Optional.empty();
         }
         Alias alias = match.get();
-        FxThreadHelper.runOnFxThread(() -> applyRequest(alias, req));
+        FxThreadHelper.runOnFxThread(() ->
+        {
+            applyRequest(alias, req);
+            mPlaylistManager.schedulePlaylistSave();
+        });
         return Optional.of(toDTO(alias));
     }
 
@@ -154,7 +162,11 @@ public class AliasService
             return false;
         }
         Alias alias = match.get();
-        FxThreadHelper.runOnFxThread(() -> mPlaylistManager.getAliasModel().removeAlias(alias));
+        FxThreadHelper.runOnFxThread(() ->
+        {
+            mPlaylistManager.getAliasModel().removeAlias(alias);
+            mPlaylistManager.schedulePlaylistSave();
+        });
         return true;
     }
 

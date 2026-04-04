@@ -184,7 +184,7 @@ export function PlaylistManager() {
           </thead>
           <tbody className="divide-y divide-gray-800">
             {playlists.map(p => (
-              <tr key={p.name} className="text-gray-300">
+              <tr key={p.path} className="text-gray-300">
                 <td className="py-2 pr-4 font-medium">{p.name}</td>
                 <td className="py-2 pr-4 font-mono text-xs text-gray-500 max-w-xs truncate">{p.path}</td>
                 <td className="py-2 pr-4">

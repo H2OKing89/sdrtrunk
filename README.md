@@ -58,5 +58,22 @@ To allow LAN access, change the `web.server.bind.address` preference to a specif
 > **Security warning:** Binding to `0.0.0.0` exposes the web console on every network interface. Ensure you have
 > authentication enabled and a firewall in place before doing this on untrusted networks.
 
+### Authentication
+
+HTTP Basic authentication is available and configured via the **Web** preferences page (Settings → Web) in the desktop
+GUI, or by setting the following environment variables before launching sdrtrunk:
+
+```
+SDRTRUNK_WEB_USERNAME=<your-username>
+SDRTRUNK_WEB_PASSWORD=<your-password>
+```
+
+When credentials are set, every request to `/api/**` and the WebSocket endpoint requires them. If you have not
+set credentials, the API is unauthenticated — **do not bind to a non-loopback address without either enabling
+authentication or protecting the port with a firewall or reverse proxy that enforces its own auth layer.**
+
+> JWT-based token auth (replacing HTTP Basic) is planned for a future release. Until then, consider placing
+> a reverse proxy such as nginx or Caddy in front of the web console for production deployments.
+
 ## VS Code Debugging
 This repository does not set `java.debug.settings.onBuildFailureProceed` in workspace settings. Developers who want VS Code to allow debugging past local Java 25 incubating-module warnings should enable `java.debug.settings.onBuildFailureProceed: true` in their personal User Settings, not in the shared workspace settings.

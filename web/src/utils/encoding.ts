@@ -5,5 +5,9 @@
  */
 export function utf8ToBase64(str: string): string {
   const encoded = new TextEncoder().encode(str)
-  return btoa(String.fromCharCode(...encoded))
+  let binary = ''
+  for (let i = 0; i < encoded.length; i++) {
+    binary += String.fromCharCode(encoded[i])
+  }
+  return btoa(binary)
 }

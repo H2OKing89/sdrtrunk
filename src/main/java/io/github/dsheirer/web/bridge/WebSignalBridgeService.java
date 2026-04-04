@@ -142,6 +142,13 @@ public class WebSignalBridgeService
 
             synchronized(state)
             {
+                // Per-cycle peak-hold decay — applied once every 250 ms regardless of event arrival
+                if(state.mPeakPowerDb > state.mPowerDb)
+                {
+                    state.mPeakPowerDb = Math.max(state.mPeakPowerDb - PEAK_DECAY_DB, state.mPowerDb);
+                    state.mDirty = true;
+                }
+
                 if(!state.mDirty)
                 {
                     continue;
@@ -191,14 +198,6 @@ public class WebSignalBridgeService
                     {
                         state.mPeakPowerDb = power;
                     }
-                    else
-                    {
-                        state.mPeakPowerDb -= PEAK_DECAY_DB;
-                        if(state.mPeakPowerDb < power)
-                        {
-                            state.mPeakPowerDb = power;
-                        }
-                    }
                     state.mDirty = true;
                 }
             }
@@ -212,10 +211,13 @@ public class WebSignalBridgeService
             }
             case NOTIFICATION_SQUELCH_AUTO_TRACK ->
             {
-                synchronized(state)
+                if(event.getValue() != null)
                 {
-                    state.mSquelchAutoTrack = event.getValue().intValue() == 1;
-                    state.mDirty = true;
+                    synchronized(state)
+                    {
+                        state.mSquelchAutoTrack = event.getValue().intValue() == 1;
+                        state.mDirty = true;
+                    }
                 }
             }
             default -> { /* ignore other source events */ }

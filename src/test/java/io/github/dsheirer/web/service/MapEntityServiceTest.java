@@ -28,6 +28,7 @@ import java.util.Base64;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -38,12 +39,12 @@ class MapEntityServiceTest
     {
         PlottableEntityHistory entityHistory = mock(PlottableEntityHistory.class);
         IdentifierCollection identifierCollection = mock(IdentifierCollection.class);
-        Identifier identifier = mock(Identifier.class);
+        Identifier<?> identifier = mock(Identifier.class);
 
         when(entityHistory.getIdentifierCollection()).thenReturn(identifierCollection);
         when(identifierCollection.getAliasListConfiguration())
                 .thenReturn(AliasListConfigurationIdentifier.create("list|name"));
-        when(entityHistory.getIdentifier()).thenReturn(identifier);
+        doReturn(identifier).when(entityHistory).getIdentifier();
         when(identifier.toString()).thenReturn("radio|1");
 
         String expected = Base64.getUrlEncoder().withoutPadding()

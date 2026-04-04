@@ -442,14 +442,16 @@ public class Channel extends Configuration implements Listener<SourceEvent>
             try
             {
                 UUID.fromString(uuid);
+                mUuid = uuid;
+                return;
             }
             catch(IllegalArgumentException e)
             {
-                throw new IllegalArgumentException("Invalid UUID for channel: '" + uuid + "'", e);
+                // Fall through to generate a replacement UUID
             }
         }
 
-        mUuid = uuid;
+        mUuid = java.util.UUID.randomUUID().toString();
     }
 
     /**

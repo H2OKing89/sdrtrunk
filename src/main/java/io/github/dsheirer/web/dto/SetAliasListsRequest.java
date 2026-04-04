@@ -21,6 +21,7 @@ package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -33,7 +34,7 @@ public class SetAliasListsRequest
 
     public List<String> getAliasListNames()
     {
-        return mAliasListNames;
+        return mAliasListNames == null ? null : Collections.unmodifiableList(mAliasListNames);
     }
 
     public void setAliasListNames(List<String> aliasListNames)

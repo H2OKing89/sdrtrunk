@@ -33,7 +33,7 @@ web/.env.local
 web/.env.*.local
 
 ### Local dev scripts
-manage.sh
+/manage.sh
 
 ### manage.sh workspace directory (top-level only)
 /bin/

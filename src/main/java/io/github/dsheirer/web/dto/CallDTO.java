@@ -78,4 +78,17 @@ public class CallDTO
 
     public Integer getTimeslot() { return timeslot; }
     public void setTimeslot(Integer timeslot) { this.timeslot = timeslot; }
+
+    @Override
+    public String toString()
+    {
+        return "CallDTO{" +
+                "channelUuid='" + channelUuid + '\'' +
+                ", channelName='" + channelName + '\'' +
+                ", event='" + event + '\'' +
+                ", from='" + from + '\'' +
+                ", to='" + to + '\'' +
+                ", timeStart=" + timeStart +
+                '}';
+    }
 }

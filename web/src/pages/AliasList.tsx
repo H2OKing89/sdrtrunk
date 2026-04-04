@@ -12,6 +12,7 @@ import {
 
 const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
 const MAX_WARNED_ALIAS_FALLBACK_KEYS = 500
+const warnedFallbackKeys = new Set<string>()
 const NEW_ALIAS_KEY = '__new_alias__'
 const WRITABLE_IDENTIFIER_TYPES = [
   'TALKGROUP',
@@ -70,7 +71,7 @@ function formatIdentifier(id: AliasIdentifierDTO): string {
   return type
 }
 
-function getAliasRowKey(alias: AliasDTO, warnedFallbackKeys: Set<string>): string {
+function getAliasRowKey(alias: AliasDTO): string {
   if (alias.uuid) {
     return alias.uuid
   }
@@ -340,7 +341,6 @@ export function AliasList() {
   const navigate = useNavigate()
   const { listName } = useParams<{ listName?: string }>()
   const selectedList = listName ?? null
-  const warnedAliasFallbackKeysRef = useRef(new Set<string>())
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedAliasKey, setSelectedAliasKey] = useState<string | null>(null)
   const [draft, setDraft] = useState<AliasDraft | null>(null)
@@ -371,7 +371,7 @@ export function AliasList() {
       return null
     }
 
-    return aliases.find((alias) => getAliasRowKey(alias, warnedAliasFallbackKeysRef.current) === selectedAliasKey) ?? null
+    return aliases.find((alias) => getAliasRowKey(alias) === selectedAliasKey) ?? null
   }, [aliases, selectedAliasKey])
 
   useEffect(() => {
@@ -400,7 +400,7 @@ export function AliasList() {
       }
       const newDraft = createAliasDraft(createdAlias, createdAlias.aliasListName, listNames)
       savedDraftRef.current = JSON.stringify(newDraft)
-      setSelectedAliasKey(getAliasRowKey(createdAlias, warnedAliasFallbackKeysRef.current))
+      setSelectedAliasKey(getAliasRowKey(createdAlias))
       setDraft(newDraft)
     },
     onError: (error: unknown) => {
@@ -419,7 +419,7 @@ export function AliasList() {
       }
       const newDraft = createAliasDraft(updatedAlias, updatedAlias.aliasListName, listNames)
       savedDraftRef.current = JSON.stringify(newDraft)
-      setSelectedAliasKey(getAliasRowKey(updatedAlias, warnedAliasFallbackKeysRef.current))
+      setSelectedAliasKey(getAliasRowKey(updatedAlias))
       setDraft(newDraft)
     },
     onError: (error: unknown) => {
@@ -444,7 +444,7 @@ export function AliasList() {
   function selectAlias(alias: AliasDTO) {
     const d = createAliasDraft(alias, selectedList, listNames)
     savedDraftRef.current = JSON.stringify(d)
-    setSelectedAliasKey(getAliasRowKey(alias, warnedAliasFallbackKeysRef.current))
+    setSelectedAliasKey(getAliasRowKey(alias))
     setDraft(d)
     setMutationError(null)
   }
@@ -606,9 +606,9 @@ export function AliasList() {
                   <tbody className="divide-y divide-gray-800">
                     {filteredAliases.map((alias) => (
                       <AliasRow
-                        key={getAliasRowKey(alias, warnedAliasFallbackKeysRef.current)}
+                        key={getAliasRowKey(alias)}
                         alias={alias}
-                        selected={getAliasRowKey(alias, warnedAliasFallbackKeysRef.current) === selectedAliasKey}
+                        selected={getAliasRowKey(alias) === selectedAliasKey}
                         onClick={() => selectAlias(alias)}
                       />
                     ))}

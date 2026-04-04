@@ -89,9 +89,24 @@ export function useAudioStream(
         MediaSource.isTypeSupported(MIME_TYPE)
 
       if (!useMediaSource) {
-        // Direct URL (only works when auth is disabled or when credentials are embedded).
-        const url = audioApi.streamUrl(uuid)
-        el.src = url
+        // <audio src> cannot send custom headers, so embed Basic-auth credentials in the URL
+        // when auth is enabled so the browser can authenticate the media request.
+        let src = audioApi.streamUrl(uuid)
+        if (credentials) {
+          try {
+            const decoded = atob(credentials)
+            const sep = decoded.indexOf(':')
+            if (sep !== -1) {
+              const abs = new URL(src, window.location.href)
+              abs.username = encodeURIComponent(decoded.slice(0, sep))
+              abs.password = encodeURIComponent(decoded.slice(sep + 1))
+              src = abs.toString()
+            }
+          } catch {
+            // Malformed credentials; fall through to unauthenticated URL.
+          }
+        }
+        el.src = src
         el.load()
         setStreamState('connected')
         if (gestureRef.current) el.play().catch(() => {})

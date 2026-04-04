@@ -11,7 +11,8 @@ async function canUseInput(input: string): Promise<boolean> {
     try {
       const response = await fetch(input)
       return response.ok
-    } catch {
+    } catch (err) {
+      console.error(`canUseInput: failed to fetch "${input}":`, err)
       return false
     }
   }
@@ -19,7 +20,8 @@ async function canUseInput(input: string): Promise<boolean> {
   try {
     await access(input, constants.R_OK)
     return true
-  } catch {
+  } catch (err) {
+    console.error(`canUseInput: cannot read file "${input}":`, err)
     return false
   }
 }

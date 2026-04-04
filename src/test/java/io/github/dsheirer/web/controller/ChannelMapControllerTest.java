@@ -19,9 +19,12 @@
 
 package io.github.dsheirer.web.controller;
 
+import io.github.dsheirer.web.dto.ChannelMapDTO;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.ChannelMapService;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -30,11 +33,13 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ChannelMapControllerTest
@@ -48,7 +53,7 @@ class ChannelMapControllerTest
     {
         mMockChannelMapService = mock(ChannelMapService.class);
         mMockMutationRateLimiter = mock(MutationRateLimiter.class);
-        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
 
         mMvc = MockMvcBuilders
                 .standaloneSetup(new ChannelMapController(mMockChannelMapService, mMockMutationRateLimiter))
@@ -59,6 +64,7 @@ class ChannelMapControllerTest
     @Test
     void createChannelMap_returns429_whenRateLimited() throws Exception
     {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
         mMvc.perform(post("/api/v1/channel-maps")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -72,6 +78,7 @@ class ChannelMapControllerTest
     @Test
     void updateChannelMap_returns429_whenRateLimited() throws Exception
     {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
         mMvc.perform(put("/api/v1/channel-maps/map-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -85,9 +92,58 @@ class ChannelMapControllerTest
     @Test
     void deleteChannelMap_returns429_whenRateLimited() throws Exception
     {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
         mMvc.perform(delete("/api/v1/channel-maps/map-1"))
                 .andExpect(status().isTooManyRequests());
 
         verifyNoInteractions(mMockChannelMapService);
+    }
+
+    @Test
+    void createChannelMap_returns201_whenSuccessful() throws Exception
+    {
+        ChannelMapDTO created = new ChannelMapDTO("map-uuid", "Metro", List.of());
+        when(mMockChannelMapService.createChannelMap(any())).thenReturn(created);
+
+        mMvc.perform(post("/api/v1/channel-maps")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Metro","ranges":[]}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value("map-uuid"))
+                .andExpect(jsonPath("$.name").value("Metro"));
+
+        verify(mMockChannelMapService).createChannelMap(any());
+    }
+
+    @Test
+    void updateChannelMap_returns200_whenSuccessful() throws Exception
+    {
+        ChannelMapDTO updated = new ChannelMapDTO("map-1", "Metro Updated", List.of());
+        when(mMockChannelMapService.updateChannelMap(any(), any())).thenReturn(Optional.of(updated));
+
+        mMvc.perform(put("/api/v1/channel-maps/map-1")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Metro Updated","ranges":[]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Metro Updated"));
+
+        verify(mMockChannelMapService).updateChannelMap(any(), any());
+    }
+
+    @Test
+    void deleteChannelMap_returns204_whenSuccessful() throws Exception
+    {
+        when(mMockChannelMapService.deleteChannelMap(any())).thenReturn(true);
+
+        mMvc.perform(delete("/api/v1/channel-maps/map-1"))
+                .andExpect(status().isNoContent());
+
+        verify(mMockChannelMapService).deleteChannelMap(any());
     }
 }

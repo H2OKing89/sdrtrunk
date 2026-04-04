@@ -157,12 +157,27 @@ class ServicePersistenceTest
         assertFalse(deleted);
     }
 
+    @Test
+    void updateChannel_returnsEmpty_whenNotFound()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        ChannelProcessingManager cpm = mock(ChannelProcessingManager.class);
+        ChannelModel channelModel = mock(ChannelModel.class);
+        when(pm.getChannelModel()).thenReturn(channelModel);
+        when(channelModel.getChannels()).thenReturn(List.of());
+
+        ChannelService service = new ChannelService(pm, cpm);
+        boolean updated = service.updateChannel("no-such-uuid", new ChannelRequestDTO()).isPresent();
+
+        assertFalse(updated);
+    }
+
     // =========================================================================
     // AliasService — mutations reach AliasModel
     // =========================================================================
 
     @Test
-    void createAlias_dispatchesAddAliasToModel()
+    void createAlias_callsAddAliasAndSchedulesSave()
     {
         PlaylistManager pm = mock(PlaylistManager.class);
         AliasModel aliasModel = mock(AliasModel.class);
@@ -175,11 +190,33 @@ class ServicePersistenceTest
 
         service.createAlias(req);
 
-        verify(aliasModel).addAlias(any(Alias.class));
+        org.mockito.InOrder inOrder = inOrder(aliasModel, pm);
+        inOrder.verify(aliasModel).addAlias(any(Alias.class));
+        inOrder.verify(pm).schedulePlaylistSave();
     }
 
     @Test
-    void deleteAlias_dispatchesRemoveAliasToModel()
+    void updateAlias_callsApplyRequestAndSchedulesSave()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        AliasModel aliasModel = mock(AliasModel.class);
+
+        Alias existing = new Alias("existing");
+        existing.setUuid("a1b2c3d4-e5f6-1234-89ab-000000000002");
+        when(pm.getAliasModel()).thenReturn(aliasModel);
+        when(aliasModel.getAliases()).thenReturn(List.of(existing));
+
+        AliasService service = new AliasService(pm);
+        AliasRequestDTO req = new AliasRequestDTO();
+        req.setName("Updated Alias");
+
+        service.updateAlias("a1b2c3d4-e5f6-1234-89ab-000000000002", req);
+
+        verify(pm).schedulePlaylistSave();
+    }
+
+    @Test
+    void deleteAlias_callsRemoveAliasAndSchedulesSave()
     {
         PlaylistManager pm = mock(PlaylistManager.class);
         AliasModel aliasModel = mock(AliasModel.class);
@@ -193,7 +230,9 @@ class ServicePersistenceTest
         boolean deleted = service.deleteAlias("a1b2c3d4-e5f6-1234-89ab-000000000001");
 
         assertTrue(deleted);
-        verify(aliasModel).removeAlias(existing);
+        org.mockito.InOrder inOrder = inOrder(aliasModel, pm);
+        inOrder.verify(aliasModel).removeAlias(existing);
+        inOrder.verify(pm).schedulePlaylistSave();
     }
 
     // =========================================================================

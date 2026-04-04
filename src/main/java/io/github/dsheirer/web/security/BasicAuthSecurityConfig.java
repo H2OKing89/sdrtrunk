@@ -25,6 +25,7 @@ import io.github.dsheirer.preference.web.WebServerPreference;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,8 +66,8 @@ public class BasicAuthSecurityConfig
 
     public BasicAuthSecurityConfig(UserPreferences userPreferences, ObjectMapper objectMapper)
     {
-        mUserPreferences = userPreferences;
-        mObjectMapper = objectMapper;
+        mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
+        mObjectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
     }
 
     @Bean

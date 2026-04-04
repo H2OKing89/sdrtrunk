@@ -208,7 +208,7 @@ public class PlaylistController
 
     @DeleteMapping
     @Operation(summary = "Delete a named playlist file (rejected if it is the active playlist)")
-    public ResponseEntity<Void> deletePlaylist(@RequestParam(required = true) String name,
+    public ResponseEntity<Void> deletePlaylist(@RequestParam String name,
                                                HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))

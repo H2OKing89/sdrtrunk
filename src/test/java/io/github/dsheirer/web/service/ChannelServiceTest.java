@@ -44,17 +44,17 @@ import static org.mockito.Mockito.when;
 
 class ChannelServiceTest
 {
-        @BeforeEach
-        void enableHeadless()
-        {
-                FxThreadHelper.setHeadless(true);
-        }
+    @BeforeEach
+    void enableHeadless()
+    {
+        FxThreadHelper.setHeadless(true);
+    }
 
-        @AfterEach
-        void disableHeadless()
-        {
-                FxThreadHelper.setHeadless(false);
-        }
+    @AfterEach
+    void disableHeadless()
+    {
+        FxThreadHelper.setHeadless(false);
+    }
 
     @Test
     void getChannelTypeOptions_returnsSupportedRuntimeLists()
@@ -74,62 +74,62 @@ class ChannelServiceTest
                 options.eventLogTypes());
     }
 
-        @Test
-        void createChannel_parsesStringEncodedDecoderIntegers()
-        {
-                PlaylistManager playlistManager = mock(PlaylistManager.class);
-                ChannelModel channelModel = mock(ChannelModel.class);
-                when(playlistManager.getChannelModel()).thenReturn(channelModel);
+    @Test
+    void createChannel_parsesStringEncodedDecoderIntegers()
+    {
+        PlaylistManager playlistManager = mock(PlaylistManager.class);
+        ChannelModel channelModel = mock(ChannelModel.class);
+        when(playlistManager.getChannelModel()).thenReturn(channelModel);
 
-                ChannelService service = new ChannelService(playlistManager, mock(ChannelProcessingManager.class));
-                ChannelRequestDTO request = new ChannelRequestDTO();
-                request.setName("Analog Test");
-                request.setDecoderType("NBFM");
-                request.setDecoderConfig(Map.of("talkgroup", "321"));
+        ChannelService service = new ChannelService(playlistManager, mock(ChannelProcessingManager.class));
+        ChannelRequestDTO request = new ChannelRequestDTO();
+        request.setName("Analog Test");
+        request.setDecoderType("NBFM");
+        request.setDecoderConfig(Map.of("talkgroup", "321"));
 
-                assertEquals(321, ((Number)service.createChannel(request).getDecoderConfig().get("talkgroup")).intValue());
-                verify(channelModel).addChannel(any(Channel.class));
-        }
+        assertEquals(321, ((Number)service.createChannel(request).getDecoderConfig().get("talkgroup")).intValue());
+        verify(channelModel).addChannel(any(Channel.class));
+    }
 
-        @Test
-        void createChannel_usesDecoderIntegerDefaultWhenStringCannotBeParsed()
-        {
-                PlaylistManager playlistManager = mock(PlaylistManager.class);
-                ChannelModel channelModel = mock(ChannelModel.class);
-                when(playlistManager.getChannelModel()).thenReturn(channelModel);
+    @Test
+    void createChannel_rejectsNonNumericIntegerConfig()
+    {
+        PlaylistManager playlistManager = mock(PlaylistManager.class);
+        ChannelModel channelModel = mock(ChannelModel.class);
+        when(playlistManager.getChannelModel()).thenReturn(channelModel);
 
-                ChannelService service = new ChannelService(playlistManager, mock(ChannelProcessingManager.class));
-                ChannelRequestDTO request = new ChannelRequestDTO();
-                request.setName("Analog Test");
-                request.setDecoderType("NBFM");
-                request.setDecoderConfig(Map.of("talkgroup", "abc"));
+        ChannelService service = new ChannelService(playlistManager, mock(ChannelProcessingManager.class));
+        ChannelRequestDTO request = new ChannelRequestDTO();
+        request.setName("Analog Test");
+        request.setDecoderType("NBFM");
+        request.setDecoderConfig(Map.of("talkgroup", "abc"));
 
-                assertEquals(1, ((Number)service.createChannel(request).getDecoderConfig().get("talkgroup")).intValue());
-        }
+        assertThrows(IllegalArgumentException.class, () -> service.createChannel(request));
+    }
 
-        @Test
-        void updateChannel_rejectsFrequencyUpdatesForNonTunerSources()
-        {
-                PlaylistManager playlistManager = mock(PlaylistManager.class);
-                ChannelModel channelModel = mock(ChannelModel.class);
-                Channel existing = new Channel("Existing");
-                SourceConfigNone sourceConfiguration = new SourceConfigNone();
-                existing.setUuid("00000000-0000-0000-0000-000000000501");
-                existing.setSourceConfiguration(sourceConfiguration);
+    @Test
+    void updateChannel_rejectsFrequencyUpdatesForNonTunerSources()
+    {
+        PlaylistManager playlistManager = mock(PlaylistManager.class);
+        ChannelModel channelModel = mock(ChannelModel.class);
+        Channel existing = new Channel("Existing");
+        SourceConfigNone sourceConfiguration = new SourceConfigNone();
+        existing.setUuid("00000000-0000-0000-0000-000000000501");
+        existing.setSourceConfiguration(sourceConfiguration);
 
-                when(playlistManager.getChannelModel()).thenReturn(channelModel);
-                when(channelModel.getChannels()).thenReturn(List.of(existing));
+        when(playlistManager.getChannelModel()).thenReturn(channelModel);
+        when(channelModel.getChannels()).thenReturn(List.of(existing));
 
-                ChannelService service = new ChannelService(playlistManager, mock(ChannelProcessingManager.class));
-                ChannelRequestDTO request = new ChannelRequestDTO();
-                request.setFrequencyHz(851_012_500L);
+        ChannelService service = new ChannelService(playlistManager, mock(ChannelProcessingManager.class));
+        ChannelRequestDTO request = new ChannelRequestDTO();
+        request.setFrequencyHz(851_012_500L);
 
-                IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                                () -> service.updateChannel(existing.getUuid(), request));
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.updateChannel(existing.getUuid(), request));
 
-                assertEquals("Cannot set frequencyHz when channel source is not a tuner: SourceConfigNone",
-                                exception.getMessage());
-                assertSame(sourceConfiguration, existing.getSourceConfiguration());
-                verify(channelModel, never()).receive(any());
-        }
+        assertEquals("Cannot set frequencyHz when channel source is not a tuner: SourceConfigNone",
+                exception.getMessage());
+        assertSame(sourceConfiguration, existing.getSourceConfiguration());
+        verify(channelModel, never()).receive(any());
+    }
 }

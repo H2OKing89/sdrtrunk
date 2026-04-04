@@ -23,6 +23,8 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.web.dto.RecordingDTO;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
@@ -100,17 +102,33 @@ public class RecordingService
     public Path getRecordingPath(String fileName)
     {
         validateFileName(fileName);
-        Path recordingDir = getRecordingDirectory().toAbsolutePath().normalize();
-        Path resolved = recordingDir.resolve(fileName).toAbsolutePath().normalize();
-        if(!resolved.startsWith(recordingDir))
+        try
         {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file name");
+            Path recordingDir = getRecordingDirectory().toAbsolutePath().normalize();
+            Path candidate = recordingDir.resolve(fileName);
+            if(!candidate.normalize().startsWith(recordingDir))
+            {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file name");
+            }
+            Path realPath = candidate.toRealPath(LinkOption.NOFOLLOW_LINKS);
+            if(!realPath.startsWith(recordingDir))
+            {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file name");
+            }
+            return realPath;
         }
-        if(!Files.exists(resolved))
+        catch(NoSuchFileException e)
         {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recording not found: " + fileName);
         }
-        return resolved;
+        catch(ResponseStatusException e)
+        {
+            throw e;
+        }
+        catch(IOException e)
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid recording path: " + fileName);
+        }
     }
 
     /**

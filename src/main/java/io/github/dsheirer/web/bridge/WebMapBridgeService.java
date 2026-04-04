@@ -58,9 +58,9 @@ public class WebMapBridgeService implements IPlottableUpdateListener
                                MapEntityService mapEntityService,
                                SimpMessagingTemplate messaging)
     {
-        mMapService = mapService;
-        mMapEntityService = mapEntityService;
-        mMessaging = messaging;
+        mMapService = Objects.requireNonNull(mapService, "mapService");
+        mMapEntityService = Objects.requireNonNull(mapEntityService, "mapEntityService");
+        mMessaging = Objects.requireNonNull(messaging, "messaging");
     }
 
     @PostConstruct

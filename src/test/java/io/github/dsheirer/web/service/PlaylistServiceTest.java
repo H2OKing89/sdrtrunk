@@ -29,6 +29,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -40,8 +42,9 @@ class PlaylistServiceTest
     @TempDir
     Path mTempDir;
 
-    @Test
-    void createPlaylist_rejectsPathTraversalName() throws Exception
+    @ParameterizedTest
+    @ValueSource(strings = {"../escape", "..\\escape", "foo/../escape", "foo/..\\escape"})
+    void createPlaylist_rejectsPathTraversalName(String name) throws Exception
     {
         UserPreferences userPreferences = mock(UserPreferences.class);
         PlaylistPreference playlistPreference = mock(PlaylistPreference.class);
@@ -56,13 +59,14 @@ class PlaylistServiceTest
 
         PlaylistService service = new PlaylistService(playlistManager, userPreferences);
 
-        assertThrows(IllegalArgumentException.class, () -> service.createPlaylist("../escape"));
+        assertThrows(IllegalArgumentException.class, () -> service.createPlaylist(name));
 
         verifyNoInteractions(playlistManager);
     }
 
-    @Test
-    void clonePlaylist_rejectsPathTraversalNameBeforeSaving() throws Exception
+    @ParameterizedTest
+    @ValueSource(strings = {"../escape", "..\\escape", "foo/../escape", "foo/..\\escape"})
+    void clonePlaylist_rejectsPathTraversalNameBeforeSaving(String name) throws Exception
     {
         UserPreferences userPreferences = mock(UserPreferences.class);
         PlaylistPreference playlistPreference = mock(PlaylistPreference.class);
@@ -75,7 +79,7 @@ class PlaylistServiceTest
 
         PlaylistService service = new PlaylistService(playlistManager, userPreferences);
 
-        assertThrows(IllegalArgumentException.class, () -> service.clonePlaylist("../escape"));
+        assertThrows(IllegalArgumentException.class, () -> service.clonePlaylist(name));
 
         verifyNoInteractions(playlistManager);
     }

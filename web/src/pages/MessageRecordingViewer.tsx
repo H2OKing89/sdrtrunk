@@ -186,6 +186,7 @@ export function MessageRecordingViewer() {
               type="text"
               value={filter}
               onChange={e => setFilter(e.target.value)}
+              aria-label="Filter messages"
               placeholder="Filter messages…"
               className="flex-1 max-w-xs bg-gray-800 border border-gray-700 text-gray-200 text-sm rounded px-3 py-1.5 focus:outline-none focus:border-blue-500"
             />

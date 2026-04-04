@@ -36,4 +36,8 @@ public record RadioReferenceTalkgroupDTO(
         boolean aliased,
         List<String> tags)
 {
+    public RadioReferenceTalkgroupDTO
+    {
+        tags = tags == null ? List.of() : List.copyOf(tags);
+    }
 }

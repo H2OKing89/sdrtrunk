@@ -114,7 +114,7 @@ export function ChannelMaps() {
         </div>
       </div>
 
-      {mutationError && <p className="text-red-400 text-sm">{mutationError}</p>}
+      {!showCreate && mutationError && <p className="text-red-400 text-sm">{mutationError}</p>}
 
       {showCreate && (
         <ChannelMapForm
@@ -284,7 +284,7 @@ function ChannelMapForm({
       || r.stepSizeHz < 1
     ))
     if (invalidRange) {
-      setRangeError('Invalid range: first and last must be 0 or greater, last must be greater than first, base frequency must be 0 or greater, and step size must be at least 1.')
+      setRangeError('Invalid range: first must be 0 or greater, last must be greater than first, base frequency must be 0 or greater, and step size must be at least 1.')
       return
     }
     setRangeError(null)

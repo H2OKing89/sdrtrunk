@@ -72,6 +72,8 @@ public class WebEventBridgeService
     private static final int MAX_BATCH_SIZE = 500;
     /** Maximum number of flush iterations per invocation to prevent an infinite loop if events arrive faster than they drain. */
     private static final int MAX_FLUSH_ITERATIONS = 20;
+    /** Log a warning when the pending-event queue exceeds this size. */
+    private static final int QUEUE_ALERT_THRESHOLD = MAX_BATCH_SIZE * MAX_FLUSH_ITERATIONS;
     private static final long SYSTEM_STATUS_INTERVAL_MS = 2_000L;
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 5L;
 
@@ -86,6 +88,8 @@ public class WebEventBridgeService
     private final ConcurrentLinkedQueue<DecodeEventDTO> mPendingEvents = new ConcurrentLinkedQueue<>();
     private final Map<ProcessingChain, ProcessingChainRegistration> mProcessingChainRegistrations =
             new ConcurrentHashMap<>();
+    private final Object mSyncLock = new Object();
+    private long mDroppedEventCount = 0L;
 
     private final ScheduledExecutorService mScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "web-event-bridge");
@@ -237,9 +241,17 @@ public class WebEventBridgeService
 
     private void flushEvents()
     {
-        if(mPendingEvents.isEmpty())
+        int queueSize = mPendingEvents.size();
+        if(queueSize == 0)
         {
             return;
+        }
+
+        if(queueSize > QUEUE_ALERT_THRESHOLD)
+        {
+            LOGGER.warn("WebEventBridgeService: pending event queue size {} exceeds alert threshold {} "
+                    + "(MAX_BATCH_SIZE={}, MAX_FLUSH_ITERATIONS={}); events may be dropped. Total dropped so far: {}",
+                    queueSize, QUEUE_ALERT_THRESHOLD, MAX_BATCH_SIZE, MAX_FLUSH_ITERATIONS, mDroppedEventCount);
         }
 
         List<DecodeEventDTO> batch;
@@ -261,6 +273,15 @@ public class WebEventBridgeService
             iterations++;
         }
         while(!batch.isEmpty() && iterations < MAX_FLUSH_ITERATIONS);
+
+        // Count events that remain after the iteration cap was reached.
+        int remaining = mPendingEvents.size();
+        if(remaining > 0)
+        {
+            mDroppedEventCount += remaining;
+            LOGGER.warn("WebEventBridgeService: flush cap reached; {} events remain in queue and may be delayed/dropped. "
+                    + "Cumulative dropped: {}", remaining, mDroppedEventCount);
+        }
     }
 
     private void publishDecodeBatch(List<DecodeEventDTO> batch)
@@ -316,34 +337,37 @@ public class WebEventBridgeService
 
     private void syncProcessingChainListeners()
     {
-        Map<Channel,ProcessingChain> snapshot = mChannelProcessingManager.getProcessingChainsSnapshot();
-        Map<ProcessingChain,Channel> channelByChain = new IdentityHashMap<>();
-        snapshot.forEach((channel, chain) -> channelByChain.put(chain, channel));
-
-        Set<ProcessingChain> activeChains = new HashSet<>(channelByChain.keySet());
-
-        for(Map.Entry<ProcessingChain, ProcessingChainRegistration> entry :
-                new ArrayList<>(mProcessingChainRegistrations.entrySet()))
+        synchronized(mSyncLock)
         {
-            ProcessingChain chain = entry.getKey();
-            ProcessingChainRegistration registration = entry.getValue();
-            Channel currentChannel = channelByChain.get(chain);
+            Map<Channel,ProcessingChain> snapshot = mChannelProcessingManager.getProcessingChainsSnapshot();
+            Map<ProcessingChain,Channel> channelByChain = new IdentityHashMap<>();
+            snapshot.forEach((channel, chain) -> channelByChain.put(chain, channel));
 
-            if(currentChannel == null || currentChannel != registration.channel())
+            Set<ProcessingChain> activeChains = new HashSet<>(channelByChain.keySet());
+
+            for(Map.Entry<ProcessingChain, ProcessingChainRegistration> entry :
+                    new ArrayList<>(mProcessingChainRegistrations.entrySet()))
             {
-                detachProcessingChainListener(chain, registration);
+                ProcessingChain chain = entry.getKey();
+                ProcessingChainRegistration registration = entry.getValue();
+                Channel currentChannel = channelByChain.get(chain);
+
+                if(currentChannel == null || currentChannel != registration.channel())
+                {
+                    detachProcessingChainListener(chain, registration);
+                }
             }
-        }
 
-        for(Map.Entry<ProcessingChain,Channel> entry : channelByChain.entrySet())
-        {
-            ProcessingChain chain = entry.getKey();
-            Channel channel = entry.getValue();
-            ProcessingChainRegistration registration = mProcessingChainRegistrations.get(chain);
-
-            if(registration == null && activeChains.contains(chain))
+            for(Map.Entry<ProcessingChain,Channel> entry : channelByChain.entrySet())
             {
-                attachProcessingChainListener(channel, chain);
+                ProcessingChain chain = entry.getKey();
+                Channel channel = entry.getValue();
+                ProcessingChainRegistration registration = mProcessingChainRegistrations.get(chain);
+
+                if(registration == null && activeChains.contains(chain))
+                {
+                    attachProcessingChainListener(channel, chain);
+                }
             }
         }
     }

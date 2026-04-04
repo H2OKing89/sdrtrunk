@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 interface Props {
   minDb: number
@@ -33,14 +33,21 @@ export function SpectrumControls({
   const safeMinDb = Math.max(minFloor, Math.min(minDb, minDbMax))
   const safeMaxDb = Math.min(maxCeiling, Math.max(maxDb, maxDbMin))
 
+  // Keep refs current so the effect below does not need the callbacks in its dependency array,
+  // preventing spurious re-runs when parents pass new function references on every render.
+  const onMinDbChangeRef = useRef(onMinDbChange)
+  const onMaxDbChangeRef = useRef(onMaxDbChange)
+  onMinDbChangeRef.current = onMinDbChange
+  onMaxDbChangeRef.current = onMaxDbChange
+
   useEffect(() => {
     if (safeMinDb !== minDb) {
-      onMinDbChange(safeMinDb)
+      onMinDbChangeRef.current(safeMinDb)
     }
     if (safeMaxDb !== maxDb) {
-      onMaxDbChange(safeMaxDb)
+      onMaxDbChangeRef.current(safeMaxDb)
     }
-  }, [maxDb, minDb, onMaxDbChange, onMinDbChange, safeMaxDb, safeMinDb])
+  }, [maxDb, minDb, safeMaxDb, safeMinDb])
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-400">

@@ -84,6 +84,9 @@ public class WebAudioService
     /** Consumers with no activity for this many ms are flagged as potential orphans. */
     private static final long ORPHAN_THRESHOLD_MS = 60_000L;
 
+    /** Pending segments that have not completed within this many ms are considered stale and evicted. */
+    private static final long STALE_PENDING_THRESHOLD_MS = 30_000L;
+
     private final ChannelProcessingManager mChannelProcessingManager;
     private final UserPreferences mUserPreferences;
 
@@ -354,6 +357,13 @@ public class WebAudioService
                 it.remove();
                 encodeAndDistribute(ps.channelUuid(), segment);
             }
+            else if(System.currentTimeMillis() - ps.getEnqueuedAtMillis() > STALE_PENDING_THRESHOLD_MS)
+            {
+                it.remove();
+                segment.decrementConsumerCount();
+                mLog.warn("WebAudioService: evicted stale pending segment for channel {} (pending >{}ms)",
+                        ps.channelUuid(), STALE_PENDING_THRESHOLD_MS);
+            }
             // else: not yet complete — leave in mPending for the next tick
         }
     }
@@ -540,9 +550,25 @@ public class WebAudioService
 
     /**
      * A pending (not-yet-complete) audio segment together with the UUID of the channel it
-     * originated from.
+     * originated from and the time it was enqueued.
      */
-    private record PendingAudioSegment(String channelUuid, AudioSegment segment) {}
+    private static final class PendingAudioSegment
+    {
+        private final String mChannelUuid;
+        private final AudioSegment mSegment;
+        private final long mEnqueuedAtMillis;
+
+        PendingAudioSegment(String channelUuid, AudioSegment segment)
+        {
+            mChannelUuid = channelUuid;
+            mSegment = segment;
+            mEnqueuedAtMillis = System.currentTimeMillis();
+        }
+
+        String channelUuid() { return mChannelUuid; }
+        AudioSegment segment() { return mSegment; }
+        long getEnqueuedAtMillis() { return mEnqueuedAtMillis; }
+    }
 
     /**
      * Per-chain registration: the originating channel and the listener lambda attached to the chain.

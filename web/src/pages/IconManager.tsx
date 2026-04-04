@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, iconsApi, type IconDTO, type UpdateIconRequest } from '../api/client'
 
@@ -78,6 +78,7 @@ export function IconManager() {
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
   const [draftPreviewUrl, setDraftPreviewUrl] = useState<string | null>(null)
+  const createdUrlsRef = useRef<string[]>([])
 
   const { data: icons = [], isLoading, error } = useQuery({
     queryKey: ['icons'],
@@ -113,9 +114,15 @@ export function IconManager() {
 
   useEffect(() => {
     if (icons.length === 0) {
+      createdUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+      createdUrlsRef.current = []
       setPreviewUrls({})
       return
     }
+
+    // Revoke all URLs from the previous run before creating new ones.
+    createdUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+    createdUrlsRef.current = []
 
     let active = true
     const urlsToRevoke: string[] = []
@@ -134,6 +141,7 @@ export function IconManager() {
           }
 
           urlsToRevoke.push(objectUrl)
+          createdUrlsRef.current.push(objectUrl)
           next[icon.name] = objectUrl
         } catch {
           // Keep the icon row available even if its preview cannot be loaded.

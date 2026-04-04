@@ -272,9 +272,9 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public TunerController tunerController(TunerService tunerService)
+    public TunerController tunerController(TunerService tunerService, MutationRateLimiter mutationRateLimiter)
     {
-        return new TunerController(tunerService);
+        return new TunerController(tunerService, mutationRateLimiter);
     }
 
     @Bean
@@ -474,8 +474,9 @@ public class WebConfiguration implements WebMvcConfigurer
         }
         else
         {
-            LOGGER.warn("WebConfiguration.addCorsMappings: no valid CORS origins were configured from '{}' for /api/**; leaving CorsRegistration without explicit allowedOriginPatterns",
-                    mCorsAllowedOrigins);
+            throw new IllegalStateException(
+                    "WebConfiguration.addCorsMappings: mCorsAllowedOrigins='" + mCorsAllowedOrigins
+                    + "' produced no valid origins for /api/**; set the web.cors.allowed-origins property");
         }
     }
 

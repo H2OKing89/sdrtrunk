@@ -81,8 +81,8 @@ public class MessageRecordingService
         P25P1MessageFramer framer = new P25P1MessageFramer();
         P25P1MessageProcessor processor = new P25P1MessageProcessor();
         framer.setListener(processor);
-        framer.start();
         processor.setMessageListener(msg -> messages.add(toDTO("P25P1", msg)));
+        framer.start();
 
         try(BinaryReader reader = new BinaryReader(path, 200))
         {
@@ -152,12 +152,12 @@ public class MessageRecordingService
 
         DMRCrcMaskManager crcMaskManager = new DMRCrcMaskManager(false);
         DMRMessageFramer framer = new DMRMessageFramer(crcMaskManager);
-        framer.start();
         DMRHardSymbolProcessor symbolProcessor = new DMRHardSymbolProcessor(framer);
         DecodeConfigDMR config = new DecodeConfigDMR();
         DMRMessageProcessor processor = new DMRMessageProcessor(config, crcMaskManager);
         framer.setListener(processor);
         processor.setMessageListener(msg -> messages.add(toDTO("DMR", msg)));
+        framer.start();
 
         try(BinaryReader reader = new BinaryReader(path, 200))
         {

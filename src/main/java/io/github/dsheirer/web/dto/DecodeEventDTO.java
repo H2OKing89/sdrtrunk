@@ -27,9 +27,9 @@ public class DecodeEventDTO
     private String channelUuid;
     private String channelName;
     private Long frequencyHz;
-    private long timeStart;
-    private long timeEnd;
-    private long duration;
+    private Long timeStart;
+    private Long timeEnd;
+    private Long duration;
     private String eventType;
     private String protocol;
     private String from;
@@ -48,14 +48,14 @@ public class DecodeEventDTO
     public Long getFrequencyHz() { return frequencyHz; }
     public void setFrequencyHz(Long frequencyHz) { this.frequencyHz = frequencyHz; }
 
-    public long getTimeStart() { return timeStart; }
-    public void setTimeStart(long timeStart) { this.timeStart = timeStart; }
+    public Long getTimeStart() { return timeStart; }
+    public void setTimeStart(Long timeStart) { this.timeStart = timeStart; }
 
-    public long getTimeEnd() { return timeEnd; }
-    public void setTimeEnd(long timeEnd) { this.timeEnd = timeEnd; }
+    public Long getTimeEnd() { return timeEnd; }
+    public void setTimeEnd(Long timeEnd) { this.timeEnd = timeEnd; }
 
-    public long getDuration() { return duration; }
-    public void setDuration(long duration) { this.duration = duration; }
+    public Long getDuration() { return duration; }
+    public void setDuration(Long duration) { this.duration = duration; }
 
     public String getEventType() { return eventType; }
     public void setEventType(String eventType) { this.eventType = eventType; }

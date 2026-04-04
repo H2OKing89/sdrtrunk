@@ -59,7 +59,9 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
         }
         else
         {
-            LOGGER.warn("web.cors.allowed-origins resolved to no usable values for /ws/stomp; relying on server defaults");
+            throw new IllegalStateException(
+                    "WebSocketConfiguration: web.cors.allowed-origins resolved to no usable values for /ws/stomp;"
+                    + " set the web.cors.allowed-origins property before starting the web server");
         }
 
         endpoint.withSockJS();

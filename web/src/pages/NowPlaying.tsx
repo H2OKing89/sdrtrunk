@@ -11,21 +11,7 @@ const MAX_CALLS = 80
 const MAX_EVENTS = 200
 
 function callKey(call: CallDTO) {
-  return JSON.stringify([
-    call.channelUuid,
-    call.channelName,
-    call.event,
-    call.eventType,
-    call.protocol,
-    call.from,
-    call.to,
-    call.details,
-    call.frequencyHz,
-    call.timeStart,
-    call.timeEnd,
-    call.duration,
-    call.timeslot,
-  ])
+  return `${call.channelUuid}|${call.channelName}|${call.event}|${call.eventType}|${call.protocol}|${call.from}|${call.to}|${call.details}|${call.frequencyHz}|${call.timeStart}|${call.timeEnd}|${call.duration}|${call.timeslot}`
 }
 
 function formatTime(ms: number) {
@@ -240,16 +226,21 @@ export function NowPlaying() {
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {activeList.map(channel => (
+            {activeList.map((channel, index) => {
+              if (!channel.uuid) {
+                console.warn('NowPlaying: active channel missing uuid', { name: channel.name })
+              }
+              return (
               <button
-                key={channel.uuid ?? channel.name}
+                key={channel.uuid ?? `${channel.name}:${index}`}
                 onClick={() => channel.uuid && navigate(`/channels/${channel.uuid}`)}
                 className="inline-flex items-center gap-2 rounded-full border border-emerald-800 bg-emerald-950/60 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:border-emerald-700 hover:bg-emerald-950"
               >
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 {channel.name}
               </button>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>

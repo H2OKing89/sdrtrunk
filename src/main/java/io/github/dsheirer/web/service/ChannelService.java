@@ -415,7 +415,7 @@ public class ChannelService
         {
             case "P25_PHASE1" -> {
                 DecodeConfigP25Phase1 c = new DecodeConfigP25Phase1();
-                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize()));
+                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize(), invalidEnumValues));
                 c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls()));
                 String mod = getStr(cfg, "modulation", null);
                 if(mod != null)
@@ -430,14 +430,14 @@ public class ChannelService
             }
             case "P25_PHASE2" -> {
                 DecodeConfigP25Phase2 c = new DecodeConfigP25Phase2();
-                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize()));
+                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize(), invalidEnumValues));
                 c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls()));
                 c.setAutoDetectScrambleParameters(getBool(cfg, "autoDetectScrambleParameters", c.isAutoDetectScrambleParameters()));
                 yield c;
             }
             case "DMR" -> {
                 DecodeConfigDMR c = new DecodeConfigDMR();
-                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize()));
+                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize(), invalidEnumValues));
                 c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls()));
                 c.setIgnoreCRCChecksums(getBool(cfg, "ignoreCRCChecksums", c.getIgnoreCRCChecksums()));
                 c.setUseCompressedTalkgroups(getBool(cfg, "useCompressedTalkgroups", c.isUseCompressedTalkgroups()));
@@ -446,8 +446,8 @@ public class ChannelService
             case "MPT1327" -> {
                 DecodeConfigMPT1327 c = new DecodeConfigMPT1327();
                 c.setChannelMapName(getStr(cfg, "channelMapName", c.getChannelMapName()));
-                c.setCallTimeoutSeconds(getInt(cfg, "callTimeoutSeconds", c.getCallTimeoutSeconds()));
-                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize()));
+                c.setCallTimeoutSeconds(getInt(cfg, "callTimeoutSeconds", c.getCallTimeoutSeconds(), invalidEnumValues));
+                c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize(), invalidEnumValues));
                 String sync = getStr(cfg, "sync", null);
                 if(sync != null)
                 {
@@ -497,7 +497,7 @@ public class ChannelService
                         c.setBandwidth(parsed);
                     }
                 }
-                c.setTalkgroup(getInt(cfg, "talkgroup", c.getTalkgroup()));
+                c.setTalkgroup(getInt(cfg, "talkgroup", c.getTalkgroup(), invalidEnumValues));
                 c.setAudioFilter(getBool(cfg, "audioFilter", c.isAudioFilter()));
                 yield c;
             }
@@ -513,8 +513,8 @@ public class ChannelService
                         c.setBandwidth(parsed);
                     }
                 }
-                c.setTalkgroup(getInt(cfg, "talkgroup", c.getTalkgroup()));
-                c.setSquelchThreshold(getInt(cfg, "squelchThreshold", c.getSquelchThreshold()));
+                c.setTalkgroup(getInt(cfg, "talkgroup", c.getTalkgroup(), invalidEnumValues));
+                c.setSquelchThreshold(getInt(cfg, "squelchThreshold", c.getSquelchThreshold(), invalidEnumValues));
                 c.setSquelchAutoTrack(getBool(cfg, "squelchAutoTrack", c.isSquelchAutoTrack()));
                 yield c;
             }
@@ -546,6 +546,11 @@ public class ChannelService
 
     private static int getInt(Map<String, Object> m, String key, int def)
     {
+        return getInt(m, key, def, null);
+    }
+
+    private static int getInt(Map<String, Object> m, String key, int def, List<String> invalidKeys)
+    {
         Object v = m.get(key);
 
         if(v instanceof Number n)
@@ -568,6 +573,10 @@ public class ChannelService
             }
             catch(NumberFormatException e)
             {
+                if(invalidKeys != null)
+                {
+                    invalidKeys.add(key + "=" + trimmed);
+                }
                 return def;
             }
         }
@@ -578,7 +587,23 @@ public class ChannelService
     private static boolean getBool(Map<String, Object> m, String key, boolean def)
     {
         Object v = m.get(key);
-        return v instanceof Boolean b ? b : def;
+        if(v instanceof Boolean b)
+        {
+            return b;
+        }
+        if(v instanceof String s)
+        {
+            String trimmed = s.trim();
+            if(trimmed.equalsIgnoreCase("true") || trimmed.equals("1"))
+            {
+                return true;
+            }
+            if(trimmed.equalsIgnoreCase("false") || trimmed.equals("0"))
+            {
+                return false;
+            }
+        }
+        return def;
     }
 
     private static String getStr(Map<String, Object> m, String key, String def)

@@ -147,6 +147,14 @@ public class JmbeService
             mLog.warn("JMBE release version string contained path-separator characters; sanitised: '{}'", rawName);
         }
         Path libraryPath = libraryDir.resolve(jarName);
+        Path normalizedLibraryPath = libraryPath.toAbsolutePath().normalize();
+        Path normalizedLibraryDir = libraryDir.toAbsolutePath().normalize();
+        if(!normalizedLibraryPath.startsWith(normalizedLibraryDir))
+        {
+            mLog.error("JMBE library path escapes library directory: '{}'", libraryPath);
+            mBuilding.set(false);
+            throw new IllegalStateException("Invalid JMBE library path: " + jarName);
+        }
 
         mBuildState = new BuildProgressState(null, 0, null);
         StringBuilder log = new StringBuilder();

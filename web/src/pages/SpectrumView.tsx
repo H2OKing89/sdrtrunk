@@ -9,6 +9,12 @@ import { SpectrumCanvas } from '../components/spectrum/SpectrumCanvas'
 import { WaterfallCanvas } from '../components/spectrum/WaterfallCanvas'
 import { SpectrumControls } from '../components/spectrum/SpectrumControls'
 
+const STATUS_STYLES: Record<string, string> = {
+  connected: 'bg-emerald-950 text-emerald-300 border border-emerald-800',
+  connecting: 'bg-amber-950 text-amber-300 border border-amber-800',
+  default: 'bg-red-950 text-red-300 border border-red-800',
+}
+
 /** Stable module-scope selector — prevents creating a new arrow function on every render. */
 const selectSetMeta = (s: ReturnType<typeof useSpectrumStore.getState>) => s.setMeta
 
@@ -116,13 +122,7 @@ function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: s
         <div className="flex flex-wrap items-center gap-2">
           <CaptureViewButton targetRef={captureRef} fileName={`spectrum-${tunerId}`} />
           <span
-            className={`rounded-full px-2 py-1 text-xs font-medium uppercase tracking-wide ${
-              status === 'connected'
-                ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                : status === 'connecting'
-                ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                : 'bg-red-950 text-red-300 border border-red-800'
-            }`}
+            className={`rounded-full px-2 py-1 text-xs font-medium uppercase tracking-wide ${STATUS_STYLES[status] ?? STATUS_STYLES.default}`}
           >
             {status}
           </span>

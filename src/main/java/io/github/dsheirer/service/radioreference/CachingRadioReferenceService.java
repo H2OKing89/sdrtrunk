@@ -168,18 +168,15 @@ public class CachingRadioReferenceService extends RadioReferenceService
     }
 
     @Override
-    public List<Country> getCountries() throws RadioReferenceException
+    public synchronized List<Country> getCountries() throws RadioReferenceException
     {
-        List<Country> cached = mCountriesCache;
-
-        if(cached != null)
+        if(mCountriesCache != null)
         {
-            return cached;
+            return mCountriesCache;
         }
 
-        cached = super.getCountries();
-        mCountriesCache = cached;
-        return cached;
+        mCountriesCache = super.getCountries();
+        return mCountriesCache;
     }
 
     @Override

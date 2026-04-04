@@ -132,7 +132,7 @@ class MapControllerTest
 
         mMvc.perform(delete("/api/v1/map/entities/missing-entity").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("Map entity not found: missing-entity"))
+                .andExpect(jsonPath("$.detail").value("Map entity not found"))
                 .andExpect(jsonPath("$.type").value("urn:sdrtrunk:error:not-found"));
 
         verify(mMockWebMapBridgeService, never()).publishSnapshotAsync();
@@ -219,39 +219,39 @@ class MapControllerTest
         verify(mMockMapEntityService, never()).updateMapView(any(MapViewSettingsDTO.class));
     }
 
-                @Test
-                void updateView_invalidLatitude_returns422() throws Exception
-                {
-                                mMvc.perform(put("/api/v1/map/view")
-                                                                                                .accept(MediaType.APPLICATION_JSON_VALUE)
-                                                                                                .contentType(MediaType.APPLICATION_JSON_VALUE)
-                                                                                                .content("""
-                                                                                                                                {
-                                                                                                                                        "latitude": 95.0,
-                                                                                                                                        "longitude": -75.654321,
-                                                                                                                                        "zoom": 11
-                                                                                                                                }
-                                                                                                                                """))
-                                                                .andExpect(status().isUnprocessableEntity());
+    @Test
+    void updateView_invalidLatitude_returns422() throws Exception
+    {
+        mMvc.perform(put("/api/v1/map/view")
+                .accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                        .content("""
+                                {
+                                  "latitude": 95.0,
+                                  "longitude": -75.654321,
+                                  "zoom": 11
+                                }
+                                """))
+                .andExpect(status().isUnprocessableEntity());
 
-                                verify(mMockMapEntityService, never()).updateMapView(any(MapViewSettingsDTO.class));
-                }
+        verify(mMockMapEntityService, never()).updateMapView(any(MapViewSettingsDTO.class));
+    }
 
-                @Test
-                void updateView_invalidZoom_returns422() throws Exception
-                {
-                                mMvc.perform(put("/api/v1/map/view")
-                                                                                                .accept(MediaType.APPLICATION_JSON_VALUE)
-                                                                                                .contentType(MediaType.APPLICATION_JSON_VALUE)
-                                                                                                .content("""
-                                                                                                                                {
-                                                                                                                                        "latitude": 40.123456,
-                                                                                                                                        "longitude": -75.654321,
-                                                                                                                                        "zoom": 31
-                                                                                                                                }
-                                                                                                                                """))
-                                                                .andExpect(status().isUnprocessableEntity());
+    @Test
+    void updateView_invalidZoom_returns422() throws Exception
+    {
+        mMvc.perform(put("/api/v1/map/view")
+                .accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                        .content("""
+                                {
+                                  "latitude": 40.123456,
+                                  "longitude": -75.654321,
+                                  "zoom": 31
+                                }
+                                """))
+                .andExpect(status().isUnprocessableEntity());
 
-                                verify(mMockMapEntityService, never()).updateMapView(any(MapViewSettingsDTO.class));
-                }
+        verify(mMockMapEntityService, never()).updateMapView(any(MapViewSettingsDTO.class));
+    }
 }

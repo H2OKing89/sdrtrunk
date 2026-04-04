@@ -46,6 +46,42 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 }
 
+function arraysEqual(a: string[] | undefined, b: string[] | undefined): boolean {
+  const aa = a ?? []
+  const bb = b ?? []
+  if (aa.length !== bb.length) return false
+  for (let i = 0; i < aa.length; i++) {
+    if (aa[i] !== bb[i]) return false
+  }
+  return true
+}
+
+/** Stable deep-equality for Record<string, unknown> that is field-order-insensitive. */
+function configsEqual(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean {
+  if (a === b) return true
+  if (!a || !b) return a === b
+  const keysA = Object.keys(a).sort()
+  const keysB = Object.keys(b).sort()
+  if (keysA.length !== keysB.length) return false
+  return keysA.every((k, i) => keysB[i] === k && JSON.stringify(a[k]) === JSON.stringify(b[k]))
+}
+
+function compareFormToChannel(form: ChannelRequest, channel: ChannelDTO): boolean {
+  return (
+    (form.name ?? '') === (channel.name ?? '')
+    && (form.system ?? '') === (channel.system ?? '')
+    && (form.site ?? '') === (channel.site ?? '')
+    && (form.aliasListName ?? '') === (channel.aliasListName ?? '')
+    && (form.frequencyHz ?? 0) === (channel.frequencyList[0] ?? 0)
+    && (form.decoderType ?? undefined) === (channel.decoderType ?? undefined)
+    && configsEqual(form.decoderConfig ?? undefined, channel.decoderConfig ?? undefined)
+    && arraysEqual(form.auxiliaryDecoders, channel.auxiliaryDecoders)
+    && arraysEqual(form.recordingTypes, channel.recordingTypes)
+    && arraysEqual(form.eventLogTypes, channel.eventLogTypes)
+    && (form.autoStart ?? false) === (channel.autoStart ?? false)
+  )
+}
+
 interface ChannelDetailLocationState {
   handoffCall?: CallDTO
   openEditor?: boolean
@@ -776,19 +812,7 @@ function ChannelEditor({
   }
 
   // Dirty detection: compare current form against channel's persisted values.
-  const isDirty = open && JSON.stringify(form) !== JSON.stringify({
-    name: channel.name,
-    system: channel.system ?? '',
-    site: channel.site ?? '',
-    aliasListName: channel.aliasListName ?? '',
-    frequencyHz: channel.frequencyList[0] ?? 0,
-    decoderType: channel.decoderType ?? undefined,
-    decoderConfig: channel.decoderConfig ?? undefined,
-    auxiliaryDecoders: channel.auxiliaryDecoders ?? [],
-    recordingTypes: channel.recordingTypes ?? [],
-    eventLogTypes: channel.eventLogTypes ?? [],
-    autoStart: channel.autoStart,
-  })
+  const isDirty = open && !compareFormToChannel(form, channel)
   // Keep a ref so the blocker function reads the current value at navigation time,
   // not the stale closure value from the last render.
   isDirtyRef.current = isDirty

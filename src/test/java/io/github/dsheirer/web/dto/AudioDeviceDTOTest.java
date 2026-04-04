@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.dto;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -37,9 +38,10 @@ class AudioDeviceDTOTest
         String json = mObjectMapper.writeValueAsString(dto);
         AudioDeviceDTO restored = mObjectMapper.readValue(json, AudioDeviceDTO.class);
 
-        assertTrue(json.contains("\"name\":\"PulseAudio\""));
-        assertTrue(json.contains("\"description\":\"Built-in audio\""));
-        assertTrue(json.contains("\"active\":true"));
+        JsonNode node = mObjectMapper.readTree(json);
+        assertEquals("PulseAudio", node.get("name").asText());
+        assertEquals("Built-in audio", node.get("description").asText());
+        assertTrue(node.get("active").asBoolean());
         assertEquals(dto, restored);
     }
 }

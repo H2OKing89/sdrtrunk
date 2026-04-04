@@ -22,8 +22,10 @@ package io.github.dsheirer.alias;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AliasTest
@@ -39,5 +41,39 @@ class AliasTest
         assertNotEquals("not-a-uuid", alias.getUuid());
         assertTrue(alias.getUuid().matches("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
             + "[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"));
+    }
+
+    @Test
+    void setUuid_storesValidUuid()
+    {
+        Alias alias = new Alias();
+        String validUuid = "12345678-1234-1234-1234-123456789abc";
+
+        alias.setUuid(validUuid);
+
+        assertEquals(validUuid, alias.getUuid());
+    }
+
+    @Test
+    void setUuid_null_storesNull()
+    {
+        Alias alias = new Alias();
+        alias.setUuid("12345678-1234-1234-1234-123456789abc");
+
+        alias.setUuid(null);
+
+        assertNull(alias.getUuid());
+    }
+
+    @Test
+    void setUuid_retainsOriginalUuidWhenValueIsInvalid()
+    {
+        Alias alias = new Alias();
+        String validUuid = "12345678-1234-1234-1234-123456789abc";
+        alias.setUuid(validUuid);
+
+        alias.setUuid("invalid");
+
+        assertEquals(validUuid, alias.getUuid());
     }
 }

@@ -21,9 +21,11 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.source.SourceException;
 import io.github.dsheirer.web.dto.TunerDTO;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.TunerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -53,6 +55,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TunerController
 {
     private final TunerService mTunerService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
     /** Typed request body for the set-frequency endpoint. */
     private record FrequencyRequest(@NotNull(message = "frequencyHz is required")
@@ -74,9 +77,10 @@ public class TunerController
                                        @Positive(message = "centerFrequencyHz must be a positive integer")
                                        Long centerFrequencyHz) {}
 
-    public TunerController(TunerService tunerService)
+    public TunerController(TunerService tunerService, MutationRateLimiter mutationRateLimiter)
     {
         mTunerService = tunerService;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @GetMapping
@@ -98,8 +102,13 @@ public class TunerController
     @PutMapping("/{id}/frequency")
     @Operation(summary = "Retune to the specified frequency (Hz)")
     public ResponseEntity<TunerDTO> setFrequency(@PathVariable String id,
-                                                 @Valid @RequestBody FrequencyRequest request)
+                                                 @Valid @RequestBody FrequencyRequest request,
+                                                 HttpServletRequest servletRequest)
     {
+        if(!mMutationRateLimiter.tryAcquire(servletRequest))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         try
         {
             return mTunerService.setFrequency(id, request.frequencyHz())
@@ -114,8 +123,13 @@ public class TunerController
 
     @PutMapping("/frequency")
     @Operation(summary = "Retune by name (tunerId in body — avoids %2F path encoding issues)")
-    public ResponseEntity<TunerDTO> setFrequencyByName(@Valid @RequestBody FrequencyByNameRequest request)
+    public ResponseEntity<TunerDTO> setFrequencyByName(@Valid @RequestBody FrequencyByNameRequest request,
+                                                        HttpServletRequest servletRequest)
     {
+        if(!mMutationRateLimiter.tryAcquire(servletRequest))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         try
         {
             return mTunerService.setFrequency(request.tunerId(), request.frequencyHz())
@@ -131,8 +145,13 @@ public class TunerController
     @PutMapping("/{id}/enabled")
     @Operation(summary = "Enable or disable a tuner")
     public ResponseEntity<TunerDTO> setEnabled(@PathVariable String id,
-                                               @Valid @RequestBody EnabledRequest request)
+                                               @Valid @RequestBody EnabledRequest request,
+                                               HttpServletRequest servletRequest)
     {
+        if(!mMutationRateLimiter.tryAcquire(servletRequest))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return mTunerService.setEnabled(id, request.enabled())
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("Tuner not found: " + id));
@@ -141,8 +160,13 @@ public class TunerController
     @PutMapping("/{id}")
     @Operation(summary = "Update hardware controls (PPM, gains, AGC, Bias-T, etc.)")
     public ResponseEntity<TunerDTO> updateTuner(@PathVariable String id,
-                                                 @RequestBody TunerDTO request)
+                                                 @RequestBody TunerDTO request,
+                                                 HttpServletRequest servletRequest)
     {
+        if(!mMutationRateLimiter.tryAcquire(servletRequest))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         try
         {
             return mTunerService.updateTuner(id, request)
@@ -157,16 +181,26 @@ public class TunerController
 
     @PostMapping
     @Operation(summary = "Add a new recording-based tuner from a WAV file path")
-    public ResponseEntity<TunerDTO> addRecordingTuner(@Valid @RequestBody AddRecordingRequest request)
+    public ResponseEntity<TunerDTO> addRecordingTuner(@Valid @RequestBody AddRecordingRequest request,
+                                                      HttpServletRequest servletRequest)
     {
+        if(!mMutationRateLimiter.tryAcquire(servletRequest))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         TunerDTO created = mTunerService.addRecordingTuner(request.recordingPath(), request.centerFrequencyHz());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Remove a recording tuner by its configuration unique ID")
-    public ResponseEntity<Void> removeRecordingTuner(@PathVariable String id)
+    public ResponseEntity<Void> removeRecordingTuner(@PathVariable String id,
+                                                     HttpServletRequest servletRequest)
     {
+        if(!mMutationRateLimiter.tryAcquire(servletRequest))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         boolean removed = mTunerService.removeRecordingTuner(id);
         if(!removed)
         {

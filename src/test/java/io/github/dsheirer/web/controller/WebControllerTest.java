@@ -24,6 +24,7 @@ import io.github.dsheirer.web.dto.ChannelTypeOptionsDTO;
 import io.github.dsheirer.web.dto.SystemInfoDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.ChannelService;
 import io.github.dsheirer.web.service.SystemService;
 import java.util.Collections;
@@ -36,6 +37,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -62,6 +65,8 @@ class WebControllerTest
     {
         mMockSystemService = mock(SystemService.class);
         mMockChannelService = mock(ChannelService.class);
+        MutationRateLimiter mockRateLimiter = mock(MutationRateLimiter.class);
+        when(mockRateLimiter.tryAcquire(any())).thenReturn(true);
 
         GlobalExceptionHandler exceptionHandler = new GlobalExceptionHandler();
 
@@ -71,7 +76,7 @@ class WebControllerTest
                 .build();
 
         mChannelMvc = MockMvcBuilders
-                .standaloneSetup(new ChannelController(mMockChannelService))
+                .standaloneSetup(new ChannelController(mMockChannelService, mockRateLimiter))
                 .setControllerAdvice(exceptionHandler)
                 .build();
     }
@@ -235,6 +240,25 @@ class WebControllerTest
                 .andExpect(jsonPath("$.auxiliaryDecoders[1]").value("MDC1200"))
                 .andExpect(jsonPath("$.recordingTypes[1]").value("BASEBAND"))
                 .andExpect(jsonPath("$.eventLogTypes[1]").value("CALL_EVENT"));
+    }
+
+    // ── Negative-path tests ────────────────────────────────────────────────────
+
+    @Test
+    void savePlaylist_returns500WhenServiceThrows() throws Exception
+    {
+        doThrow(new RuntimeException("system failure")).when(mMockSystemService).savePlaylist();
+
+        mSystemMvc.perform(post("/api/v1/system/playlist/save"))
+                .andExpect(status().isInternalServerError());
+    }
+
+    @Test
+    void getChannelById_invalidIdString_returns400() throws Exception
+    {
+        mChannelMvc.perform(get("/api/v1/channels/abc")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
     }
 
 }

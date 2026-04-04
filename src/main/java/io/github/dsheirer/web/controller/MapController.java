@@ -50,6 +50,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Map", description = "Live plottable entity map and persisted view settings")
 public class MapController
 {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(MapController.class);
+
     private final MapEntityService mMapEntityService;
     private final MutationRateLimiter mMutationRateLimiter;
     private final WebMapBridgeService mWebMapBridgeService;
@@ -96,7 +98,8 @@ public class MapController
         String decodedEntityId = URLDecoder.decode(entityId, StandardCharsets.UTF_8);
         if(!mMapEntityService.deleteEntity(decodedEntityId))
         {
-            throw new NoSuchElementException("Map entity not found: " + decodedEntityId);
+            LOGGER.debug("deleteEntity: entity not found for id '{}'", decodedEntityId);
+            throw new NoSuchElementException("Map entity not found");
         }
 
         mWebMapBridgeService.publishSnapshotAsync();

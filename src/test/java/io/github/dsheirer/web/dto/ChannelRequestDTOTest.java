@@ -46,7 +46,7 @@ class ChannelRequestDTOTest
             assertFalse(violations.isEmpty());
             assertTrue(violations.stream().anyMatch(violation ->
                     "frequencyHz".equals(violation.getPropertyPath().toString()) &&
-                            "frequencyHz must be > 0".equals(violation.getMessage())));
+                            "frequencyHz must be > 0 when specified".equals(violation.getMessage())));
         }
     }
 }

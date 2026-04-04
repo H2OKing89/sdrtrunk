@@ -81,7 +81,7 @@ public class PreferenceService
     /** Returns the names of all supported preference categories. */
     public Set<String> getCategories()
     {
-        return SUPPORTED_CATEGORIES;
+        return Set.copyOf(SUPPORTED_CATEGORIES);
     }
 
     /**
@@ -404,10 +404,15 @@ public class PreferenceService
                 continue;
             }
             Object fmt = m.get("format");
-            if(fmt != null)
+            if(fmt instanceof String fmtStr)
             {
                 p.setTalkgroupFormat(protocol,
-                        parseEnum(IntegerFormat.class, fmt.toString(), "format"));
+                        parseEnum(IntegerFormat.class, fmtStr, "format"));
+            }
+            else if(fmt != null)
+            {
+                throw new IllegalArgumentException("expected string for format, got: " +
+                        fmt.getClass().getSimpleName());
             }
             Object fw = m.get("fixedWidth");
             if(fw instanceof Boolean fixedWidth)

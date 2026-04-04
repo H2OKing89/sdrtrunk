@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 
 /**
@@ -29,6 +30,7 @@ public class RadioReferenceLoginRequestDTO
     @NotBlank
     private String mUsername;
     @NotBlank
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String mPassword;
     private Boolean mStoreCredentials;
 
