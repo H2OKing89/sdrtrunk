@@ -38,8 +38,8 @@ import io.github.dsheirer.rrapi.type.StateInfo;
 import io.github.dsheirer.rrapi.type.SystemInformation;
 import io.github.dsheirer.rrapi.type.Talkgroup;
 import io.github.dsheirer.rrapi.type.TalkgroupCategory;
-
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,8 +49,12 @@ import org.slf4j.LoggerFactory;
 public class CachingRadioReferenceService extends RadioReferenceService
 {
     private static final Logger mLog = LoggerFactory.getLogger(CachingRadioReferenceService.class);
+    private static final long COUNTRY_CACHE_TTL_HOURS = 24L;
+    private static final long LOOKUP_CACHE_TTL_HOURS = 6L;
+    private static final long COUNTRY_CACHE_TTL_MILLIS = TimeUnit.HOURS.toMillis(COUNTRY_CACHE_TTL_HOURS);
 
     private volatile List<Country> mCountriesCache;
+    private volatile long mCountriesCacheLoadedAtMillis;
     private LoadingCache<Integer,AgencyInfo> mAgencyInfoCache;
     private LoadingCache<Integer,CountryInfo> mCountryInfoCache;
     private LoadingCache<Integer,CountyInfo> mCountyInfoCache;
@@ -72,6 +76,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         super(authorizationInformation);
 
         mAgencyInfoCache = CacheBuilder.newBuilder()
+            .expireAfterWrite(LOOKUP_CACHE_TTL_HOURS, TimeUnit.HOURS)
             .maximumSize(1000)
             .build(new CacheLoader<Integer,AgencyInfo>()
             {
@@ -83,6 +88,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
             });
 
         mCountryInfoCache = CacheBuilder.newBuilder()
+            .expireAfterWrite(LOOKUP_CACHE_TTL_HOURS, TimeUnit.HOURS)
             .maximumSize(100)
             .build(new CacheLoader<Integer,CountryInfo>()
             {
@@ -94,6 +100,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
             });
 
         mCountyInfoCache = CacheBuilder.newBuilder()
+            .expireAfterWrite(LOOKUP_CACHE_TTL_HOURS, TimeUnit.HOURS)
             .maximumSize(1000)
             .build(new CacheLoader<Integer,CountyInfo>()
             {
@@ -105,6 +112,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
             });
 
         mStateInfoCache = CacheBuilder.newBuilder()
+            .expireAfterWrite(LOOKUP_CACHE_TTL_HOURS, TimeUnit.HOURS)
             .maximumSize(100)
             .build(new CacheLoader<Integer,StateInfo>()
             {
@@ -116,6 +124,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
             });
 
         mSystemInfoCache = CacheBuilder.newBuilder()
+            .expireAfterWrite(LOOKUP_CACHE_TTL_HOURS, TimeUnit.HOURS)
             .maximumSize(100)
             .build(new CacheLoader<Integer,SystemInformation>()
             {
@@ -127,6 +136,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
             });
 
         mSystemSitesCache = CacheBuilder.newBuilder()
+            .expireAfterWrite(LOOKUP_CACHE_TTL_HOURS, TimeUnit.HOURS)
             .maximumSize(1000)
             .build(new CacheLoader<Integer,List<Site>>()
             {
@@ -138,6 +148,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
             });
 
         mSubCategoryFrequencyCache = CacheBuilder.newBuilder()
+            .expireAfterWrite(LOOKUP_CACHE_TTL_HOURS, TimeUnit.HOURS)
             .maximumSize(1000)
             .build(new CacheLoader<Integer,List<Frequency>>()
             {
@@ -149,6 +160,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
             });
 
         mTalkgroupCache = CacheBuilder.newBuilder()
+            .expireAfterWrite(LOOKUP_CACHE_TTL_HOURS, TimeUnit.HOURS)
             .maximumSize(100)
             .build(new CacheLoader<Integer,List<Talkgroup>>()
             {
@@ -160,6 +172,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
             });
 
         mTalkgroupCategoryCache = CacheBuilder.newBuilder()
+            .expireAfterWrite(LOOKUP_CACHE_TTL_HOURS, TimeUnit.HOURS)
             .maximumSize(100)
             .build(new CacheLoader<Integer,List<TalkgroupCategory>>()
             {
@@ -174,19 +187,22 @@ public class CachingRadioReferenceService extends RadioReferenceService
     @Override
     public List<Country> getCountries() throws RadioReferenceException
     {
+        long now = System.currentTimeMillis();
         List<Country> cachedCountries = mCountriesCache;
-        if(cachedCountries != null)
+        if(cachedCountries != null && (now - mCountriesCacheLoadedAtMillis) < COUNTRY_CACHE_TTL_MILLIS)
         {
             return cachedCountries;
         }
 
         synchronized(this)
         {
+            now = System.currentTimeMillis();
             cachedCountries = mCountriesCache;
-            if(cachedCountries == null)
+            if(cachedCountries == null || (now - mCountriesCacheLoadedAtMillis) >= COUNTRY_CACHE_TTL_MILLIS)
             {
                 cachedCountries = super.getCountries();
                 mCountriesCache = cachedCountries;
+                mCountriesCacheLoadedAtMillis = now;
             }
         }
 

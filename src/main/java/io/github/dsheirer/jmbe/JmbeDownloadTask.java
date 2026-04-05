@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.Objects;
 import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,9 +82,9 @@ public class JmbeDownloadTask implements Runnable
     public JmbeDownloadTask(Release release, Path libraryPath,
                              Consumer<String> progressCallback, Runnable onSuccess)
     {
-        mRelease = release;
-        mLibraryPath = libraryPath;
-        mProgressCallback = progressCallback;
+        mRelease = Objects.requireNonNull(release, "release must not be null");
+        mLibraryPath = Objects.requireNonNull(libraryPath, "libraryPath must not be null");
+        mProgressCallback = Objects.requireNonNull(progressCallback, "progressCallback must not be null");
         mOnSuccess = onSuccess;
     }
 

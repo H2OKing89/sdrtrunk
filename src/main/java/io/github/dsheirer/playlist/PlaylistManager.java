@@ -452,7 +452,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
         for(T item : items)
         {
             String uuid = uuidGetter.apply(item);
-            if(uuid == null || uuid.isEmpty())
+            if(uuid == null || uuid.isBlank())
             {
                 uuidSetter.accept(item, UUID.randomUUID().toString());
                 dirty = true;

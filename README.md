@@ -75,6 +75,23 @@ authentication or protecting the port with a firewall or reverse proxy that enfo
 > JWT-based token auth (replacing HTTP Basic) is planned for a future release. Until then, consider placing
 > a reverse proxy such as nginx or Caddy in front of the web console for production deployments.
 
+### CORS Origins (REST + WebSocket)
+
+Set `web.server.cors.allowed.origins` in the desktop Web preferences to a comma-separated list of explicit
+`http://` or `https://` origins for every UI host that should access the embedded server.
+
+At startup, this preference is normalized into the runtime property `web.cors.allowed-origins`, then consumed by:
+
+- `WebConfiguration` (`mCorsAllowedOrigins`) for `/api/**`
+- `WebSocketConfiguration` (`mCorsAllowedOrigins`) for `/ws/stomp`
+- `BinaryWebSocketConfiguration` (`mCorsAllowedOrigins`) for `/ws/spectrum`
+
+Production guidance:
+
+- Use explicit origins only (for example `https://console.example.com,https://ops.example.com`).
+- Do not use wildcard origins for authenticated deployments.
+- Keep localhost dev origins out of production unless they are intentionally required.
+
 ## Web Console Frontend Tooling
 The web frontend workspace under `web/` requires Node.js 20.11 or newer.
 

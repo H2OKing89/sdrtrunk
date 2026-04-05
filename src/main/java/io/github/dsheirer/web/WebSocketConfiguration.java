@@ -19,9 +19,9 @@
 
 package io.github.dsheirer.web;
 
-import java.util.Arrays;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.lang.NonNull;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
@@ -41,12 +41,9 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     private String mCorsAllowedOrigins;
 
     @Override
-    public void registerStompEndpoints(StompEndpointRegistry registry)
+    public void registerStompEndpoints(@NonNull StompEndpointRegistry registry)
     {
-        String[] allowedOrigins = Arrays.stream(mCorsAllowedOrigins.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isBlank())
-                .toArray(String[]::new);
+        String[] allowedOrigins = CorsOriginParser.parseAllowedOrigins(mCorsAllowedOrigins);
 
         var endpoint = registry.addEndpoint("/ws/stomp");
         if(allowedOrigins.length > 0)
@@ -64,7 +61,7 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     }
 
     @Override
-    public void configureMessageBroker(MessageBrokerRegistry registry)
+    public void configureMessageBroker(@NonNull MessageBrokerRegistry registry)
     {
         // In-memory broker — all topics live under /topic.
         // This deployment assumes a single application instance; STOMP messages are not shared

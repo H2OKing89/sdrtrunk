@@ -28,8 +28,17 @@ import io.github.dsheirer.preference.web.WebServerPreference;
 import io.github.dsheirer.settings.SettingsManager;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.security.JwtSecurityConfig;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -54,7 +63,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
  * logged; sdrtrunk continues running in Swing-only mode without crashing.
  *
  * <p>On first launch with no password configured a random 16-character password is generated,
- * printed once to stdout/log, and its bcrypt hash is persisted in {@link WebServerPreference}.
+ * written to a restricted file, and its bcrypt hash is persisted in {@link WebServerPreference}.
  */
 @SpringBootApplication(
     scanBasePackageClasses = {WebServerManager.class, JwtSecurityConfig.class},
@@ -65,6 +74,8 @@ public class WebServerManager
     private static final Logger mLog = LoggerFactory.getLogger(WebServerManager.class);
     private static final String PASSWORD_CHARS =
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*";
+    private static final String FIRST_LAUNCH_CREDENTIALS_FILE_NAME = "web-first-launch-credentials.txt";
+    private static final String FIRST_LAUNCH_CREDENTIALS_PATH_ENV_VAR = "SDRTRUNK_WEB_FIRST_LAUNCH_FILE";
 
     private final PlaylistManager mPlaylistManager;
     private final TunerManager mTunerManager;
@@ -75,7 +86,7 @@ public class WebServerManager
     private final SettingsManager mSettingsManager;
 
     private final AtomicReference<ConfigurableApplicationContext> mContextRef = new AtomicReference<>();
-    private volatile Thread mServerThread;
+    private Thread mServerThread;
 
     public WebServerManager(PlaylistManager playlistManager,
                              TunerManager tunerManager,
@@ -217,17 +228,15 @@ public class WebServerManager
         props.setProperty("springdoc.api-docs.path", "/api/v1/openapi.json");
         props.setProperty("springdoc.swagger-ui.path", "/api/v1/swagger-ui");
         // CORS allowed origins (injected into WebConfiguration and WebSocketConfiguration via @Value)
-        // Normalise CORS origins: trim whitespace around each entry before persisting
-        String normalisedOrigins = java.util.Arrays.stream(prefs.getCorsAllowedOrigins().split(","))
-                .map(String::trim)
-                .collect(java.util.stream.Collectors.joining(","));
+        // Normalise CORS origins once so all web CORS layers consume the same value.
+        String normalisedOrigins = CorsOriginParser.normalizeAllowedOrigins(prefs.getCorsAllowedOrigins());
         props.setProperty("web.cors.allowed-origins", normalisedOrigins);
         return props;
     }
 
     /**
      * Ensures a bcrypt-hashed password is stored in preferences.  If none is configured yet,
-     * generates a random 16-character password, logs it once, and persists its hash.
+     * generates a random 16-character password, writes it to a restricted file, and persists its hash.
      */
     private void ensurePasswordConfigured(WebServerPreference prefs)
     {
@@ -253,20 +262,17 @@ public class WebServerManager
         String bcryptHash = new BCryptPasswordEncoder().encode(password);
         prefs.setPasswordHash(bcryptHash);
 
-        // Print once to stdout so the operator can pick it up from the console or log file
-        String banner = "\n" +
-                "╔══════════════════════════════════════════════════════╗\n" +
-                "║  sdrtrunk web console — first-launch credentials     ║\n" +
-                "║                                                      ║\n" +
-                "║  Username : " + padRight(prefs.getUsername(), 40) + "║\n" +
-                "║  Password : " + padRight(password, 40) + "║\n" +
-                "║                                                      ║\n" +
-                "║  This message will NOT appear again.                 ║\n" +
-                "║  Change the password in Settings → Web Server.       ║\n" +
-                "╚══════════════════════════════════════════════════════╝";
+        Path credentialsPath = writeFirstLaunchCredentialsFile(prefs.getUsername(), password);
 
-            mLog.warn("First-launch web console credentials generated — change the password in Settings \u2192 Web Server.");
-        System.out.println(banner); // also stdout for headless deployments
+        if(credentialsPath != null)
+        {
+            mLog.warn("First-launch web console credentials generated and written to '{}'; read the file once, change the password in Settings -> Web Server, then delete the file.",
+                    credentialsPath.toAbsolutePath());
+        }
+        else
+        {
+            mLog.warn("First-launch web console credentials generated, but the credential file could not be written; set a known password immediately in Settings -> Web Server.");
+        }
     }
 
     private static String generateRandomPassword(int length)
@@ -280,9 +286,76 @@ public class WebServerManager
         return sb.toString();
     }
 
-    private static String padRight(String s, int n)
+    private Path writeFirstLaunchCredentialsFile(String username, String password)
     {
-        if(s == null) s = "";
-        return String.format("%-" + n + "s", s);
+        Path credentialsPath = resolveFirstLaunchCredentialsPath();
+
+        try
+        {
+            Path parent = credentialsPath.getParent();
+            if(parent != null)
+            {
+                Files.createDirectories(parent);
+            }
+
+            String content = "sdrtrunk web console first-launch credentials\n"
+                    + "username=" + username + "\n"
+                    + "password=" + password + "\n"
+                    + "note=change this password in Settings -> Web Server, then delete this file\n";
+
+            Files.writeString(credentialsPath, content, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+            restrictCredentialFilePermissions(credentialsPath);
+
+            return credentialsPath;
+        }
+        catch(IOException e)
+        {
+            mLog.error("Unable to write first-launch credentials file at '{}': {}",
+                    credentialsPath.toAbsolutePath(), e.getMessage(), e);
+            return null;
+        }
+    }
+
+    private Path resolveFirstLaunchCredentialsPath()
+    {
+        String pathOverride = System.getenv(FIRST_LAUNCH_CREDENTIALS_PATH_ENV_VAR);
+
+        if(pathOverride != null && !pathOverride.isBlank())
+        {
+            return Path.of(pathOverride.trim());
+        }
+
+        return mUserPreferences.getDirectoryPreference().getDirectoryConfiguration()
+                .resolve(FIRST_LAUNCH_CREDENTIALS_FILE_NAME);
+    }
+
+    private void restrictCredentialFilePermissions(Path credentialsPath)
+    {
+        try
+        {
+            Set<PosixFilePermission> posixPerms = PosixFilePermissions.fromString("rw-------");
+            Files.setPosixFilePermissions(credentialsPath, posixPerms);
+        }
+        catch(UnsupportedOperationException ignored)
+        {
+            File credentialsFile = credentialsPath.toFile();
+            boolean ownerRead = credentialsFile.setReadable(false, false)
+                    && credentialsFile.setReadable(true, true);
+            boolean ownerWrite = credentialsFile.setWritable(false, false)
+                    && credentialsFile.setWritable(true, true);
+            boolean noExecute = credentialsFile.setExecutable(false, false);
+
+            if(!(ownerRead && ownerWrite && noExecute))
+            {
+                mLog.warn("Could not fully restrict permissions for credential file '{}'; ensure only trusted users can access it.",
+                        credentialsPath.toAbsolutePath());
+            }
+        }
+        catch(IOException e)
+        {
+            mLog.warn("Unable to set POSIX permissions on credential file '{}': {}",
+                    credentialsPath.toAbsolutePath(), e.getMessage());
+        }
     }
 }

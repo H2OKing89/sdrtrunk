@@ -493,10 +493,7 @@ public class WebConfiguration implements WebMvcConfigurer
     @Override
     public void addCorsMappings(@NonNull CorsRegistry registry)
     {
-        String[] origins = java.util.Arrays.stream(mCorsAllowedOrigins.split(","))
-                .map(String::trim)
-                .filter(origin -> !origin.isBlank())
-                .toArray(String[]::new);
+        String[] origins = CorsOriginParser.parseAllowedOrigins(mCorsAllowedOrigins);
 
         CorsRegistration registration = registry.addMapping("/api/**")
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")

@@ -20,7 +20,6 @@
 package io.github.dsheirer.web;
 
 import io.github.dsheirer.web.bridge.WebSpectralService;
-import java.util.Arrays;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,10 +57,7 @@ public class BinaryWebSocketConfiguration implements WebSocketConfigurer
     @Override
     public void registerWebSocketHandlers(@NonNull WebSocketHandlerRegistry registry)
     {
-        String[] origins = Arrays.stream(mCorsAllowedOrigins.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isBlank())
-                .toArray(String[]::new);
+        String[] origins = CorsOriginParser.parseAllowedOrigins(mCorsAllowedOrigins);
 
         if(origins.length == 0)
         {

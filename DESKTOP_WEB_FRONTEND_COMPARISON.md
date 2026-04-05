@@ -2,7 +2,7 @@
 
 ## Bottom Line
 
-The web frontend should **not** mirror the desktop GUI almost exactly.
+The web frontend should preserve the desktop's domain model and workflows while replacing its window-based UI patterns.
 
 It should mirror the desktop application's **domain model, workflow priorities, and operational depth**, but it should not copy the desktop's **window choreography, menu structure, split-pane density, or editor-launch mechanics**. The desktop GUI is a Swing shell with JavaFX editor windows; the web should preserve the same operator mental model without pretending the browser is a desktop window manager.
 
@@ -46,9 +46,11 @@ The map and spectrum pages make sense as dedicated browser views. They preserve 
 
 ## Areas That Feel Out Of Place Or Too Shallow
 
-### 1. Tuners Are Presented As A Passive Inventory Instead Of An Operational Surface
+### 1. Tuners Are Presented As A Passive Inventory Instead Of An Operational Surface (Major)
 
 This is the clearest mismatch.
+
+**Complexity estimate:** Major — tuner control depth spans runtime behavior, hardware-specific options, and API contract coverage. Typical effort is 2-4 sprints depending on backend parity.
 
 On desktop, the tuner area is not just a status board. It is an active control surface with selection, configuration, and hardware-specific adjustments. In the web app, the current tuner page behaves mostly like a read-only card grid.
 
@@ -60,14 +62,16 @@ Why this feels wrong:
 
 What the web should do instead:
 
-- Add a tuner detail/editor route or expandable inline editor.
-- Expose enable/disable, retune, and supported tuner-specific controls.
-- Link each tuner clearly to its spectrum view.
-- Treat tuner status, control, and spectrum as one connected workflow rather than three loosely related surfaces.
+- Add a tuner detail/editor route or expandable inline editor. *(Tier: Major — requires operational editing flow, state handling, and likely backend contract expansion.)*
+- Expose enable/disable, retune, and supported tuner-specific controls. *(Tier: Major — involves validating hardware-specific command paths and error handling.)*
+- Link each tuner clearly to its spectrum view. *(Tier: Moderate — mostly route and navigation integration with modest backend touchpoints.)*
+- Treat tuner status, control, and spectrum as one connected workflow rather than three loosely related surfaces. *(Tier: Major — requires coordinated UX/state model across multiple existing pages.)*
 
-### 2. Broadcasts Are Under-Modeled
+### 2. Broadcasts Are Under-Modeled (Moderate)
 
 The broadcasts page currently behaves like a generic network target editor. That is too thin compared to both the desktop Streaming Editor and the web platform plan.
+
+**Complexity estimate:** Moderate — mostly frontend conditional form logic using existing DTO fields, with moderate validation and UX work.
 
 Why this feels wrong:
 
@@ -77,13 +81,15 @@ Why this feels wrong:
 
 What the web should do instead:
 
-- Render conditional fields based on broadcast type.
-- Keep alias-list assignment integrated with the main editing flow.
-- Make the page feel like a real streaming/broadcast configuration tool, not just a socket destination form.
+- Render conditional fields based on broadcast type. *(Tier: Moderate — primarily frontend dynamic form rendering tied to existing type-specific DTO fields.)*
+- Keep alias-list assignment integrated with the main editing flow. *(Tier: Moderate — cross-form UX coordination and validation consistency work.)*
+- Make the page feel like a real streaming/broadcast configuration tool, not just a socket destination form. *(Tier: Moderate — mostly UX restructuring and field grouping.)*
 
-### 3. Aliases Read Like A Report, Not An Editor
+### 3. Aliases Read Like A Report, Not An Editor (Major)
 
 The current aliases page is useful for browsing, but it does not yet feel like a real replacement for the desktop alias editor family.
+
+**Complexity estimate:** Major — alias CRUD, identifier editing, and action workflows require deeper authoring UX plus backend request-shape maturity.
 
 Why this feels wrong:
 
@@ -97,14 +103,16 @@ Important nuance:
 
 What the web should do instead:
 
-- Add clear alias CRUD flows.
-- Support identifier editing as a first-class workflow.
-- Eventually support the richer alias actions that matter on the desktop side.
-- Consider a list-plus-detail editor pattern instead of a browse-only table.
+- Add clear alias CRUD flows. *(Tier: Major — core metadata authoring surface with high migration impact and broader API coupling.)*
+- Support identifier editing as a first-class workflow. *(Tier: Major — complex editor state and polymorphic identifier form support.)*
+- Eventually support the richer alias actions that matter on the desktop side. *(Tier: Major — action-type UX plus backend mutation coverage expansion.)*
+- Consider a list-plus-detail editor pattern instead of a browse-only table. *(Tier: Moderate — frontend information architecture shift with minimal protocol risk.)*
 
-### 4. Icon Manager Is Missing The "Manage" Part
+### 4. Icon Manager Is Missing The "Manage" Part (Moderate)
 
 The current icon page can list icons, set a default, and delete. That is not enough for something labeled `Icon Manager`.
+
+**Complexity estimate:** Moderate — mostly frontend asset-management flows and API wiring; standard upload/preview mechanics with low domain risk.
 
 Why this feels wrong:
 
@@ -113,11 +121,11 @@ Why this feels wrong:
 
 What the web should do instead:
 
-- Add upload/import.
-- Add preview.
-- Keep set-default and delete, but make them secondary to basic asset creation and selection.
+- Add upload/import. *(Tier: Moderate — mostly frontend file handling with straightforward API integration; estimate: 1 sprint.)*
+- Add preview. *(Tier: Moderate — mostly frontend rendering/cache behavior using existing image endpoints.)*
+- Keep set-default and delete, but make them secondary to basic asset creation and selection. *(Tier: Quick Win — control hierarchy and layout emphasis change.)*
 
-### 5. Navigation Is Flatter Than The Desktop Mental Model
+### 5. Navigation Is Flatter Than The Desktop Mental Model (Quick Win)
 
 The current sidebar gives nearly every domain the same visual weight. That works mechanically, but it weakens the distinction between runtime monitoring surfaces and configuration/library surfaces.
 
@@ -125,10 +133,12 @@ This is not as serious as the tuner or alias gaps, but it is still a UX mismatch
 
 What the web should do instead:
 
-- Group navigation into sections such as `Monitoring`, `Configuration`, `Assets`, `Integrations`, and `System`.
-- Keep the browser-friendly sidebar, but preserve the desktop notion that some surfaces are runtime/operational and others are editor/admin tools.
+- Group navigation into sections such as `Monitoring`, `Configuration`, `Assets`, `Integrations`, and `System`. *(Tier: Quick Win — taxonomy and menu-structure update.)*
+- Keep the browser-friendly sidebar, but preserve the desktop notion that some surfaces are runtime/operational and others are editor/admin tools. *(Tier: Quick Win — UX labeling/grouping alignment.)*
 
-### 6. Channel Editing Is Mostly Good, But Channel Creation Is Too Minimal
+**Complexity estimate:** Quick Win — mostly information architecture and layout grouping with minimal backend dependency.
+
+### 6. Channel Editing Is Mostly Good, But Channel Creation Is Too Minimal (Quick Win)
 
 Channels are not a full mismatch. The channel detail page already does much better than the tuner, alias, or icon pages and is one of the stronger desktop-to-web translations.
 
@@ -140,10 +150,16 @@ The remaining issue is workflow shape:
 
 Recommended adjustment:
 
-- After creating a channel, redirect directly into the channel detail/editor route.
-- Treat the list-page form as a seed step, not the full authoring experience.
+- After creating a channel, redirect directly into the channel detail/editor route. *(Tier: Quick Win — route handoff polish with minimal backend dependency; estimate: <1 sprint.)*
+- Treat the list-page form as a seed step, not the full authoring experience. *(Tier: Quick Win — minor workflow framing and onboarding copy/UX updates.)*
 
 ## Current Parity Assessment
+
+**Assessment Key**
+
+- Good divergence = Web-native pattern improves on desktop model.
+- Good translation = Desktop workflow preserved with web-appropriate presentation.
+- Weak / out of place = Missing operational depth from desktop counterpart.
 
 | Area | Current Web Translation | Assessment |
 |---|---|---|
@@ -198,6 +214,12 @@ These are supporting resources and long-lived data.
 
 These are system/admin workflows rather than runtime operations.
 
+### Implementation Note
+
+- Represent the groups `Monitoring`, `Configuration`, `Assets / Library`, and `Integrations And System` as sidebar section headers.
+- Route prefixes are recommended for clarity (for example `/monitoring/*`, `/config/*`, `/assets/*`, `/system/*`), but keep the exact structure optional.
+- Preserve deep links regardless of grouping so direct URLs into any page continue to work.
+
 ## Recommendation
 
 Do **not** try to make the web frontend mirror the desktop almost exactly.
@@ -210,11 +232,13 @@ Instead:
 
 If I had to prioritize the current mismatches, I would do them in this order:
 
-1. Tuner control depth.
-2. Alias editing depth.
-3. Broadcast type-specific configuration.
-4. Icon upload/create management.
-5. Navigation grouping and post-create channel flow.
+**Prioritization basis:** ordered by operational frequency, migration impact, and depth currently hidden by shallow web flows.
+
+1. Tuner control depth — most frequent operator touchpoint; read-only tuner workflows block core runtime operation.
+2. Alias editing depth — central metadata authoring workflow; weak editing coverage blocks practical desktop migration.
+3. Broadcast type-specific configuration — capability exists in DTO-backed model but remains hidden behind a shallow generic form.
+4. Icon upload/create management — important asset workflow with lower operator frequency than tuner/alias editing.
+5. Navigation grouping and post-create channel flow — UX polish with current functional workarounds already available.
 
 ## Web Change Map
 

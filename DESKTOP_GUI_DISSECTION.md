@@ -980,6 +980,7 @@ The most important structural facts about the desktop GUI are:
    - the shared main spectral display,
    - additional detached spectrum frames from tuner editors.
 5. Much of the apparent complexity comes from factory-selected editor families rather than one enormous class per domain.
+6. State persistence is built into both Swing and JavaFX layers, so the GUI tries to reopen with familiar sizes, locations, and visibility toggles.
 
 ---
 
@@ -988,4 +989,3 @@ The most important structural facts about the desktop GUI are:
 | Version | Date | Notes |
 |---|---|---|
 | 1.0.0 | 2026-04-04 | Initial metadata entry. Update `lastUpdated` and bump version when major refactors change tracked file paths or GUI structure. |
-6. State persistence is built into both Swing and JavaFX layers, so the GUI tries to reopen with familiar sizes, locations, and visibility toggles.
