@@ -23,6 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
@@ -163,7 +164,33 @@ public class JwtSecurityConfig
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
             response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-            mObjectMapper.writeValue(response.getWriter(), problemDetail);
+
+            try
+            {
+                mObjectMapper.writeValue(response.getWriter(), problemDetail);
+            }
+            catch(IOException e)
+            {
+                mLog.warn("Failed to write ProblemDetail unauthorized response", e);
+
+                if(!response.isCommitted())
+                {
+                    response.resetBuffer();
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+
+                    try
+                    {
+                        response.getWriter().write("{\"title\":\"Unauthorized\"}");
+                        response.getWriter().flush();
+                    }
+                    catch(IOException fallbackException)
+                    {
+                        mLog.warn("Failed to write fallback unauthorized response body", fallbackException);
+                    }
+                }
+            }
         };
     }
 

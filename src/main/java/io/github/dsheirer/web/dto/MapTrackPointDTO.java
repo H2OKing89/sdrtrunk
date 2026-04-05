@@ -26,6 +26,14 @@ public record MapTrackPointDTO(double latitude, double longitude, long timestamp
 {
     public MapTrackPointDTO
     {
+        if(!Double.isFinite(latitude))
+        {
+            throw new IllegalArgumentException("latitude must be finite, got: " + latitude);
+        }
+        if(!Double.isFinite(longitude))
+        {
+            throw new IllegalArgumentException("longitude must be finite, got: " + longitude);
+        }
         if(latitude < -90.0 || latitude > 90.0)
         {
             throw new IllegalArgumentException("latitude must be in [-90, 90], got: " + latitude);

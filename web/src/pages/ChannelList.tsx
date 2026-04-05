@@ -169,7 +169,7 @@ function CreateChannelForm({
       setFormError('Decoder Type is required.')
       return
     }
-    if (typeof form.frequencyHz !== 'number' || !Number.isFinite(form.frequencyHz) || form.frequencyHz <= 0) {
+    if (form.frequencyHz != null && (!Number.isFinite(form.frequencyHz) || form.frequencyHz <= 0)) {
       setFormError('Frequency must be a positive number.')
       return
     }
@@ -213,11 +213,9 @@ function CreateChannelForm({
           </select>
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Frequency (Hz) *</label>
+          <label className="block text-xs text-gray-400 mb-1">Frequency (Hz)</label>
           <input
             type="number"
-            required
-            aria-required="true"
             step="1000"
             value={form.frequencyHz ?? ''}
             onChange={e => { setForm(f => ({ ...f, frequencyHz: e.target.value === '' ? undefined : Number(e.target.value) })); setFormError(null) }}

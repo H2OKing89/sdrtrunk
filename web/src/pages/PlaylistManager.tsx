@@ -65,11 +65,13 @@ export function PlaylistManager() {
   const deleteMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.delete(name),
     onMutate: () => setDeleteError(null),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      setDeleteConfirm(null)
+    },
     onError: (err: unknown) => {
       setDeleteError(getApiErrorMessage(err, 'Failed to delete playlist.'))
     },
-    onSettled: () => setDeleteConfirm(null),
   })
 
   const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables : null

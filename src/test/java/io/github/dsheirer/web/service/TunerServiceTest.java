@@ -22,22 +22,45 @@ package io.github.dsheirer.web.service;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.source.SourceException;
 import io.github.dsheirer.source.tuner.Tuner;
+import io.github.dsheirer.source.tuner.TunerType;
 import io.github.dsheirer.source.tuner.rtl.RTL2832TunerController;
 import io.github.dsheirer.source.tuner.manager.DiscoveredTuner;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
+import io.github.dsheirer.source.tuner.manager.TunerStatus;
 import io.github.dsheirer.source.tuner.ui.DiscoveredTunerModel;
 import io.github.dsheirer.web.dto.TunerDTO;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class TunerServiceTest
 {
+    @Test
+    void updateTuner_appliesRtlBiasTOnSuccess() throws Exception
+    {
+        DiscoveredTuner discoveredTuner = mockRtlDiscoveredTunerSuccess("rtl-001");
+        RTL2832TunerController controller =
+                (RTL2832TunerController) discoveredTuner.getTuner().getTunerController();
+
+        TunerService service = new TunerService(mockTunerManager(discoveredTuner), mock(UserPreferences.class));
+        TunerDTO request = new TunerDTO();
+        request.setBiasTEnabled(true);
+
+        Optional<TunerDTO> response = assertDoesNotThrow(() -> service.updateTuner("rtl-001", request));
+
+        assertTrue(response.isPresent());
+        verify(controller).setBiasT(true);
+    }
+
     @Test
     void updateTuner_wrapsUnexpectedRtlBiasTExceptions() throws Exception
     {
@@ -73,6 +96,25 @@ class TunerServiceTest
         when(tunerManager.getDiscoveredTunerModel()).thenReturn(discoveredTunerModel);
         when(discoveredTunerModel.getAvailableTuners()).thenReturn(List.of(discoveredTuner));
         return tunerManager;
+    }
+
+    private static DiscoveredTuner mockRtlDiscoveredTunerSuccess(String uniqueId) throws Exception
+    {
+        DiscoveredTuner discoveredTuner = mock(DiscoveredTuner.class);
+        Tuner tuner = mock(Tuner.class);
+        RTL2832TunerController controller = mock(RTL2832TunerController.class);
+
+        when(discoveredTuner.hasTuner()).thenReturn(true);
+        when(discoveredTuner.getTuner()).thenReturn(tuner);
+        when(discoveredTuner.getTunerStatus()).thenReturn(TunerStatus.ENABLED);
+        when(discoveredTuner.isEnabled()).thenReturn(true);
+
+        when(tuner.getUniqueID()).thenReturn(uniqueId);
+        when(tuner.getTunerController()).thenReturn(controller);
+        when(tuner.getTunerType()).thenReturn(TunerType.RAFAELMICRO_R820T);
+        when(tuner.getPreferredName()).thenReturn("RTL2832");
+
+        return discoveredTuner;
     }
 
     private static DiscoveredTuner mockRtlDiscoveredTuner(String uniqueId, RuntimeException biasTException)

@@ -21,7 +21,10 @@ package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Request payload for updating a preference category.
@@ -31,4 +34,9 @@ public record PreferenceUpdateRequest(
         @NotEmpty(message = "updates must not be empty")
         Map<String, Object> updates)
 {
+        public PreferenceUpdateRequest
+        {
+                updates = Collections.unmodifiableMap(new LinkedHashMap<>(
+                                Objects.requireNonNull(updates, "updates must be provided")));
+        }
 }

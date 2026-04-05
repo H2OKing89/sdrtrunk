@@ -31,4 +31,8 @@ public record RadioReferenceImportResultDTO(
         int aliasesSkipped,
         List<String> warnings)
 {
+        public RadioReferenceImportResultDTO
+        {
+                warnings = warnings == null ? List.of() : List.copyOf(warnings);
+        }
 }

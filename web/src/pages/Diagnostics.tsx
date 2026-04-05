@@ -175,7 +175,43 @@ function ReportDownloads() {
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+
+    let revoked = false
+    let revokeTimer: ReturnType<typeof setTimeout> | null = null
+
+    const cleanupListeners = () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('focus', onWindowFocus)
+    }
+
+    const revoke = () => {
+      if (revoked) {
+        return
+      }
+
+      revoked = true
+      cleanupListeners()
+
+      if (revokeTimer !== null) {
+        clearTimeout(revokeTimer)
+      }
+
+      URL.revokeObjectURL(url)
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        revoke()
+      }
+    }
+
+    const onWindowFocus = () => {
+      revoke()
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('focus', onWindowFocus)
+    revokeTimer = setTimeout(revoke, 10_000)
   }
 
   async function downloadProcessing() {

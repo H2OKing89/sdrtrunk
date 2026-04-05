@@ -30,15 +30,15 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import org.apache.commons.io.FileUtils;
-import org.rauschig.jarchivelib.ArchiveFormat;
-import org.rauschig.jarchivelib.Archiver;
-import org.rauschig.jarchivelib.ArchiverFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -109,8 +109,7 @@ public class JmbeDownloadTask implements Runnable
 
             progress(STATUS_DOWNLOADED + " " + creator);
             Path unzipped = creator.getParent();
-            Archiver archiver = ArchiverFactory.createArchiver(ArchiveFormat.ZIP);
-            archiver.extract(creator.toFile(), unzipped.toFile());
+            extractZipSafely(creator, unzipped);
             progress(STATUS_EXTRACTED + " " + unzipped);
 
             OSType osType = OSType.getCurrentOSType();
@@ -240,6 +239,46 @@ public class JmbeDownloadTask implements Runnable
         catch(IOException e)
         {
             mLog.warn("Error reading JMBE creator process output", e);
+        }
+    }
+
+    /**
+     * Extracts a ZIP archive into {@code outputDirectory} with Zip Slip protection.
+     */
+    private void extractZipSafely(Path archiveFile, Path outputDirectory) throws IOException
+    {
+        Path outputRoot = outputDirectory.toRealPath();
+
+        try(ZipInputStream zipInputStream = new ZipInputStream(Files.newInputStream(archiveFile)))
+        {
+            ZipEntry entry;
+
+            while((entry = zipInputStream.getNextEntry()) != null)
+            {
+                Path targetPath = outputRoot.resolve(entry.getName()).normalize();
+
+                if(!targetPath.startsWith(outputRoot))
+                {
+                    throw new IOException("Unsafe zip entry path: " + entry.getName());
+                }
+
+                if(entry.isDirectory())
+                {
+                    Files.createDirectories(targetPath);
+                }
+                else
+                {
+                    Path parent = targetPath.getParent();
+                    if(parent != null)
+                    {
+                        Files.createDirectories(parent);
+                    }
+
+                    Files.copy(zipInputStream, targetPath, StandardCopyOption.REPLACE_EXISTING);
+                }
+
+                zipInputStream.closeEntry();
+            }
         }
     }
 }

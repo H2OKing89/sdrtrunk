@@ -158,7 +158,7 @@ public class BroadcastService
             return false;
         }
         String broadcastName = match.get().getName();
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
         {
             removeBroadcastChannelAssignments(broadcastName);
             mPlaylistManager.getBroadcastModel().removeBroadcastConfiguration(match.get());
@@ -200,7 +200,7 @@ public class BroadcastService
         Set<String> desired = aliasListNames == null ? Set.of() : Set.copyOf(aliasListNames);
         List<Alias> allAliases = List.copyOf(mPlaylistManager.getAliasModel().getAliases());
 
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
         {
             for(Alias alias : allAliases)
             {

@@ -264,6 +264,10 @@ function parsePort(value: string): { value?: number; error?: string } {
     return { error: 'Port is required.' }
   }
 
+  if (!/^\d+$/.test(trimmed)) {
+    return { error: 'Port must be an integer between 1 and 65535.' }
+  }
+
   const parsed = Number.parseInt(trimmed, 10)
   if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
     return { error: 'Port must be an integer between 1 and 65535.' }
@@ -277,6 +281,10 @@ function parseOptionalPositiveInteger(value: string, label: string): { value?: n
 
   if (!trimmed) {
     return { value: undefined }
+  }
+
+  if (!/^\d+$/.test(trimmed)) {
+    return { error: `${label} must be a positive integer.` }
   }
 
   const parsed = Number.parseInt(trimmed, 10)

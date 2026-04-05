@@ -19,12 +19,14 @@
 
 package io.github.dsheirer.web.security;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Date;
 import java.util.Collections;
 import java.util.Objects;
 import org.slf4j.Logger;
@@ -48,6 +50,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
 {
     private static final Logger mLog = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final String ACCESS_TOKEN_TYPE = "access";
+    private static final String TYPE_CLAIM = "type";
+    private static final long QUERY_TOKEN_MAX_REMAINING_MS = JwtService.ACCESS_TOKEN_EXPIRY_MS;
 
     private final JwtService mJwtService;
 
@@ -122,12 +127,56 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
             return header.substring(BEARER_PREFIX.length()).trim();
         }
 
-        String queryToken = request.getParameter("token");
-        if(queryToken != null && !queryToken.isBlank())
+        // Query-string tokens can leak via browser history, intermediary logs, and Referer headers.
+        // Restricting this fallback to audio streaming plus short-lived access tokens reduces risk.
+        // See WEB_SECURITY_NOTES.md#jwt-query-token-fallback for trade-offs and preferred alternatives.
+        if(isAudioStreamPath(request))
         {
-            return queryToken.trim();
+            String queryToken = request.getParameter("token");
+            if(queryToken != null && !queryToken.isBlank())
+            {
+                String trimmed = queryToken.trim();
+                if(isAllowedShortLivedQueryToken(trimmed))
+                {
+                    return trimmed;
+                }
+
+                mLog.debug("Rejected query token for audio endpoint {}", request.getServletPath());
+            }
         }
 
         return null;
+    }
+
+    private boolean isAudioStreamPath(HttpServletRequest request)
+    {
+        String path = request.getServletPath();
+        return path != null && path.startsWith("/api/v1/audio/stream/");
+    }
+
+    private boolean isAllowedShortLivedQueryToken(String token)
+    {
+        try
+        {
+            Claims claims = mJwtService.validateToken(token);
+            String tokenType = claims.get(TYPE_CLAIM, String.class);
+            if(!ACCESS_TOKEN_TYPE.equals(tokenType))
+            {
+                return false;
+            }
+
+            Date expiration = claims.getExpiration();
+            if(expiration == null)
+            {
+                return false;
+            }
+
+            long remainingMs = expiration.getTime() - System.currentTimeMillis();
+            return remainingMs > 0 && remainingMs <= QUERY_TOKEN_MAX_REMAINING_MS;
+        }
+        catch(JwtException e)
+        {
+            return false;
+        }
     }
 }

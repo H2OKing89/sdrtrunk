@@ -61,7 +61,7 @@ class Phase2ControllerTest
     private AliasService mMockAliasService;
     private BroadcastService mMockBroadcastService;
     private TunerService mMockTunerService;
-        private MutationRateLimiter mMockMutationRateLimiter;
+    private MutationRateLimiter mMockMutationRateLimiter;
 
     private MockMvc mAliasMvc;
     private MockMvc mBroadcastMvc;
@@ -225,27 +225,27 @@ class Phase2ControllerTest
                 .andExpect(jsonPath("$[0].aliasListName").value("EMS"));
     }
 
-        @Test
-        void getAliasesByList_returns404_whenListMissing() throws Exception
-        {
-                when(mMockAliasService.getAliasesByList("Utilities")).thenReturn(Optional.empty());
+    @Test
+    void getAliasesByList_returns404_whenListMissing() throws Exception
+    {
+        when(mMockAliasService.getAliasesByList("Utilities")).thenReturn(Optional.empty());
 
-                mAliasMvc.perform(get("/api/v1/aliases/lists/Utilities").accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isNotFound());
-        }
+        mAliasMvc.perform(get("/api/v1/aliases/lists/Utilities").accept(MediaType.APPLICATION_JSON))
+                        .andExpect(status().isNotFound());
+    }
 
-        @Test
-        void createAlias_returns429_whenMutationRateLimited() throws Exception
-        {
-                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+    @Test
+    void createAlias_returns429_whenMutationRateLimited() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
-                mAliasMvc.perform(post("/api/v1/aliases")
-                                                .contentType(MediaType.APPLICATION_JSON)
-                                                .content("""
-                                                                {"name":"Ops"}
-                                                                """))
-                                .andExpect(status().isTooManyRequests());
-        }
+        mAliasMvc.perform(post("/api/v1/aliases")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("""
+                                                        {"name":"Ops"}
+                                                        """))
+                        .andExpect(status().isTooManyRequests());
+    }
 
     // =========================================================================
     // Broadcast — per-type fields
@@ -528,24 +528,24 @@ class Phase2ControllerTest
                 .andExpect(jsonPath("$.frequencyCorrection").value(3.0));
     }
 
-        @Test
-        void updateTuner_missingEnabledFieldLeavesEnabledNull() throws Exception
-        {
-                TunerDTO updated = new TunerDTO();
-                updated.setId("rtl-001");
+    @Test
+    void updateTuner_missingEnabledFieldLeavesEnabledNull() throws Exception
+    {
+        TunerDTO updated = new TunerDTO();
+        updated.setId("rtl-001");
 
-                when(mMockTunerService.updateTuner(eq("rtl-001"), any())).thenReturn(Optional.of(updated));
+        when(mMockTunerService.updateTuner(eq("rtl-001"), any())).thenReturn(Optional.of(updated));
 
-                mTunerMvc.perform(put("/api/v1/tuners/rtl-001")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"frequencyCorrection\":3.0}")
-                                .accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isOk());
+        mTunerMvc.perform(put("/api/v1/tuners/rtl-001")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"frequencyCorrection\":3.0}")
+                                        .accept(MediaType.APPLICATION_JSON))
+                        .andExpect(status().isOk());
 
-                ArgumentCaptor<TunerDTO> requestCaptor = ArgumentCaptor.forClass(TunerDTO.class);
-                verify(mMockTunerService).updateTuner(eq("rtl-001"), requestCaptor.capture());
-                Assertions.assertNull(requestCaptor.getValue().getEnabled());
-        }
+        ArgumentCaptor<TunerDTO> requestCaptor = ArgumentCaptor.forClass(TunerDTO.class);
+        verify(mMockTunerService).updateTuner(eq("rtl-001"), requestCaptor.capture());
+        Assertions.assertNull(requestCaptor.getValue().getEnabled());
+    }
 
     @Test
     void updateTuner_unsupportedField_returns422() throws Exception
@@ -714,35 +714,35 @@ class Phase2ControllerTest
                 .andExpect(status().isUnprocessableEntity());
     }
 
-        @Test
-        void setFrequency_missingFrequency_returns422() throws Exception
-        {
-                mTunerMvc.perform(put("/api/v1/tuners/rtl-001/frequency")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{}")
-                                .accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isUnprocessableEntity());
-        }
+    @Test
+    void setFrequency_missingFrequency_returns422() throws Exception
+    {
+        mTunerMvc.perform(put("/api/v1/tuners/rtl-001/frequency")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
 
-        @Test
-        void setFrequencyByName_blankTunerId_returns422() throws Exception
-        {
-                mTunerMvc.perform(put("/api/v1/tuners/frequency")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"tunerId\":\"   \",\"frequencyHz\":162550000}")
-                                .accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isUnprocessableEntity());
-        }
+    @Test
+    void setFrequencyByName_blankTunerId_returns422() throws Exception
+    {
+        mTunerMvc.perform(put("/api/v1/tuners/frequency")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tunerId\":\"   \",\"frequencyHz\":162550000}")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
 
-        @Test
-        void setEnabled_missingEnabled_returns422() throws Exception
-        {
-                mTunerMvc.perform(put("/api/v1/tuners/rtl-001/enabled")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{}")
-                                .accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isUnprocessableEntity());
-        }
+    @Test
+    void setEnabled_missingEnabled_returns422() throws Exception
+    {
+        mTunerMvc.perform(put("/api/v1/tuners/rtl-001/enabled")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnprocessableEntity());
+    }
 
     @Test
     void removeRecordingTuner_found_returns204() throws Exception

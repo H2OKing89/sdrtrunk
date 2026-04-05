@@ -6,20 +6,44 @@ interface AuthState {
   // Phase 7: JWT Bearer token stored in module memory only — never written to
   // sessionStorage or localStorage.  A page reload requires re-login.
   accessToken: string | null
+  expiresAt: number | null
   setAccessToken: (token: string, expiresIn: number, username: string) => void
   logout: () => void
+}
+
+let authExpiryTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearAuthExpiryTimer() {
+  if (authExpiryTimer !== null) {
+    clearTimeout(authExpiryTimer)
+    authExpiryTimer = null
+  }
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
   isAuthenticated: false,
   username: null,
   accessToken: null,
+  expiresAt: null,
 
-  setAccessToken: (token, _expiresIn, username) => {
-    set({ isAuthenticated: true, username, accessToken: token })
+  setAccessToken: (token, expiresIn, username) => {
+    clearAuthExpiryTimer()
+
+    const expiresInSeconds = Number.isFinite(expiresIn) ? Math.max(0, expiresIn) : 0
+    const expiresAt = expiresInSeconds > 0 ? Date.now() + expiresInSeconds * 1_000 : null
+
+    // TODO: replace auto-logout with proactive refresh before expiry once token lifecycle policy is finalized.
+    if (expiresAt != null) {
+      authExpiryTimer = setTimeout(() => {
+        useAuthStore.getState().logout()
+      }, Math.max(0, expiresAt - Date.now()))
+    }
+
+    set({ isAuthenticated: true, username, accessToken: token, expiresAt })
   },
 
   logout: () => {
-    set({ isAuthenticated: false, username: null, accessToken: null })
+    clearAuthExpiryTimer()
+    set({ isAuthenticated: false, username: null, accessToken: null, expiresAt: null })
   },
 }))

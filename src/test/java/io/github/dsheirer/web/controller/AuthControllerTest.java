@@ -88,9 +88,11 @@ class AuthControllerTest
                 .content("{\"username\":\"admin\",\"password\":\"secret\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isString())
-                .andExpect(jsonPath("$.expiresIn").value(15 * 60))
+                .andExpect(jsonPath("$.expiresIn").value(JwtService.ACCESS_TOKEN_EXPIRY_MS / 1_000))
                 .andExpect(cookie().exists(AuthController.REFRESH_COOKIE_NAME))
                 .andExpect(cookie().httpOnly(AuthController.REFRESH_COOKIE_NAME, true))
+                .andExpect(cookie().maxAge(AuthController.REFRESH_COOKIE_NAME,
+                        (int)(JwtService.REFRESH_TOKEN_EXPIRY_MS / 1_000)))
                 .andExpect(cookie().path(AuthController.REFRESH_COOKIE_NAME,
                         AuthController.REFRESH_COOKIE_PATH));
     }
@@ -138,7 +140,7 @@ class AuthControllerTest
                 .cookie(new Cookie(AuthController.REFRESH_COOKIE_NAME, refreshToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isString())
-                .andExpect(jsonPath("$.expiresIn").value(15 * 60));
+                .andExpect(jsonPath("$.expiresIn").value(JwtService.ACCESS_TOKEN_EXPIRY_MS / 1_000));
     }
 
     @Test

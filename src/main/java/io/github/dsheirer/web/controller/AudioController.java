@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -101,13 +102,17 @@ public class AudioController
     private ResponseEntity<ResponseBodyEmitter> buildStreamingBody(String channelUuid)
     {
         ResponseBodyEmitter emitter = new ResponseBodyEmitter(0L);
-        StreamConsumer consumer = mWebAudioService.registerStream(channelUuid);
-
         AtomicBoolean cleanedUp = new AtomicBoolean(false);
+        AtomicReference<StreamConsumer> consumerRef = new AtomicReference<>();
+
         Runnable cleanup = () -> {
             if(cleanedUp.compareAndSet(false, true))
             {
-                mWebAudioService.unregisterStream(consumer);
+                StreamConsumer consumer = consumerRef.get();
+                if(consumer != null)
+                {
+                    mWebAudioService.unregisterStream(consumer);
+                }
             }
         };
 
@@ -117,6 +122,20 @@ public class AudioController
             emitter.complete();
         });
         emitter.onError(error -> cleanup.run());
+
+        final StreamConsumer consumer;
+        try
+        {
+            consumer = mWebAudioService.registerStream(channelUuid);
+            consumerRef.set(consumer);
+        }
+        catch(Exception e)
+        {
+            cleanup.run();
+            mLog.warn("Unable to register audio stream consumer: channelUuid={}", channelUuid, e);
+            emitter.complete();
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
 
         Thread writer = new Thread(() -> {
             try

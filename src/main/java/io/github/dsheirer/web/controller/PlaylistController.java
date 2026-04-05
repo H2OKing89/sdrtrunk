@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.controller;
 
+import io.github.dsheirer.web.dto.NameRequest;
 import io.github.dsheirer.web.dto.PlaylistFileDTO;
 import io.github.dsheirer.web.exception.BadRequestException;
 import io.github.dsheirer.web.exception.InternalServerException;
@@ -49,34 +50,6 @@ public class PlaylistController
 {
     private final PlaylistService mPlaylistService;
     private final MutationRateLimiter mMutationRateLimiter;
-
-    /** Request body for switch-active and create/clone operations. */
-    @SuppressWarnings("unused")
-    private static class NameRequest
-    {
-        private String name;
-        private String sourceName;
-
-        public String getName()
-        {
-            return name;
-        }
-
-        public void setName(String name)
-        {
-            this.name = name;
-        }
-
-        public String getSourceName()
-        {
-            return sourceName;
-        }
-
-        public void setSourceName(String sourceName)
-        {
-            this.sourceName = sourceName;
-        }
-    }
 
     public PlaylistController(PlaylistService playlistService, MutationRateLimiter mutationRateLimiter)
     {

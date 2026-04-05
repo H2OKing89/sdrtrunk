@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ChannelMapDTOTest
 {
     @Test
-    void ranges_areDefensivelyCopiedAndRemainImmutable()
+    void constructor_defensivelyCopiesRanges()
     {
         ChannelMapDTO.RangeDTO original = new ChannelMapDTO.RangeDTO(1, 4, 851_012_500L, 12_500L);
         List<ChannelMapDTO.RangeDTO> source = new ArrayList<>();
@@ -41,8 +41,22 @@ class ChannelMapDTOTest
 
         assertEquals(1, dto.getRanges().size());
         assertEquals(1, dto.getRanges().get(0).getFirst());
-        assertThrows(UnsupportedOperationException.class,
-                () -> dto.getRanges().add(new ChannelMapDTO.RangeDTO()));
+    }
+
+    @Test
+    void getRanges_returnsUnmodifiableList()
+    {
+    ChannelMapDTO dto = new ChannelMapDTO("map-1", "Metro",
+        List.of(new ChannelMapDTO.RangeDTO(1, 4, 851_012_500L, 12_500L)));
+
+    assertThrows(UnsupportedOperationException.class,
+        () -> dto.getRanges().add(new ChannelMapDTO.RangeDTO()));
+    }
+
+    @Test
+    void setRanges_defensivelyCopies()
+    {
+    ChannelMapDTO dto = new ChannelMapDTO("map-1", "Metro", List.of());
 
         ChannelMapDTO.RangeDTO replacement = new ChannelMapDTO.RangeDTO(10, 12, 852_000_000L, 6_250L);
         List<ChannelMapDTO.RangeDTO> updated = new ArrayList<>();
@@ -53,6 +67,13 @@ class ChannelMapDTOTest
 
         assertEquals(1, dto.getRanges().size());
         assertEquals(10, dto.getRanges().get(0).getFirst());
+    }
+
+    @Test
+    void setRanges_normalizesNullToEmptyImmutable()
+    {
+        ChannelMapDTO dto = new ChannelMapDTO("map-1", "Metro",
+                List.of(new ChannelMapDTO.RangeDTO(1, 4, 851_012_500L, 12_500L)));
 
         dto.setRanges(null);
 

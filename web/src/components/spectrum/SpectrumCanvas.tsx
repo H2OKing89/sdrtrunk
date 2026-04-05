@@ -50,12 +50,6 @@ export function SpectrumCanvas({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const scheduleRender = () => {
-      if (rafRef.current === null) {
-        rafRef.current = requestAnimationFrame(render)
-      }
-    }
-
     const render = () => {
       rafRef.current = null
 
@@ -129,12 +123,9 @@ export function SpectrumCanvas({
       ctx.fillStyle = lineColor
       ctx.fill()
       ctx.globalAlpha = 1
-
-      scheduleRender()
     }
 
     renderRef.current = render
-    scheduleRender()
 
     return () => {
       renderRef.current = () => {
@@ -165,9 +156,6 @@ export function SpectrumCanvas({
         smoothedRef.current = null
       }
 
-      if (width > 0 && height > 0 && rafRef.current === null) {
-        rafRef.current = requestAnimationFrame(renderRef.current)
-      }
     }
 
     updateSize()

@@ -3,6 +3,18 @@ import { useShallow } from 'zustand/react/shallow'
 import { useAudioStore } from '../../store/audioStore'
 import { useAudioStream } from '../../hooks/useAudioStream'
 
+function deriveChannelLabel(channelUuid: string | null | undefined): string | null {
+  if (channelUuid === null) {
+    return 'All Channels'
+  }
+
+  if (channelUuid) {
+    return `Channel ${channelUuid.slice(0, 8)}…`
+  }
+
+  return null
+}
+
 /**
  * Persistent audio player bottom bar rendered once in AppShell (outside the route outlet).
  *
@@ -48,11 +60,7 @@ export function AudioPlayer() {
     el.muted = muted
   }, [volume, muted])
 
-  const channelLabel = channelUuid === null
-    ? 'All Channels'
-    : channelUuid
-    ? `Channel ${channelUuid.slice(0, 8)}…`
-    : null
+  const channelLabel = deriveChannelLabel(channelUuid)
 
   const statusLabel = streamStatus === 'connecting'
     ? 'Connecting audio…'

@@ -26,6 +26,7 @@ import javafx.collections.FXCollections;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -61,8 +62,8 @@ class IconServiceTest
         assertEquals(1, icons.size());
         assertEquals("Police", icons.get(0).name());
         assertEquals("/icons/police.png", icons.get(0).path());
-        assertEquals(false, icons.get(0).defaultIcon());
-        assertEquals(false, icons.get(0).standardIcon());
+        assertFalse(icons.get(0).defaultIcon());
+        assertFalse(icons.get(0).standardIcon());
         assertThrows(UnsupportedOperationException.class, () -> icons.add(new IconDTO("Fire", "/icons/fire.png", false, false)));
     }
 

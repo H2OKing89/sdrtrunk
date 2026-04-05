@@ -256,6 +256,7 @@ public class SDRTrunk implements Listener<TunerEvent>
         mWebServerManager = new WebServerManager(mPlaylistManager, mTunerManager, mUserPreferences,
             mResourceMonitor, mIconModel, mapService, mSettingsManager);
         ThreadPool.CACHED.execute(() -> {
+            mLog.info("Attempting asynchronous web server startup via mWebServerManager.start()");
             try
             {
                 mWebServerManager.start();

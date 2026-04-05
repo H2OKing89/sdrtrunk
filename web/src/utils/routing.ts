@@ -1,4 +1,4 @@
-export function sanitizeRedirectPath(path: string | null) {
+export function sanitizeRedirectPath(path: string | null): string {
   if (!path) {
     return '/dashboard'
   }

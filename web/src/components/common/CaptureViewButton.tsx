@@ -35,7 +35,7 @@ export function CaptureViewButton({
       const dataUrl = await toPng(target, {
         backgroundColor: '#030712',
         cacheBust: true,
-        pixelRatio: Math.max(2, window.devicePixelRatio || 1),
+        pixelRatio: window.devicePixelRatio || 2,
         filter: (node) => !(node instanceof HTMLElement && node.dataset.captureIgnore === 'true'),
       })
 

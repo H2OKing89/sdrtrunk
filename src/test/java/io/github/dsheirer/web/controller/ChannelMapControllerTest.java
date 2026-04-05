@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -137,6 +138,23 @@ class ChannelMapControllerTest
     }
 
     @Test
+    void updateChannelMap_returns404_whenNotFound() throws Exception
+    {
+        when(mMockChannelMapService.updateChannelMap(eq("missing-map"), any()))
+                .thenReturn(Optional.empty());
+
+        mMvc.perform(put("/api/v1/channel-maps/missing-map")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Metro Updated","ranges":[]}
+                                """))
+                .andExpect(status().isNotFound());
+
+        verify(mMockChannelMapService).updateChannelMap(eq("missing-map"), any());
+    }
+
+    @Test
     void deleteChannelMap_returns204_whenSuccessful() throws Exception
     {
         when(mMockChannelMapService.deleteChannelMap(any())).thenReturn(true);
@@ -145,5 +163,16 @@ class ChannelMapControllerTest
                 .andExpect(status().isNoContent());
 
         verify(mMockChannelMapService).deleteChannelMap(any());
+    }
+
+    @Test
+    void deleteChannelMap_returns404_whenNotFound() throws Exception
+    {
+        when(mMockChannelMapService.deleteChannelMap("nonexistent")).thenReturn(false);
+
+        mMvc.perform(delete("/api/v1/channel-maps/nonexistent"))
+                .andExpect(status().isNotFound());
+
+        verify(mMockChannelMapService).deleteChannelMap("nonexistent");
     }
 }

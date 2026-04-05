@@ -37,4 +37,11 @@ public record RadioReferenceBrowserDTO(
         List<RadioReferenceSystemSummaryDTO> systems,
         RadioReferenceSystemDetailsDTO selectedSystem)
 {
+        public RadioReferenceBrowserDTO
+        {
+                countries = countries == null ? List.of() : List.copyOf(countries);
+                states = states == null ? List.of() : List.copyOf(states);
+                counties = counties == null ? List.of() : List.copyOf(counties);
+                systems = systems == null ? List.of() : List.copyOf(systems);
+        }
 }

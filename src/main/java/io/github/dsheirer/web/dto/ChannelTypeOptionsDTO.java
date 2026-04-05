@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.dto;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Runtime-backed channel editor type options used by the web client.
@@ -31,6 +32,11 @@ public record ChannelTypeOptionsDTO(List<String> decoderTypes,
 {
     public ChannelTypeOptionsDTO
     {
+        Objects.requireNonNull(decoderTypes, "decoderTypes must not be null");
+        Objects.requireNonNull(auxiliaryDecoders, "auxiliaryDecoders must not be null");
+        Objects.requireNonNull(recordingTypes, "recordingTypes must not be null");
+        Objects.requireNonNull(eventLogTypes, "eventLogTypes must not be null");
+
         decoderTypes = List.copyOf(decoderTypes);
         auxiliaryDecoders = List.copyOf(auxiliaryDecoders);
         recordingTypes = List.copyOf(recordingTypes);

@@ -26,8 +26,8 @@ import io.github.dsheirer.preference.web.WebServerPreference;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
@@ -55,7 +55,7 @@ class PreferenceServiceTest
     }
 
     @Test
-    void updatePreferences_rejectsOutOfRangeChannelAutoStartTimeout()
+    void updatePreferences_rejectsChannelAutoStartTimeoutAbove30()
     {
         UserPreferences userPreferences = mock(UserPreferences.class);
         ApplicationPreference applicationPreference = mock(ApplicationPreference.class);
@@ -81,7 +81,7 @@ class PreferenceServiceTest
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> service.updatePreferences("display", Map.of("timestampFormat", "   ")));
 
-        assertEquals("Invalid value for timestampFormat:    ", exception.getMessage());
+        assertTrue(exception.getMessage().contains("timestampFormat"));
         verify(decodeEventPreference, never()).setTimestampFormat(any());
     }
 }

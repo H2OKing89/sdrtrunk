@@ -56,14 +56,63 @@ function arraysEqual(a: string[] | undefined, b: string[] | undefined): boolean 
   return true
 }
 
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) {
+    return true
+  }
+
+  if (typeof a !== typeof b) {
+    return false
+  }
+
+  if (a == null || b == null) {
+    return false
+  }
+
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false
+    }
+
+    for (let index = 0; index < a.length; index += 1) {
+      if (!deepEqual(a[index], b[index])) {
+        return false
+      }
+    }
+
+    return true
+  }
+
+  if (typeof a === 'object') {
+    const aRecord = a as Record<string, unknown>
+    const bRecord = b as Record<string, unknown>
+
+    const keysA = Object.keys(aRecord)
+    const keysB = Object.keys(bRecord)
+
+    if (keysA.length !== keysB.length) {
+      return false
+    }
+
+    for (const key of keysA) {
+      if (!Object.prototype.hasOwnProperty.call(bRecord, key)) {
+        return false
+      }
+
+      if (!deepEqual(aRecord[key], bRecord[key])) {
+        return false
+      }
+    }
+
+    return true
+  }
+
+  return false
+}
+
 /** Stable deep-equality for Record<string, unknown> that is field-order-insensitive. */
 function configsEqual(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean {
-  if (a === b) return true
-  if (!a || !b) return a === b
-  const keysA = Object.keys(a).sort()
-  const keysB = Object.keys(b).sort()
-  if (keysA.length !== keysB.length) return false
-  return keysA.every((k, i) => keysB[i] === k && JSON.stringify(a[k]) === JSON.stringify(b[k]))
+  return deepEqual(a, b)
 }
 
 function compareFormToChannel(form: ChannelRequest, channel: ChannelDTO): boolean {

@@ -9,8 +9,11 @@ import {
   type AliasIdentifierDTO,
   type AliasRequest,
 } from '../api/client'
+import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
 const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
+// Intentionally module-scoped warning dedupe state: non-critical if concurrent renders race,
+// and bounded by MAX_WARNED_ALIAS_FALLBACK_KEYS to avoid unbounded growth. NEW_ALIAS_KEY marks local draft rows.
 const MAX_WARNED_ALIAS_FALLBACK_KEYS = 500
 const warnedFallbackKeys = new Set<string>()
 const NEW_ALIAS_KEY = '__new_alias__'
@@ -345,6 +348,7 @@ export function AliasList() {
   const [selectedAliasKey, setSelectedAliasKey] = useState<string | null>(null)
   const [draft, setDraft] = useState<AliasDraft | null>(null)
   const [mutationError, setMutationError] = useState<string | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<{ uuid: string; name: string; trigger: HTMLButtonElement | null } | null>(null)
   const savedDraftRef = useRef<string | null>(null)
   const isDirtyRef = useRef(false)
 
@@ -378,6 +382,7 @@ export function AliasList() {
     savedDraftRef.current = null
     setSelectedAliasKey(null)
     setDraft(null)
+    setDeleteConfirm(null)
     setMutationError(null)
   }, [selectedList])
 
@@ -432,6 +437,7 @@ export function AliasList() {
     onMutate: () => setMutationError(null),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['aliases'] })
+      setDeleteConfirm(null)
       savedDraftRef.current = null
       setSelectedAliasKey(null)
       setDraft(null)
@@ -500,21 +506,24 @@ export function AliasList() {
     updateMutation.mutate({ uuid: draft.uuid, request: result.request as AliasRequest })
   }
 
-  function handleDelete() {
+  function openDeleteModal(trigger: HTMLButtonElement | null) {
     if (!draft?.uuid) {
       setMutationError('This alias cannot be deleted from the web console until it has a UUID.')
       return
     }
 
-    if (window.confirm(`Delete alias "${draft.name}"?`)) {
-      deleteMutation.mutate(draft.uuid)
-    }
+    setDeleteConfirm({ uuid: draft.uuid, name: draft.name, trigger })
+  }
+
+  function closeDeleteModal() {
+    setDeleteConfirm(null)
   }
 
   const mutationPending = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending
 
   // Dirty detection for unsaved alias changes.
-  const isDirty = draft !== null && JSON.stringify(draft) !== savedDraftRef.current
+  const serializedDraft = useMemo(() => (draft ? JSON.stringify(draft) : null), [draft])
+  const isDirty = serializedDraft !== null && serializedDraft !== savedDraftRef.current
   isDirtyRef.current = isDirty
   const blocker = useBlocker(() => isDirtyRef.current)
   useEffect(() => {
@@ -809,7 +818,7 @@ export function AliasList() {
                   </button>
                   {selectedAliasKey !== NEW_ALIAS_KEY && (
                     <button
-                      onClick={handleDelete}
+                      onClick={(event) => openDeleteModal(event.currentTarget)}
                       disabled={deleteMutation.isPending || !draft.uuid}
                       className="rounded bg-red-900 px-4 py-2 text-sm text-white hover:bg-red-800 disabled:opacity-50 transition-colors"
                     >
@@ -822,6 +831,18 @@ export function AliasList() {
           </section>
         </div>
       </div>
+
+      {deleteConfirm && (
+        <ConfirmationModal
+          title="Delete alias?"
+          description={`Delete alias "${deleteConfirm.name}"?`}
+          confirmBusy={deleteMutation.isPending}
+          errorMessage={deleteMutation.isError ? (mutationError ?? 'Failed to delete alias.') : null}
+          restoreFocusTo={deleteConfirm.trigger}
+          onConfirm={() => deleteMutation.mutate(deleteConfirm.uuid)}
+          onCancel={closeDeleteModal}
+        />
+      )}
     </div>
   )
 }

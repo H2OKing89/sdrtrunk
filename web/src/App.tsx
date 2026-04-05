@@ -80,18 +80,18 @@ export default function App() {
                 <Route path="/login" element={<AuthenticatedLoginRedirect />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
-          </Suspense>
-        </ErrorBoundary>
-      </AppShell>
+            </Suspense>
+          </ErrorBoundary>
+        </AppShell>
       ) : (
         <ErrorBoundary>
           <Suspense fallback={fallback}>
-          <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route path="*" element={<LoginRedirect />} />
-          </Routes>
-        </Suspense>
-      </ErrorBoundary>
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route path="*" element={<LoginRedirect />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
       )}
     </BrowserRouter>
   )

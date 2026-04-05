@@ -156,7 +156,7 @@ class JwtServiceTest
     }
 
     @Test
-    void isAccessToken_returnsFalseOnExpiredToken()
+    void isAccessToken_returnsFalseOnMalformedToken()
     {
         // Cannot easily fast-forward time, but we can verify the method returns false on garbage.
         assertFalse(mJwtService.isAccessToken("garbage.token.value"));

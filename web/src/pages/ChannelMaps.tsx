@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelMapsApi, getApiErrorMessage, type ChannelMapDTO, type ChannelMapRangeDTO, type ChannelMapRequest } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
@@ -242,6 +242,7 @@ function ChannelMapForm({
   const [ranges, setRanges] = useState<EditableChannelMapRange[]>(() =>
     (initial?.ranges ?? []).map(toEditableRange)
   )
+  const nameInputId = useId()
   const [rangeError, setRangeError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
 
@@ -302,8 +303,9 @@ function ChannelMapForm({
       {saveError && <p className="text-red-400 text-sm">{saveError}</p>}
       {rangeError && <p className="text-red-400 text-sm">{rangeError}</p>}
       <div>
-        <label className="block text-xs text-gray-400 mb-1">Name *</label>
+        <label htmlFor={nameInputId} className="block text-xs text-gray-400 mb-1">Name *</label>
         <input
+          id={nameInputId}
           required
           value={name}
           onChange={e => { setName(e.target.value); setNameError(null) }}

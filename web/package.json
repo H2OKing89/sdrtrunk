@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.app.json && vite build",
+    "build": "tsc -p tsconfig.app.json && vite build && npm run openapi:minify:dist",
     "preview": "vite preview",
-    "generate-api": "openapi-ts",
+    "generate-api": "npm run openapi:pretty && openapi-ts",
+    "openapi:pretty": "node scripts/openapi-spec.mjs",
+    "openapi:minify:dist": "node scripts/openapi-spec.mjs --minify --output dist/specs/openapi.json",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {

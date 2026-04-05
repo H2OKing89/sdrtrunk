@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.lang.NonNull;
@@ -140,7 +141,8 @@ public class WebSpectralService extends AbstractWebSocketHandler
             buf.putFloat(db);
         }
 
-        return new BinaryMessage(buf.array());
+        byte[] payload = buf.array().clone();
+        return new BinaryMessage(payload);
     }
 
     // ── WebSocketHandler ─────────────────────────────────────────────────────
@@ -202,6 +204,21 @@ public class WebSpectralService extends AbstractWebSocketHandler
     public void destroy()
     {
         mSendExecutor.shutdownNow();
+
+        try
+        {
+            if(!mSendExecutor.awaitTermination(3, TimeUnit.SECONDS))
+            {
+                LOGGER.warn("Spectrum send executor did not terminate cleanly; forcing shutdown");
+                mSendExecutor.shutdownNow();
+            }
+        }
+        catch(InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Interrupted while waiting for spectrum send executor shutdown", e);
+            mSendExecutor.shutdownNow();
+        }
 
         for(TunerSessionGroup group : mGroups.values())
         {

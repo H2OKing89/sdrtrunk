@@ -134,6 +134,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
   const statusColor = STATUS_COLOR[tuner.status] ?? 'text-gray-400'
   const canMutate = tuner.status !== 'REMOVED'
   const hasAdvancedControls = hasHardwareControls(tuner)
+  const fieldIdPrefix = `tuner-${tuner.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`
 
   function syncUpdatedTuner(updated: TunerDTO) {
     queryClient.setQueryData<TunerDTO[]>(['tuners'], (existing) => patchTunerList(existing, updated))
@@ -336,8 +337,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
               <p className="text-xs text-gray-500">Adjust the tuner center frequency without leaving the control surface.</p>
             </div>
             <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-              <Field label="Center Frequency (MHz)">
+              <Field id={`${fieldIdPrefix}-center-frequency`} label="Center Frequency (MHz)">
                 <input
+                  id={`${fieldIdPrefix}-center-frequency`}
                   value={frequencyInput}
                   onChange={(event) => setFrequencyInput(event.target.value)}
                   placeholder="851.012500"
@@ -365,8 +367,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
               <>
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {tuner.frequencyCorrection != null && (
-                    <Field label="Frequency Correction (ppm)">
+                    <Field id={`${fieldIdPrefix}-frequency-correction`} label="Frequency Correction (ppm)">
                       <input
+                        id={`${fieldIdPrefix}-frequency-correction`}
                         value={hardwareForm.frequencyCorrection}
                         onChange={(event) => setHardwareForm((current) => ({ ...current, frequencyCorrection: event.target.value }))}
                         inputMode="decimal"
@@ -376,8 +379,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                   )}
 
                   {tuner.lnaGain != null && (
-                    <Field label="LNA Gain">
+                    <Field id={`${fieldIdPrefix}-lna-gain`} label="LNA Gain">
                       <input
+                        id={`${fieldIdPrefix}-lna-gain`}
                         value={hardwareForm.lnaGain}
                         onChange={(event) => setHardwareForm((current) => ({ ...current, lnaGain: event.target.value }))}
                         inputMode="numeric"
@@ -387,8 +391,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                   )}
 
                   {tuner.ifGain != null && (
-                    <Field label="IF Gain">
+                    <Field id={`${fieldIdPrefix}-if-gain`} label="IF Gain">
                       <input
+                        id={`${fieldIdPrefix}-if-gain`}
                         value={hardwareForm.ifGain}
                         onChange={(event) => setHardwareForm((current) => ({ ...current, ifGain: event.target.value }))}
                         inputMode="numeric"
@@ -398,8 +403,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                   )}
 
                   {tuner.mixerGain != null && (
-                    <Field label="Mixer Gain">
+                    <Field id={`${fieldIdPrefix}-mixer-gain`} label="Mixer Gain">
                       <input
+                        id={`${fieldIdPrefix}-mixer-gain`}
                         value={hardwareForm.mixerGain}
                         onChange={(event) => setHardwareForm((current) => ({ ...current, mixerGain: event.target.value }))}
                         inputMode="numeric"
@@ -409,8 +415,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                   )}
 
                   {tuner.basebandGainReduction != null && (
-                    <Field label="Baseband Gain Reduction">
+                    <Field id={`${fieldIdPrefix}-baseband-gr`} label="Baseband Gain Reduction">
                       <input
+                        id={`${fieldIdPrefix}-baseband-gr`}
                         value={hardwareForm.basebandGainReduction}
                         onChange={(event) => setHardwareForm((current) => ({ ...current, basebandGainReduction: event.target.value }))}
                         inputMode="numeric"
@@ -420,8 +427,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                   )}
 
                   {tuner.agcMode != null && (
-                    <Field label="AGC Mode">
+                    <Field id={`${fieldIdPrefix}-agc-mode`} label="AGC Mode">
                       <select
+                        id={`${fieldIdPrefix}-agc-mode`}
                         value={hardwareForm.agcMode}
                         onChange={(event) => setHardwareForm((current) => ({ ...current, agcMode: event.target.value }))}
                         className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
@@ -434,8 +442,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                   )}
 
                   {tuner.antennaSelection != null && (
-                    <Field label="Antenna Input">
+                    <Field id={`${fieldIdPrefix}-antenna-selection`} label="Antenna Input">
                       <select
+                        id={`${fieldIdPrefix}-antenna-selection`}
                         value={hardwareForm.antennaSelection}
                         onChange={(event) => setHardwareForm((current) => ({ ...current, antennaSelection: event.target.value }))}
                         className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
@@ -510,12 +519,12 @@ function SummaryItem({ label, children }: { label: string; children: React.React
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
-    <label className="block space-y-1">
-      <span className="text-xs text-gray-400">{label}</span>
+    <div className="block space-y-1">
+      <label htmlFor={id} className="text-xs text-gray-400">{label}</label>
       {children}
-    </label>
+    </div>
   )
 }
 

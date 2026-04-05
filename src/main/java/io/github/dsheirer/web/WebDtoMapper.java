@@ -34,6 +34,7 @@ import io.github.dsheirer.web.dto.MessageHistoryDTO;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Shared domain-to-web DTO mapping helpers for the web platform.
@@ -109,13 +110,13 @@ public final class WebDtoMapper
             var fromList = ids.getIdentifiers(Role.FROM);
             if(!fromList.isEmpty())
             {
-                dto.setFrom(fromList.get(0).toString());
+                dto.setFrom(fromList.stream().map(Object::toString).collect(Collectors.joining(", ")));
             }
 
             var toList = ids.getIdentifiers(Role.TO);
             if(!toList.isEmpty())
             {
-                dto.setTo(toList.get(0).toString());
+                dto.setTo(toList.stream().map(Object::toString).collect(Collectors.joining(", ")));
             }
         }
 

@@ -160,7 +160,7 @@ public class TunerController
     @PutMapping("/{id}")
     @Operation(summary = "Update hardware controls (PPM, gains, AGC, Bias-T, etc.)")
     public ResponseEntity<TunerDTO> updateTuner(@PathVariable String id,
-                                                 @RequestBody TunerDTO request,
+                                                 @Valid @RequestBody TunerDTO request,
                                                  HttpServletRequest servletRequest)
     {
         if(!mMutationRateLimiter.tryAcquire(servletRequest))

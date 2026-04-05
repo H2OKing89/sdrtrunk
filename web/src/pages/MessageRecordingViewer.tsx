@@ -4,24 +4,24 @@ import { getApiErrorMessage, recordingsApi, type DecodedMessageDTO } from '../ap
 
 const PROTOCOLS = ['P25P1', 'P25P2', 'DMR'] as const
 type Protocol = typeof PROTOCOLS[number]
-const STABLE_KEY_DELIMITER = '\u0000'
 
 function buildStableMessages(messages: DecodedMessageDTO[]) {
   const seen = new Map<string, number>()
 
   return messages.map(message => {
-    const baseKey = [
+    const keyParts = [
       message.protocol,
       Number.isFinite(message.timestampMs) ? message.timestampMs : 'na',
       message.valid,
       message.summary,
-    ].join(STABLE_KEY_DELIMITER)
+    ] as const
+    const baseKey = JSON.stringify(keyParts)
     const occurrence = (seen.get(baseKey) ?? 0) + 1
     seen.set(baseKey, occurrence)
 
     return {
       ...message,
-      stableKey: occurrence === 1 ? baseKey : `${baseKey}${STABLE_KEY_DELIMITER}${occurrence}`,
+      stableKey: occurrence === 1 ? baseKey : JSON.stringify([...keyParts, occurrence]),
     }
   })
 }

@@ -89,7 +89,7 @@ public class WebEventBridgeService
     private final Map<ProcessingChain, ProcessingChainRegistration> mProcessingChainRegistrations =
             new ConcurrentHashMap<>();
     private final Object mSyncLock = new Object();
-    private long mDroppedEventCount = 0L;
+        private long mDelayedEventCount = 0L;
 
     private final ScheduledExecutorService mScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "web-event-bridge");
@@ -250,8 +250,8 @@ public class WebEventBridgeService
         if(queueSize > QUEUE_ALERT_THRESHOLD)
         {
             LOGGER.warn("WebEventBridgeService: pending event queue size {} exceeds alert threshold {} "
-                    + "(MAX_BATCH_SIZE={}, MAX_FLUSH_ITERATIONS={}); events may be dropped. Total dropped so far: {}",
-                    queueSize, QUEUE_ALERT_THRESHOLD, MAX_BATCH_SIZE, MAX_FLUSH_ITERATIONS, mDroppedEventCount);
+                    + "(MAX_BATCH_SIZE={}, MAX_FLUSH_ITERATIONS={}); events may be delayed. Total delayed so far: {}",
+                    queueSize, QUEUE_ALERT_THRESHOLD, MAX_BATCH_SIZE, MAX_FLUSH_ITERATIONS, mDelayedEventCount);
         }
 
         List<DecodeEventDTO> batch;
@@ -278,9 +278,9 @@ public class WebEventBridgeService
         int remaining = mPendingEvents.size();
         if(remaining > 0)
         {
-            mDroppedEventCount += remaining;
-            LOGGER.warn("WebEventBridgeService: flush cap reached; {} events remain in queue and may be delayed/dropped. "
-                    + "Cumulative dropped: {}", remaining, mDroppedEventCount);
+            mDelayedEventCount += remaining;
+            LOGGER.warn("WebEventBridgeService: flush cap reached; {} events remain queued for later delivery. "
+                    + "Cumulative delayed: {}", remaining, mDelayedEventCount);
         }
     }
 

@@ -30,6 +30,12 @@ import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.security.JwtSecurityConfig;
 import java.security.SecureRandom;
 import java.util.Objects;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -144,11 +150,41 @@ public class WebServerManager
         if(ctx != null)
         {
             mLog.info("Stopping web server ...");
-            ctx.close();
-            mLog.info("Web server stopped.");
+            ExecutorService closeExecutor = Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "web-server-stop");
+                t.setDaemon(true);
+                return t;
+            });
+            Future<?> closeFuture = closeExecutor.submit(ctx::close);
+            closeExecutor.shutdown();
+
+            try
+            {
+                closeFuture.get(5, TimeUnit.SECONDS);
+                mLog.info("Web server stopped.");
+            }
+            catch(TimeoutException e)
+            {
+                closeFuture.cancel(true);
+                mLog.warn("Timed out waiting for web server context shutdown");
+            }
+            catch(InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+                closeFuture.cancel(true);
+                mLog.warn("Interrupted while stopping web server context", e);
+            }
+            catch(ExecutionException e)
+            {
+                mLog.warn("Error while stopping web server context", e.getCause());
+            }
+            finally
+            {
+                closeExecutor.shutdownNow();
+            }
         }
+
         Thread t = mServerThread;
-        mServerThread = null;
         if(t != null && t.isAlive())
         {
             try
@@ -161,6 +197,7 @@ public class WebServerManager
                 mLog.warn("Interrupted while waiting for web server thread to stop");
             }
         }
+        mServerThread = null;
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────

@@ -447,7 +447,7 @@ public class IntegrationService
                 }
             }
 
-            FxThreadHelper.runOnFxThread(() -> {
+            FxThreadHelper.runAndWait(() -> {
                 mPlaylistManager.getAliasModel().addAliasList(aliasListName);
 
                 if(!aliasesToCreate.isEmpty())
@@ -1053,7 +1053,7 @@ public class IntegrationService
 
     private long toFrequencyHz(SiteFrequency frequency)
     {
-        return (long)(frequency.getFrequency() * 1E6);
+        return Math.round(frequency.getFrequency() * 1E6);
     }
 
     private boolean isControl(SiteFrequency frequency)

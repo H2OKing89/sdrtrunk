@@ -86,9 +86,16 @@ public class CallDTO
                 "channelUuid='" + channelUuid + '\'' +
                 ", channelName='" + channelName + '\'' +
                 ", event='" + event + '\'' +
+                ", eventType='" + eventType + '\'' +
+                ", protocol='" + protocol + '\'' +
                 ", from='" + from + '\'' +
                 ", to='" + to + '\'' +
+                ", details='" + details + '\'' +
+                ", frequencyHz=" + frequencyHz +
+                ", timeslot=" + timeslot +
                 ", timeStart=" + timeStart +
+                ", timeEnd=" + timeEnd +
+                ", duration=" + duration +
                 '}';
     }
 }

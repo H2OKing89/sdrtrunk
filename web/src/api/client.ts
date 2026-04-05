@@ -73,7 +73,6 @@ apiClient.interceptors.response.use(
           })
           .catch(() => {
             useAuthStore.getState().logout()
-            refreshPromise = null
             return null
           })
           .finally(() => {

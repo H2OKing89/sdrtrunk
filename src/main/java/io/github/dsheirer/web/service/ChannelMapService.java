@@ -98,9 +98,11 @@ public class ChannelMapService
         {
             return false;
         }
-        FxThreadHelper.runOnFxThread(
-                () -> mPlaylistManager.getChannelMapModel().removeChannelMap(match.get()));
-        mPlaylistManager.schedulePlaylistSave();
+        FxThreadHelper.runOnFxThread(() ->
+        {
+            mPlaylistManager.getChannelMapModel().removeChannelMap(match.get());
+            mPlaylistManager.schedulePlaylistSave();
+        });
         return true;
     }
 

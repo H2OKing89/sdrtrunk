@@ -385,13 +385,20 @@ public class WebConfiguration implements WebMvcConfigurer
         if(webPrefs != null)
         {
             long configured = webPrefs.getEventBatchMs();
-            if(configured >= 0)
+            if(configured > 0)
             {
                 batchMs = configured;
             }
+            else if(configured == 0)
+            {
+                // Explicitly allow zero to disable batching and publish decode events immediately.
+                batchMs = 0;
+                LOGGER.info("WebConfiguration: getEventBatchMs() returned 0; batchMs=0 disables event batching");
+            }
             else
             {
-                LOGGER.warn("eventBatchMs value {} is invalid; using default {}ms", configured, DEFAULT_EVENT_BATCH_MS);
+                LOGGER.warn("WebConfiguration: getEventBatchMs() returned {}; batchMs must be >= 0. "
+                        + "Using default {}ms", configured, DEFAULT_EVENT_BATCH_MS);
             }
         }
         else

@@ -1,8 +1,13 @@
 import { useState, type FormEvent } from 'react'
+import axios from 'axios'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { authApi } from '../api/client'
 import { sanitizeRedirectPath } from '../utils/routing'
+
+function isUnauthorizedAxiosError(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 401
+}
 
 export function Login() {
   const navigate = useNavigate()
@@ -25,12 +30,7 @@ export function Login() {
       navigate(redirectTarget, { replace: true })
     } catch (err: unknown) {
       setPassword('')
-      if (
-        err &&
-        typeof err === 'object' &&
-        'response' in err &&
-        (err as { response?: { status?: number } }).response?.status === 401
-      ) {
+      if (isUnauthorizedAxiosError(err)) {
         setError('Invalid username or password')
       } else {
         console.warn('Login: failed to reach sdrtrunk server', err)

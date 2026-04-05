@@ -88,8 +88,13 @@ public class IconController
     public ResponseEntity<byte[]> getIconImage(@PathVariable String name) throws IOException
     {
         IconService.IconImage image = mIconService.getIconImage(decodeAndValidateName(name));
+        String contentType = image.contentType();
+        MediaType mediaType = (contentType == null || contentType.isBlank())
+            ? MediaType.APPLICATION_OCTET_STREAM
+            : MediaType.parseMediaType(contentType);
+
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(Objects.requireNonNull(image.contentType())))
+            .contentType(mediaType)
                 .contentLength(image.bytes().length)
                 .body(image.bytes());
     }

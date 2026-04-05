@@ -105,31 +105,19 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
         Runnable action = () ->
         {
             TreeSet<Integer> removedIndices = new TreeSet<>();
-            List<PlottableEntityHistory> removedTracks = new ArrayList<>();
 
             for(PlottableEntityHistory track : tracksToDelete)
             {
                 int index = mEntityHistories.indexOf(track);
-                if(index >= 0 && removedIndices.add(index))
+                if(index >= 0)
                 {
-                    removedTracks.add(track);
+                    removedIndices.add(index);
                 }
             }
 
-            if(removedTracks.isEmpty())
+            if(removedIndices.isEmpty())
             {
                 return;
-            }
-
-            for(PlottableEntityHistory track : removedTracks)
-            {
-                mEntityHistories.remove(track);
-                mEntityHistoryMap.entrySet().removeIf(entry -> entry.getValue() == track);
-
-                for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
-                {
-                    listener.removePlottableEntity(track);
-                }
             }
 
             List<int[]> deletedRanges = new ArrayList<>();
@@ -155,7 +143,25 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
             for(int rangeIndex = deletedRanges.size() - 1; rangeIndex >= 0; rangeIndex--)
             {
                 int[] deletedRange = deletedRanges.get(rangeIndex);
-                fireTableRowsDeleted(deletedRange[0], deletedRange[1]);
+                int deleteStart = deletedRange[0];
+                int deleteEnd = deletedRange[1];
+
+                List<PlottableEntityHistory> removedTracks =
+                        new ArrayList<>(mEntityHistories.subList(deleteStart, deleteEnd + 1));
+
+                mEntityHistories.subList(deleteStart, deleteEnd + 1).clear();
+
+                for(PlottableEntityHistory track : removedTracks)
+                {
+                    mEntityHistoryMap.entrySet().removeIf(entry -> entry.getValue() == track);
+
+                    for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
+                    {
+                        listener.removePlottableEntity(track);
+                    }
+                }
+
+                fireTableRowsDeleted(deleteStart, deleteEnd);
             }
 
             for(IPlottableUpdateListener listener : mPlottableUpdateListeners)

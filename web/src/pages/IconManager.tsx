@@ -143,7 +143,12 @@ export function IconManager() {
           urlsToRevoke.push(objectUrl)
           createdUrlsRef.current.push(objectUrl)
           next[icon.name] = objectUrl
-        } catch {
+        } catch (error) {
+          console.warn('IconManager: failed to load icon preview', {
+            iconName: icon.name,
+            iconPath: icon.path,
+            error,
+          })
           // Keep the icon row available even if its preview cannot be loaded.
         }
       }))

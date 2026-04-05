@@ -1,1 +1,3446 @@
-{"openapi":"3.1.0","info":{"title":"OpenAPI definition","version":"v0"},"servers":[{"url":"http://localhost:18081","description":"Generated server url"}],"tags":[{"name":"Channels","description":"Channel management and monitoring"},{"name":"Aliases","description":"Alias management"},{"name":"Icons","description":"Custom alias icon management"},{"name":"Calibration","description":"Vector SIMD calibration management"},{"name":"Recordings","description":"Audio recording file management and binary decode"},{"name":"System","description":"System status and information"},{"name":"Audio","description":"Audio streaming and device management"},{"name":"Spectrum","description":"Spectrum WebSocket metadata endpoints"},{"name":"Channel Maps","description":"Trunked radio channel map management"},{"name":"Tuners","description":"SDR hardware tuner management"},{"name":"Diagnostics","description":"Diagnostic report generation and log access"},{"name":"Preferences","description":"User preference management"},{"name":"Broadcasts","description":"Broadcast stream configuration management"},{"name":"Map","description":"Live plottable entity map and persisted view settings"},{"name":"JMBE","description":"JMBE codec library management"},{"name":"Playlists","description":"Playlist file management"}],"paths":{"/api/v1/tuners/{id}":{"get":{"tags":["Tuners"],"summary":"Get a single tuner by its unique ID","operationId":"getTuner","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/TunerDTO"}}}}}},"put":{"tags":["Tuners"],"summary":"Update hardware controls (PPM, gains, AGC, Bias-T, etc.)","operationId":"updateTuner","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TunerDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/TunerDTO"}}}}}},"delete":{"tags":["Tuners"],"summary":"Remove a recording tuner by its configuration unique ID","operationId":"removeRecordingTuner","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK"}}}},"/api/v1/tuners/{id}/frequency":{"put":{"tags":["Tuners"],"summary":"Retune to the specified frequency (Hz)","operationId":"setFrequency","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FrequencyRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/TunerDTO"}}}}}}},"/api/v1/tuners/{id}/enabled":{"put":{"tags":["Tuners"],"summary":"Enable or disable a tuner","operationId":"setEnabled","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/EnabledRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/TunerDTO"}}}}}}},"/api/v1/tuners/frequency":{"put":{"tags":["Tuners"],"summary":"Retune by name (tunerId in body — avoids %2F path encoding issues)","operationId":"setFrequencyByName","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FrequencyByNameRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/TunerDTO"}}}}}}},"/api/v1/preferences/{category}":{"get":{"tags":["Preferences"],"summary":"Get preferences by category","description":"Returns a key-value map of preferences for the specified category.","operationId":"getPreferences","parameters":[{"name":"category","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Preferences for the category","content":{"*/*":{"schema":{"type":"object","additionalProperties":{"type":"object"}}}}},"404":{"description":"Unknown preference category","content":{"*/*":{"schema":{"type":"object","additionalProperties":{"type":"object"}}}}}}},"put":{"tags":["Preferences"],"summary":"Update preferences by category","description":"Applies the provided key-value updates to the specified category and returns the full updated preference map.","operationId":"updatePreferences","parameters":[{"name":"category","in":"path","required":true,"schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PreferenceUpdateRequest"}}},"required":true},"responses":{"200":{"description":"Updated preferences for the category","content":{"*/*":{"schema":{"type":"object","additionalProperties":{"type":"object"}}}}},"404":{"description":"Unknown preference category","content":{"*/*":{"schema":{"type":"object","additionalProperties":{"type":"object"}}}}},"429":{"description":"Mutation rate limit exceeded","content":{"*/*":{"schema":{"type":"object","additionalProperties":{"type":"object"}}}}}}}},"/api/v1/map/view":{"get":{"tags":["Map"],"summary":"Get persisted default center and zoom for the map view","operationId":"getView","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/MapViewSettingsDTO"}}}}}},"put":{"tags":["Map"],"summary":"Persist the default center and zoom for the map view","operationId":"updateView","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MapViewSettingsDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/MapViewSettingsDTO"}}}}}}},"/api/v1/jmbe/path":{"put":{"tags":["JMBE"],"summary":"Set the JMBE library path","operationId":"setPath","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PathRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/JmbeStatusDTO"}}}}}}},"/api/v1/icons/{name}/default":{"put":{"tags":["Icons"],"summary":"Set an icon as the default alias icon","operationId":"setDefaultIcon","parameters":[{"name":"name","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Icon set as default","content":{"*/*":{"schema":{"$ref":"#/components/schemas/IconDTO"}}}},"404":{"description":"Icon not found","content":{"*/*":{"schema":{"$ref":"#/components/schemas/IconDTO"}}}},"409":{"description":"Icon cannot be set as default","content":{"*/*":{"schema":{"$ref":"#/components/schemas/IconDTO"}}}}}}},"/api/v1/channels/{uuid}":{"put":{"tags":["Channels"],"summary":"Update an existing channel by UUID","operationId":"updateChannel","parameters":[{"name":"uuid","in":"path","required":true,"schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChannelRequestDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ChannelDTO"}}}}}},"delete":{"tags":["Channels"],"summary":"Delete a channel by UUID","operationId":"deleteChannel","parameters":[{"name":"uuid","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK"}}}},"/api/v1/channel-maps/{id}":{"get":{"tags":["Channel Maps"],"summary":"Get a single channel map by UUID","operationId":"getChannelMap","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ChannelMapDTO"}}}}}},"put":{"tags":["Channel Maps"],"summary":"Update an existing channel map","operationId":"updateChannelMap","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChannelMapDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ChannelMapDTO"}}}}}},"delete":{"tags":["Channel Maps"],"summary":"Delete a channel map","operationId":"deleteChannelMap","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK"}}}},"/api/v1/calibration/preferences":{"put":{"tags":["Calibration"],"summary":"Update vectorEnabled and/or hideDialog preferences","operationId":"updatePreferences_1","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PreferencesRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/CalibrationStatusDTO"}}}}}}},"/api/v1/broadcasts/{id}":{"get":{"tags":["Broadcasts"],"summary":"Get a single broadcast configuration by UUID","operationId":"getBroadcastConfig","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/BroadcastConfigDTO"}}}}}},"put":{"tags":["Broadcasts"],"summary":"Update broadcast configuration name, host, port, and/or enabled state","operationId":"updateBroadcastConfig","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/BroadcastConfigDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/BroadcastConfigDTO"}}}}}},"delete":{"tags":["Broadcasts"],"summary":"Delete a broadcast configuration (stops active stream if running)","operationId":"deleteBroadcastConfig","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK"}}}},"/api/v1/broadcasts/{id}/alias-lists":{"get":{"tags":["Broadcasts"],"summary":"Get alias-list assignment","description":"Returns the names of alias lists that contain aliases with a BROADCAST_CHANNEL identifier pointing to this broadcast config.","operationId":"getAliasLists","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"type":"string"}}}}}}},"put":{"tags":["Broadcasts"],"summary":"Set alias-list assignment","description":"Adds a BROADCAST_CHANNEL identifier to all aliases in newly-added lists, and removes it from aliases in removed lists. Returns the updated set of assigned alias-list names.","operationId":"setAliasLists","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"type":"array","items":{"type":"string"}}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"type":"string"}}}}}}}},"/api/v1/audio/devices/active":{"get":{"tags":["Audio"],"operationId":"getActiveDevice","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/AudioDeviceDTO"}}}}}},"put":{"tags":["Audio"],"operationId":"setActiveDevice","requestBody":{"content":{"application/json":{"schema":{"type":"object","additionalProperties":{"type":"string"}}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/AudioDeviceDTO"}}}}}}},"/api/v1/aliases/{uuid}":{"put":{"tags":["Aliases"],"summary":"Update an alias by UUID","operationId":"updateAlias","parameters":[{"name":"uuid","in":"path","required":true,"schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AliasRequestDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/AliasDTO"}}}}}},"delete":{"tags":["Aliases"],"summary":"Delete an alias by UUID","operationId":"deleteAlias","parameters":[{"name":"uuid","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK"}}}},"/api/v1/tuners":{"get":{"tags":["Tuners"],"summary":"List all discovered tuners","operationId":"getAllTuners","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/TunerDTO"}}}}}}},"post":{"tags":["Tuners"],"summary":"Add a new recording-based tuner from a WAV file path","operationId":"addRecordingTuner","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AddRecordingRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/TunerDTO"}}}}}}},"/api/v1/system/playlist/save":{"post":{"tags":["System"],"summary":"Trigger an immediate playlist save to disk","operationId":"savePlaylist","responses":{"204":{"description":"No Content"},"500":{"description":"Internal Server Error"}}}},"/api/v1/system/playlist/reload":{"post":{"tags":["System"],"summary":"Reload the full playlist from disk (stops active channel processing)","operationId":"reloadPlaylist","responses":{"204":{"description":"No Content"},"429":{"description":"A reload is already in progress; try again shortly"},"500":{"description":"Internal Server Error"}}}},"/api/v1/recordings/decode":{"post":{"tags":["Recordings"],"summary":"Decode a binary recording (.bits) file","operationId":"decode","parameters":[{"name":"protocol","in":"query","required":true,"schema":{"type":"string"}}],"requestBody":{"content":{"multipart/form-data":{"schema":{"type":"object","properties":{"file":{"type":"string","format":"binary"}},"required":["file"]}}}},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/DecodedMessageDTO"}}}}}}}},"/api/v1/playlists":{"get":{"tags":["Playlists"],"summary":"List all known playlist files","operationId":"getPlaylists","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/PlaylistFileDTO"}}}}}}},"post":{"tags":["Playlists"],"summary":"Create a new empty playlist file","operationId":"createPlaylist","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NameRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"object"}}}}}},"delete":{"tags":["Playlists"],"summary":"Delete a named playlist file (rejected if it is the active playlist)","operationId":"deletePlaylist","parameters":[{"name":"name","in":"query","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"object"}}}}}}},"/api/v1/playlists/clone":{"post":{"tags":["Playlists"],"summary":"Clone a playlist to a new file","operationId":"clonePlaylist","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NameRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"object"}}}}}}},"/api/v1/playlists/active":{"get":{"tags":["Playlists"],"summary":"Get the currently active playlist","operationId":"getActivePlaylist","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/PlaylistFileDTO"}}}}}},"post":{"tags":["Playlists"],"summary":"Switch to a different playlist (triggers full reload)","operationId":"switchActivePlaylist","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NameRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"object"}}}}}}},"/api/v1/jmbe/download":{"post":{"tags":["JMBE"],"summary":"Start async JMBE download and build","operationId":"startDownload","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/JmbeStatusDTO"}}}}}}},"/api/v1/diagnostics/reports/thread-dump":{"post":{"tags":["Diagnostics"],"summary":"Generate and download a thread-dump report","operationId":"generateThreadDumpReport","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/StreamingResponseBody"}}}}}}},"/api/v1/diagnostics/reports/processing":{"post":{"tags":["Diagnostics"],"summary":"Generate and download a processing-state diagnostic report","operationId":"generateProcessingReport","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/StreamingResponseBody"}}}}}}},"/api/v1/channels":{"get":{"tags":["Channels"],"summary":"List all channels","operationId":"getAllChannels","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/ChannelDTO"}}}}}}},"post":{"tags":["Channels"],"summary":"Create a new channel","operationId":"createChannel","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChannelRequestDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ChannelDTO"}}}}}}},"/api/v1/channels/{uuid}/stop":{"post":{"tags":["Channels"],"summary":"Stop processing a channel","operationId":"stopChannel","parameters":[{"name":"uuid","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"object"}}}}}}},"/api/v1/channels/{uuid}/start":{"post":{"tags":["Channels"],"summary":"Start processing a channel","operationId":"startChannel","parameters":[{"name":"uuid","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"object"}}}}}}},"/api/v1/channel-maps":{"get":{"tags":["Channel Maps"],"summary":"List all channel maps","operationId":"getAllChannelMaps","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/ChannelMapDTO"}}}}}}},"post":{"tags":["Channel Maps"],"summary":"Create a new channel map","operationId":"createChannelMap","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChannelMapDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ChannelMapDTO"}}}}}}},"/api/v1/calibration/run":{"post":{"tags":["Calibration"],"summary":"Start an async calibration run; progress pushed to /topic/calibration/status","operationId":"run","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/CalibrationStatusDTO"}}}}}}},"/api/v1/calibration/reset":{"post":{"tags":["Calibration"],"summary":"Reset all calibrations to uncalibrated state","operationId":"reset","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/CalibrationStatusDTO"}}}}}}},"/api/v1/broadcasts":{"get":{"tags":["Broadcasts"],"summary":"List all broadcast configurations","operationId":"getAllBroadcastConfigs","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/BroadcastConfigDTO"}}}}}}},"post":{"tags":["Broadcasts"],"summary":"Create a new broadcast configuration","operationId":"createBroadcastConfig","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/BroadcastConfigDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/BroadcastConfigDTO"}}}}}}},"/api/v1/aliases":{"get":{"tags":["Aliases"],"summary":"List all aliases","operationId":"getAllAliases","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/AliasDTO"}}}}}}},"post":{"tags":["Aliases"],"summary":"Create a new alias","operationId":"createAlias","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AliasRequestDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/AliasDTO"}}}}}}},"/api/v1/system/status":{"get":{"tags":["System"],"summary":"Current system status snapshot","operationId":"getStatus","responses":{"200":{"description":"Success","content":{"*/*":{"schema":{"$ref":"#/components/schemas/SystemStatusDTO"}}}},"500":{"description":"Internal server error","content":{"*/*":{"schema":{"$ref":"#/components/schemas/SystemStatusDTO"}}}}}}},"/api/v1/system/paths":{"get":{"tags":["System"],"summary":"Server-side directory paths for logs, recordings, event logs, screen captures, and playlists","operationId":"getPaths","responses":{"200":{"description":"Success","content":{"*/*":{"schema":{"$ref":"#/components/schemas/SystemPathsDTO"}}}},"500":{"description":"Internal Server Error","content":{"*/*":{"schema":{"$ref":"#/components/schemas/SystemPathsDTO"}}}}}}},"/api/v1/system/info":{"get":{"tags":["System"],"summary":"Application version and JVM information","operationId":"getInfo","responses":{"200":{"description":"Success","content":{"*/*":{"schema":{"$ref":"#/components/schemas/SystemInfoDTO"}}}},"500":{"description":"Internal server error","content":{"*/*":{"schema":{"$ref":"#/components/schemas/SystemInfoDTO"}}}}}}},"/api/v1/spectrum":{"get":{"tags":["Spectrum"],"summary":"List all available tuners with spectral parameters","operationId":"listTuners","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/TunerSpectralInfoDTO"}}}}}}}},"/api/v1/spectrum/{tunerId}":{"get":{"tags":["Spectrum"],"summary":"Get spectral parameters for a specific tuner","operationId":"getTunerInfo","parameters":[{"name":"tunerId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/TunerSpectralInfoDTO"}}}}}}},"/api/v1/recordings":{"get":{"tags":["Recordings"],"summary":"List all audio recordings","operationId":"listRecordings","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/RecordingDTO"}}}}}}}},"/api/v1/recordings/{fileName}":{"get":{"tags":["Recordings"],"summary":"Download a recording file","operationId":"downloadRecording","parameters":[{"name":"fileName","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/StreamingResponseBody"}}}}}},"delete":{"tags":["Recordings"],"summary":"Delete a recording file","operationId":"deleteRecording","parameters":[{"name":"fileName","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK"}}}},"/api/v1/preferences":{"get":{"tags":["Preferences"],"summary":"List preference categories","description":"Returns the set of supported preference category names.","operationId":"getCategories","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"type":"string"},"uniqueItems":true}}}}}}},"/api/v1/map/entities":{"get":{"tags":["Map"],"summary":"Get all plottable map entities","operationId":"getEntities","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/MapEntityDTO"}}}}}}},"delete":{"tags":["Map"],"summary":"Delete all plotted map entities and track histories","operationId":"deleteAllEntities","responses":{"200":{"description":"OK"}}}},"/api/v1/jmbe":{"get":{"tags":["JMBE"],"summary":"Get JMBE library installation status","operationId":"getStatus_1","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/JmbeStatusDTO"}}}}}}},"/api/v1/jmbe/releases/latest":{"get":{"tags":["JMBE"],"summary":"Fetch the latest JMBE release metadata from GitHub","operationId":"getLatestRelease","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"object","additionalProperties":{"type":"string"}}}}}}}},"/api/v1/icons":{"get":{"tags":["Icons"],"summary":"List all icons","operationId":"getAllIcons","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/IconDTO"}}}}}}}},"/api/v1/icons/default":{"get":{"tags":["Icons"],"summary":"Get the current default icon","operationId":"getDefaultIcon","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/IconDTO"}}}}}}},"/api/v1/diagnostics/logs":{"get":{"tags":["Diagnostics"],"summary":"Return recent in-memory log lines with optional substring filter","operationId":"getLogs","parameters":[{"name":"lines","in":"query","required":false,"schema":{"type":"integer","format":"int32","default":200}},{"name":"filter","in":"query","required":false,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"type":"string"}}}}}}}},"/api/v1/channels/{id}":{"get":{"tags":["Channels"],"summary":"Get a single channel by its integer ID","operationId":"getChannel","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int32"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ChannelDTO"}}}}}}},"/api/v1/channels/uuid/{uuid}":{"get":{"tags":["Channels"],"summary":"Get a single channel by UUID","operationId":"getChannelByUuid","parameters":[{"name":"uuid","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ChannelDTO"}}}}}}},"/api/v1/channels/uuid/{uuid}/messages":{"get":{"tags":["Channels"],"summary":"Get the retained message history for a channel","operationId":"getMessageHistory","parameters":[{"name":"uuid","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/MessageHistoryDTO"}}}}}}}},"/api/v1/channels/uuid/{uuid}/events":{"get":{"tags":["Channels"],"summary":"Get the retained decode-event history for a channel","operationId":"getDecodeEventHistory","parameters":[{"name":"uuid","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/DecodeEventDTO"}}}}}}}},"/api/v1/channels/decoder-defaults/{decoderType}":{"get":{"tags":["Channels"],"summary":"Get the default decoder-specific configuration for a channel editor","operationId":"getDecoderDefaults","parameters":[{"name":"decoderType","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"object","additionalProperties":{"type":"object"}}}}}}}},"/api/v1/channels/active":{"get":{"tags":["Channels"],"summary":"List actively processing channels","operationId":"getActiveChannels","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/ChannelDTO"}}}}}}}},"/api/v1/calibration/status":{"get":{"tags":["Calibration"],"summary":"Get current calibration status","operationId":"getStatus_2","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/CalibrationStatusDTO"}}}}}}},"/api/v1/broadcasts/types":{"get":{"tags":["Broadcasts"],"summary":"List supported broadcast server types","operationId":"getBroadcastTypes","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"type":"string"}}}}}}}},"/api/v1/audio/stream/{channelUuid}":{"get":{"tags":["Audio"],"operationId":"streamChannel","parameters":[{"name":"channelUuid","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"audio/mpeg":{"schema":{"$ref":"#/components/schemas/StreamingResponseBody"}}}}}}},"/api/v1/audio/stream/all":{"get":{"tags":["Audio"],"operationId":"streamAll","responses":{"200":{"description":"OK","content":{"audio/mpeg":{"schema":{"$ref":"#/components/schemas/StreamingResponseBody"}}}}}}},"/api/v1/audio/devices":{"get":{"tags":["Audio"],"operationId":"getDevices","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/AudioDeviceDTO"}}}}}}}},"/api/v1/aliases/lists":{"get":{"tags":["Aliases"],"summary":"List all alias list names","operationId":"getAliasListNames","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"type":"string"}}}}}}}},"/api/v1/aliases/lists/{name}":{"get":{"tags":["Aliases"],"summary":"Get aliases in a specific alias list","operationId":"getAliasesByList","parameters":[{"name":"name","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/AliasDTO"}}}}}}}},"/api/v1/map/entities/{entityId}":{"delete":{"tags":["Map"],"summary":"Delete a plotted map entity and its track history","operationId":"deleteEntity","parameters":[{"name":"entityId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"OK"}}}},"/api/v1/icons/{name}":{"delete":{"tags":["Icons"],"summary":"Delete an icon — rejected if it is standard or the current default","operationId":"deleteIcon","parameters":[{"name":"name","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"204":{"description":"Icon deleted"},"404":{"description":"Icon not found"},"409":{"description":"Icon is standard or default and cannot be deleted"}}}}},"components":{"schemas":{"TunerDTO":{"type":"object","properties":{"id":{"type":"string"},"type":{"type":"string"},"name":{"type":"string"},"centerFrequencyHz":{"type":"integer","format":"int64"},"sampleRate":{"type":"number","format":"double"},"enabled":{"type":"boolean"},"status":{"type":"string"},"frequencyCorrection":{"type":"number","format":"double"},"biasTEnabled":{"type":"boolean"},"lnaGain":{"type":"integer","format":"int32"},"ifGain":{"type":"integer","format":"int32"},"mixerGain":{"type":"integer","format":"int32"},"lnaAgc":{"type":"boolean"},"mixerAgc":{"type":"boolean"},"agcMode":{"type":"string"},"basebandGainReduction":{"type":"integer","format":"int32"},"antennaSelection":{"type":"string"},"recordingPath":{"type":"string"}}},"FrequencyRequest":{"type":"object","properties":{"frequencyHz":{"type":"integer","format":"int64"}}},"EnabledRequest":{"type":"object","properties":{"enabled":{"type":"boolean"}}},"FrequencyByNameRequest":{"type":"object","properties":{"tunerId":{"type":"string"},"frequencyHz":{"type":"integer","format":"int64"}}},"PreferenceUpdateRequest":{"type":"object","properties":{"updates":{"type":"object","additionalProperties":{"type":"object"},"minProperties":1}},"required":["updates"]},"MapViewSettingsDTO":{"type":"object","properties":{"latitude":{"type":"number","format":"double"},"longitude":{"type":"number","format":"double"},"zoom":{"type":"integer","format":"int32"}}},"PathRequest":{"type":"object","properties":{"path":{"type":"string"}}},"JmbeStatusDTO":{"type":"object","properties":{"installed":{"type":"boolean"},"libraryPath":{"type":"string"},"building":{"type":"boolean"},"buildProgress":{"type":"integer","format":"int32"},"buildLog":{"type":"string"},"buildError":{"type":"string"},"latestVersion":{"type":"string"}}},"IconDTO":{"type":"object","properties":{"name":{"type":"string"},"path":{"type":"string"},"defaultIcon":{"type":"boolean"},"standardIcon":{"type":"boolean"}}},"ChannelRequestDTO":{"type":"object","properties":{"name":{"type":"string","minLength":1},"system":{"type":"string"},"site":{"type":"string"},"aliasListName":{"type":"string"},"frequencyHz":{"type":"integer","format":"int64"},"decoderType":{"type":"string"},"decoderConfig":{"type":"object","additionalProperties":{"type":"object"}},"auxiliaryDecoders":{"type":"array","items":{"type":"string"}},"recordingTypes":{"type":"array","items":{"type":"string"}},"eventLogTypes":{"type":"array","items":{"type":"string"}},"autoStart":{"type":"boolean"}}},"ChannelDTO":{"type":"object","properties":{"id":{"type":"integer","format":"int32"},"uuid":{"type":"string"},"name":{"type":"string"},"system":{"type":"string"},"site":{"type":"string"},"aliasListName":{"type":"string"},"decoderType":{"type":"string"},"frequencyList":{"type":"array","items":{"type":"integer","format":"int64"}},"enabled":{"type":"boolean"},"processing":{"type":"boolean"},"autoStart":{"type":"boolean"},"decoderConfig":{"type":"object","additionalProperties":{"type":"object"}},"auxiliaryDecoders":{"type":"array","items":{"type":"string"}},"recordingTypes":{"type":"array","items":{"type":"string"}},"eventLogTypes":{"type":"array","items":{"type":"string"}}}},"ChannelMapDTO":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string","minLength":1},"ranges":{"type":"array","items":{"$ref":"#/components/schemas/RangeDTO"}}}},"RangeDTO":{"type":"object","properties":{"first":{"type":"integer","format":"int32","minimum":1},"last":{"type":"integer","format":"int32","minimum":1},"baseFrequencyHz":{"type":"integer","format":"int64"},"stepSizeHz":{"type":"integer","format":"int64"},"channelOrderValid":{"type":"boolean"}}},"PreferencesRequest":{"type":"object","properties":{"vectorEnabled":{"type":"boolean"},"hideDialog":{"type":"boolean"}}},"CalibrationStatusDTO":{"type":"object","properties":{"vectorEnabled":{"type":"boolean"},"hideDialog":{"type":"boolean"},"running":{"type":"boolean"},"pendingCount":{"type":"integer","format":"int32"},"totalCount":{"type":"integer","format":"int32"},"currentCalibration":{"type":"string"},"percentComplete":{"type":"integer","format":"int32"}}},"BroadcastConfigDTO":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"type":{"type":"string","minLength":1},"host":{"type":"string"},"port":{"type":"integer","format":"int32","maximum":65535,"minimum":1},"enabled":{"type":"boolean"},"apiKey":{"type":"string","writeOnly":true},"systemId":{"type":"integer","format":"int32"},"mountPoint":{"type":"string"},"password":{"type":"string","writeOnly":true},"genre":{"type":"string"},"description":{"type":"string"},"bitRate":{"type":"integer","format":"int32"},"feedId":{"type":"integer","format":"int32"},"systemName":{"type":"string"},"streamId":{"type":"integer","format":"int32"},"userId":{"type":"string"},"aliasListNames":{"type":"array","items":{"type":"string"}}}},"AudioDeviceDTO":{"type":"object","properties":{"name":{"type":"string"},"active":{"type":"boolean"},"description":{"type":"string"}}},"AliasIdentifierDTO":{"type":"object","properties":{"type":{"type":"string"},"protocol":{"type":"string"},"value":{"type":"integer","format":"int32"},"minValue":{"type":"integer","format":"int32"},"maxValue":{"type":"integer","format":"int32"},"wacn":{"type":"integer","format":"int32"},"system":{"type":"integer","format":"int32"},"status":{"type":"integer","format":"int32"},"channelName":{"type":"string"},"priority":{"type":"integer","format":"int32"},"esn":{"type":"string"},"dcsCode":{"type":"string"},"loJackId":{"type":"string"},"loJackFunction":{"type":"string"},"displayValue":{"type":"string"}}},"AliasRequestDTO":{"type":"object","properties":{"name":{"type":"string","minLength":1},"aliasListName":{"type":"string"},"group":{"type":"string"},"colorHex":{"type":"string","pattern":"^#?[A-Fa-f0-9]{6}([A-Fa-f0-9]{2})?$"},"identifiers":{"type":"array","items":{"$ref":"#/components/schemas/AliasIdentifierDTO"}}}},"AliasActionDTO":{"type":"object","properties":{"type":{"type":"string"},"path":{"type":"string"},"script":{"type":"string"}}},"AliasDTO":{"type":"object","properties":{"uuid":{"type":"string"},"name":{"type":"string"},"aliasListName":{"type":"string"},"group":{"type":"string"},"colorHex":{"type":"string"},"recordable":{"type":"boolean"},"streamable":{"type":"boolean"},"priority":{"type":"integer","format":"int32"},"identifiers":{"type":"array","items":{"$ref":"#/components/schemas/AliasIdentifierDTO"}},"actions":{"type":"array","items":{"$ref":"#/components/schemas/AliasActionDTO"}}}},"AddRecordingRequest":{"type":"object","properties":{"recordingPath":{"type":"string"},"centerFrequencyHz":{"type":"integer","format":"int64"}}},"DecodedMessageDTO":{"type":"object","properties":{"protocol":{"type":"string"},"timestampMs":{"type":"integer","format":"int64"},"valid":{"type":"boolean"},"summary":{"type":"string"}}},"NameRequest":{"type":"object","properties":{"name":{"type":"string"},"sourceName":{"type":"string"}}},"StreamingResponseBody":{"type":"object"},"SystemStatusDTO":{"type":"object","properties":{"uptimeSeconds":{"type":"integer","format":"int64"},"cpuPercent":{"type":"number","format":"double"},"heapUsedMb":{"type":"integer","format":"int64"},"heapTotalMb":{"type":"integer","format":"int64"},"threadCount":{"type":"integer","format":"int32"},"activeChannels":{"type":"integer","format":"int32"},"activeTuners":{"type":"integer","format":"int32"}}},"SystemPathsDTO":{"type":"object","properties":{"applicationLogs":{"type":"string"},"recordings":{"type":"string"},"eventLogs":{"type":"string"},"screenCaptures":{"type":"string"},"playlists":{"type":"string"},"streaming":{"type":"string"}}},"SystemInfoDTO":{"type":"object","properties":{"version":{"type":"string"},"os":{"type":"string"},"jvm":{"type":"string"},"jvmVendor":{"type":"string"},"startTimeEpochMs":{"type":"integer","format":"int64"}}},"TunerSpectralInfoDTO":{"type":"object","properties":{"tunerId":{"type":"string"},"tunerName":{"type":"string"},"centerFrequencyHz":{"type":"integer","format":"int64"},"sampleRateHz":{"type":"number","format":"double"},"binCount":{"type":"integer","format":"int32"},"frameRate":{"type":"integer","format":"int32"}}},"RecordingDTO":{"type":"object","properties":{"fileName":{"type":"string"},"sizeBytes":{"type":"integer","format":"int64"},"lastModifiedMs":{"type":"integer","format":"int64"}}},"PlaylistFileDTO":{"type":"object","properties":{"name":{"type":"string"},"path":{"type":"string"},"active":{"type":"boolean"}}},"MapEntityDTO":{"type":"object","properties":{"id":{"type":"string"},"label":{"type":"string"},"latitude":{"type":"number","format":"double"},"longitude":{"type":"number","format":"double"},"lastSeen":{"type":"integer","format":"int64"},"protocol":{"type":"string"},"aliasColor":{"type":"string"},"aliasIcon":{"type":"string"},"trackHistory":{"type":"array","items":{"$ref":"#/components/schemas/MapTrackPointDTO"}}}},"MapTrackPointDTO":{"type":"object","properties":{"latitude":{"type":"number","format":"double"},"longitude":{"type":"number","format":"double"},"timestampMs":{"type":"integer","format":"int64"}}},"MessageHistoryDTO":{"type":"object","properties":{"timestamp":{"type":"integer","format":"int64"},"protocol":{"type":"string"},"valid":{"type":"boolean"},"timeslot":{"type":"integer","format":"int32"},"summary":{"type":"string"},"identifiers":{"type":"array","items":{"type":"string"}}}},"DecodeEventDTO":{"type":"object","properties":{"channelUuid":{"type":"string"},"channelName":{"type":"string"},"frequencyHz":{"type":"integer","format":"int64"},"timeStart":{"type":"integer","format":"int64"},"timeEnd":{"type":"integer","format":"int64"},"duration":{"type":"integer","format":"int64"},"eventType":{"type":"string"},"protocol":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"details":{"type":"string"},"timeslot":{"type":"integer","format":"int32"}}}}}}
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OpenAPI definition",
+    "version": "v0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:18081",
+      "description": "Generated server url"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Channels",
+      "description": "Channel management and monitoring"
+    },
+    {
+      "name": "Aliases",
+      "description": "Alias management"
+    },
+    {
+      "name": "Icons",
+      "description": "Custom alias icon management"
+    },
+    {
+      "name": "Calibration",
+      "description": "Vector SIMD calibration management"
+    },
+    {
+      "name": "Recordings",
+      "description": "Audio recording file management and binary decode"
+    },
+    {
+      "name": "System",
+      "description": "System status and information"
+    },
+    {
+      "name": "Audio",
+      "description": "Audio streaming and device management"
+    },
+    {
+      "name": "Spectrum",
+      "description": "Spectrum WebSocket metadata endpoints"
+    },
+    {
+      "name": "Channel Maps",
+      "description": "Trunked radio channel map management"
+    },
+    {
+      "name": "Tuners",
+      "description": "SDR hardware tuner management"
+    },
+    {
+      "name": "Diagnostics",
+      "description": "Diagnostic report generation and log access"
+    },
+    {
+      "name": "Preferences",
+      "description": "User preference management"
+    },
+    {
+      "name": "Broadcasts",
+      "description": "Broadcast stream configuration management"
+    },
+    {
+      "name": "Map",
+      "description": "Live plottable entity map and persisted view settings"
+    },
+    {
+      "name": "JMBE",
+      "description": "JMBE codec library management"
+    },
+    {
+      "name": "Playlists",
+      "description": "Playlist file management"
+    }
+  ],
+  "paths": {
+    "/api/v1/tuners/{id}": {
+      "get": {
+        "tags": [
+          "Tuners"
+        ],
+        "summary": "Get a single tuner by its unique ID",
+        "operationId": "getTuner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TunerDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tuners"
+        ],
+        "summary": "Update hardware controls (PPM, gains, AGC, Bias-T, etc.)",
+        "operationId": "updateTuner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TunerDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TunerDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tuners"
+        ],
+        "summary": "Remove a recording tuner by its configuration unique ID",
+        "operationId": "removeRecordingTuner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/tuners/{id}/frequency": {
+      "put": {
+        "tags": [
+          "Tuners"
+        ],
+        "summary": "Retune to the specified frequency (Hz)",
+        "operationId": "setFrequency",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrequencyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TunerDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tuners/{id}/enabled": {
+      "put": {
+        "tags": [
+          "Tuners"
+        ],
+        "summary": "Enable or disable a tuner",
+        "operationId": "setEnabled",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TunerDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tuners/frequency": {
+      "put": {
+        "tags": [
+          "Tuners"
+        ],
+        "summary": "Retune by name (tunerId in body — avoids %2F path encoding issues)",
+        "operationId": "setFrequencyByName",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrequencyByNameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TunerDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/preferences/{category}": {
+      "get": {
+        "tags": [
+          "Preferences"
+        ],
+        "summary": "Get preferences by category",
+        "description": "Returns a key-value map of preferences for the specified category.",
+        "operationId": "getPreferences",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Preferences for the category",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown preference category",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Preferences"
+        ],
+        "summary": "Update preferences by category",
+        "description": "Applies the provided key-value updates to the specified category and returns the full updated preference map.",
+        "operationId": "updatePreferences",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenceUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated preferences for the category",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown preference category",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Mutation rate limit exceeded",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/map/view": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Get persisted default center and zoom for the map view",
+        "operationId": "getView",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapViewSettingsDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Persist the default center and zoom for the map view",
+        "operationId": "updateView",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapViewSettingsDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapViewSettingsDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jmbe/path": {
+      "put": {
+        "tags": [
+          "JMBE"
+        ],
+        "summary": "Set the JMBE library path",
+        "operationId": "setPath",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PathRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JmbeStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/icons/{name}/default": {
+      "put": {
+        "tags": [
+          "Icons"
+        ],
+        "summary": "Set an icon as the default alias icon",
+        "operationId": "setDefaultIcon",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Icon set as default",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IconDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Icon not found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IconDTO"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Icon cannot be set as default",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IconDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/{uuid}": {
+      "put": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "Update an existing channel by UUID",
+        "operationId": "updateChannel",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelRequestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "Delete a channel by UUID",
+        "operationId": "deleteChannel",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/channel-maps/{id}": {
+      "get": {
+        "tags": [
+          "Channel Maps"
+        ],
+        "summary": "Get a single channel map by UUID",
+        "operationId": "getChannelMap",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelMapDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Channel Maps"
+        ],
+        "summary": "Update an existing channel map",
+        "operationId": "updateChannelMap",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelMapDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelMapDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Channel Maps"
+        ],
+        "summary": "Delete a channel map",
+        "operationId": "deleteChannelMap",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/calibration/preferences": {
+      "put": {
+        "tags": [
+          "Calibration"
+        ],
+        "summary": "Update vectorEnabled and/or hideDialog preferences",
+        "operationId": "updatePreferences_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/broadcasts/{id}": {
+      "get": {
+        "tags": [
+          "Broadcasts"
+        ],
+        "summary": "Get a single broadcast configuration by UUID",
+        "operationId": "getBroadcastConfig",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastConfigDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Broadcasts"
+        ],
+        "summary": "Update broadcast configuration name, host, port, and/or enabled state",
+        "operationId": "updateBroadcastConfig",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BroadcastConfigDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastConfigDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Broadcasts"
+        ],
+        "summary": "Delete a broadcast configuration (stops active stream if running)",
+        "operationId": "deleteBroadcastConfig",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/broadcasts/{id}/alias-lists": {
+      "get": {
+        "tags": [
+          "Broadcasts"
+        ],
+        "summary": "Get alias-list assignment",
+        "description": "Returns the names of alias lists that contain aliases with a BROADCAST_CHANNEL identifier pointing to this broadcast config.",
+        "operationId": "getAliasLists",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Broadcasts"
+        ],
+        "summary": "Set alias-list assignment",
+        "description": "Adds a BROADCAST_CHANNEL identifier to all aliases in newly-added lists, and removes it from aliases in removed lists. Returns the updated set of assigned alias-list names.",
+        "operationId": "setAliasLists",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audio/devices/active": {
+      "get": {
+        "tags": [
+          "Audio"
+        ],
+        "operationId": "getActiveDevice",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioDeviceDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Audio"
+        ],
+        "operationId": "setActiveDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioDeviceDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aliases/{uuid}": {
+      "put": {
+        "tags": [
+          "Aliases"
+        ],
+        "summary": "Update an alias by UUID",
+        "operationId": "updateAlias",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AliasRequestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AliasDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Aliases"
+        ],
+        "summary": "Delete an alias by UUID",
+        "operationId": "deleteAlias",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/tuners": {
+      "get": {
+        "tags": [
+          "Tuners"
+        ],
+        "summary": "List all discovered tuners",
+        "operationId": "getAllTuners",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TunerDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tuners"
+        ],
+        "summary": "Add a new recording-based tuner from a WAV file path",
+        "operationId": "addRecordingTuner",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRecordingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TunerDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/playlist/save": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Trigger an immediate playlist save to disk",
+        "operationId": "savePlaylist",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/v1/system/playlist/reload": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Reload the full playlist from disk (stops active channel processing)",
+        "operationId": "reloadPlaylist",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "429": {
+            "description": "A reload is already in progress; try again shortly"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/v1/recordings/decode": {
+      "post": {
+        "tags": [
+          "Recordings"
+        ],
+        "summary": "Decode a binary recording (.bits) file",
+        "operationId": "decode",
+        "parameters": [
+          {
+            "name": "protocol",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DecodedMessageDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/playlists": {
+      "get": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "List all known playlist files",
+        "operationId": "getPlaylists",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaylistFileDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Create a new empty playlist file",
+        "operationId": "createPlaylist",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Delete a named playlist file (rejected if it is the active playlist)",
+        "operationId": "deletePlaylist",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/playlists/clone": {
+      "post": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Clone a playlist to a new file",
+        "operationId": "clonePlaylist",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/playlists/active": {
+      "get": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Get the currently active playlist",
+        "operationId": "getActivePlaylist",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistFileDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Switch to a different playlist (triggers full reload)",
+        "operationId": "switchActivePlaylist",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jmbe/download": {
+      "post": {
+        "tags": [
+          "JMBE"
+        ],
+        "summary": "Start async JMBE download and build",
+        "operationId": "startDownload",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JmbeStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagnostics/reports/thread-dump": {
+      "post": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Generate and download a thread-dump report",
+        "operationId": "generateThreadDumpReport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagnostics/reports/processing": {
+      "post": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Generate and download a processing-state diagnostic report",
+        "operationId": "generateProcessingReport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "List all channels",
+        "operationId": "getAllChannels",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "Create a new channel",
+        "operationId": "createChannel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelRequestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/{uuid}/stop": {
+      "post": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "Stop processing a channel",
+        "operationId": "stopChannel",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/{uuid}/start": {
+      "post": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "Start processing a channel",
+        "operationId": "startChannel",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channel-maps": {
+      "get": {
+        "tags": [
+          "Channel Maps"
+        ],
+        "summary": "List all channel maps",
+        "operationId": "getAllChannelMaps",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelMapDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Channel Maps"
+        ],
+        "summary": "Create a new channel map",
+        "operationId": "createChannelMap",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelMapDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelMapDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibration/run": {
+      "post": {
+        "tags": [
+          "Calibration"
+        ],
+        "summary": "Start an async calibration run; progress pushed to /topic/calibration/status",
+        "operationId": "run",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibration/reset": {
+      "post": {
+        "tags": [
+          "Calibration"
+        ],
+        "summary": "Reset all calibrations to uncalibrated state",
+        "operationId": "reset",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/broadcasts": {
+      "get": {
+        "tags": [
+          "Broadcasts"
+        ],
+        "summary": "List all broadcast configurations",
+        "operationId": "getAllBroadcastConfigs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BroadcastConfigDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Broadcasts"
+        ],
+        "summary": "Create a new broadcast configuration",
+        "operationId": "createBroadcastConfig",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BroadcastConfigDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastConfigDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aliases": {
+      "get": {
+        "tags": [
+          "Aliases"
+        ],
+        "summary": "List all aliases",
+        "operationId": "getAllAliases",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AliasDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Aliases"
+        ],
+        "summary": "Create a new alias",
+        "operationId": "createAlias",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AliasRequestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AliasDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/status": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Current system status snapshot",
+        "operationId": "getStatus",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemStatusDTO"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/paths": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Server-side directory paths for logs, recordings, event logs, screen captures, and playlists",
+        "operationId": "getPaths",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemPathsDTO"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemPathsDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/info": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Application version and JVM information",
+        "operationId": "getInfo",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemInfoDTO"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemInfoDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/spectrum": {
+      "get": {
+        "tags": [
+          "Spectrum"
+        ],
+        "summary": "List all available tuners with spectral parameters",
+        "operationId": "listTuners",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TunerSpectralInfoDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/spectrum/{tunerId}": {
+      "get": {
+        "tags": [
+          "Spectrum"
+        ],
+        "summary": "Get spectral parameters for a specific tuner",
+        "operationId": "getTunerInfo",
+        "parameters": [
+          {
+            "name": "tunerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TunerSpectralInfoDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recordings": {
+      "get": {
+        "tags": [
+          "Recordings"
+        ],
+        "summary": "List all audio recordings",
+        "operationId": "listRecordings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordingDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recordings/{fileName}": {
+      "get": {
+        "tags": [
+          "Recordings"
+        ],
+        "summary": "Download a recording file",
+        "operationId": "downloadRecording",
+        "parameters": [
+          {
+            "name": "fileName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Recordings"
+        ],
+        "summary": "Delete a recording file",
+        "operationId": "deleteRecording",
+        "parameters": [
+          {
+            "name": "fileName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/preferences": {
+      "get": {
+        "tags": [
+          "Preferences"
+        ],
+        "summary": "List preference categories",
+        "description": "Returns the set of supported preference category names.",
+        "operationId": "getCategories",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "uniqueItems": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/map/entities": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Get all plottable map entities",
+        "operationId": "getEntities",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MapEntityDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Delete all plotted map entities and track histories",
+        "operationId": "deleteAllEntities",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/jmbe": {
+      "get": {
+        "tags": [
+          "JMBE"
+        ],
+        "summary": "Get JMBE library installation status",
+        "operationId": "getStatus_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JmbeStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jmbe/releases/latest": {
+      "get": {
+        "tags": [
+          "JMBE"
+        ],
+        "summary": "Fetch the latest JMBE release metadata from GitHub",
+        "operationId": "getLatestRelease",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/icons": {
+      "get": {
+        "tags": [
+          "Icons"
+        ],
+        "summary": "List all icons",
+        "operationId": "getAllIcons",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IconDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/icons/default": {
+      "get": {
+        "tags": [
+          "Icons"
+        ],
+        "summary": "Get the current default icon",
+        "operationId": "getDefaultIcon",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IconDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagnostics/logs": {
+      "get": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Return recent in-memory log lines with optional substring filter",
+        "operationId": "getLogs",
+        "parameters": [
+          {
+            "name": "lines",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 200
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/{id}": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "Get a single channel by its integer ID",
+        "operationId": "getChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/uuid/{uuid}": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "Get a single channel by UUID",
+        "operationId": "getChannelByUuid",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/uuid/{uuid}/messages": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "Get the retained message history for a channel",
+        "operationId": "getMessageHistory",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MessageHistoryDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/uuid/{uuid}/events": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "Get the retained decode-event history for a channel",
+        "operationId": "getDecodeEventHistory",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DecodeEventDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/decoder-defaults/{decoderType}": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "Get the default decoder-specific configuration for a channel editor",
+        "operationId": "getDecoderDefaults",
+        "parameters": [
+          {
+            "name": "decoderType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/active": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "summary": "List actively processing channels",
+        "operationId": "getActiveChannels",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibration/status": {
+      "get": {
+        "tags": [
+          "Calibration"
+        ],
+        "summary": "Get current calibration status",
+        "operationId": "getStatus_2",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/broadcasts/types": {
+      "get": {
+        "tags": [
+          "Broadcasts"
+        ],
+        "summary": "List supported broadcast server types",
+        "operationId": "getBroadcastTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audio/stream/{channelUuid}": {
+      "get": {
+        "tags": [
+          "Audio"
+        ],
+        "operationId": "streamChannel",
+        "parameters": [
+          {
+            "name": "channelUuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "audio/mpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audio/stream/all": {
+      "get": {
+        "tags": [
+          "Audio"
+        ],
+        "operationId": "streamAll",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "audio/mpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audio/devices": {
+      "get": {
+        "tags": [
+          "Audio"
+        ],
+        "operationId": "getDevices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AudioDeviceDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aliases/lists": {
+      "get": {
+        "tags": [
+          "Aliases"
+        ],
+        "summary": "List all alias list names",
+        "operationId": "getAliasListNames",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aliases/lists/{name}": {
+      "get": {
+        "tags": [
+          "Aliases"
+        ],
+        "summary": "Get aliases in a specific alias list",
+        "operationId": "getAliasesByList",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AliasDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/map/entities/{entityId}": {
+      "delete": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Delete a plotted map entity and its track history",
+        "operationId": "deleteEntity",
+        "parameters": [
+          {
+            "name": "entityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/icons/{name}": {
+      "delete": {
+        "tags": [
+          "Icons"
+        ],
+        "summary": "Delete an icon — rejected if it is standard or the current default",
+        "operationId": "deleteIcon",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Icon deleted"
+          },
+          "404": {
+            "description": "Icon not found"
+          },
+          "409": {
+            "description": "Icon is standard or default and cannot be deleted"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "TunerDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "centerFrequencyHz": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sampleRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "frequencyCorrection": {
+            "type": "number",
+            "format": "double"
+          },
+          "biasTEnabled": {
+            "type": "boolean"
+          },
+          "lnaGain": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ifGain": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mixerGain": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lnaAgc": {
+            "type": "boolean"
+          },
+          "mixerAgc": {
+            "type": "boolean"
+          },
+          "agcMode": {
+            "type": "string"
+          },
+          "basebandGainReduction": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "antennaSelection": {
+            "type": "string"
+          },
+          "recordingPath": {
+            "type": "string"
+          }
+        }
+      },
+      "FrequencyRequest": {
+        "type": "object",
+        "properties": {
+          "frequencyHz": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "EnabledRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FrequencyByNameRequest": {
+        "type": "object",
+        "properties": {
+          "tunerId": {
+            "type": "string"
+          },
+          "frequencyHz": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PreferenceUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "updates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            },
+            "minProperties": 1
+          }
+        },
+        "required": [
+          "updates"
+        ]
+      },
+      "MapViewSettingsDTO": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "zoom": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PathRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "JmbeStatusDTO": {
+        "type": "object",
+        "properties": {
+          "installed": {
+            "type": "boolean"
+          },
+          "libraryPath": {
+            "type": "string"
+          },
+          "building": {
+            "type": "boolean"
+          },
+          "buildProgress": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "buildLog": {
+            "type": "string"
+          },
+          "buildError": {
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "IconDTO": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "defaultIcon": {
+            "type": "boolean"
+          },
+          "standardIcon": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChannelRequestDTO": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "system": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "aliasListName": {
+            "type": "string"
+          },
+          "frequencyHz": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "decoderType": {
+            "type": "string"
+          },
+          "decoderConfig": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "auxiliaryDecoders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recordingTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "eventLogTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "autoStart": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChannelDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uuid": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "aliasListName": {
+            "type": "string"
+          },
+          "decoderType": {
+            "type": "string"
+          },
+          "frequencyList": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "processing": {
+            "type": "boolean"
+          },
+          "autoStart": {
+            "type": "boolean"
+          },
+          "decoderConfig": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "auxiliaryDecoders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recordingTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "eventLogTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ChannelMapDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ranges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RangeDTO"
+            }
+          }
+        }
+      },
+      "RangeDTO": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "last": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "baseFrequencyHz": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stepSizeHz": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PreferencesRequest": {
+        "type": "object",
+        "properties": {
+          "vectorEnabled": {
+            "type": "boolean"
+          },
+          "hideDialog": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CalibrationStatusDTO": {
+        "type": "object",
+        "properties": {
+          "vectorEnabled": {
+            "type": "boolean"
+          },
+          "hideDialog": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "pendingCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "currentCalibration": {
+            "type": "string"
+          },
+          "percentComplete": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BroadcastConfigDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 65535,
+            "minimum": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "apiKey": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "systemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mountPoint": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "genre": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "bitRate": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "feedId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "systemName": {
+            "type": "string"
+          },
+          "streamId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "aliasListNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AudioDeviceDTO": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "AliasIdentifierDTO": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minValue": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxValue": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wacn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "system": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "channelName": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "esn": {
+            "type": "string"
+          },
+          "dcsCode": {
+            "type": "string"
+          },
+          "loJackId": {
+            "type": "string"
+          },
+          "loJackFunction": {
+            "type": "string"
+          },
+          "displayValue": {
+            "type": "string"
+          }
+        }
+      },
+      "AliasRequestDTO": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aliasListName": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "colorHex": {
+            "type": "string",
+            "pattern": "^#?[A-Fa-f0-9]{6}([A-Fa-f0-9]{2})?$"
+          },
+          "identifiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AliasIdentifierDTO"
+            }
+          }
+        }
+      },
+      "AliasActionDTO": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "script": {
+            "type": "string"
+          }
+        }
+      },
+      "AliasDTO": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "aliasListName": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "colorHex": {
+            "type": "string"
+          },
+          "recordable": {
+            "type": "boolean"
+          },
+          "streamable": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "identifiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AliasIdentifierDTO"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AliasActionDTO"
+            }
+          }
+        }
+      },
+      "AddRecordingRequest": {
+        "type": "object",
+        "properties": {
+          "recordingPath": {
+            "type": "string"
+          },
+          "centerFrequencyHz": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DecodedMessageDTO": {
+        "type": "object",
+        "properties": {
+          "protocol": {
+            "type": "string"
+          },
+          "timestampMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
+      },
+      "NameRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sourceName": {
+            "type": "string"
+          }
+        }
+      },
+      "StreamingResponseBody": {
+        "type": "object"
+      },
+      "SystemStatusDTO": {
+        "type": "object",
+        "properties": {
+          "uptimeSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cpuPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "heapUsedMb": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "heapTotalMb": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "threadCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeChannels": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeTuners": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SystemPathsDTO": {
+        "type": "object",
+        "properties": {
+          "applicationLogs": {
+            "type": "string"
+          },
+          "recordings": {
+            "type": "string"
+          },
+          "eventLogs": {
+            "type": "string"
+          },
+          "screenCaptures": {
+            "type": "string"
+          },
+          "playlists": {
+            "type": "string"
+          },
+          "streaming": {
+            "type": "string"
+          }
+        }
+      },
+      "SystemInfoDTO": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "jvm": {
+            "type": "string"
+          },
+          "jvmVendor": {
+            "type": "string"
+          },
+          "startTimeEpochMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TunerSpectralInfoDTO": {
+        "type": "object",
+        "properties": {
+          "tunerId": {
+            "type": "string"
+          },
+          "tunerName": {
+            "type": "string"
+          },
+          "centerFrequencyHz": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sampleRateHz": {
+            "type": "number",
+            "format": "double"
+          },
+          "binCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "frameRate": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RecordingDTO": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastModifiedMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PlaylistFileDTO": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MapEntityDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "lastSeen": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "aliasColor": {
+            "type": "string"
+          },
+          "aliasIcon": {
+            "type": "string"
+          },
+          "trackHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapTrackPointDTO"
+            }
+          }
+        }
+      },
+      "MapTrackPointDTO": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "timestampMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MessageHistoryDTO": {
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "timeslot": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "identifiers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DecodeEventDTO": {
+        "type": "object",
+        "properties": {
+          "channelUuid": {
+            "type": "string"
+          },
+          "channelName": {
+            "type": "string"
+          },
+          "frequencyHz": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "timeStart": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "timeEnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "duration": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "timeslot": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      }
+    }
+  }
+}

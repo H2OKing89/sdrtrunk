@@ -159,41 +159,61 @@ public class JmbeService
         mBuildState = new BuildProgressState(null, 0, null);
         StringBuilder log = new StringBuilder();
 
-        Runnable task = createBuildTask(release, libraryPath, line -> {
-            recordBuildProgress(line, log);
-            publishStatus();
-        }, () -> {
-            // Success callback — save path in preferences
-            if(Files.exists(libraryPath))
-            {
-                mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(libraryPath);
-                mLog.info("JMBE library installed at '{}'", libraryPath);
-            }
-            mBuildState = new BuildProgressState(log.toString(), 100, null);
-            publishStatus();
-        });
-
-        executeBuildTask(() -> {
-            try
-            {
-                task.run();
-            }
-            catch(Throwable t)
-            {
-                String buildError = formatBuildError(t);
-                log.append(buildError).append("\n");
-                BuildProgressState buildState = mBuildState;
-                mBuildState = new BuildProgressState(log.toString(), buildState.buildProgress(), buildError);
-                mLog.error("JMBE build task failed", t);
-            }
-            finally
-            {
-                // Publish a terminal status after clearing the building flag so the UI sees
-                // completion for both success and failure paths.
-                mBuilding.set(false);
+        try
+        {
+            Runnable task = createBuildTask(release, libraryPath, line -> {
+                recordBuildProgress(line, log);
                 publishStatus();
+            }, () -> {
+                // Success callback — save path in preferences
+                if(Files.exists(libraryPath))
+                {
+                    mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(libraryPath);
+                    mLog.info("JMBE library installed at '{}'", libraryPath);
+                }
+                mBuildState = new BuildProgressState(log.toString(), 100, null);
+                publishStatus();
+            });
+
+            executeBuildTask(() -> {
+                try
+                {
+                    task.run();
+                }
+                catch(Throwable t)
+                {
+                    String buildError = formatBuildError(t);
+                    log.append(buildError).append("\n");
+                    BuildProgressState buildState = mBuildState;
+                    mBuildState = new BuildProgressState(log.toString(), buildState.buildProgress(), buildError);
+                    mLog.error("JMBE build task failed", t);
+                }
+                finally
+                {
+                    // Publish a terminal status after clearing the building flag so the UI sees
+                    // completion for both success and failure paths.
+                    mBuilding.set(false);
+                    publishStatus();
+                }
+            });
+        }
+        catch(Throwable t)
+        {
+            String buildError = formatBuildError(t);
+            log.append(buildError).append("\n");
+            BuildProgressState buildState = mBuildState;
+            mBuildState = new BuildProgressState(log.toString(), buildState.buildProgress(), buildError);
+            mBuilding.set(false);
+            publishStatus();
+            mLog.error("Failed to initialise JMBE build task", t);
+
+            if(t instanceof RuntimeException runtimeException)
+            {
+                throw runtimeException;
             }
-        });
+
+            throw new RuntimeException(t);
+        }
     }
 
     protected Runnable createBuildTask(Release release, Path libraryPath, Consumer<String> progressCallback,

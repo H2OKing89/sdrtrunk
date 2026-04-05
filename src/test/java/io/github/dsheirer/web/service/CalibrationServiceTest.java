@@ -48,7 +48,7 @@ class CalibrationServiceTest
 
     @Test
     @ResourceLock("io.github.dsheirer.util.ThreadPool#CACHED")
-    void startCalibration_resetsStateWhenExecutorRejects() throws Exception
+    void startCalibration_resetsStateWhenExecutorRejects()
     {
         CalibrationService service = new CalibrationService(mock(UserPreferences.class));
         ExecutorService originalExecutor = ThreadPool.CACHED;

@@ -31,6 +31,7 @@ import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -167,11 +168,13 @@ public class AuthController
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletResponse response)
     {
-        Cookie expiredCookie = new Cookie(REFRESH_COOKIE_NAME, "");
-        expiredCookie.setPath(REFRESH_COOKIE_PATH);
-        expiredCookie.setHttpOnly(true);
-        expiredCookie.setMaxAge(0);
-        response.addCookie(expiredCookie);
+        ResponseCookie expiredCookie = ResponseCookie.from(REFRESH_COOKIE_NAME, "")
+                .path(REFRESH_COOKIE_PATH)
+                .httpOnly(true)
+                .sameSite("Strict")
+                .maxAge(0)
+                .build();
+        response.addHeader("Set-Cookie", expiredCookie.toString());
         return ResponseEntity.noContent().build();
     }
 
@@ -179,18 +182,13 @@ public class AuthController
 
     private void addRefreshCookie(HttpServletResponse response, String refreshToken)
     {
-        Cookie cookie = new Cookie(REFRESH_COOKIE_NAME, refreshToken);
-        cookie.setPath(REFRESH_COOKIE_PATH);
-        cookie.setHttpOnly(true);
-        // MaxAge in seconds — align with the refresh token lifetime.
-        cookie.setMaxAge((int) (JwtService.REFRESH_TOKEN_EXPIRY_MS / 1_000));
-        // Note: SameSite is set via the header since Servlet API < 6 does not expose it on Cookie.
-        response.addCookie(cookie);
-        response.addHeader("Set-Cookie",
-                REFRESH_COOKIE_NAME + "=" + refreshToken
-                + "; Path=" + REFRESH_COOKIE_PATH
-                + "; HttpOnly; SameSite=Strict"
-                + "; Max-Age=" + (JwtService.REFRESH_TOKEN_EXPIRY_MS / 1_000));
+        ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE_NAME, refreshToken)
+            .path(REFRESH_COOKIE_PATH)
+            .httpOnly(true)
+            .sameSite("Strict")
+            .maxAge(JwtService.REFRESH_TOKEN_EXPIRY_MS / 1_000)
+            .build();
+        response.addHeader("Set-Cookie", cookie.toString());
     }
 
     private String getRefreshCookie(HttpServletRequest request)

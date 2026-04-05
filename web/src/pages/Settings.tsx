@@ -875,6 +875,7 @@ function TalkgroupsSection() {
 
 function JmbeSection() {
   const queryClient = useQueryClient()
+  const queryClientRef = useRef(queryClient)
   const { data, isLoading, error } = useQuery({
     queryKey: ['jmbe'],
     queryFn:  jmbeApi.getStatus,
@@ -885,6 +886,10 @@ function JmbeSection() {
   const [releaseChecking, setReleaseChecking] = useState(false)
   const [buildStatus, setBuildStatus] = useState<JmbeStatusDTO | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+
+  useEffect(() => {
+    queryClientRef.current = queryClient
+  }, [queryClient])
 
   useEffect(() => {
     if (data) setLibraryPath(data.libraryPath ?? '')
@@ -901,7 +906,7 @@ function JmbeSection() {
       const update: JmbeStatusDTO = JSON.parse(msg.body)
       setBuildStatus(update)
       if (!update.building) {
-        queryClient.invalidateQueries({ queryKey: ['jmbe'] })
+        queryClientRef.current.invalidateQueries({ queryKey: ['jmbe'] })
       }
     } catch (err) {
       console.warn('Failed to parse STOMP message', err, msg.body)
@@ -1111,7 +1116,7 @@ function CalibrationSection() {
               role="switch"
               aria-checked={status?.vectorEnabled ?? true}
               onClick={() => vectorMutation.mutate(!(status?.vectorEnabled ?? true))}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900 ${
                 (status?.vectorEnabled ?? true) ? 'bg-blue-600' : 'bg-gray-600'
               }`}
             >

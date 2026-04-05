@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
@@ -88,6 +89,7 @@ public class ChannelMapDTO
         public void setBaseFrequencyHz(long baseFrequencyHz) { this.baseFrequencyHz = baseFrequencyHz; }
         public void setStepSizeHz(long stepSizeHz) { this.stepSizeHz = stepSizeHz; }
 
+        @JsonIgnore
         @AssertTrue(message = "last must be greater than first")
         public boolean isChannelOrderValid()
         {

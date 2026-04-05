@@ -36,6 +36,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -55,6 +57,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Channels", description = "Channel management and monitoring")
 public class ChannelController
 {
+    private static final Logger mLog = LoggerFactory.getLogger(ChannelController.class);
+
     private final ChannelService mChannelService;
     private final MutationRateLimiter mMutationRateLimiter;
 
@@ -80,8 +84,11 @@ public class ChannelController
         }
         catch(ChannelException e)
         {
+            String sanitizedError = "Channel operation conflict";
+            mLog.error("Channel operation failed for uuid {}", uuid, e);
+
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .header("X-Error", e.getMessage())
+                    .header("X-Error", sanitizedError)
                     .body(new ErrorDTO(e.getMessage()));
         }
     }

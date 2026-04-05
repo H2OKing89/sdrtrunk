@@ -256,7 +256,7 @@ export function RadioReference() {
   }, [selectedSystem])
 
   useEffect(() => {
-    if (!selectedSystem?.ltr) {
+    if (!selectedSystem || !selectedSystem.ltr) {
       return
     }
 
@@ -265,7 +265,7 @@ export function RadioReference() {
       channelMode: 'ALL',
       channelGrouping: 'FOR_EACH',
     }))
-  }, [selectedSystem?.ltr, selectedSystem?.systemId])
+  }, [selectedSystem?.systemId])
 
   const importBlockedReason = getImportBlockedReason(selectedSystem, importState, selectedSiteIds, selectedTalkgroupIds)
   const selectedSiteSummary = `${selectedSiteIds.length} site${selectedSiteIds.length === 1 ? '' : 's'} selected`

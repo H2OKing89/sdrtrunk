@@ -15,7 +15,7 @@ export interface SpectrumMeta {
   frameRate: number
 }
 
-type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
+type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'failed'
 
 interface SpectrumState {
   activeTunerId: string | null

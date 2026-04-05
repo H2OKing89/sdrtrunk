@@ -7,6 +7,9 @@ const MIME_TYPE = 'audio/mpeg'
 const MAX_BACKOFF_MS = 30_000
 const BASE_BACKOFF_MS = 2_000
 const MAX_RETRY_ATTEMPTS = 6
+// Keep a small trailing window so SourceBuffer eviction reduces memory pressure
+// without cutting too close to the current playback position.
+const AUDIO_BUFFER_RETENTION_SEC = 10
 
 /**
  * Manages an authenticated chunked MP3 stream fed into a MediaSource for an <audio> element.
@@ -242,7 +245,7 @@ export function useAudioStream(
               try {
                 const buffered = sb.buffered
                 if (buffered.length > 0) {
-                  const evictEnd = Math.max(0, buffered.end(buffered.length - 1) - 10)
+                  const evictEnd = Math.max(0, buffered.end(buffered.length - 1) - AUDIO_BUFFER_RETENTION_SEC)
                   if (evictEnd > buffered.start(0)) {
                     sb.remove(buffered.start(0), evictEnd)
                     if (!(await waitForUpdateEndOrAbort())) {

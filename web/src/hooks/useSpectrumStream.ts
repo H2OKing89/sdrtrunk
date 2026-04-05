@@ -3,6 +3,8 @@ import { useSpectrumStore, type SpectrumMeta } from '../store/spectrumStore'
 
 const MAX_BACKOFF_MS = 16_000
 const INITIAL_BACKOFF_MS = 500
+const MAX_RECONNECT_ATTEMPTS = 8
+const MAX_BIN_COUNT = 1_000_000
 
 function withReconnectJitter(delay: number) {
   const jitterWindow = Math.max(100, Math.round(delay * 0.2))
@@ -29,12 +31,14 @@ export function useSpectrumStream(tunerId: string | null) {
 
   const wsRef = useRef<WebSocket | null>(null)
   const backoffRef = useRef(INITIAL_BACKOFF_MS)
+  const retryCountRef = useRef(0)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const unmountedRef = useRef(false)
 
   useEffect(() => {
     unmountedRef.current = false
     backoffRef.current = INITIAL_BACKOFF_MS
+    retryCountRef.current = 0
 
     function buildUrl(): string {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -53,7 +57,10 @@ export function useSpectrumStream(tunerId: string | null) {
       const sampleRateHz = view.getFloat32(8, false)
       const binCount = view.getUint16(12, false)
 
-      if (buffer.byteLength < 14 + binCount * 4) return
+      if (binCount < 1 || binCount > MAX_BIN_COUNT) return
+
+      const expectedByteLength = 14 + binCount * 4
+      if (expectedByteLength > buffer.byteLength) return
 
       const bins = new Float32Array(binCount)
       for (let index = 0; index < binCount; index += 1) {
@@ -88,6 +95,7 @@ export function useSpectrumStream(tunerId: string | null) {
       ws.onopen = () => {
         if (unmountedRef.current) { ws.close(); return }
         backoffRef.current = INITIAL_BACKOFF_MS
+        retryCountRef.current = 0
         setStatus('connected')
       }
 
@@ -105,10 +113,28 @@ export function useSpectrumStream(tunerId: string | null) {
         if (unmountedRef.current) return
         setStatus('disconnected')
 
+        if (retryCountRef.current >= MAX_RECONNECT_ATTEMPTS) {
+          if (reconnectTimerRef.current !== null) {
+            clearTimeout(reconnectTimerRef.current)
+            reconnectTimerRef.current = null
+          }
+          setStatus('failed', 'Spectrum stream reconnect limit reached')
+          return
+        }
+
         const delay = backoffRef.current
         const reconnectDelay = withReconnectJitter(delay)
         backoffRef.current = Math.min(delay * 2, MAX_BACKOFF_MS)
-        reconnectTimerRef.current = setTimeout(connect, reconnectDelay)
+        retryCountRef.current += 1
+
+        if (reconnectTimerRef.current !== null) {
+          clearTimeout(reconnectTimerRef.current)
+        }
+
+        reconnectTimerRef.current = setTimeout(() => {
+          reconnectTimerRef.current = null
+          connect()
+        }, reconnectDelay)
       }
     }
 

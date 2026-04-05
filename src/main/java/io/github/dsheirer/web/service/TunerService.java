@@ -131,7 +131,7 @@ public class TunerService
             return Optional.empty();
         }
         DiscoveredTuner dt = match.get();
-        FxThreadHelper.runOnFxThread(() -> dt.setEnabled(enabled));
+        FxThreadHelper.runAndWait(() -> dt.setEnabled(enabled));
         return Optional.of(toDTO(dt));
     }
 
@@ -310,11 +310,14 @@ public class TunerService
             {
                 if(req.getLnaGain() != null || req.getBasebandGainReduction() != null)
                 {
-                    int lna = req.getLnaGain() != null ? req.getLnaGain()
-                            : rsp.getControlRsp().getLNA();
-                    int bbgr = req.getBasebandGainReduction() != null ? req.getBasebandGainReduction()
-                            : rsp.getControlRsp().getBasebandGainReduction();
-                    rsp.getControlRsp().setGain(lna, bbgr);
+                synchronized(rsp)
+                {
+                int lna = req.getLnaGain() != null ? req.getLnaGain()
+                    : rsp.getControlRsp().getLNA();
+                int bbgr = req.getBasebandGainReduction() != null ? req.getBasebandGainReduction()
+                    : rsp.getControlRsp().getBasebandGainReduction();
+                rsp.getControlRsp().setGain(lna, bbgr);
+                }
                 }
                 if(req.getAgcMode() != null)
                 {
@@ -484,7 +487,8 @@ public class TunerService
                 {
                     // Logged at WARN so repeated hardware initialisation failures are visible
                     // to operators without requiring debug-level logging enabled.
-                    LOGGER.warn("Transient RSP2 control read error", e);
+                    LOGGER.warn("Transient RSP2 control read error ({}): {}",
+                            e.getClass().getSimpleName(), e.getMessage(), e);
                 }
             }
         }

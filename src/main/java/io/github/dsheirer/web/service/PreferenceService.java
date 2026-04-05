@@ -419,6 +419,11 @@ public class PreferenceService
             {
                 p.setTalkgroupFixedWidth(protocol, fixedWidth);
             }
+            else if(fw != null)
+            {
+                mLog.warn("Ignoring non-boolean fixedWidth value for protocol {}: {}",
+                        protocol.name(), fw.getClass().getSimpleName());
+            }
         }
     }
 

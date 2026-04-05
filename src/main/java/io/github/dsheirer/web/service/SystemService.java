@@ -80,11 +80,11 @@ public class SystemService
 
     public SystemInfoDTO getInfo()
     {
-        String version = SystemProperties.getInstance().getApplicationName();
+        String appName = SystemProperties.getInstance().getApplicationName();
         String os = System.getProperty("os.name") + " " + System.getProperty("os.version");
         String jvm = System.getProperty("java.version");
         String jvmVendor = System.getProperty("java.vendor");
-        return new SystemInfoDTO(version, os, jvm, jvmVendor, START_TIME_MS);
+        return new SystemInfoDTO(appName, os, jvm, jvmVendor, START_TIME_MS);
     }
 
     /** Schedules a playlist save to disk (debounced, fires within ~2 seconds). */

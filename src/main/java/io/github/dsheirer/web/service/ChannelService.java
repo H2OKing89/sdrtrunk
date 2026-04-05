@@ -209,7 +209,7 @@ public class ChannelService
             return Optional.empty();
         }
         Channel channel = match.get();
-        FxThreadHelper.runOnFxThread(() -> {
+        FxThreadHelper.runAndWait(() -> {
             applyRequest(channel, req);
             // Notify listeners (including PlaylistManager) that the config changed so the playlist is saved.
             mPlaylistManager.getChannelModel().receive(
@@ -416,7 +416,7 @@ public class ChannelService
             case "P25_PHASE1" -> {
                 DecodeConfigP25Phase1 c = new DecodeConfigP25Phase1();
                 c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize(), invalidEnumValues));
-                c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls()));
+                c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls(), invalidEnumValues));
                 String mod = getStr(cfg, "modulation", null);
                 if(mod != null)
                 {
@@ -431,16 +431,18 @@ public class ChannelService
             case "P25_PHASE2" -> {
                 DecodeConfigP25Phase2 c = new DecodeConfigP25Phase2();
                 c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize(), invalidEnumValues));
-                c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls()));
-                c.setAutoDetectScrambleParameters(getBool(cfg, "autoDetectScrambleParameters", c.isAutoDetectScrambleParameters()));
+                c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls(), invalidEnumValues));
+                c.setAutoDetectScrambleParameters(getBool(cfg, "autoDetectScrambleParameters",
+                        c.isAutoDetectScrambleParameters(), invalidEnumValues));
                 yield c;
             }
             case "DMR" -> {
                 DecodeConfigDMR c = new DecodeConfigDMR();
                 c.setTrafficChannelPoolSize(getInt(cfg, "trafficChannelPoolSize", c.getTrafficChannelPoolSize(), invalidEnumValues));
-                c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls()));
-                c.setIgnoreCRCChecksums(getBool(cfg, "ignoreCRCChecksums", c.getIgnoreCRCChecksums()));
-                c.setUseCompressedTalkgroups(getBool(cfg, "useCompressedTalkgroups", c.isUseCompressedTalkgroups()));
+                c.setIgnoreDataCalls(getBool(cfg, "ignoreDataCalls", c.getIgnoreDataCalls(), invalidEnumValues));
+                c.setIgnoreCRCChecksums(getBool(cfg, "ignoreCRCChecksums", c.getIgnoreCRCChecksums(), invalidEnumValues));
+                c.setUseCompressedTalkgroups(getBool(cfg, "useCompressedTalkgroups",
+                        c.isUseCompressedTalkgroups(), invalidEnumValues));
                 yield c;
             }
             case "MPT1327" -> {
@@ -498,7 +500,7 @@ public class ChannelService
                     }
                 }
                 c.setTalkgroup(getInt(cfg, "talkgroup", c.getTalkgroup(), invalidEnumValues));
-                c.setAudioFilter(getBool(cfg, "audioFilter", c.isAudioFilter()));
+                c.setAudioFilter(getBool(cfg, "audioFilter", c.isAudioFilter(), invalidEnumValues));
                 yield c;
             }
             case "AM" -> {
@@ -515,7 +517,7 @@ public class ChannelService
                 }
                 c.setTalkgroup(getInt(cfg, "talkgroup", c.getTalkgroup(), invalidEnumValues));
                 c.setSquelchThreshold(getInt(cfg, "squelchThreshold", c.getSquelchThreshold(), invalidEnumValues));
-                c.setSquelchAutoTrack(getBool(cfg, "squelchAutoTrack", c.isSquelchAutoTrack()));
+                c.setSquelchAutoTrack(getBool(cfg, "squelchAutoTrack", c.isSquelchAutoTrack(), invalidEnumValues));
                 yield c;
             }
             case "PASSPORT" -> new DecodeConfigPassport();
@@ -586,6 +588,11 @@ public class ChannelService
 
     private static boolean getBool(Map<String, Object> m, String key, boolean def)
     {
+        return getBool(m, key, def, null);
+    }
+
+    private static boolean getBool(Map<String, Object> m, String key, boolean def, List<String> invalidKeys)
+    {
         Object v = m.get(key);
         if(v instanceof Boolean b)
         {
@@ -601,6 +608,11 @@ public class ChannelService
             if(trimmed.equalsIgnoreCase("false") || trimmed.equals("0"))
             {
                 return false;
+            }
+
+            if(invalidKeys != null)
+            {
+                invalidKeys.add(key + "=" + trimmed);
             }
         }
         return def;
@@ -662,7 +674,10 @@ public class ChannelService
         {
             map.put("trafficChannelPoolSize", c.getTrafficChannelPoolSize());
             map.put("ignoreDataCalls", c.getIgnoreDataCalls());
-            map.put("modulation", c.getModulation().name());
+            if(c.getModulation() != null)
+            {
+                map.put("modulation", c.getModulation().name());
+            }
         }
         else if(config instanceof DecodeConfigP25Phase2 c)
         {
@@ -682,15 +697,24 @@ public class ChannelService
             map.put("channelMapName", c.getChannelMapName());
             map.put("callTimeoutSeconds", c.getCallTimeoutSeconds());
             map.put("trafficChannelPoolSize", c.getTrafficChannelPoolSize());
-            map.put("sync", c.getSync().name());
+            if(c.getSync() != null)
+            {
+                map.put("sync", c.getSync().name());
+            }
         }
         else if(config instanceof DecodeConfigLTRStandard c)
         {
-            map.put("messageDirection", c.getMessageDirection().name());
+            if(c.getMessageDirection() != null)
+            {
+                map.put("messageDirection", c.getMessageDirection().name());
+            }
         }
         else if(config instanceof DecodeConfigLTRNet c)
         {
-            map.put("messageDirection", c.getMessageDirection().name());
+            if(c.getMessageDirection() != null)
+            {
+                map.put("messageDirection", c.getMessageDirection().name());
+            }
         }
         else if(config instanceof DecodeConfigNBFM c)
         {
@@ -726,9 +750,9 @@ public class ChannelService
             case "NBFM" -> new DecodeConfigNBFM();
             case "AM" -> new DecodeConfigAM();
             case "PASSPORT" -> new DecodeConfigPassport();
-            default -> throw new IllegalArgumentException("Unknown decoder type: " + decoderType);
+            default -> null;
         };
 
-        return toDecoderConfigMap(config);
+        return config == null ? Collections.emptyMap() : toDecoderConfigMap(config);
     }
 }

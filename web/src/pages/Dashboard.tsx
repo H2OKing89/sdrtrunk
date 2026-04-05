@@ -43,9 +43,7 @@ export function Dashboard() {
       return
     }
 
-    if (statusSeed) {
-      setLiveStatus(statusSeed)
-    }
+    setLiveStatus(statusSeed)
   }, [connected, statusSeed])
 
   useEffect(() => {
@@ -190,7 +188,7 @@ export function Dashboard() {
               <Link
                 key={key}
                 to={channel.uuid ? `/channels/${channel.uuid}` : '/channels'}
-                className="rounded-2xl border border-gray-800 bg-linear-to-br from-gray-900 to-gray-950 p-4 transition hover:border-blue-700 hover:bg-gray-900"
+                className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-900 to-gray-950 p-4 transition hover:border-blue-700 hover:bg-gray-900"
               >
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-white">{channel.name}</span>
@@ -275,7 +273,7 @@ export function Dashboard() {
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-2xl border border-gray-800 bg-linear-to-br from-gray-900 to-gray-950 p-4">
+    <div className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-900 to-gray-950 p-4">
       <div className="mb-2 text-[11px] uppercase tracking-[0.2em] text-gray-500">{label}</div>
       <div className="text-3xl font-semibold text-white">{value}</div>
     </div>

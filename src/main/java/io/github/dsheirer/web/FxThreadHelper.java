@@ -164,6 +164,14 @@ public class FxThreadHelper
     }
 
     /**
+     * Alias for {@link #runOnFxThread(Runnable)} to make synchronous call sites explicit.
+     */
+    public static void runAndWait(Runnable task)
+    {
+        runOnFxThread(task);
+    }
+
+    /**
      * Best-effort check for JavaFX toolkit state.
      * <p>
      * Reflection against the internal {@code PlatformImpl} class is intentional because JavaFX

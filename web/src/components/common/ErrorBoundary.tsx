@@ -24,6 +24,10 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error('ErrorBoundary caught an unhandled error:', error, info)
   }
 
+  private handleReset = () => {
+    this.setState({ hasError: false, error: null })
+  }
+
   render() {
     if (this.state.hasError) {
       if (this.props.fallback) {
@@ -37,12 +41,20 @@ export class ErrorBoundary extends Component<Props, State> {
               ? (this.state.error?.message ?? 'An unexpected error occurred.')
               : 'An unexpected error occurred.'}
           </div>
-          <button
-            onClick={() => window.location.reload()}
-            className="rounded-md bg-gray-800 px-4 py-2 text-sm text-white hover:bg-gray-700"
-          >
-            Reload page
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={this.handleReset}
+              className="rounded-md bg-blue-700 px-4 py-2 text-sm text-white hover:bg-blue-600"
+            >
+              Try again
+            </button>
+            <button
+              onClick={() => window.location.reload()}
+              className="rounded-md bg-gray-800 px-4 py-2 text-sm text-white hover:bg-gray-700"
+            >
+              Reload page
+            </button>
+          </div>
         </div>
       )
     }

@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.audio.convert;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -31,10 +32,10 @@ class MP3AudioConverterReuseTest
     {
         MP3AudioConverter converter = new MP3AudioConverter(InputAudioFormat.SR_8000, MP3Setting.CBR_16, false);
 
-        List<byte[]> first = converter.convert(List.of(new float[8_000]));
+        List<byte[]> first = new ArrayList<>(converter.convert(List.of(new float[8_000])));
         first.addAll(converter.flush());
 
-        List<byte[]> second = converter.convert(List.of(new float[8_000]));
+        List<byte[]> second = new ArrayList<>(converter.convert(List.of(new float[8_000])));
         second.addAll(converter.flush());
 
         assertFalse(first.isEmpty(), "first conversion should produce MP3 output");

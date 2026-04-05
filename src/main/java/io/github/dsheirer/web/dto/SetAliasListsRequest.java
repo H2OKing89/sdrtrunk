@@ -21,6 +21,7 @@ package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -39,6 +40,6 @@ public class SetAliasListsRequest
 
     public void setAliasListNames(List<String> aliasListNames)
     {
-        mAliasListNames = aliasListNames;
+        mAliasListNames = aliasListNames == null ? null : new ArrayList<>(aliasListNames);
     }
 }

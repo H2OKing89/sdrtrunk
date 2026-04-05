@@ -226,10 +226,6 @@ public class IconService
         {
             throw new IllegalArgumentException("Cannot edit a standard/built-in icon: " + name);
         }
-        if(icon.getDefaultIcon())
-        {
-            throw new IllegalArgumentException("Cannot edit the current default icon: " + name);
-        }
     }
 
     private Path writeManagedIconFile(String iconName, String originalFileName,

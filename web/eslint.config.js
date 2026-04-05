@@ -1,6 +1,10 @@
 import tsParser from '@typescript-eslint/parser'
 import tsPlugin from '@typescript-eslint/eslint-plugin'
 import reactHooks from 'eslint-plugin-react-hooks'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const tsconfigRootDir = import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url))
 
 const typescriptRules = {
   'react-hooks/rules-of-hooks': 'error',
@@ -19,7 +23,7 @@ function createTypescriptConfig(files, project) {
         sourceType: 'module',
         ecmaFeatures: { jsx: true },
         project,
-        tsconfigRootDir: import.meta.dirname,
+        tsconfigRootDir,
       },
     },
     plugins: {
@@ -35,5 +39,5 @@ export default [
     ignores: ['dist/**', 'node_modules/**'],
   },
   createTypescriptConfig(['src/**/*.{ts,tsx}'], ['./tsconfig.app.json']),
-  createTypescriptConfig(['vite.config.ts'], ['./tsconfig.node.json']),
+  createTypescriptConfig(['vite.config.ts', 'openapi-ts.config.ts'], ['./tsconfig.node.json']),
 ]

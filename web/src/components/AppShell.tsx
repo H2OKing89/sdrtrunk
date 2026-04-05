@@ -126,8 +126,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="p-4 border-t border-gray-800 text-xs text-gray-500">
           <div className="mb-1">{username ?? 'Guest'}</div>
           <button
-            onClick={logout}
-            className="text-gray-400 hover:text-white transition-colors"
+            onClick={() => {
+              if(username)
+              {
+                logout()
+              }
+            }}
+            disabled={!username}
+            className={`transition-colors ${
+              username
+                ? 'text-gray-400 hover:text-white'
+                : 'text-gray-600 cursor-not-allowed'
+            }`}
           >
             Sign out
           </button>

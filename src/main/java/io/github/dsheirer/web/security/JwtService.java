@@ -124,12 +124,14 @@ public class JwtService
     }
 
     /**
-     * Extracts the username (subject) from a token without full validation.
-     * Use {@link #validateToken(String)} for authenticated flows.
+     * Extracts the username (subject) from a token after full validation.
+     *
+     * <p>This method delegates to {@link #validateToken(String)}, so signature, expiration,
+     * and token structure are verified before the subject is returned.
      *
      * @param token compact JWT string
      * @return the subject claim
-     * @throws JwtException if the token cannot be parsed
+     * @throws JwtException if the token is invalid, expired, or has a bad signature
      */
     public String extractUsername(String token)
     {

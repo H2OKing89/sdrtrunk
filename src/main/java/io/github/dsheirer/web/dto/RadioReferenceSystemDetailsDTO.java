@@ -37,4 +37,10 @@ public record RadioReferenceSystemDetailsDTO(
         List<RadioReferenceTalkgroupCategoryDTO> talkgroupCategories,
         List<RadioReferenceTalkgroupDTO> talkgroups)
 {
+        public RadioReferenceSystemDetailsDTO
+        {
+                sites = sites == null ? List.of() : List.copyOf(sites);
+                talkgroupCategories = talkgroupCategories == null ? List.of() : List.copyOf(talkgroupCategories);
+                talkgroups = talkgroups == null ? List.of() : List.copyOf(talkgroups);
+        }
 }

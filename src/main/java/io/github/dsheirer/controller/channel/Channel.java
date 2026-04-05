@@ -451,7 +451,7 @@ public class Channel extends Configuration implements Listener<SourceEvent>
             }
         }
 
-        mUuid = java.util.UUID.randomUUID().toString();
+        mUuid = UUID.randomUUID().toString();
     }
 
     /**
