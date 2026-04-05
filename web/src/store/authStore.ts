@@ -12,12 +12,28 @@ interface AuthState {
 }
 
 let authExpiryTimer: ReturnType<typeof setTimeout> | null = null
+const MAX_TIMEOUT_MS = 2_147_483_647
 
 function clearAuthExpiryTimer() {
   if (authExpiryTimer !== null) {
     clearTimeout(authExpiryTimer)
     authExpiryTimer = null
   }
+}
+
+function scheduleAuthExpiry(expiresAt: number) {
+  const scheduleNext = () => {
+    const remainingMs = expiresAt - Date.now()
+
+    if (remainingMs <= 0) {
+      useAuthStore.getState().logout()
+      return
+    }
+
+    authExpiryTimer = setTimeout(scheduleNext, Math.min(remainingMs, MAX_TIMEOUT_MS))
+  }
+
+  scheduleNext()
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -38,9 +54,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     const expiresAt = Date.now() + expiresInSeconds * 1_000
 
     // TODO: replace auto-logout with proactive refresh before expiry once token lifecycle policy is finalized.
-    authExpiryTimer = setTimeout(() => {
-      useAuthStore.getState().logout()
-    }, Math.max(0, expiresInSeconds * 1_000))
+    scheduleAuthExpiry(expiresAt)
 
     set({ isAuthenticated: true, username, accessToken: token, expiresAt })
   },

@@ -175,6 +175,19 @@ public class CalibrationService
         }
         finally
         {
+            CalibrationProgressSnapshot finalSnapshot;
+
+            synchronized(mStateLock)
+            {
+                mRunning = false;
+                mCurrentCalibration = null;
+
+                finalSnapshot = new CalibrationProgressSnapshot(mRunning, mCurrentCalibration,
+                        mSuccessCount, mFailureCount, mTotalPending);
+            }
+
+            publish(messaging, finalSnapshot);
+
             synchronized(mStateLock)
             {
                 mRunning = false;
@@ -183,8 +196,6 @@ public class CalibrationService
                 mFailureCount = 0;
                 mTotalPending = 0;
             }
-
-            publish(messaging);
         }
     }
 
@@ -252,17 +263,48 @@ public class CalibrationService
 
     private void publish(SimpMessagingTemplate messaging)
     {
+        CalibrationProgressSnapshot snapshot;
+
+        synchronized(mStateLock)
+        {
+            snapshot = new CalibrationProgressSnapshot(mRunning, mCurrentCalibration,
+                    mSuccessCount, mFailureCount, mTotalPending);
+        }
+
+        publish(messaging, snapshot);
+    }
+
+    private void publish(SimpMessagingTemplate messaging, CalibrationProgressSnapshot snapshot)
+    {
         if(messaging != null)
         {
             try
             {
-                messaging.convertAndSend(CALIBRATION_STATUS_TOPIC, getStatus());
+                messaging.convertAndSend(CALIBRATION_STATUS_TOPIC, toStatus(snapshot));
             }
             catch(Exception e)
             {
                 mLog.error("Failed to publish calibration status update", e);
             }
         }
+    }
+
+    private CalibrationStatusDTO toStatus(CalibrationProgressSnapshot snapshot)
+    {
+        CalibrationManager manager = CalibrationManager.getInstance(mUserPreferences);
+        VectorCalibrationPreference pref = mUserPreferences.getVectorCalibrationPreference();
+        int pendingCount = manager.getUncalibrated().size();
+        int totalCount = manager.getCalibrationTypes().size();
+
+        int percentComplete = 0;
+        if(snapshot.running() && snapshot.totalPending() > 0)
+        {
+            int processedCount = snapshot.successCount() + snapshot.failureCount();
+            percentComplete = (int)Math.round(100.0 * processedCount / snapshot.totalPending());
+        }
+
+        return new CalibrationStatusDTO(pref.isVectorEnabled(), pref.isHideCalibrationDialog(), snapshot.running(),
+                pendingCount, totalCount, snapshot.currentCalibration(), percentComplete);
     }
 
     private record CalibrationProgressSnapshot(boolean running, String currentCalibration,

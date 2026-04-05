@@ -68,6 +68,15 @@ class AliasTest
     }
 
     @Test
+    void setUuid_normalizesValidUuidToCanonicalLowercase()
+    {
+        Alias alias = new Alias();
+        alias.setUuid("12345678-1234-1234-1234-123456789ABC");
+
+        assertEquals("12345678-1234-1234-1234-123456789abc", alias.getUuid());
+    }
+
+    @Test
     void setUuid_null_generatesUuidOnRead()
     {
         Alias alias = new Alias();

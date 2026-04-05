@@ -397,6 +397,39 @@ class ServicePersistenceTest
     }
 
     @Test
+    void updateBroadcastConfig_rejectsDuplicateName()
+    {
+        PlaylistManager pm = mock(PlaylistManager.class);
+        BroadcastModel broadcastModel = mock(BroadcastModel.class);
+        AliasModel aliasModel = mock(AliasModel.class);
+        when(pm.getBroadcastModel()).thenReturn(broadcastModel);
+        when(pm.getAliasModel()).thenReturn(aliasModel);
+        when(aliasModel.getAliases()).thenReturn(List.of());
+
+        String targetUuid = "00000000-0000-0000-0000-000000000601";
+        String existingUuid = "00000000-0000-0000-0000-000000000602";
+
+        BroadcastifyCallConfiguration target = new BroadcastifyCallConfiguration();
+        target.setUuid(targetUuid);
+        target.setName("Ops Feed");
+
+        BroadcastifyCallConfiguration existing = new BroadcastifyCallConfiguration();
+        existing.setUuid(existingUuid);
+        existing.setName("Primary Feed");
+
+        when(broadcastModel.getBroadcastConfigurations()).thenReturn(List.of(target, existing));
+
+        BroadcastService service = new BroadcastService(pm);
+        BroadcastConfigDTO req = new BroadcastConfigDTO();
+        req.setName("Primary Feed");
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.updateBroadcastConfig(targetUuid, req));
+
+        assertEquals("Broadcast configuration name already exists: Primary Feed", exception.getMessage());
+    }
+
+    @Test
     void deleteBroadcastConfig_callsRemoveBroadcastConfigAndSchedulesSave()
     {
         PlaylistManager pm = mock(PlaylistManager.class);

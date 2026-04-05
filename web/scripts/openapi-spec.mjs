@@ -22,7 +22,8 @@ try {
   throw new Error(`Failed to parse JSON for ${inputPath}: ${message}`)
 }
 
-const content = isMinified ? JSON.stringify(spec) : `${JSON.stringify(spec, null, 2)}\n`
+const serializedSpec = isMinified ? JSON.stringify(spec) : JSON.stringify(spec, null, 2)
+const content = `${serializedSpec}\n`
 
 await mkdir(path.dirname(outputPath), { recursive: true })
 await writeFile(outputPath, content, 'utf8')

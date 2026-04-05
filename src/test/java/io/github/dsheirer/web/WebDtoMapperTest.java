@@ -93,13 +93,13 @@ class WebDtoMapperTest
     }
 
     @Test
-    void toCallDto_mapsUnhandledLifecycleTypeToUnknown()
+    void toCallDto_mapsCallStartTypeToStarted()
     {
         IDecodeEvent event = mock(IDecodeEvent.class);
         when(event.getEventType()).thenReturn(DecodeEventType.CALL);
 
         CallDTO dto = WebDtoMapper.toCallDTO(null, event);
 
-        assertEquals("call.unknown", dto.getEvent());
+        assertEquals("call.started", dto.getEvent());
     }
 }

@@ -200,7 +200,15 @@ public class WebSignalBridgeService
         {
             case NOTIFICATION_CHANNEL_POWER ->
             {
-                double power = event.getValue().doubleValue();
+                Number value = event.getValue();
+                if(value == null)
+                {
+                    LOGGER.warn("Ignoring source event {} for channel {} from source {}: value is null",
+                            event.getEvent(), channelUuid, event.getSource());
+                    break;
+                }
+
+                double power = value.doubleValue();
                 synchronized(state)
                 {
                     state.mPowerDb = power;
@@ -213,9 +221,18 @@ public class WebSignalBridgeService
             }
             case NOTIFICATION_SQUELCH_THRESHOLD ->
             {
+                Number value = event.getValue();
+                if(value == null)
+                {
+                    LOGGER.warn("Ignoring source event {} for channel {} from source {}: value is null",
+                            event.getEvent(), channelUuid, event.getSource());
+                    break;
+                }
+
+                double squelchThreshold = value.doubleValue();
                 synchronized(state)
                 {
-                    state.mSquelchThresholdDb = event.getValue().doubleValue();
+                    state.mSquelchThresholdDb = squelchThreshold;
                     state.mDirty = true;
                 }
             }

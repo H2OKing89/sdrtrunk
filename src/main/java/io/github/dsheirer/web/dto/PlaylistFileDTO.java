@@ -19,28 +19,28 @@
 
 package io.github.dsheirer.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.Objects;
+
 /**
  * Represents a playlist XML file on disk.
  */
-public class PlaylistFileDTO
+public record PlaylistFileDTO(@JsonProperty("name") String name,
+                              @JsonProperty("path") String path,
+                              @JsonProperty("active") boolean active)
 {
-    private String name;
-    private String path;
-    private boolean active;
-
-    public PlaylistFileDTO() {}
-
-    public PlaylistFileDTO(String name, String path, boolean active)
+    public PlaylistFileDTO
     {
-        this.name = name;
-        this.path = path;
-        this.active = active;
-    }
+        name = Objects.requireNonNull(name, "name must not be null");
+        path = Objects.requireNonNull(path, "path must not be null");
 
-    public String getName() { return name; }
-    public String getPath() { return path; }
-    public boolean isActive() { return active; }
-    public void setName(String name) { this.name = name; }
-    public void setPath(String path) { this.path = path; }
-    public void setActive(boolean active) { this.active = active; }
+        if(name.isBlank())
+        {
+            throw new IllegalArgumentException("name must not be blank");
+        }
+        if(path.isBlank())
+        {
+            throw new IllegalArgumentException("path must not be blank");
+        }
+    }
 }

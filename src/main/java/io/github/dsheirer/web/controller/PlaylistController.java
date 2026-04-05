@@ -148,7 +148,7 @@ public class PlaylistController
         try
         {
             PlaylistFileDTO created = mPlaylistService.createPlaylist(
-                    normalizeRequiredName(req != null ? req.getName() : null));
+                    normalizeRequiredName(req.getName()));
             return ResponseEntity.status(HttpStatus.CREATED).body(created);
         }
         catch(IOException e)
@@ -171,7 +171,7 @@ public class PlaylistController
         {
             PlaylistFileDTO cloned = mPlaylistService.clonePlaylist(
                     normalizeOptionalSourceName(req),
-                    normalizeRequiredName(req != null ? req.getName() : null));
+                    normalizeRequiredName(req.getName()));
             return ResponseEntity.status(HttpStatus.CREATED).body(cloned);
         }
         catch(IOException e)

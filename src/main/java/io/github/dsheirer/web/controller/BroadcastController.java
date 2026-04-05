@@ -103,7 +103,7 @@ public class BroadcastController
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
         return mBroadcastService.updateBroadcastConfig(id, req)
-            .map(ResponseEntity::ok)
+                .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("Broadcast config not found: " + id));
     }
 

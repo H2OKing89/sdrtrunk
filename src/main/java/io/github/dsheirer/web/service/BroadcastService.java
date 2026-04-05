@@ -133,9 +133,16 @@ public class BroadcastService
         }
         BroadcastConfiguration config = match.get();
         String previousName = config.getName();
-        if(req.getName() != null && !req.getName().isBlank())
+        String requestedName = req.getName() != null ? req.getName().trim() : null;
+        if(requestedName != null && !requestedName.isBlank())
         {
-            config.setName(req.getName());
+            if((config.getName() == null || !requestedName.equals(config.getName()))
+                    && broadcastNameExists(requestedName, config.getUuid()))
+            {
+                throw new IllegalArgumentException("Broadcast configuration name already exists: " + requestedName);
+            }
+
+            config.setName(requestedName);
         }
         if(req.getHost() != null && !req.getHost().isBlank())
         {
@@ -322,8 +329,14 @@ public class BroadcastService
 
     private boolean broadcastNameExists(String requestedName)
     {
+        return broadcastNameExists(requestedName, null);
+    }
+
+    private boolean broadcastNameExists(String requestedName, String excludedUuid)
+    {
         return List.copyOf(mPlaylistManager.getBroadcastModel().getBroadcastConfigurations())
                 .stream()
+                .filter(config -> excludedUuid == null || !excludedUuid.equals(config.getUuid()))
                 .map(BroadcastConfiguration::getName)
                 .filter(Objects::nonNull)
                 .map(String::trim)

@@ -302,15 +302,20 @@ function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number):
       if (minValue.error) return { error: minValue.error }
       const maxValue = parseIntegerField(identifier.maxValue, `${label} max value`)
       if (maxValue.error) return { error: maxValue.error }
-      if ((minValue.value ?? 0) > (maxValue.value ?? 0)) {
+      const min = minValue.value
+      const max = maxValue.value
+      if (min == null || max == null) {
+        return { error: `${label} min and max values are required.` }
+      }
+      if (min > max) {
         return { error: `${label} must have min value less than or equal to max value.` }
       }
       return {
         dto: createIdentifierDTO({
           type: identifier.type,
           protocol: identifier.protocol,
-          minValue: minValue.value ?? null,
-          maxValue: maxValue.value ?? null,
+          minValue: min,
+          maxValue: max,
         }),
       }
     }
@@ -324,15 +329,20 @@ function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number):
       if (minValue.error) return { error: minValue.error }
       const maxValue = parseIntegerField(identifier.maxValue, `${label} max value`)
       if (maxValue.error) return { error: maxValue.error }
-      if ((minValue.value ?? 0) > (maxValue.value ?? 0)) {
+      const min = minValue.value
+      const max = maxValue.value
+      if (min == null || max == null) {
+        return { error: `${label} min and max values are required.` }
+      }
+      if (min > max) {
         return { error: `${label} must have min value less than or equal to max value.` }
       }
       return {
         dto: createIdentifierDTO({
           type: identifier.type,
           protocol: identifier.protocol,
-          minValue: minValue.value ?? null,
-          maxValue: maxValue.value ?? null,
+          minValue: min,
+          maxValue: max,
         }),
       }
     }

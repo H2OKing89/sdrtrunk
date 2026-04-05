@@ -35,6 +35,7 @@ import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -136,10 +137,9 @@ class WebEventBridgeServiceTest
         }
     }
 
-    @SuppressWarnings("null")
     private static Listener<IDecodeEvent> extractDecodeListener(org.mockito.invocation.InvocationOnMock invocation)
     {
-        return invocation.getArgument(0);
+        return Objects.requireNonNull(invocation.getArgument(0), "decode listener is null");
     }
 
     @SuppressWarnings("null")

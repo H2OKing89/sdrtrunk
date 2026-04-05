@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 class ChannelMapTest
 {
@@ -64,13 +63,14 @@ class ChannelMapTest
     }
 
     @Test
-    void setUuid_nullClearsUuid()
+    void setUuid_nullRegeneratesOnRead()
     {
         ChannelMap channelMap = new ChannelMap();
         channelMap.setUuid("9d746982-332f-4447-99cb-4b3f8b2e0054");
 
         channelMap.setUuid(null);
 
-        assertNull(channelMap.getUuid());
+        assertNotNull(channelMap.getUuid());
+        assertDoesNotThrow(() -> UUID.fromString(channelMap.getUuid()));
     }
 }

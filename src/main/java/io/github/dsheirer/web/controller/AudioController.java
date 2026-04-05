@@ -25,7 +25,6 @@ import io.github.dsheirer.web.dto.AudioDeviceDTO;
 import io.github.dsheirer.web.dto.SetActiveDeviceRequest;
 import io.github.dsheirer.web.service.AudioService;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -226,7 +225,7 @@ public class AudioController
      * @return the newly activated device
      */
     @PutMapping(value = "/devices/active", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<AudioDeviceDTO> setActiveDevice(@Valid @RequestBody SetActiveDeviceRequest request)
+    public ResponseEntity<AudioDeviceDTO> setActiveDevice(@RequestBody SetActiveDeviceRequest request)
     {
         String name = request.getName();
         if(name == null || name.isBlank())

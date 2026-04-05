@@ -169,7 +169,7 @@ public final class WebDtoMapper
     {
         if(type == null)
         {
-            LOGGER.warn("Null DecodeEventType encountered while mapping call lifecycle event");
+            LOGGER.debug("Null DecodeEventType encountered while mapping call lifecycle event");
             return "call.unknown";
         }
 
@@ -177,8 +177,23 @@ public final class WebDtoMapper
         {
             case CALL_END, CALL_TIMEOUT -> "call.ended";
             case CALL_IN_PROGRESS -> "call.updated";
+            case CALL,
+                 CALL_ENCRYPTED,
+                 CALL_GROUP,
+                 CALL_GROUP_ENCRYPTED,
+                 CALL_PATCH_GROUP,
+                 CALL_PATCH_GROUP_ENCRYPTED,
+                 CALL_ALERT,
+                 CALL_DETECT,
+                 CALL_DO_NOT_MONITOR,
+                 CALL_INTERCONNECT,
+                 CALL_INTERCONNECT_ENCRYPTED,
+                 CALL_UNIQUE_ID,
+                 CALL_UNIT_TO_UNIT,
+                 CALL_UNIT_TO_UNIT_ENCRYPTED,
+                 CALL_NO_TUNER -> "call.started";
             default -> {
-                LOGGER.warn("Unexpected DecodeEventType '{}' while mapping call lifecycle event", type);
+                LOGGER.debug("Unexpected DecodeEventType '{}' while mapping call lifecycle event", type);
                 yield "call.unknown";
             }
         };

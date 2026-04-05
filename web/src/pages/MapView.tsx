@@ -145,16 +145,24 @@ export function MapView() {
   const hasReceivedStompRef = useRef(false)
   const lastPannedCoordsRef = useRef<L.LatLngTuple | null>(null)
 
-  const { data: initialEntities = [], isLoading: isLoadingEntities, error: entitiesError } = useQuery({
+  const {
+    data: initialEntities = [],
+    isLoading: isLoadingEntities,
+    isFetching: isFetchingEntities,
+    error: entitiesError,
+    refetch: refetchEntities,
+  } = useQuery({
     queryKey: ['map', 'entities'],
     queryFn: mapApi.getEntities,
-    staleTime: Infinity,
+    staleTime: 300_000,
+    refetchOnWindowFocus: false,
   })
 
-  const { data: savedView } = useQuery({
+  const { data: savedView, isFetching: isFetchingView, refetch: refetchView } = useQuery({
     queryKey: ['map', 'view'],
     queryFn: mapApi.getView,
-    staleTime: Infinity,
+    staleTime: 300_000,
+    refetchOnWindowFocus: false,
   })
 
   const updateViewMutation = useMutation({
@@ -589,6 +597,11 @@ export function MapView() {
     setDeleteConfirm(null)
   }
 
+  function handleRefreshMapData() {
+    void refetchEntities()
+    void refetchView()
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -598,6 +611,13 @@ export function MapView() {
         </div>
         <div className="flex items-center gap-2 text-xs text-gray-400">
           <span>{entities.length} tracked</span>
+          <button
+            type="button"
+            onClick={handleRefreshMapData}
+            className="rounded bg-gray-800 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-gray-700"
+          >
+            {(isFetchingEntities || isFetchingView) ? 'Refreshing…' : 'Refresh'}
+          </button>
           <CaptureViewButton targetRef={captureRootRef} fileName="sdrtrunk-map-view" />
         </div>
       </div>

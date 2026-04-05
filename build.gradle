@@ -270,6 +270,7 @@ tasks.register('buildFrontend', Exec) {
 tasks.register('copyFrontend', Copy) {
     description = 'Copy the React build output into build/generated/frontend (included in classpath as /static)'
     dependsOn 'buildFrontend'
+    onlyIf { new File("$webDir/package.json").exists() }
     doFirst {
         if(!new File("$webDir/dist").exists())
         {
@@ -283,7 +284,7 @@ tasks.register('copyFrontend', Copy) {
 // Wire frontend output into processResources so Spring Boot serves the SPA from classpath:/static/
 processResources {
     // Declare the dependency at configuration time so Gradle can build the task graph correctly.
-    // copyFrontend itself is guarded by onlyIf { dist.exists() } so it is safe to always declare.
+    // copyFrontend is guarded by onlyIf { package.json exists } and validates dist/ at execution.
     if (new File(webDir, 'package.json').exists()) {
         dependsOn 'copyFrontend'
     }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, iconsApi, type IconDTO, type UpdateIconRequest } from '../api/client'
+import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
 type EditorMode = 'view' | 'create' | 'edit'
 const ICON_PREVIEW_BATCH_SIZE = 6
@@ -85,6 +86,7 @@ export function IconManager() {
   const [editorMode, setEditorMode] = useState<EditorMode>('view')
   const [draft, setDraft] = useState<IconDraft>(createEmptyDraft())
   const [mutationError, setMutationError] = useState<string | null>(null)
+  const [confirmingIcon, setConfirmingIcon] = useState<{ icon: IconDTO; trigger: HTMLElement | null } | null>(null)
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
   const [draftPreviewUrl, setDraftPreviewUrl] = useState<string | null>(null)
   const createdUrlsRef = useRef<string[]>([])
@@ -248,6 +250,7 @@ export function IconManager() {
         setSelectedIconName(null)
         setEditorMode('view')
       }
+      setConfirmingIcon(null)
     },
     onError: (errorValue: unknown) => {
       setMutationError(getApiErrorMessage(errorValue, 'Failed to delete icon.'))
@@ -327,10 +330,24 @@ export function IconManager() {
     }
   }
 
-  function handleDelete(icon: IconDTO) {
-    if (window.confirm(`Delete icon "${icon.name}"?`)) {
-      deleteMutation.mutate(icon.name)
+  function handleDelete(icon: IconDTO, trigger: HTMLButtonElement | null) {
+    setConfirmingIcon({ icon, trigger })
+  }
+
+  function handleConfirmDelete() {
+    if (!confirmingIcon) {
+      return
     }
+
+    deleteMutation.mutate(confirmingIcon.icon.name)
+  }
+
+  function handleCancelDelete() {
+    if (deleteMutation.isPending) {
+      return
+    }
+
+    setConfirmingIcon(null)
   }
 
   const pendingDefaultName = setDefaultMutation.isPending ? setDefaultMutation.variables : null
@@ -427,7 +444,7 @@ export function IconManager() {
                             {pendingDefaultName === icon.name ? 'Setting…' : 'Set Default'}
                           </button>
                           <button
-                            onClick={() => handleDelete(icon)}
+                            onClick={(event) => handleDelete(icon, event.currentTarget)}
                             disabled={icon.standardIcon || icon.defaultIcon || pendingDeleteName === icon.name || pendingDefaultName === icon.name}
                             className="rounded bg-red-900 px-2 py-1 text-xs text-white transition-colors hover:bg-red-800 disabled:opacity-40"
                           >
@@ -602,7 +619,7 @@ export function IconManager() {
                   {pendingDefaultName === selectedIcon.name ? 'Setting…' : 'Set Default'}
                 </button>
                 <button
-                  onClick={() => handleDelete(selectedIcon)}
+                  onClick={(event) => handleDelete(selectedIcon, event.currentTarget)}
                   disabled={selectedIcon.standardIcon || selectedIcon.defaultIcon || pendingDeleteName === selectedIcon.name}
                   className="rounded bg-red-900 px-4 py-2 text-sm text-white transition-colors hover:bg-red-800 disabled:opacity-40"
                 >
@@ -617,6 +634,21 @@ export function IconManager() {
           )}
         </section>
       </div>
+
+      {confirmingIcon && (
+        <ConfirmationModal
+          title="Delete icon"
+          description={`Delete icon "${confirmingIcon.icon.name}"?`}
+          confirmLabel="Delete"
+          confirmBusy={deleteMutation.isPending}
+          errorMessage={deleteMutation.isError
+            ? getApiErrorMessage(deleteMutation.error, `Failed to delete icon "${confirmingIcon.icon.name}".`)
+            : null}
+          restoreFocusTo={confirmingIcon.trigger}
+          onConfirm={handleConfirmDelete}
+          onCancel={handleCancelDelete}
+        />
+      )}
     </div>
   )
 }

@@ -177,11 +177,11 @@ public class JmbeDownloadTask implements Runnable
                     process.waitFor(PROCESS_SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
                 }
 
-                outputReader.join(TimeUnit.SECONDS.toMillis(PROCESS_SHUTDOWN_TIMEOUT_SECONDS));
+                awaitOutputReaderTermination(outputReader);
                 return;
             }
 
-            outputReader.join(TimeUnit.SECONDS.toMillis(PROCESS_SHUTDOWN_TIMEOUT_SECONDS));
+            awaitOutputReaderTermination(outputReader);
 
             int exitCode = process.exitValue();
             if(exitCode == 0)
@@ -245,9 +245,17 @@ public class JmbeDownloadTask implements Runnable
 
     private void progress(String message)
     {
-        if(mProgressCallback != null)
+        mProgressCallback.accept(message);
+    }
+
+    private void awaitOutputReaderTermination(Thread outputReader) throws InterruptedException
+    {
+        outputReader.join(TimeUnit.SECONDS.toMillis(PROCESS_SHUTDOWN_TIMEOUT_SECONDS));
+
+        if(outputReader.isAlive())
         {
-            mProgressCallback.accept(message);
+            outputReader.interrupt();
+            outputReader.join(250L);
         }
     }
 

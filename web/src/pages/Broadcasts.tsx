@@ -2,8 +2,36 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBlocker } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { aliasesApi, broadcastsApi, getApiErrorMessage, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
+import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
 const NEW_BROADCAST_KEY = '__new_broadcast__'
+
+interface DeleteConfirmState {
+  id: string
+  name: string
+  trigger: HTMLElement | null
+}
+
+class BroadcastAliasSyncError extends Error {
+  savedConfig: BroadcastConfigDTO
+  aliasSyncError: unknown
+  rollbackError: unknown | null
+  wasCreate: boolean
+
+  constructor(
+    savedConfig: BroadcastConfigDTO,
+    aliasSyncError: unknown,
+    rollbackError: unknown | null,
+    wasCreate: boolean,
+  ) {
+    super('Broadcast saved but alias-list synchronization failed')
+    this.name = 'BroadcastAliasSyncError'
+    this.savedConfig = savedConfig
+    this.aliasSyncError = aliasSyncError
+    this.rollbackError = rollbackError
+    this.wasCreate = wasCreate
+  }
+}
 
 type BroadcastFieldKey =
   | 'apiKey'
@@ -435,12 +463,34 @@ function buildBroadcastRequest(draft: BroadcastDraft, isEditing: boolean): { req
   return { request }
 }
 
+function buildRequestFromConfig(config: BroadcastConfigDTO): BroadcastRequest {
+  return {
+    name: config.name,
+    type: config.type,
+    host: config.host,
+    port: config.port,
+    enabled: config.enabled,
+    apiKey: config.apiKey ?? null,
+    systemId: config.systemId ?? null,
+    mountPoint: config.mountPoint ?? null,
+    password: config.password ?? null,
+    genre: config.genre ?? null,
+    description: config.description ?? null,
+    bitRate: config.bitRate ?? null,
+    feedId: config.feedId ?? null,
+    systemName: config.systemName ?? null,
+    streamId: config.streamId ?? null,
+    userId: config.userId ?? null,
+  }
+}
+
 export function Broadcasts() {
   const queryClient = useQueryClient()
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedConfigKey, setSelectedConfigKey] = useState<string | null>(null)
   const [draft, setDraft] = useState<BroadcastDraft | null>(null)
   const [mutationError, setMutationError] = useState<string | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
   // Tracks the draft as it was last loaded/saved so we can detect unsaved changes.
   const savedDraftRef = useRef<string | null>(null)
   const isDirtyRef = useRef(false)
@@ -495,12 +545,31 @@ export function Broadcasts() {
       request: BroadcastRequest
       aliasListNames: string[]
     }) => {
+      const wasCreate = !id
+      const previousConfig = id ? await broadcastsApi.getById(id) : null
+
       const savedConfig = id
         ? await broadcastsApi.update(id, request)
         : await broadcastsApi.create(request)
 
-      const syncedAliasListNames = await broadcastsApi.setAliasLists(savedConfig.id, aliasListNames)
-      return { ...savedConfig, aliasListNames: syncedAliasListNames }
+      try {
+        const syncedAliasListNames = await broadcastsApi.setAliasLists(savedConfig.id, aliasListNames)
+        return { ...savedConfig, aliasListNames: syncedAliasListNames }
+      } catch (aliasSyncError) {
+        let rollbackError: unknown = null
+
+        try {
+          if (wasCreate) {
+            await broadcastsApi.delete(savedConfig.id)
+          } else if (previousConfig) {
+            await broadcastsApi.update(savedConfig.id, buildRequestFromConfig(previousConfig))
+          }
+        } catch (rollbackFailure) {
+          rollbackError = rollbackFailure
+        }
+
+        throw new BroadcastAliasSyncError(savedConfig, aliasSyncError, rollbackError, wasCreate)
+      }
     },
     onMutate: () => setMutationError(null),
     onSuccess: (savedConfig) => {
@@ -512,6 +581,20 @@ export function Broadcasts() {
       setDraft(newDraft)
     },
     onError: (errorValue: unknown) => {
+      if (errorValue instanceof BroadcastAliasSyncError) {
+        const aliasSyncMessage = getApiErrorMessage(errorValue.aliasSyncError, 'Alias synchronization failed.')
+        const rollbackMessage = errorValue.rollbackError
+          ? getApiErrorMessage(errorValue.rollbackError, 'Automatic rollback failed.')
+          : (errorValue.wasCreate
+            ? `New configuration "${errorValue.savedConfig.name}" was rolled back.`
+            : `Previous configuration for "${errorValue.savedConfig.name}" was restored.`)
+
+        setMutationError(`Broadcast saved but alias sync failed. ${aliasSyncMessage} ${rollbackMessage}`)
+        void queryClient.invalidateQueries({ queryKey: ['broadcasts'] })
+        void queryClient.invalidateQueries({ queryKey: ['aliases'] })
+        return
+      }
+
       setMutationError(getApiErrorMessage(errorValue, 'Failed to save broadcast configuration.'))
     },
   })
@@ -525,6 +608,7 @@ export function Broadcasts() {
       savedDraftRef.current = null
       setSelectedConfigKey(null)
       setDraft(null)
+      setDeleteConfirm(null)
     },
     onError: (errorValue: unknown) => {
       setMutationError(getApiErrorMessage(errorValue, 'Failed to delete broadcast configuration.'))
@@ -583,14 +667,28 @@ export function Broadcasts() {
     })
   }
 
-  function handleDelete() {
+  function handleDelete(trigger: HTMLButtonElement | null) {
     if (!draft?.id) {
       return
     }
 
-    if (window.confirm(`Delete broadcast configuration "${draft.name}"?`)) {
-      deleteMutation.mutate(draft.id)
+    setDeleteConfirm({ id: draft.id, name: draft.name, trigger })
+  }
+
+  function handleConfirmDelete() {
+    if (!deleteConfirm) {
+      return
     }
+
+    deleteMutation.mutate(deleteConfirm.id)
+  }
+
+  function handleCancelDelete() {
+    if (deleteMutation.isPending) {
+      return
+    }
+
+    setDeleteConfirm(null)
   }
 
   const mutationPending = saveMutation.isPending || deleteMutation.isPending
@@ -598,7 +696,10 @@ export function Broadcasts() {
 
   // Dirty detection for unsaved broadcast configuration changes.
   const isDirty = draft !== null && JSON.stringify(draft) !== savedDraftRef.current
-  isDirtyRef.current = isDirty
+  useEffect(() => {
+    isDirtyRef.current = isDirty
+  }, [isDirty])
+
   const blocker = useBlocker(() => isDirtyRef.current)
   useEffect(() => {
     if (blocker.state === 'blocked') {
@@ -839,7 +940,7 @@ export function Broadcasts() {
                 </button>
                 {selectedConfigKey !== NEW_BROADCAST_KEY && draft.id && (
                   <button
-                    onClick={handleDelete}
+                    onClick={(event) => handleDelete(event.currentTarget)}
                     disabled={deleteMutation.isPending}
                     className="rounded bg-red-900 px-4 py-2 text-sm text-white transition-colors hover:bg-red-800 disabled:opacity-50"
                   >
@@ -851,6 +952,21 @@ export function Broadcasts() {
           )}
         </section>
       </div>
+
+      {deleteConfirm && (
+        <ConfirmationModal
+          title="Delete broadcast configuration"
+          description={`Delete broadcast configuration "${deleteConfirm.name}"?`}
+          confirmLabel="Delete"
+          confirmBusy={deleteMutation.isPending}
+          errorMessage={deleteMutation.isError
+            ? getApiErrorMessage(deleteMutation.error, 'Failed to delete broadcast configuration.')
+            : null}
+          restoreFocusTo={deleteConfirm.trigger}
+          onConfirm={handleConfirmDelete}
+          onCancel={handleCancelDelete}
+        />
+      )}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import type { MapEntityDTO } from '../api/client'
+import type { MapEntityDTO, MapTrackPointDTO } from '../api/client'
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
@@ -12,15 +12,18 @@ function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === 'string'
 }
 
-function isMapTrackPoint(value: unknown): boolean {
+function isMapTrackPoint(value: unknown): value is MapTrackPointDTO {
   if (!value || typeof value !== 'object') {
     return false
   }
 
   const point = value as Record<string, unknown>
+  const timestampMs = point.timestampMs
+
   return isFiniteNumber(point.latitude)
     && isFiniteNumber(point.longitude)
-    && isFiniteNumber(point.timestampMs)
+    && isFiniteNumber(timestampMs)
+    && timestampMs >= 0
 }
 
 export function isMapEntityPayload(value: unknown): value is MapEntityDTO {

@@ -30,6 +30,7 @@ export function useSpectrumStream(tunerId: string | null) {
   const reset = useSpectrumStore((s) => s.reset)
 
   const wsRef = useRef<WebSocket | null>(null)
+  const metaRef = useRef<SpectrumMeta | null>(null)
   const backoffRef = useRef(INITIAL_BACKOFF_MS)
   const retryCountRef = useRef(0)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -69,6 +70,9 @@ export function useSpectrumStream(tunerId: string | null) {
 
       // Update meta when frequency/sampleRate may have changed (cheap comparison)
       const currentMeta = useSpectrumStore.getState().meta
+      if (currentMeta) {
+        metaRef.current = currentMeta
+      }
       if (
         currentMeta === null ||
         currentMeta.centerFrequencyHz !== centerFrequencyHz ||
@@ -76,8 +80,13 @@ export function useSpectrumStream(tunerId: string | null) {
         currentMeta.binCount !== binCount
       ) {
         const partial: Partial<SpectrumMeta> = { centerFrequencyHz, sampleRateHz, binCount }
-        const base: SpectrumMeta = currentMeta ?? { tunerId: '', tunerName: '', centerFrequencyHz: 0, sampleRateHz: 0, binCount: 0, frameRate: 0 }
-        setMeta({ ...base, ...partial })
+        const base: SpectrumMeta =
+          metaRef.current
+          ?? currentMeta
+          ?? { tunerId: '', tunerName: '', centerFrequencyHz: 0, sampleRateHz: 0, binCount: 0, frameRate: 0 }
+        const nextMeta = { ...base, ...partial }
+        metaRef.current = nextMeta
+        setMeta(nextMeta)
       }
 
       setLatestFrame({ centerFrequencyHz, sampleRateHz, bins })
@@ -156,6 +165,7 @@ export function useSpectrumStream(tunerId: string | null) {
       const ws = wsRef.current
       wsRef.current = null
       if (ws) ws.close()
+      metaRef.current = null
       reset()
     }
   }, [tunerId]) // eslint-disable-line react-hooks/exhaustive-deps -- useSpectrumStream intentionally re-runs only for tunerId; Zustand selectors used inside are stable.

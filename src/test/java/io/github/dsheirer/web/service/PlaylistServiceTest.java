@@ -105,7 +105,7 @@ class PlaylistServiceTest
         {
             PlaylistFileDTO file = operation.execute();
             Path normalizedParent = expectedParent.toAbsolutePath().normalize();
-            Path resolved = Path.of(file.getPath()).toAbsolutePath().normalize();
+            Path resolved = Path.of(file.path()).toAbsolutePath().normalize();
 
             assertTrue(resolved.startsWith(normalizedParent),
                     () -> "Playlist path should remain under " + normalizedParent + " but was " + resolved);

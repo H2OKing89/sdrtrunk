@@ -18,6 +18,8 @@ A limited query-parameter fallback (`?token=...`) exists only for browser media 
 - Accept only short-lived access tokens (no refresh tokens).
 - Do not log raw token values.
 - Keep normal API authentication header-based.
+- Enforce HTTPS: require TLS for all token-bearing endpoints; reject/redirect plain HTTP.
+- Query-string tokens sent over HTTP are trivially intercepted in transit, so TLS is mandatory for this fallback.
 
 ### Recommended Alternatives
 

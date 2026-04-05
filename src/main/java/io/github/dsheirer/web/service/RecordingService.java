@@ -119,7 +119,7 @@ public class RecordingService
         }
         catch(NoSuchFileException e)
         {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recording not found: " + fileName);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recording not found");
         }
         catch(ResponseStatusException e)
         {
@@ -127,7 +127,7 @@ public class RecordingService
         }
         catch(IOException e)
         {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid recording path: " + fileName);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid recording path");
         }
     }
 

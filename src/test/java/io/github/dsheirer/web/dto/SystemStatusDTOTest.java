@@ -41,6 +41,29 @@ class SystemStatusDTOTest
     }
 
     @Test
+    void constructor_acceptsBoundaryValues()
+    {
+        SystemStatusDTO minCpu = new SystemStatusDTO(1L, 0.0, 10L, 10L, 1, 0, 0);
+        SystemStatusDTO maxCpu = new SystemStatusDTO(1L, 100.0, 10L, 10L, 1, 0, 0);
+
+        assertEquals(1L, minCpu.uptimeSeconds());
+        assertEquals(0.0, minCpu.cpuPercent());
+        assertEquals(10L, minCpu.heapUsedMb());
+        assertEquals(10L, minCpu.heapTotalMb());
+        assertEquals(1, minCpu.threadCount());
+        assertEquals(0, minCpu.activeChannels());
+        assertEquals(0, minCpu.activeTuners());
+
+        assertEquals(1L, maxCpu.uptimeSeconds());
+        assertEquals(100.0, maxCpu.cpuPercent());
+        assertEquals(10L, maxCpu.heapUsedMb());
+        assertEquals(10L, maxCpu.heapTotalMb());
+        assertEquals(1, maxCpu.threadCount());
+        assertEquals(0, maxCpu.activeChannels());
+        assertEquals(0, maxCpu.activeTuners());
+    }
+
+    @Test
     void constructor_rejectsInvalidRanges()
     {
         assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(-1L, 1.0, 1L, 2L, 1, 1, 1));

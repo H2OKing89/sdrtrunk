@@ -45,6 +45,7 @@ import org.slf4j.LoggerFactory;
 
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.util.UUID;
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 @JsonSubTypes({
@@ -186,6 +187,12 @@ public abstract class BroadcastConfiguration
     @JacksonXmlProperty(isAttribute = true, localName = "uuid")
     public String getUuid()
     {
+        if(mUuid == null || mUuid.isBlank())
+        {
+            mUuid = UuidValidationUtils.validateAndSetUuid(UUID.randomUUID().toString(), mUuid, mLog,
+                    "BroadcastConfiguration");
+        }
+
         return mUuid;
     }
 

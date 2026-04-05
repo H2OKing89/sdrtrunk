@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { channelsApi, type ChannelTypeOptionsDTO } from '../api/client'
 
@@ -25,6 +25,8 @@ export const DEFAULT_CHANNEL_TYPE_OPTIONS: ChannelTypeOptionsDTO = {
 }
 
 export function useChannelTypeOptions() {
+  const lastLoggedErrorRef = useRef<unknown>(null)
+
   const query = useQuery({
     queryKey: ['channels', 'type-options'],
     queryFn: channelsApi.getTypeOptions,
@@ -33,8 +35,11 @@ export function useChannelTypeOptions() {
   })
 
   useEffect(() => {
-    if (query.error) {
+    if (query.error && query.error !== lastLoggedErrorRef.current) {
       console.warn('useChannelTypeOptions: failed to load channel type options, using built-in defaults', query.error)
+      lastLoggedErrorRef.current = query.error
+    } else if (!query.error) {
+      lastLoggedErrorRef.current = null
     }
   }, [query.error])
 

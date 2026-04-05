@@ -30,6 +30,10 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ContentDisposition;
@@ -54,6 +58,13 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 public class DiagnosticsController
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(DiagnosticsController.class);
+    private static final long DELETE_RETRY_DELAY_SECONDS = 5L;
+    private static final ScheduledExecutorService CLEANUP_EXECUTOR =
+            Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "diagnostics-temp-cleanup");
+                t.setDaemon(true);
+                return t;
+            });
 
     private final DiagnosticsService mDiagnosticsService;
     private final MutationRateLimiter mMutationRateLimiter;
@@ -135,6 +146,8 @@ public class DiagnosticsController
         headers.setContentDisposition(ContentDisposition.attachment().filename(fileName).build());
 
         StreamingResponseBody body = (OutputStream out) -> {
+            AtomicBoolean fallbackRegistered = new AtomicBoolean(false);
+
             try
             {
                 Files.copy(reportPath, out);
@@ -142,21 +155,69 @@ public class DiagnosticsController
             catch(IOException e)
             {
                 LOGGER.error("Failed streaming diagnostic report '{}': {}", fileName, e.getMessage(), e);
+                registerCleanupFallback(reportPath, fileName,
+                        "streaming interruption or error", fallbackRegistered);
                 throw new UncheckedIOException("Failed streaming diagnostic report '" + fileName + "'", e);
             }
             finally
             {
                 try
                 {
-                    Files.deleteIfExists(reportPath);
+                    if(!Files.deleteIfExists(reportPath))
+                    {
+                        registerCleanupFallback(reportPath, fileName,
+                                "file still present after stream completion", fallbackRegistered);
+                    }
                 }
                 catch(IOException deleteEx)
                 {
                     LOGGER.warn("Failed to delete temp report '{}': {}", fileName, deleteEx.getMessage());
+                    registerCleanupFallback(reportPath, fileName,
+                            "delete failure", fallbackRegistered);
                 }
             }
         };
 
         return ResponseEntity.ok().headers(headers).body(body);
+    }
+
+    private static void registerCleanupFallback(Path reportPath,
+                                                String fileName,
+                                                String reason,
+                                                AtomicBoolean fallbackRegistered)
+    {
+        if(!fallbackRegistered.compareAndSet(false, true))
+        {
+            return;
+        }
+
+        reportPath.toFile().deleteOnExit();
+        LOGGER.warn("Registered deleteOnExit fallback for temp report '{}' due to {}", fileName, reason);
+
+        try
+        {
+            CLEANUP_EXECUTOR.schedule(() -> {
+                try
+                {
+                    if(Files.deleteIfExists(reportPath))
+                    {
+                        LOGGER.info("Deleted temp report '{}' on delayed cleanup retry", fileName);
+                    }
+                }
+                catch(IOException retryEx)
+                {
+                    LOGGER.warn("Delayed cleanup retry failed for temp report '{}': {}",
+                            fileName, retryEx.getMessage());
+                }
+            }, DELETE_RETRY_DELAY_SECONDS, TimeUnit.SECONDS);
+
+            LOGGER.warn("Scheduled delayed cleanup retry for temp report '{}' in {} seconds",
+                    fileName, DELETE_RETRY_DELAY_SECONDS);
+        }
+        catch(RuntimeException scheduleEx)
+        {
+            LOGGER.warn("Unable to schedule delayed cleanup retry for temp report '{}': {}",
+                    fileName, scheduleEx.getMessage());
+        }
     }
 }

@@ -172,6 +172,18 @@ class WebControllerTest
     }
 
     @Test
+    void reloadPlaylist_returns204_onSuccess() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
+        when(mMockSystemService.reloadPlaylist()).thenReturn(true);
+
+        mSystemMvc.perform(post("/api/v1/system/playlist/reload"))
+                .andExpect(status().isNoContent());
+
+        verify(mMockSystemService, times(1)).reloadPlaylist();
+    }
+
+    @Test
     void reloadPlaylist_returns409_whenReloadAlreadyInProgress() throws Exception
     {
         when(mMockSystemService.reloadPlaylist()).thenReturn(false);

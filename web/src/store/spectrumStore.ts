@@ -40,7 +40,7 @@ export const useSpectrumStore = create<SpectrumState>((set) => ({
 
   setActiveTunerId: (id) => set((state) => {
     if (state.activeTunerId === id) {
-      return { activeTunerId: id }
+      return state
     }
 
     return {

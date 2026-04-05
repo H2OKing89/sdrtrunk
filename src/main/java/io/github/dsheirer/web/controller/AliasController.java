@@ -29,6 +29,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -53,8 +54,9 @@ public class AliasController
 
     public AliasController(AliasService aliasService, MutationRateLimiter mutationRateLimiter)
     {
-        mAliasService = aliasService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mAliasService = Objects.requireNonNull(aliasService, "aliasService must not be null");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter,
+                "mutationRateLimiter must not be null");
     }
 
     // ── Reads ─────────────────────────────────────────────────────────────────

@@ -1,0 +1,7 @@
+# Copy to config/config.yaml for local overrides.
+# This file is intentionally kept as a template and should not contain secrets.
+
+web:
+  bindAddress: 127.0.0.1
+  port: 8080
+  corsAllowedOrigins: "http://localhost:5173"

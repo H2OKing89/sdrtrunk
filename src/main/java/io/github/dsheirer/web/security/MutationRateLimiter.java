@@ -111,14 +111,16 @@ public class MutationRateLimiter
     {
         private double mTokens;
         private long mLastRefillNanos;
+        private boolean mInitialized;
 
         synchronized boolean tryAcquire(int capacity)
         {
             long now = System.nanoTime();
-            if(mLastRefillNanos == 0L)
+            if(!mInitialized)
             {
                 mTokens = capacity;
                 mLastRefillNanos = now;
+                mInitialized = true;
             }
             else
             {

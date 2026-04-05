@@ -478,6 +478,11 @@ public class PreferenceService
         if(updates.containsKey(key))
         {
             Object val = updates.get(key);
+            if(val == null)
+            {
+                throw new IllegalArgumentException("Expected integer for '" + key + "' but got null");
+            }
+
             if(val instanceof Number n)
             {
                 if(!isIntegralNumber(n))
@@ -521,13 +526,19 @@ public class PreferenceService
         if(updates.containsKey(key))
         {
             Object val = updates.get(key);
+            if(val == null)
+            {
+                throw new IllegalArgumentException("Expected boolean for '" + key + "' but got null");
+            }
+
             if(val instanceof Boolean b)
             {
                 consumer.accept(b);
             }
             else
             {
-                throw new IllegalArgumentException("Expected boolean for '" + key + "' but got: " + val);
+                throw new IllegalArgumentException("Expected boolean for '" + key + "' but got: "
+                        + val + " (" + val.getClass().getSimpleName() + ")");
             }
         }
     }

@@ -163,7 +163,9 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
       }
 
       // Scroll existing waterfall down by one row (GPU blit — avoids getImageData/putImageData round-trip)
-      bufferContext.drawImage(offscreen, 0, 0, w, rows - 1, 0, 1, w, rows - 1)
+      if (rows > 1) {
+        bufferContext.drawImage(offscreen, 0, 0, w, rows - 1, 0, 1, w, rows - 1)
+      }
       bufferContext.putImageData(rowData, 0, 0)
 
       // Draw offscreen buffer stretched to fill the canvas height

@@ -135,17 +135,36 @@ public class IconService
 
         Path finalUpdatedPath = updatedPath;
         AtomicReference<IconDTO> updatedDto = new AtomicReference<>();
-        FxThreadHelper.runAndWait(() ->
+        try
         {
-            icon.setName(normalizedName);
+            FxThreadHelper.runAndWait(() ->
+            {
+                icon.setName(normalizedName);
 
+                if(finalUpdatedPath != null)
+                {
+                    icon.setPath(finalUpdatedPath.toString());
+                }
+
+                updatedDto.set(toDTO(icon));
+            });
+        }
+        catch(RuntimeException e)
+        {
             if(finalUpdatedPath != null)
             {
-                icon.setPath(finalUpdatedPath.toString());
+                try
+                {
+                    deleteManagedFile(finalUpdatedPath);
+                }
+                catch(RuntimeException cleanupFailure)
+                {
+                    e.addSuppressed(cleanupFailure);
+                }
             }
 
-            updatedDto.set(toDTO(icon));
-        });
+            throw e;
+        }
 
         if(previousManagedPath != null && finalUpdatedPath != null && !previousManagedPath.equals(finalUpdatedPath))
         {
@@ -199,7 +218,7 @@ public class IconService
 
         Path managedIconPath = resolveManagedIconPath(icon.getPath());
 
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
                 mIconModel.removeIcon(icon));
 
         deleteManagedFile(managedIconPath);

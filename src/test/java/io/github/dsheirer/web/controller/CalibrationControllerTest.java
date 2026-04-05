@@ -169,22 +169,15 @@ class CalibrationControllerTest
     }
 
     @Test
-    void updatePreferences_withoutChangesReadsCurrentStatus() throws Exception
+        void updatePreferences_withoutChangesReturns400() throws Exception
     {
-        CalibrationStatusDTO current = new CalibrationStatusDTO(true, false, false, 0, 12, null, 0);
-        when(mMockCalibrationService.getStatus()).thenReturn(current);
-
         mMvc.perform(put("/api/v1/calibration/preferences")
                         .accept(MediaType.APPLICATION_JSON_VALUE)
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("{}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.vectorEnabled").value(true))
-                .andExpect(jsonPath("$.hideDialog").value(false));
+                                .andExpect(status().isBadRequest());
 
-        verify(mMockCalibrationService).getStatus();
-        verify(mMockCalibrationService, never()).setVectorEnabled(any(Boolean.class));
-        verify(mMockCalibrationService, never()).setHideDialog(any(Boolean.class));
+                verifyNoInteractions(mMockCalibrationService);
     }
 
     @Test

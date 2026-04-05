@@ -14,20 +14,20 @@ function formatHistoryTime(timestamp: number) {
   })
 }
 
-function eventKey(event: DecodeEventDTO) {
-  return [
-    event.channelUuid,
-    event.timeStart,
-    event.timeEnd,
-    event.duration,
-    event.eventType,
-    event.protocol,
-    event.from,
-    event.to,
-    event.details,
-    event.frequencyHz,
-    event.timeslot,
-  ].join('|')
+export function eventKey(event: DecodeEventDTO) {
+  return JSON.stringify({
+    channelUuid: event.channelUuid ?? null,
+    timeStart: event.timeStart ?? null,
+    timeEnd: event.timeEnd ?? null,
+    duration: event.duration ?? null,
+    eventType: event.eventType ?? null,
+    protocol: event.protocol ?? null,
+    from: event.from ?? null,
+    to: event.to ?? null,
+    details: event.details ?? null,
+    frequencyHz: event.frequencyHz ?? null,
+    timeslot: event.timeslot ?? null,
+  })
 }
 
 function messageHistoryKey(message: MessageHistoryDTO) {
@@ -58,7 +58,11 @@ function arraysEqual(a: string[] | undefined, b: string[] | undefined): boolean 
 
 // This comparator is intentionally limited to acyclic JSON-like structures used by ChannelRequest
 // and ChannelDTO decoder configs. It does not detect circular references.
-function deepEqual(a: unknown, b: unknown): boolean {
+function deepEqual(a: unknown, b: unknown, maxDepth = 20, currentDepth = 0): boolean {
+  if (currentDepth >= maxDepth) {
+    return false
+  }
+
   if (Object.is(a, b)) {
     return true
   }
@@ -92,7 +96,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
     }
 
     for (let index = 0; index < a.length; index += 1) {
-      if (!deepEqual(a[index], b[index])) {
+      if (!deepEqual(a[index], b[index], maxDepth, currentDepth + 1)) {
         return false
       }
     }
@@ -116,7 +120,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
         return false
       }
 
-      if (!deepEqual(aRecord[key], bRecord[key])) {
+      if (!deepEqual(aRecord[key], bRecord[key], maxDepth, currentDepth + 1)) {
         return false
       }
     }
@@ -235,7 +239,7 @@ export function ChannelDetail() {
     })
   }, [eventHistory, historySeeded])
 
-  useStompSubscription(channelUuid ? `/topic/events/${channelUuid}` : '/topic/events/unavailable', msg => {
+  useStompSubscription(channelUuid ? `/topic/events/${channelUuid}` : '', msg => {
     let event: DecodeEventDTO
     try {
       event = JSON.parse(msg.body)

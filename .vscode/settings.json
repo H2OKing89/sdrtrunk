@@ -1,7 +1,15 @@
 // VS Code workspace settings for sdrtrunk.
-// "updateBuildConfiguration: automatic" keeps the Java language server in sync with build.gradle changes.
-// "nullAnalysis: automatic" enables @Nullable/@NonNull flow analysis in the editor.
+// "updateBuildConfiguration: interactive" prompts before updating Java build config from Gradle changes.
+// "nullAnalysis: interactive" prompts before enabling heavy @Nullable/@NonNull analysis operations.
 {
-    "java.configuration.updateBuildConfiguration": "automatic",
-    "java.compile.nullAnalysis.mode": "automatic"
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "java.compile.nullAnalysis.mode": "interactive",
+    "java.test.config": [
+        {
+            "name": "sdrtrunk-java25",
+            "workingDirectory": "${workspaceFolder}",
+            "vmArgs": "--add-exports=javafx.base/com.sun.javafx.event=ALL-UNNAMED --add-modules=jdk.incubator.vector --add-modules=java.naming --enable-preview --sun-misc-unsafe-memory-access=allow -XX:+UseCompactObjectHeaders --enable-native-access=javafx.graphics --enable-native-access=ALL-UNNAMED -Dnet.bytebuddy.experimental=true"
+        }
+    ],
+    "java.test.defaultConfig": "sdrtrunk-java25"
 }

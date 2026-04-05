@@ -98,5 +98,14 @@ The web frontend workspace under `web/` requires Node.js 20.11 or newer.
 This requirement aligns with `web/package.json` (`engines.node`) and ensures tooling that depends on modern ESM
 features works consistently across local development and CI-like environments.
 
+## Local Configuration Templates
+
+Local machine-specific configuration and secrets should be kept outside version control.
+
+- Copy `config/config.yaml.example` to `config/config.yaml` for local YAML overrides.
+- Copy `config/.env.example` to `config/.env` for local environment secrets.
+
+The concrete `config/config.yaml` and `config/.env` files are intentionally gitignored.
+
 ## VS Code Debugging
 This repository does not set `java.debug.settings.onBuildFailureProceed` in workspace settings. Developers who want VS Code to allow debugging past local Java 25 incubating-module warnings should enable `java.debug.settings.onBuildFailureProceed: true` in their personal User Settings, not in the shared workspace settings.

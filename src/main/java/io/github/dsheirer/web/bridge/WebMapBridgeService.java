@@ -51,6 +51,7 @@ public class WebMapBridgeService implements IPlottableUpdateListener
         thread.setDaemon(true);
         return thread;
     });
+    private final Object mPublishStateLock = new Object();
     private final AtomicBoolean mPublishQueued = new AtomicBoolean(false);
     private final AtomicBoolean mRepublishRequested = new AtomicBoolean(false);
 
@@ -98,13 +99,24 @@ public class WebMapBridgeService implements IPlottableUpdateListener
 
     public void publishSnapshotAsync()
     {
-        if(mPublishQueued.compareAndSet(false, true))
+        boolean shouldQueue = false;
+
+        synchronized(mPublishStateLock)
+        {
+            if(!mPublishQueued.get())
+            {
+                mPublishQueued.set(true);
+                shouldQueue = true;
+            }
+            else
+            {
+                mRepublishRequested.set(true);
+            }
+        }
+
+        if(shouldQueue)
         {
             mExecutor.execute(this::publishSnapshotTask);
-        }
-        else
-        {
-            mRepublishRequested.set(true);
         }
     }
 
@@ -121,10 +133,23 @@ public class WebMapBridgeService implements IPlottableUpdateListener
         }
         finally
         {
-            mPublishQueued.set(false);
-            if(mRepublishRequested.getAndSet(false))
+            boolean shouldRepublish = false;
+
+            synchronized(mPublishStateLock)
             {
-                publishSnapshotAsync();
+                if(mRepublishRequested.getAndSet(false))
+                {
+                    shouldRepublish = true;
+                }
+                else
+                {
+                    mPublishQueued.set(false);
+                }
+            }
+
+            if(shouldRepublish)
+            {
+                mExecutor.execute(this::publishSnapshotTask);
             }
         }
     }

@@ -39,6 +39,12 @@ import org.slf4j.LoggerFactory;
  * {@link Platform#isFxApplicationThread()} returns false and
  * {@link Platform#runLater} throws an {@link IllegalStateException}.  In that
  * case the runnable is executed inline on the calling thread.
+ * <p>
+ * Configuration writes via {@link #setTimeoutSeconds(long)} and {@link #setHeadless(boolean)}
+ * are atomic (backed by {@link AtomicLong} and {@link AtomicBoolean}) but intentionally not
+ * synchronized with in-flight {@link #runOnFxThread(Runnable)} calls. Dispatchers may observe
+ * either the pre-change or post-change value during transition, which is an accepted
+ * eventually-consistent trade-off for low-overhead reads.
  */
 public class FxThreadHelper
 {

@@ -58,7 +58,6 @@ public class SystemService
         mPlaylistManager = Objects.requireNonNull(playlistManager, "playlistManager must not be null");
         mTunerManager = Objects.requireNonNull(tunerManager, "tunerManager must not be null");
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
-        mStartTimeMs = System.currentTimeMillis();
     }
 
     @PostConstruct

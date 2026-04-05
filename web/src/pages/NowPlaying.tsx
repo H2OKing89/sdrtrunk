@@ -124,6 +124,7 @@ export function NowPlaying() {
     }
 
     if (!state.uuid) {
+      console.warn('NowPlaying: channel state missing uuid on /topic/channels/state:', state)
       return
     }
     const channelUuid = state.uuid

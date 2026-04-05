@@ -33,6 +33,7 @@ import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.util.Callback;
 import java.util.List;
+import java.util.UUID;
 import io.github.dsheirer.util.UuidValidationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -113,6 +114,12 @@ public class ChannelMap
     @JacksonXmlProperty(isAttribute = true, localName = "uuid")
     public String getUuid()
     {
+        if(mUuid == null || mUuid.isBlank())
+        {
+            mUuid = UuidValidationUtils.validateAndSetUuid(UUID.randomUUID().toString(), mUuid, mLog,
+                    "ChannelMap");
+        }
+
         return mUuid;
     }
 

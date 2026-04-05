@@ -266,6 +266,9 @@ export function useAudioStream(
 
               if (errorName !== 'QuotaExceededError') {
                 console.warn('useAudioStream: appendBuffer failed with non-quota error', e)
+                setStreamState('error', 'Audio buffering failed. Retrying stream connection.')
+                endStream('decode')
+                scheduleRetry('Audio buffering failed.')
                 return
               }
 
@@ -302,6 +305,9 @@ export function useAudioStream(
                   return
                 }
                 console.warn('useAudioStream: failed to append chunk after eviction', appendErr)
+                setStreamState('error', 'Audio buffering failed after eviction. Retrying stream connection.')
+                endStream('decode')
+                scheduleRetry('Audio buffering failed after eviction.')
               }
             }
 

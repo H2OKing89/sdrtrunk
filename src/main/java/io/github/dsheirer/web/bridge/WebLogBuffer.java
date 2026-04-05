@@ -60,19 +60,19 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
         IThrowableProxy tp = event.getThrowableProxy();
         if(tp != null)
         {
-                        final int maxDepth = 10;
-                        int depth = 0;
+            final int maxDepth = 10;
+            int depth = 0;
 
             for(IThrowableProxy current = tp; current != null; current = current.getCause())
             {
-                                if(depth >= maxDepth)
-                                {
-                                        sb.append(System.lineSeparator())
-                                            .append("\t...")
-                                            .append(" throwable cause chain truncated at depth ")
-                                            .append(maxDepth);
-                                        break;
-                                }
+                if(depth >= maxDepth)
+                {
+                    sb.append(System.lineSeparator())
+                      .append("\t...")
+                      .append(" throwable cause chain truncated at depth ")
+                      .append(maxDepth);
+                    break;
+                }
 
                 sb.append(System.lineSeparator())
                   .append(current.getClassName()).append(": ").append(current.getMessage());
@@ -111,15 +111,18 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
     public List<String> getLines(int count, String filter)
     {
         String lowerFilter = (filter != null && !filter.isBlank()) ? filter.toLowerCase(Locale.ROOT) : null;
-        List<String> result = new ArrayList<>();
         List<String> snapshot;
+        int effectiveCount = Math.max(0, Math.min(count, CAPACITY));
 
         synchronized(mBuffer)
         {
             snapshot = new ArrayList<>(mBuffer);
+            effectiveCount = Math.min(effectiveCount, snapshot.size());
         }
 
-        for(int index = snapshot.size() - 1; index >= 0 && result.size() < count; index--)
+        List<String> result = new ArrayList<>(effectiveCount);
+
+        for(int index = snapshot.size() - 1; index >= 0 && result.size() < effectiveCount; index--)
         {
             String line = snapshot.get(index);
             if(lowerFilter == null || line.toLowerCase(Locale.ROOT).contains(lowerFilter))

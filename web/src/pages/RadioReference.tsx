@@ -302,7 +302,7 @@ export function RadioReference() {
       username: current.username || browser.status.userName || '',
       storeCredentials: browser.status.storeCredentials,
     }))
-  }, [browser])
+  }, [browser, setLoginForm])
 
   useEffect(() => {
     if (!browser || importDefaultsHydrated) {

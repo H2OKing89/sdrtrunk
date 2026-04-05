@@ -246,7 +246,7 @@ public class ChannelService
             }
         }
 
-        FxThreadHelper.runOnFxThread(() -> mPlaylistManager.getChannelModel().removeChannel(channel));
+        FxThreadHelper.runAndWait(() -> mPlaylistManager.getChannelModel().removeChannel(channel));
         return true;
     }
 

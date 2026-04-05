@@ -55,4 +55,70 @@ class MapEntityServiceTest
 
         assertEquals(expected, MapEntityService.createEntityId(entityHistory));
     }
+
+    @Test
+    void createEntityId_defaultsAliasListWhenAliasListConfigurationMissing()
+    {
+        PlottableEntityHistory entityHistory = mock(PlottableEntityHistory.class);
+        IdentifierCollection identifierCollection = mock(IdentifierCollection.class);
+        Identifier<?> identifier = mock(Identifier.class);
+
+        when(entityHistory.getIdentifierCollection()).thenReturn(identifierCollection);
+        when(identifierCollection.getAliasListConfiguration()).thenReturn(null);
+        doReturn(identifier).when(entityHistory).getIdentifier();
+        when(identifier.toString()).thenReturn("radio-42");
+
+        String expected = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("(no alias list)".getBytes(StandardCharsets.UTF_8))
+                + "." +
+                Base64.getUrlEncoder().withoutPadding()
+                        .encodeToString("radio-42".getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(expected, MapEntityService.createEntityId(entityHistory));
+    }
+
+    @Test
+    void createEntityId_encodesLiteralNullWhenIdentifierMissing()
+    {
+        PlottableEntityHistory entityHistory = mock(PlottableEntityHistory.class);
+        IdentifierCollection identifierCollection = mock(IdentifierCollection.class);
+
+        when(entityHistory.getIdentifierCollection()).thenReturn(identifierCollection);
+        when(identifierCollection.getAliasListConfiguration())
+                .thenReturn(AliasListConfigurationIdentifier.create("ops"));
+        doReturn(null).when(entityHistory).getIdentifier();
+
+        String expected = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("ops".getBytes(StandardCharsets.UTF_8))
+                + "." +
+                Base64.getUrlEncoder().withoutPadding()
+                        .encodeToString("null".getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(expected, MapEntityService.createEntityId(entityHistory));
+    }
+
+    @Test
+    void createEntityId_encodesUtf8AliasListAndIdentifierComponents()
+    {
+        PlottableEntityHistory entityHistory = mock(PlottableEntityHistory.class);
+        IdentifierCollection identifierCollection = mock(IdentifierCollection.class);
+        Identifier<?> identifier = mock(Identifier.class);
+
+        String aliasListName = "联络-🚒";
+        String identifierValue = "радио-شبكة-📻";
+
+        when(entityHistory.getIdentifierCollection()).thenReturn(identifierCollection);
+        when(identifierCollection.getAliasListConfiguration())
+                .thenReturn(AliasListConfigurationIdentifier.create(aliasListName));
+        doReturn(identifier).when(entityHistory).getIdentifier();
+        when(identifier.toString()).thenReturn(identifierValue);
+
+        String expected = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(aliasListName.getBytes(StandardCharsets.UTF_8))
+                + "." +
+                Base64.getUrlEncoder().withoutPadding()
+                        .encodeToString(identifierValue.getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(expected, MapEntityService.createEntityId(entityHistory));
+    }
 }

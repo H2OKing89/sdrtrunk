@@ -24,7 +24,6 @@ import jakarta.validation.constraints.NotNull;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * Request payload for updating a preference category.
@@ -36,7 +35,8 @@ public record PreferenceUpdateRequest(
 {
         public PreferenceUpdateRequest
         {
-                updates = Collections.unmodifiableMap(new LinkedHashMap<>(
-                                Objects.requireNonNull(updates, "updates must be provided")));
+                updates = updates == null
+                        ? null
+                        : Collections.unmodifiableMap(new LinkedHashMap<>(updates));
         }
 }

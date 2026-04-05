@@ -150,6 +150,6 @@ public class MapEntityDTO
     {
         this.trackHistory = trackHistory == null
                 ? List.of()
-                : List.copyOf(trackHistory.stream().filter(Objects::nonNull).toList());
+                : trackHistory.stream().filter(Objects::nonNull).toList();
     }
 }

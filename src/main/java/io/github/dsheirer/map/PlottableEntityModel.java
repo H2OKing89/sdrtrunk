@@ -127,6 +127,8 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
     /**
      * Deletes the tracks from both the map and entity histories and fires a table model changed event.
      * @param tracksToDelete to delete
+        *
+        * <p>This method blocks until removal work completes on the EDT.
      */
     public void delete(List<PlottableEntityHistory> tracksToDelete)
     {
@@ -224,7 +226,22 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
         }
         else
         {
-            EventQueue.invokeLater(action);
+            try
+            {
+                EventQueue.invokeAndWait(action);
+            }
+            catch(InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+                LOGGER.warn("Interrupted while deleting tracks", e);
+                throw new RuntimeException("Interrupted while deleting tracks", e);
+            }
+            catch(InvocationTargetException e)
+            {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                LOGGER.error("Failed to delete tracks on the EDT", cause);
+                throw new RuntimeException("Failed to delete tracks", cause);
+            }
         }
     }
 

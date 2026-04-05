@@ -381,6 +381,20 @@ public class PlaylistManager implements Listener<ChannelEvent>
         mPlaylistLoading = false;
     }
 
+    /**
+     * Flushes a pending playlist save immediately on the calling thread.
+     * <p>
+     * This method first cancels any delayed save task scheduled by {@link #schedulePlaylistSave()}.
+     * If a save is still marked pending after cancellation, it performs a synchronous {@link #save()} call
+     * before returning. If no save is pending, this method returns without writing.
+     * <p>
+     * Thread-safety/locking: this method coordinates pending-save state via atomic fields but does not
+     * acquire a lock around model mutation while serializing. Callers that need a strict snapshot boundary
+     * should avoid invoking this concurrently with other model updates.
+     * <p>
+     * Error behavior: this method does not throw checked exceptions. Cancellation and persistence failures
+     * are logged and the method returns normally.
+     */
     public void saveNow()
     {
         //Complete any pending playlist save

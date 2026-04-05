@@ -52,6 +52,15 @@ function parseFrequencyMhzInput(value: string): number | null {
   return Math.round(parsed * 1_000_000)
 }
 
+function parseIntegerInput(value: string): number | null {
+  const parsed = Number.parseInt(value.trim(), 10)
+  return Number.isInteger(parsed) ? parsed : null
+}
+
+function parseEnumValue<T extends readonly string[]>(value: string, options: T): T[number] | null {
+  return options.includes(value as T[number]) ? (value as T[number]) : null
+}
+
 function buildSpectrumPath(tunerId: string): string {
   return `/spectrum/${encodeURIComponent(tunerId)}`
 }
@@ -236,9 +245,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
   }
 
   function handleHardwareSave() {
-    const parseIntegerField = (value: string, fieldName: string): number | null => {
-      const parsed = Number.parseInt(value, 10)
-      if (!Number.isInteger(parsed)) {
+    const requireIntegerField = (value: string, fieldName: string): number | null => {
+      const parsed = parseIntegerInput(value)
+      if (parsed == null) {
         setErrorMessage(`${fieldName} must be an integer.`)
         return null
       }
@@ -261,7 +270,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
     }
 
     if (tuner.lnaGain != null) {
-      const value = parseIntegerField(hardwareForm.lnaGain, 'LNA gain')
+      const value = requireIntegerField(hardwareForm.lnaGain, 'LNA gain')
       if (value == null) {
         return
       }
@@ -269,7 +278,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
     }
 
     if (tuner.ifGain != null) {
-      const value = parseIntegerField(hardwareForm.ifGain, 'IF gain')
+      const value = requireIntegerField(hardwareForm.ifGain, 'IF gain')
       if (value == null) {
         return
       }
@@ -277,7 +286,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
     }
 
     if (tuner.mixerGain != null) {
-      const value = parseIntegerField(hardwareForm.mixerGain, 'Mixer gain')
+      const value = requireIntegerField(hardwareForm.mixerGain, 'Mixer gain')
       if (value == null) {
         return
       }
@@ -293,15 +302,16 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
     }
 
     if (tuner.agcMode != null) {
-      if (!RSP_AGC_OPTIONS.includes(hardwareForm.agcMode as (typeof RSP_AGC_OPTIONS)[number])) {
+      const agcMode = parseEnumValue(hardwareForm.agcMode, RSP_AGC_OPTIONS)
+      if (agcMode == null) {
         setErrorMessage('AGC mode must be ENABLE or DISABLE.')
         return
       }
-      request.agcMode = hardwareForm.agcMode
+      request.agcMode = agcMode
     }
 
     if (tuner.basebandGainReduction != null) {
-      const value = parseIntegerField(hardwareForm.basebandGainReduction, 'Baseband gain reduction')
+      const value = requireIntegerField(hardwareForm.basebandGainReduction, 'Baseband gain reduction')
       if (value == null) {
         return
       }
@@ -309,11 +319,12 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
     }
 
     if (tuner.antennaSelection != null) {
-      if (!RSP2_ANTENNA_OPTIONS.includes(hardwareForm.antennaSelection as (typeof RSP2_ANTENNA_OPTIONS)[number])) {
+      const antennaSelection = parseEnumValue(hardwareForm.antennaSelection, RSP2_ANTENNA_OPTIONS)
+      if (antennaSelection == null) {
         setErrorMessage('Select a valid RSP2 antenna input.')
         return
       }
-      request.antennaSelection = hardwareForm.antennaSelection
+      request.antennaSelection = antennaSelection
     }
 
     hardwareMutation.mutate(request)

@@ -55,4 +55,17 @@ public class JmbeStatusDTO
     public void setBuildLog(String buildLog) { this.buildLog = buildLog; }
     public void setBuildError(String buildError) { this.buildError = buildError; }
     public void setLatestVersion(String latestVersion) { this.latestVersion = latestVersion; }
+
+    @Override
+    public String toString()
+    {
+        return "JmbeStatusDTO{" +
+                "installed=" + installed +
+                ", libraryPath='" + libraryPath + '\'' +
+                ", building=" + building +
+                ", buildProgress=" + buildProgress +
+                ", buildError='" + buildError + '\'' +
+                ", latestVersion='" + latestVersion + '\'' +
+                '}';
+    }
 }

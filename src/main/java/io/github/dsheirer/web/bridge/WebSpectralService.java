@@ -218,7 +218,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
     @PreDestroy
     public void destroy()
     {
-        mSendExecutor.shutdownNow();
+        mSendExecutor.shutdown();
 
         try
         {

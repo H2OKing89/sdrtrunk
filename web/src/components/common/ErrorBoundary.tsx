@@ -52,7 +52,7 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
           <div className="text-red-400 text-lg font-semibold">Something went wrong</div>
-          <div className="max-w-md break-all font-mono text-sm text-gray-400">
+          <div role="alert" className="max-w-md break-all font-mono text-sm text-gray-400">
             {!import.meta.env.PROD
               ? (this.state.error?.message ?? 'An unexpected error occurred.')
               : 'An unexpected error occurred.'}

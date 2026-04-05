@@ -10,6 +10,15 @@ import { stampEvents, type StableEvent } from '../utils/stableEvents'
 
 const MAX_RECENT_EVENTS = 12
 
+function getOptionalChannelId(channel: ChannelStateDTO): string | number | null {
+  const maybeId = (channel as unknown as { id?: unknown }).id
+  if (typeof maybeId === 'string' || typeof maybeId === 'number') {
+    return maybeId
+  }
+
+  return null
+}
+
 function formatPercent(value: number | null | undefined) {
   return Number.isFinite(value) ? `${(value as number).toFixed(1)}%` : 'N/A'
 }
@@ -103,6 +112,7 @@ export function Dashboard() {
     }
 
     if (!state.uuid) {
+      console.warn('Dashboard: received channel state without uuid; ignoring payload', state)
       return
     }
     const channelUuid = state.uuid
@@ -185,13 +195,13 @@ export function Dashboard() {
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
             {activeEntries.map(([entryKey, channel]) => {
-              const channelId = (channel as ChannelStateDTO & { id?: string | number }).id
+              const channelId = getOptionalChannelId(channel)
               const key = channel.uuid ?? (channelId != null ? `id:${channelId}` : entryKey)
               return (
               <Link
                 key={key}
                 to={channel.uuid ? `/channels/${channel.uuid}` : '/channels'}
-                className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-900 to-gray-950 p-4 transition hover:border-blue-700 hover:bg-gray-900"
+                className="rounded-2xl border border-gray-800 bg-linear-to-br from-gray-900 to-gray-950 p-4 transition hover:border-blue-700 hover:bg-gray-900"
               >
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-white">{channel.name}</span>
@@ -276,7 +286,7 @@ export function Dashboard() {
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-900 to-gray-950 p-4">
+    <div className="rounded-2xl border border-gray-800 bg-linear-to-br from-gray-900 to-gray-950 p-4">
       <div className="mb-2 text-[11px] uppercase tracking-[0.2em] text-gray-500">{label}</div>
       <div className="text-3xl font-semibold text-white">{value}</div>
     </div>

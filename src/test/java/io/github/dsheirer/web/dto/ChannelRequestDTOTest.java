@@ -24,6 +24,8 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import java.util.Set;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,73 +33,76 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChannelRequestDTOTest
 {
+    private static ValidatorFactory sValidatorFactory;
+    private static Validator sValidator;
+
+    @BeforeAll
+    static void setUpValidation()
+    {
+        sValidatorFactory = Validation.buildDefaultValidatorFactory();
+        sValidator = sValidatorFactory.getValidator();
+    }
+
+    @AfterAll
+    static void tearDownValidation()
+    {
+        if(sValidatorFactory != null)
+        {
+            sValidatorFactory.close();
+        }
+    }
+
     @Test
     void frequencyHz_requiresPositiveValue()
     {
-        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
-        {
-            Validator validator = validatorFactory.getValidator();
-            ChannelRequestDTO dto = new ChannelRequestDTO();
-            dto.setName("Test Channel");
-            dto.setFrequencyHz(0L);
+        ChannelRequestDTO dto = new ChannelRequestDTO();
+        dto.setName("Test Channel");
+        dto.setFrequencyHz(0L);
 
-            Set<ConstraintViolation<ChannelRequestDTO>> violations = validator.validate(dto);
+        Set<ConstraintViolation<ChannelRequestDTO>> violations = sValidator.validate(dto);
 
-            assertFalse(violations.isEmpty());
-            assertTrue(violations.stream().anyMatch(violation ->
-                    "frequencyHz".equals(violation.getPropertyPath().toString()) &&
-                            "frequencyHz must be > 0 when specified".equals(violation.getMessage())));
-        }
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(violation ->
+                "frequencyHz".equals(violation.getPropertyPath().toString()) &&
+                        "frequencyHz must be > 0 when specified".equals(violation.getMessage())));
     }
 
     @Test
     void frequencyHz_rejectsNegativeValue()
     {
-        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
-        {
-            Validator validator = validatorFactory.getValidator();
-            ChannelRequestDTO dto = new ChannelRequestDTO();
-            dto.setName("Test Channel");
-            dto.setFrequencyHz(-1L);
+        ChannelRequestDTO dto = new ChannelRequestDTO();
+        dto.setName("Test Channel");
+        dto.setFrequencyHz(-1L);
 
-            Set<ConstraintViolation<ChannelRequestDTO>> violations = validator.validate(dto);
+        Set<ConstraintViolation<ChannelRequestDTO>> violations = sValidator.validate(dto);
 
-            assertFalse(violations.isEmpty());
-            assertTrue(violations.stream().anyMatch(violation ->
-                    "frequencyHz".equals(violation.getPropertyPath().toString()) &&
-                            "frequencyHz must be > 0 when specified".equals(violation.getMessage())));
-        }
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(violation ->
+                "frequencyHz".equals(violation.getPropertyPath().toString()) &&
+                        "frequencyHz must be > 0 when specified".equals(violation.getMessage())));
     }
 
     @Test
     void frequencyHz_acceptsPositiveValue()
     {
-        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
-        {
-            Validator validator = validatorFactory.getValidator();
-            ChannelRequestDTO dto = new ChannelRequestDTO();
-            dto.setName("Test Channel");
-            dto.setFrequencyHz(100L);
+        ChannelRequestDTO dto = new ChannelRequestDTO();
+        dto.setName("Test Channel");
+        dto.setFrequencyHz(100L);
 
-            Set<ConstraintViolation<ChannelRequestDTO>> violations = validator.validate(dto);
+        Set<ConstraintViolation<ChannelRequestDTO>> violations = sValidator.validate(dto);
 
-            assertTrue(violations.isEmpty());
-        }
+        assertTrue(violations.isEmpty());
     }
 
     @Test
     void frequencyHz_acceptsNullValue()
     {
-        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
-        {
-            Validator validator = validatorFactory.getValidator();
-            ChannelRequestDTO dto = new ChannelRequestDTO();
-            dto.setName("Test Channel");
-            dto.setFrequencyHz(null);
+        ChannelRequestDTO dto = new ChannelRequestDTO();
+        dto.setName("Test Channel");
+        dto.setFrequencyHz(null);
 
-            Set<ConstraintViolation<ChannelRequestDTO>> violations = validator.validate(dto);
+        Set<ConstraintViolation<ChannelRequestDTO>> violations = sValidator.validate(dto);
 
-            assertTrue(violations.isEmpty());
-        }
+        assertTrue(violations.isEmpty());
     }
 }

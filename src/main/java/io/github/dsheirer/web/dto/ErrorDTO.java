@@ -19,5 +19,14 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+import org.springframework.lang.NonNull;
+
 /** Shared error response body used by controller IOException handlers. */
-public record ErrorDTO(String message) {}
+public record ErrorDTO(@NonNull String message)
+{
+	public ErrorDTO
+	{
+		message = Objects.requireNonNull(message, "message must not be null");
+	}
+}

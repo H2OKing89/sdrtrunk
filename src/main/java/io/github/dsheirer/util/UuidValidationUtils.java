@@ -38,7 +38,7 @@ public final class UuidValidationUtils
      * Behavior:
      * <ul>
      *   <li>If {@code uuid} is {@code null}, returns {@code null} (clear value).</li>
-     *   <li>If {@code uuid} parses as UUID, returns {@code uuid} unchanged.</li>
+    *   <li>If {@code uuid} parses as UUID, returns canonical lower-case UUID text.</li>
      *   <li>If {@code uuid} is invalid and no existing value is present, generates and returns a random UUID.</li>
      *   <li>If {@code uuid} is invalid and an existing value is present, keeps and returns the existing value.</li>
      * </ul>
@@ -52,8 +52,7 @@ public final class UuidValidationUtils
 
         try
         {
-            UUID.fromString(uuid);
-            return uuid;
+            return UUID.fromString(uuid).toString();
         }
         catch(IllegalArgumentException e)
         {

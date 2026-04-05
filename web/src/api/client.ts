@@ -73,10 +73,10 @@ apiClient.interceptors.response.use(
       originalRequest._retried = true
 
       if (!refreshPromise) {
+        const { username: refreshUsername } = useAuthStore.getState()
         refreshPromise = authApi.refresh()
           .then(({ accessToken, expiresIn }) => {
-            const { username } = useAuthStore.getState()
-            useAuthStore.getState().setAccessToken(accessToken, expiresIn, username ?? '')
+            useAuthStore.getState().setAccessToken(accessToken, expiresIn, refreshUsername ?? '')
             return accessToken
           })
           .catch(() => {

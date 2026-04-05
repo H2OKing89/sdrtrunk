@@ -21,6 +21,7 @@ package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
+import java.util.Locale;
 
 /**
  * Discriminated-union representation of a single {@link io.github.dsheirer.alias.action.AliasAction}.
@@ -63,12 +64,14 @@ public class AliasActionDTO
             return true;
         }
 
-        if("CLIP".equalsIgnoreCase(type))
+        String normalizedType = type.trim().toUpperCase(Locale.ROOT);
+
+        if("CLIP".equals(normalizedType))
         {
             return path != null && !path.isBlank();
         }
 
-        if("SCRIPT".equalsIgnoreCase(type))
+        if("SCRIPT".equals(normalizedType))
         {
             return script != null && !script.isBlank();
         }

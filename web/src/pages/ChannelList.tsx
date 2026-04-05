@@ -1,15 +1,23 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, getApiErrorMessage, type ChannelDTO, type ChannelRequest } from '../api/client'
 import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
 
 const DECODER_TYPE_LABELS: Record<string, string> = {
+  AM: 'AM',
+  DMR: 'DMR',
+  D_STAR: 'D-STAR',
+  DSTAR: 'D-STAR',
+  LTR: 'LTR',
   LTR_NET: 'LTR Net',
   MPT1327: 'MPT-1327',
+  NBFM: 'NBFM',
+  NXDN: 'NXDN',
   PASSPORT: 'Passport',
   P25_PHASE1: 'P25 Phase 1',
   P25_PHASE2: 'P25 Phase 2',
+  TETRA: 'TETRA',
 }
 
 function formatDecoderTypeLabel(decoderType: string) {
@@ -22,7 +30,43 @@ export function ChannelList() {
   const [showCreate, setShowCreate] = useState(false)
   const [createFormResetKey, setCreateFormResetKey] = useState(0)
   const [createError, setCreateError] = useState<string | null>(null)
+  const generatedRouteIdsRef = useRef<Map<string, string>>(new Map())
+  const warnedMissingIdSignaturesRef = useRef<Set<string>>(new Set())
   const { options: channelTypeOptions } = useChannelTypeOptions()
+
+  const getStableGeneratedRouteId = (channel: ChannelDTO) => {
+    const signature = JSON.stringify({
+      name: channel.name ?? null,
+      system: channel.system ?? null,
+      site: channel.site ?? null,
+      decoderType: channel.decoderType ?? null,
+      frequencies: channel.frequencyList ?? [],
+      enabled: channel.enabled,
+      processing: channel.processing,
+      aliasListName: channel.aliasListName ?? null,
+    })
+
+    let generatedRouteId = generatedRouteIdsRef.current.get(signature)
+    if (!generatedRouteId) {
+      let hash = 0
+      for (let index = 0; index < signature.length; index += 1) {
+        hash = ((hash << 5) - hash) + signature.charCodeAt(index)
+        hash |= 0
+      }
+      generatedRouteId = `generated-${Math.abs(hash).toString(36)}`
+      generatedRouteIdsRef.current.set(signature, generatedRouteId)
+    }
+
+    if (!warnedMissingIdSignaturesRef.current.has(signature)) {
+      warnedMissingIdSignaturesRef.current.add(signature)
+      console.warn('ChannelList: channel missing both uuid and id; using stable generated route id', {
+        generatedRouteId,
+        channel,
+      })
+    }
+
+    return generatedRouteId
+  }
 
   const { data: channels = [], isPending, error } = useQuery({
     queryKey: ['channels'],
@@ -102,8 +146,9 @@ export function ChannelList() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-800">
-            {channels.map((ch, index) => {
-              const channelRouteId = ch.uuid ?? String(ch.id ?? `generated-${index}`)
+            {channels.map((ch) => {
+              const channelRouteId = ch.uuid
+                ?? (ch.id != null ? String(ch.id) : getStableGeneratedRouteId(ch))
               return (
                 <ChannelRow key={`channel-${channelRouteId}`} channel={ch} onClick={() => {
                   void navigate(`/channels/${channelRouteId}`)

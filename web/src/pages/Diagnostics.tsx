@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { systemApi, diagnosticsApi } from '../api/client'
 
@@ -166,8 +166,18 @@ function ReportDownloads() {
   const [processingBusy, setProcessingBusy] = useState(false)
   const [threadBusy, setThreadBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const revokeCleanupRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    return () => {
+      revokeCleanupRef.current?.()
+      revokeCleanupRef.current = null
+    }
+  }, [])
 
   function triggerDownload(blob: Blob, prefix: string) {
+    revokeCleanupRef.current?.()
+
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -197,6 +207,7 @@ function ReportDownloads() {
       }
 
       URL.revokeObjectURL(url)
+      revokeCleanupRef.current = null
     }
 
     const onVisibilityChange = () => {
@@ -212,6 +223,7 @@ function ReportDownloads() {
     document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('focus', onWindowFocus)
     revokeTimer = setTimeout(revoke, 10_000)
+    revokeCleanupRef.current = revoke
   }
 
   async function downloadProcessing() {

@@ -152,6 +152,7 @@ public class CalibrationController
         if(!changeRequested)
         {
             mLog.debug("Calibration preference update requested with no preference changes");
+            return ResponseEntity.badRequest().build();
         }
 
         return ResponseEntity.ok(mCalibrationService.getStatus());

@@ -19,6 +19,7 @@ const STATUS_STYLES: Record<string, string> = {
 const selectSetMeta = (s: ReturnType<typeof useSpectrumStore.getState>) => s.setMeta
 
 function formatHz(hz: number): string {
+  if (!Number.isFinite(hz) || hz <= 0) return '—'
   if (hz >= 1e9) return `${(hz / 1e9).toFixed(4)} GHz`
   if (hz >= 1e6) return `${(hz / 1e6).toFixed(4)} MHz`
   if (hz >= 1e3) return `${(hz / 1e3).toFixed(1)} kHz`

@@ -249,22 +249,53 @@ public class WebEventBridgeService
             return;
         }
 
-        // Queue is full: drop oldest event to keep newest activity flowing.
-        mPendingEvents.poll();
-        long droppedTotal = mDroppedEventCount.incrementAndGet();
+        boolean droppedOldest = false;
+        boolean droppedNewest = false;
+        long droppedTotal = mDroppedEventCount.get();
+        int queueSize;
 
-        if(!mPendingEvents.offer(pending))
+        synchronized(mPendingEvents)
         {
-            long finalDroppedTotal = mDroppedEventCount.incrementAndGet();
+            if(!mPendingEvents.offer(pending))
+            {
+                PendingDecodeEvent evicted = mPendingEvents.poll();
+                if(evicted != null)
+                {
+                    droppedOldest = true;
+                    droppedTotal = mDroppedEventCount.incrementAndGet();
+                }
+
+                if(!mPendingEvents.offer(pending))
+                {
+                    droppedNewest = true;
+                    droppedTotal = mDroppedEventCount.incrementAndGet();
+                }
+            }
+
+            queueSize = mPendingEvents.size();
+        }
+
+        if(droppedNewest)
+        {
             LOGGER.warn("WebEventBridgeService: queue overflow persisted while enqueueing event; "
                             + "dropped oldest and newest event. droppedTotal={} queueSize={} max={}",
-                    finalDroppedTotal, mPendingEvents.size(), MAX_QUEUE_SIZE);
+                    droppedTotal, queueSize, MAX_QUEUE_SIZE);
             return;
         }
 
-        LOGGER.warn("WebEventBridgeService: queue full; dropped oldest decode event to enqueue latest. "
-                        + "droppedTotal={} queueSize={} max={} alertThreshold={}",
-                droppedTotal, mPendingEvents.size(), MAX_QUEUE_SIZE, QUEUE_ALERT_THRESHOLD);
+        if(droppedOldest)
+        {
+            LOGGER.warn("WebEventBridgeService: queue full; dropped oldest decode event to enqueue latest. "
+                            + "droppedTotal={} queueSize={} max={} alertThreshold={}",
+                    droppedTotal, queueSize, MAX_QUEUE_SIZE, QUEUE_ALERT_THRESHOLD);
+            return;
+        }
+
+        if(queueSize > QUEUE_ALERT_THRESHOLD)
+        {
+            LOGGER.warn("WebEventBridgeService: pending queue nearing capacity (size={} threshold={} max={})",
+                    queueSize, QUEUE_ALERT_THRESHOLD, MAX_QUEUE_SIZE);
+        }
     }
 
     private void publishPerChannelEvent(DecodeEventDTO dto)

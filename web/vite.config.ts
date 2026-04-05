@@ -15,11 +15,13 @@ export default defineConfig({
       '/api': {
         target: `${httpProtocol}://localhost:${backendPort}`,
         changeOrigin: true,
+        secure: false,
       },
       '/ws': {
         target: `${wsProtocol}://localhost:${backendPort}`,
         ws: true,
         changeOrigin: true,
+        secure: false,
       },
     },
   },

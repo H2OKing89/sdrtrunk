@@ -74,4 +74,23 @@ public class DecodeEventDTO
 
     public Integer getTimeslot() { return timeslot; }
     public void setTimeslot(Integer timeslot) { this.timeslot = timeslot; }
+
+    @Override
+    public String toString()
+    {
+        return "DecodeEventDTO{" +
+                "channelUuid='" + channelUuid + '\'' +
+                ", channelName='" + channelName + '\'' +
+                ", frequencyHz=" + frequencyHz +
+                ", timeStart=" + timeStart +
+                ", timeEnd=" + timeEnd +
+                ", duration=" + duration +
+                ", eventType='" + eventType + '\'' +
+                ", protocol='" + protocol + '\'' +
+                ", from='" + from + '\'' +
+                ", to='" + to + '\'' +
+                ", details='" + details + '\'' +
+                ", timeslot=" + timeslot +
+                '}';
+    }
 }

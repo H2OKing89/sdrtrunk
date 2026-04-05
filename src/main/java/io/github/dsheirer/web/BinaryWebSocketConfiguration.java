@@ -21,8 +21,6 @@ package io.github.dsheirer.web;
 
 import io.github.dsheirer.web.bridge.WebSpectralService;
 import java.util.Objects;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.lang.NonNull;
@@ -42,8 +40,6 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 @EnableWebSocket
 public class BinaryWebSocketConfiguration implements WebSocketConfigurer
 {
-    private static final Logger LOGGER = LoggerFactory.getLogger(BinaryWebSocketConfiguration.class);
-
     @Value("${web.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
     private String mCorsAllowedOrigins;
 
@@ -61,9 +57,9 @@ public class BinaryWebSocketConfiguration implements WebSocketConfigurer
 
         if(origins.length == 0)
         {
-            // Empty origin list — log a warning and fall through; Spring will reject all CORS
-            // requests rather than silently allowing everything.
-            LOGGER.warn("BinaryWebSocketConfiguration: no CORS allowed-origins configured — spectrum WebSocket CORS requests will be denied.");
+            throw new IllegalStateException(
+                    "BinaryWebSocketConfiguration: web.cors.allowed-origins resolved to no usable values for /ws/spectrum;"
+                    + " set the web.cors.allowed-origins property before starting the web server");
         }
 
         registry.addHandler(mWebSpectralService, "/ws/spectrum")

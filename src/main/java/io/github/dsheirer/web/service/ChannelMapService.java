@@ -27,6 +27,8 @@ import io.github.dsheirer.web.dto.ChannelMapDTO;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
@@ -74,37 +76,48 @@ public class ChannelMapService
 
     public Optional<ChannelMapDTO> updateChannelMap(String uuid, ChannelMapDTO req)
     {
-        Optional<ChannelMap> match = findByUuid(uuid);
-        if(match.isEmpty())
-        {
-            return Optional.empty();
-        }
-        ChannelMap map = match.get();
+        AtomicReference<ChannelMapDTO> updated = new AtomicReference<>();
+
         FxThreadHelper.runAndWait(() -> {
+            Optional<ChannelMap> match = findByUuid(uuid);
+            if(match.isEmpty())
+            {
+                return;
+            }
+
+            ChannelMap map = match.get();
             if(req.getName() != null)
             {
                 map.nameProperty().set(req.getName().trim());
             }
             applyRanges(map, req.getRanges());
             mPlaylistManager.schedulePlaylistSave();
+
+            updated.set(toDTO(map));
         });
 
-        return Optional.of(toDTO(map));
+        return Optional.ofNullable(updated.get());
     }
 
     public boolean deleteChannelMap(String uuid)
     {
-        Optional<ChannelMap> match = findByUuid(uuid);
-        if(match.isEmpty())
-        {
-            return false;
-        }
+        AtomicBoolean removed = new AtomicBoolean(false);
+
         FxThreadHelper.runAndWait(() ->
         {
+            Optional<ChannelMap> match = findByUuid(uuid);
+            if(match.isEmpty())
+            {
+                return;
+            }
+
             mPlaylistManager.getChannelMapModel().removeChannelMap(match.get());
             mPlaylistManager.schedulePlaylistSave();
+
+            removed.set(true);
         });
-        return true;
+
+        return removed.get();
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

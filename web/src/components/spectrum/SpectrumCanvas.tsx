@@ -36,9 +36,7 @@ export function SpectrumCanvas({
   const smoothedRef = useRef<Float32Array | null>(null)
   const rafRef = useRef<number | null>(null)
   const runningRef = useRef(false)
-  const renderRef = useRef<() => void>(() => {
-    rafRef.current = null
-  })
+  const renderRef = useRef<() => void>(() => {})
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 })
   const smoothingFactor = Math.max(0, Math.min(0.999, smoothing))
   const latestFrame = useSpectrumStore((s) => s.latestFrame)

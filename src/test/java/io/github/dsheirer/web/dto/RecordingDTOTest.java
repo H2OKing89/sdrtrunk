@@ -59,4 +59,14 @@ class RecordingDTOTest
         assertEquals(1024L, dto.sizeBytes());
         assertEquals(12345L, dto.lastModifiedMs());
     }
+
+    @Test
+    void constructor_acceptsZeroBoundaryValues()
+    {
+        RecordingDTO dto = new RecordingDTO("empty.wav", 0, 0);
+
+        assertEquals("empty.wav", dto.fileName());
+        assertEquals(0L, dto.sizeBytes());
+        assertEquals(0L, dto.lastModifiedMs());
+    }
 }

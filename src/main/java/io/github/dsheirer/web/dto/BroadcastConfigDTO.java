@@ -48,6 +48,7 @@ public class BroadcastConfigDTO
 {
     // ── Common fields ─────────────────────────────────────────────────────────
     private String id;
+    @NotBlank(message = "name is required")
     private String name;
     @NotBlank(message = "type is required")
     private String type;

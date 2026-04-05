@@ -6,6 +6,10 @@ out/
 .directory
 .settings
 .env
+data/
+logs/
+config/config.yaml
+config/.env
 
 ## File-based project format:
 *.iws

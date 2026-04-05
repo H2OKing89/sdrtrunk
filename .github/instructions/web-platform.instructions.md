@@ -57,7 +57,8 @@ public class <Resource>Controller {
 ### Service Facades
 
 - Service facades own all thread dispatch — controllers must never touch an `ObservableList` directly.
-- Mutations that touch JavaFX-thread models go through `FxThreadHelper.runOnFxThread(callable, timeoutMs)`.
+- Mutations that touch JavaFX-thread models go through `FxThreadHelper.runOnFxThread(Runnable)`.
+- FX dispatch timeout is configured globally via `FxThreadHelper.setTimeoutSeconds()` (not passed per call).
 - Read-only calls inside an `ObservableList` snapshot are safe without `FxThreadHelper` if the list is only ever mutated on the FX thread.
 - Timeout → `FxThreadTimeoutException` → `GlobalExceptionHandler` → `503 Service Unavailable`.
 

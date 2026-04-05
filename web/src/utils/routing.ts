@@ -11,13 +11,15 @@ export function sanitizeRedirectPath(path: string | null): string {
     || trimmed.startsWith('//')
     || trimmed.includes('\\')
     || lower.includes('%5c')
+    || lower.includes('%255c')
   ) {
     return '/dashboard'
   }
 
   try {
     const decoded = decodeURIComponent(trimmed)
-    if (!decoded.startsWith('/') || decoded.startsWith('//') || decoded.includes('\\')) {
+    const decodedLower = decoded.toLowerCase()
+    if (!decoded.startsWith('/') || decoded.startsWith('//') || decoded.includes('\\') || decodedLower.includes('%5c')) {
       return '/dashboard'
     }
   } catch {
