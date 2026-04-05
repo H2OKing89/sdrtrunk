@@ -269,10 +269,9 @@ public class BroadcastService
             return;
         }
 
-        List<Alias> aliases = List.copyOf(mPlaylistManager.getAliasModel().getAliases());
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
         {
-            for(Alias alias : aliases)
+            for(Alias alias : List.copyOf(mPlaylistManager.getAliasModel().getAliases()))
             {
                 for(AliasID id : alias.getAliasIdentifiers())
                 {

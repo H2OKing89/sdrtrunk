@@ -146,8 +146,11 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
         }
       }
 
-      // Build the new top row as an ImageData
-      const rowData = ctx.createImageData(w, 1)
+      const bufferContext = offscreenContextRef.current
+      if (!bufferContext) return
+
+      // Build the new top row as an ImageData from the same buffer context we write into.
+      const rowData = bufferContext.createImageData(w, 1)
       for (let x = 0; x < w; x++) {
         const binIdx = Math.min(n - 1, Math.floor((x / w) * n))
         const db = bins[binIdx] ?? minDb
@@ -160,8 +163,6 @@ export function WaterfallCanvas({ minDb = -120, maxDb = 0, rows = 200, className
       }
 
       // Scroll existing waterfall down by one row (GPU blit — avoids getImageData/putImageData round-trip)
-      const bufferContext = offscreenContextRef.current
-      if (!bufferContext) return
       bufferContext.drawImage(offscreen, 0, 0, w, rows - 1, 0, 1, w, rows - 1)
       bufferContext.putImageData(rowData, 0, 0)
 

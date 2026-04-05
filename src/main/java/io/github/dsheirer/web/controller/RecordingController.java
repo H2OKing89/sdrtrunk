@@ -105,8 +105,13 @@ public class RecordingController
 
     @DeleteMapping("/{fileName}")
     @Operation(summary = "Delete a recording file")
-    public ResponseEntity<Void> deleteRecording(@PathVariable String fileName)
+    public ResponseEntity<Void> deleteRecording(@PathVariable String fileName, HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         mRecordingService.deleteRecording(fileName);
         return ResponseEntity.noContent().build();
     }

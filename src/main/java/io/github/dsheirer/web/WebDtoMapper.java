@@ -56,7 +56,7 @@ public final class WebDtoMapper
             return null;
         }
 
-        return channel.getUuid() != null ? channel.getUuid() : String.valueOf(channel.getChannelID());
+        return channel.getUuid() != null ? channel.getUuid() : "id:" + channel.getChannelID();
     }
 
     /**
@@ -177,7 +177,10 @@ public final class WebDtoMapper
         {
             case CALL_END, CALL_TIMEOUT -> "call.ended";
             case CALL_IN_PROGRESS -> "call.updated";
-            default -> "call.started";
+            default -> {
+                LOGGER.warn("Unexpected DecodeEventType '{}' while mapping call lifecycle event", type);
+                yield "call.unknown";
+            }
         };
     }
 

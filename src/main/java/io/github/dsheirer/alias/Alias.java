@@ -35,6 +35,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
@@ -229,6 +230,12 @@ public class Alias
     @JacksonXmlProperty(isAttribute = true, localName = "uuid")
     public String getUuid()
     {
+        if(mUuid == null || mUuid.isBlank())
+        {
+            mUuid = UUID.randomUUID().toString();
+            mLog.warn("Missing alias UUID — generated new '{}'", mUuid);
+        }
+
         return mUuid;
     }
 

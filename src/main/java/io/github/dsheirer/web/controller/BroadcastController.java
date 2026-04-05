@@ -82,8 +82,8 @@ public class BroadcastController
 
     @PostMapping
     @Operation(summary = "Create a new broadcast configuration")
-    public ResponseEntity<?> createBroadcastConfig(@Valid @RequestBody BroadcastConfigDTO req,
-                                                    HttpServletRequest request)
+    public ResponseEntity<BroadcastConfigDTO> createBroadcastConfig(@Valid @RequestBody BroadcastConfigDTO req,
+                                                                    HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))
         {
@@ -94,9 +94,9 @@ public class BroadcastController
 
     @PutMapping("/{id}")
     @Operation(summary = "Update broadcast configuration name, host, port, and/or enabled state")
-    public ResponseEntity<?> updateBroadcastConfig(@PathVariable String id,
-                                                    @Valid @RequestBody BroadcastConfigDTO req,
-                                                    HttpServletRequest request)
+    public ResponseEntity<BroadcastConfigDTO> updateBroadcastConfig(@PathVariable String id,
+                                                                    @Valid @RequestBody BroadcastConfigDTO req,
+                                                                    HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))
         {
@@ -109,7 +109,7 @@ public class BroadcastController
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a broadcast configuration (stops active stream if running)")
-    public ResponseEntity<?> deleteBroadcastConfig(@PathVariable String id, HttpServletRequest request)
+    public ResponseEntity<Void> deleteBroadcastConfig(@PathVariable String id, HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))
         {
@@ -138,9 +138,9 @@ public class BroadcastController
                description = "Adds a BROADCAST_CHANNEL identifier to all aliases in newly-added "
                        + "lists, and removes it from aliases in removed lists. Returns the "
                        + "updated set of assigned alias-list names.")
-    public ResponseEntity<?> setAliasLists(@PathVariable String id,
-                                            @Valid @RequestBody SetAliasListsRequest request,
-                                            HttpServletRequest httpRequest)
+    public ResponseEntity<List<String>> setAliasLists(@PathVariable String id,
+                                                      @Valid @RequestBody SetAliasListsRequest request,
+                                                      HttpServletRequest httpRequest)
     {
         if(!mMutationRateLimiter.tryAcquire(httpRequest))
         {

@@ -110,7 +110,7 @@ mFooMvc.perform(get("/api/v1/foos/nonexistent-uuid")
 when(mMockFooService.startFoo("uuid")).thenThrow(new FooException("already running"));
 mFooMvc.perform(post("/api/v1/foos/uuid/start"))
         .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.message").isNotEmpty());
+        .andExpect(jsonPath("$.detail").isNotEmpty());
 ```
 
 ### Mutation Verification

@@ -19,9 +19,11 @@
 
 package io.github.dsheirer.web.controller;
 
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.DiagnosticsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -54,16 +56,24 @@ public class DiagnosticsController
     private static final Logger LOGGER = LoggerFactory.getLogger(DiagnosticsController.class);
 
     private final DiagnosticsService mDiagnosticsService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
-    public DiagnosticsController(DiagnosticsService diagnosticsService)
+    public DiagnosticsController(DiagnosticsService diagnosticsService,
+                                 MutationRateLimiter mutationRateLimiter)
     {
         mDiagnosticsService = diagnosticsService;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @PostMapping("/reports/processing")
     @Operation(summary = "Generate and download a processing-state diagnostic report")
-    public ResponseEntity<StreamingResponseBody> generateProcessingReport()
+    public ResponseEntity<StreamingResponseBody> generateProcessingReport(HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Mutation rate limit exceeded");
+        }
+
         Path reportPath;
         try
         {
@@ -80,8 +90,13 @@ public class DiagnosticsController
 
     @PostMapping("/reports/thread-dump")
     @Operation(summary = "Generate and download a thread-dump report")
-    public ResponseEntity<StreamingResponseBody> generateThreadDumpReport()
+    public ResponseEntity<StreamingResponseBody> generateThreadDumpReport(HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Mutation rate limit exceeded");
+        }
+
         Path reportPath;
         try
         {

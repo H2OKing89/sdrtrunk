@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AliasTest
@@ -69,14 +68,15 @@ class AliasTest
     }
 
     @Test
-    void setUuid_null_storesNull()
+    void setUuid_null_generatesUuidOnRead()
     {
         Alias alias = new Alias();
         alias.setUuid("12345678-1234-1234-1234-123456789abc");
 
         alias.setUuid(null);
 
-        assertNull(alias.getUuid());
+        assertNotNull(alias.getUuid());
+        assertTrue(alias.getUuid().matches(UUID_PATTERN));
     }
 
     @Test

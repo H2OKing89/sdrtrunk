@@ -42,6 +42,7 @@ import java.util.regex.Pattern;
  */
 public class IconService
 {
+    private static final String CLASSPATH_ICON_PREFIX = "images";
     private static final Pattern UNSAFE_FILE_STEM = Pattern.compile("[^A-Za-z0-9._-]+");
     private static final Set<String> SUPPORTED_EXTENSIONS = Set.of("png", "jpg", "jpeg", "gif");
 
@@ -158,15 +159,17 @@ public class IconService
     public IconDTO setDefaultIcon(String name)
     {
         Icon icon = findByName(name);
-        FxThreadHelper.runOnFxThread(() -> mIconModel.setDefaultIcon(icon));
-
-        Icon defaultIcon = mIconModel.getDefaultIcon();
-        if(defaultIcon != icon)
+        FxThreadHelper.runOnFxThread(() ->
         {
-            throw new IllegalStateException("Failed to set default icon: " + name);
-        }
+            mIconModel.setDefaultIcon(icon);
 
-        return toDTO(defaultIcon);
+            if(mIconModel.getDefaultIcon() != icon)
+            {
+                throw new IllegalStateException("Failed to set default icon: " + name);
+            }
+        });
+
+        return toDTO(icon);
     }
 
     /**
@@ -345,7 +348,7 @@ public class IconService
             throw new NoSuchElementException("Icon has no image path: " + icon.getName());
         }
 
-        if(path.startsWith("images"))
+        if(isClasspathIconPath(path))
         {
             String resourcePath = path.startsWith("/") ? path : "/" + path;
 
@@ -375,6 +378,11 @@ public class IconService
         return new IconImage(resolveContentType(filePath.toString()), Files.readAllBytes(filePath));
     }
 
+    private static boolean isClasspathIconPath(String path)
+    {
+        return path.startsWith(CLASSPATH_ICON_PREFIX) || path.startsWith("/" + CLASSPATH_ICON_PREFIX);
+    }
+
     private String resolveContentType(String path)
     {
         String lower = path.toLowerCase(Locale.ROOT);
@@ -399,7 +407,22 @@ public class IconService
 
     private IconDTO toDTO(Icon icon)
     {
-        return new IconDTO(icon.getName(), icon.getPath(), icon.getDefaultIcon(), icon.getStandardIcon());
+        return new IconDTO(
+                requireIconField(icon, icon.getName(), "name"),
+                requireIconField(icon, icon.getPath(), "path"),
+                icon.getDefaultIcon(),
+                icon.getStandardIcon());
+    }
+
+    private static String requireIconField(Icon icon, String value, String fieldName)
+    {
+        if(value == null)
+        {
+            throw new IllegalStateException("Icon field '" + fieldName + "' must not be null for icon: "
+                    + String.valueOf(icon.getName()));
+        }
+
+        return value;
     }
 
     public record IconImage(String contentType, byte[] bytes)

@@ -76,7 +76,7 @@ public class RecordingService
                                     attrs.size(),
                                     attrs.lastModifiedTime().toMillis()));
                         }
-                        catch(IOException e)
+                        catch(IOException | IllegalArgumentException e)
                         {
                             mLog.warn("Could not read attributes for recording: {}", p, e);
                         }

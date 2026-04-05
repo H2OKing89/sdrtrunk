@@ -1137,7 +1137,7 @@ function CalibrationSection() {
               role="switch"
               aria-checked={status?.hideDialog ?? false}
               onClick={() => hideMutation.mutate(!(status?.hideDialog ?? false))}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900 ${
                 (status?.hideDialog ?? false) ? 'bg-blue-600' : 'bg-gray-600'
               }`}
             >

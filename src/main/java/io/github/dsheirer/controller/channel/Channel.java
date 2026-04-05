@@ -38,6 +38,7 @@ import io.github.dsheirer.source.config.SourceConfigTuner;
 import io.github.dsheirer.source.config.SourceConfigTunerMultipleFrequency;
 import io.github.dsheirer.source.config.SourceConfiguration;
 import io.github.dsheirer.source.tuner.channel.TunerChannel;
+import io.github.dsheirer.util.UuidValidationUtils;
 import java.beans.Transient;
 import java.util.ArrayList;
 import java.util.List;
@@ -442,22 +443,7 @@ public class Channel extends Configuration implements Listener<SourceEvent>
 
     public void setUuid(String uuid)
     {
-        if(uuid != null)
-        {
-            try
-            {
-                UUID.fromString(uuid);
-                mUuid = uuid;
-                return;
-            }
-            catch(IllegalArgumentException e)
-            {
-                mLog.warn("Invalid channel UUID '{}' - generating replacement UUID", uuid, e);
-                // Fall through to generate a replacement UUID
-            }
-        }
-
-        mUuid = UUID.randomUUID().toString();
+        mUuid = UuidValidationUtils.validateAndSetUuid(uuid, mUuid, mLog, "Channel");
     }
 
     /**

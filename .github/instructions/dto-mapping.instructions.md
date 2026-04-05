@@ -28,7 +28,7 @@ public List<ChannelDTO> getAllChannels()
     return List.copyOf(mPlaylistManager.getChannelModel().getChannels())
             .stream()
             .map(this::toDTO)
-            .collect(Collectors.toList());
+            .toList();
 }
 
 // WRONG — streaming the live ObservableList from a non-FX thread

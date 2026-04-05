@@ -19,9 +19,26 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+import org.springframework.lang.NonNull;
+
 /**
  * Metadata for a single audio recording file returned by {@code GET /api/v1/recordings}.
  */
-public record RecordingDTO(String fileName, long sizeBytes, long lastModifiedMs)
+public record RecordingDTO(@NonNull String fileName, long sizeBytes, long lastModifiedMs)
 {
+	public RecordingDTO
+	{
+		fileName = Objects.requireNonNull(fileName, "fileName");
+
+		if(sizeBytes < 0)
+		{
+			throw new IllegalArgumentException("sizeBytes must be >= 0");
+		}
+
+		if(lastModifiedMs < 0)
+		{
+			throw new IllegalArgumentException("lastModifiedMs must be >= 0");
+		}
+	}
 }

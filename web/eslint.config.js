@@ -39,5 +39,5 @@ export default [
     ignores: ['dist/**', 'node_modules/**'],
   },
   createTypescriptConfig(['src/**/*.{ts,tsx}'], ['./tsconfig.app.json']),
-  createTypescriptConfig(['vite.config.ts', 'openapi-ts.config.ts'], ['./tsconfig.node.json']),
+  createTypescriptConfig(['vite.config.ts'], ['./tsconfig.node.json']),
 ]

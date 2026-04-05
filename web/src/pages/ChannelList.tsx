@@ -20,6 +20,7 @@ export function ChannelList() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
+  const [createFormResetKey, setCreateFormResetKey] = useState(0)
   const [createError, setCreateError] = useState<string | null>(null)
   const { options: channelTypeOptions } = useChannelTypeOptions()
 
@@ -36,10 +37,18 @@ export function ChannelList() {
     onSuccess: (createdChannel) => {
       void queryClient.invalidateQueries({ queryKey: ['channels'] })
       setCreateError(null)
-      setShowCreate(false)
 
-      const channelRouteId = createdChannel.uuid ?? String(createdChannel.id)
-      navigate(`/channels/${channelRouteId}`, { state: { openEditor: true } })
+      const channelRouteId = createdChannel.uuid ?? (createdChannel.id != null ? String(createdChannel.id) : null)
+      if (!channelRouteId) {
+        console.error('ChannelList: created channel missing both uuid and id', createdChannel)
+        setCreateError('Channel was created but returned no identifier. Refresh and open it from the list.')
+        return
+      }
+
+      setShowCreate(false)
+      setCreateFormResetKey(current => current + 1)
+
+      void navigate(`/channels/${channelRouteId}`, { state: { openEditor: true } })
     },
     onError: (error: unknown) => {
       setCreateError(getApiErrorMessage(error, 'Failed to create channel.'))
@@ -58,7 +67,12 @@ export function ChannelList() {
           <button
             onClick={() => {
               setCreateError(null)
-              setShowCreate(v => !v)
+              setShowCreate((isOpen) => {
+                if (isOpen) {
+                  setCreateFormResetKey(current => current + 1)
+                }
+                return !isOpen
+              })
             }}
             className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded"
           >
@@ -69,6 +83,7 @@ export function ChannelList() {
 
       {showCreate && (
         <CreateChannelForm
+          key={`create-form-${createFormResetKey}`}
           decoderTypes={channelTypeOptions.decoderTypes}
           onCreate={req => createMutation.mutate(req)}
           isPending={createMutation.isPending}
@@ -88,11 +103,14 @@ export function ChannelList() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-800">
-            {channels.map(ch => (
-              <ChannelRow key={ch.uuid ?? `channel-${ch.id}`} channel={ch} onClick={() => {
-                navigate(`/channels/${ch.uuid ?? String(ch.id)}`)
-              }} />
-            ))}
+            {channels.map((ch, index) => {
+              const channelRouteId = ch.uuid ?? String(ch.id ?? `generated-${index}`)
+              return (
+                <ChannelRow key={`channel-${channelRouteId}`} channel={ch} onClick={() => {
+                  void navigate(`/channels/${channelRouteId}`)
+                }} />
+              )
+            })}
             {channels.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-gray-500">

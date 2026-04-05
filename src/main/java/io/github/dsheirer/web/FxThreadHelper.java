@@ -146,11 +146,22 @@ public class FxThreadHelper
         }
         catch(IllegalStateException e)
         {
-            if(sHeadless.get() || java.awt.GraphicsEnvironment.isHeadless() || !isFxToolkitInitialized())
+            boolean headless = sHeadless.get() || isHeadlessSafe();
+
+            if(headless)
             {
                 task.run();
                 return;
             }
+
+            if(!isFxToolkitInitialized())
+            {
+                LOGGER.warn("FX dispatch rejected and toolkit does not appear initialized; task was not run inline: {}",
+                        task, e);
+                throw e;
+            }
+
+            LOGGER.warn("FX dispatch rejected despite initialized toolkit; task was not run inline: {}", task, e);
             throw e;
         }
 
@@ -197,25 +208,43 @@ public class FxThreadHelper
     }
 
     /**
-     * Best-effort check for JavaFX toolkit state.
-     * <p>
-     * Reflection against the internal {@code PlatformImpl} class is intentional because JavaFX
-     * does not expose a stable public API for this check. Failures are expected on headless or
-     * module-restricted runtimes and are handled by returning {@code false}. The catch-and-
-     * suppress behavior is deliberate so missing internal APIs do not produce noisy logs or crash
-     * web-thread dispatch fallbacks.
+     * Best-effort check for JavaFX toolkit state using a lightweight runLater probe.
      */
     private static boolean isFxToolkitInitialized()
     {
+        if(Platform.isFxApplicationThread())
+        {
+            return true;
+        }
+
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicBoolean executed = new AtomicBoolean(false);
+
         try
         {
-            Class<?> platformImpl = Class.forName("com.sun.javafx.application.PlatformImpl");
-            Object initialized = platformImpl.getMethod("isInitialized").invoke(null);
-            return initialized instanceof Boolean bool && bool;
+            Platform.runLater(() -> {
+                executed.set(true);
+                latch.countDown();
+            });
         }
-        catch(ReflectiveOperationException | RuntimeException e)
+        catch(IllegalStateException e)
         {
             return false;
         }
+
+        try
+        {
+            if(!latch.await(250, TimeUnit.MILLISECONDS))
+            {
+                return false;
+            }
+        }
+        catch(InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+
+        return executed.get();
     }
 }

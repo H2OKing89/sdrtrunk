@@ -29,6 +29,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -54,8 +55,8 @@ public class JmbeController
 
     public JmbeController(JmbeService jmbeService, MutationRateLimiter mutationRateLimiter)
     {
-        mJmbeService = jmbeService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mJmbeService = Objects.requireNonNull(jmbeService, "jmbeService");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter");
     }
 
     @GetMapping

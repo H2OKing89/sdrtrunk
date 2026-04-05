@@ -109,25 +109,47 @@ Added to `UserPreferences.java`.
 ### JavaFX Thread Safety
 
 All mutations to JavaFX `ObservableList`-backed models go through the service facade's helper. Three important constraints:
-- **Headless bypass**: in headless mode there is no FX scene graph requiring thread affinity, so `FxThreadHelper` invokes the callable directly on the calling thread, skipping `Platform.runLater` entirely.
+- **Headless bypass**: in headless mode there is no FX scene graph requiring thread affinity, so `FxThreadHelper` invokes the runnable directly on the calling thread, skipping `Platform.runLater` entirely.
 - **Configurable timeout**: controlled by `WebServerPreference.fxDispatchTimeoutMs` (default `2000`ms). Avoids hanging Tomcat threads if the FX thread is blocked by a heavy playlist save or a UI modal in GUI mode.
-- **Circuit breaker**: on timeout, a `FxThreadTimeoutException` is thrown. A `@ControllerAdvice` maps this to `503 Service Unavailable` with a `Retry-After` header — the REST layer fails fast instead of tying up the thread pool.
+- **Circuit breaker**: on timeout, `FxThreadHelper` throws a runtime timeout exception (`"Timed out waiting for FX thread dispatch"`) so the request fails fast instead of tying up the thread pool.
 
 ```java
-// FxThreadHelper.java
-public static <T> T runOnFxThread(Callable<T> callable, long timeoutMs) throws Exception {
-    if (headless || Platform.isFxApplicationThread()) return callable.call();
-    CompletableFuture<T> future = new CompletableFuture<>();
+// FxThreadHelper.java (implemented shape)
+public static void runOnFxThread(Runnable task)
+{
+  if(Platform.isFxApplicationThread())
+  {
+    task.run();
+    return;
+  }
+
+  CountDownLatch latch = new CountDownLatch(1);
+  AtomicReference<Throwable> taskError = new AtomicReference<>();
+
+  try
+  {
     Platform.runLater(() -> {
-        try { future.complete(callable.call()); }
-        catch (Exception e) { future.completeExceptionally(e); }
+      try { task.run(); }
+      catch(Throwable t) { taskError.set(t); }
+      finally { latch.countDown(); }
     });
-    try {
-        return future.get(timeoutMs, TimeUnit.MILLISECONDS);
-    } catch (TimeoutException e) {
-        future.cancel(false);
-        throw new FxThreadTimeoutException("FX thread unresponsive after " + timeoutMs + "ms");
-    }
+  }
+  catch(IllegalStateException e)
+  {
+    // Headless/no-FX-toolkit fallback: run inline on the caller thread.
+    task.run();
+    return;
+  }
+
+  if(!latch.await(timeoutSeconds, TimeUnit.SECONDS))
+  {
+    throw new RuntimeException("Timed out waiting for FX thread dispatch");
+  }
+
+  if(taskError.get() != null)
+  {
+    throw new RuntimeException(taskError.get());
+  }
 }
 ```
 `headless` is set once at startup from `WebServerManager` and passed in at construction time.

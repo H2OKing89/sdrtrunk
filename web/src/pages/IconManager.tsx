@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, iconsApi, type IconDTO, type UpdateIconRequest } from '../api/client'
 
 type EditorMode = 'view' | 'create' | 'edit'
+const ICON_PREVIEW_BATCH_SIZE = 6
 
 interface IconDraft {
   originalName: string | null
@@ -140,27 +141,35 @@ export function IconManager() {
     void (async () => {
       const next: Record<string, string> = {}
 
-      await Promise.all(icons.map(async (icon) => {
-        try {
-          const blob = await iconsApi.getImage(icon.name)
-          const objectUrl = URL.createObjectURL(blob)
+      for (let index = 0; index < icons.length; index += ICON_PREVIEW_BATCH_SIZE) {
+        const batch = icons.slice(index, index + ICON_PREVIEW_BATCH_SIZE)
 
-          if (!active) {
-            URL.revokeObjectURL(objectUrl)
-            return
+        await Promise.all(batch.map(async (icon) => {
+          try {
+            const blob = await iconsApi.getImage(icon.name)
+            const objectUrl = URL.createObjectURL(blob)
+
+            if (!active) {
+              URL.revokeObjectURL(objectUrl)
+              return
+            }
+
+            createdUrlsRef.current.push(objectUrl)
+            next[icon.name] = objectUrl
+          } catch (error) {
+            console.warn('IconManager: failed to load icon preview', {
+              iconName: icon.name,
+              iconPath: icon.path,
+              error,
+            })
+            // Keep the icon row available even if its preview cannot be loaded.
           }
+        }))
 
-          createdUrlsRef.current.push(objectUrl)
-          next[icon.name] = objectUrl
-        } catch (error) {
-          console.warn('IconManager: failed to load icon preview', {
-            iconName: icon.name,
-            iconPath: icon.path,
-            error,
-          })
-          // Keep the icon row available even if its preview cannot be loaded.
+        if (!active) {
+          return
         }
-      }))
+      }
 
       if (active) {
         setPreviewUrls(next)

@@ -49,4 +49,39 @@ class ChannelRequestDTOTest
                             "frequencyHz must be > 0 when specified".equals(violation.getMessage())));
         }
     }
+
+    @Test
+    void frequencyHz_rejectsNegativeValue()
+    {
+        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
+        {
+            Validator validator = validatorFactory.getValidator();
+            ChannelRequestDTO dto = new ChannelRequestDTO();
+            dto.setName("Test Channel");
+            dto.setFrequencyHz(-1L);
+
+            Set<ConstraintViolation<ChannelRequestDTO>> violations = validator.validate(dto);
+
+            assertFalse(violations.isEmpty());
+            assertTrue(violations.stream().anyMatch(violation ->
+                    "frequencyHz".equals(violation.getPropertyPath().toString()) &&
+                            "frequencyHz must be > 0 when specified".equals(violation.getMessage())));
+        }
+    }
+
+    @Test
+    void frequencyHz_acceptsPositiveValue()
+    {
+        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
+        {
+            Validator validator = validatorFactory.getValidator();
+            ChannelRequestDTO dto = new ChannelRequestDTO();
+            dto.setName("Test Channel");
+            dto.setFrequencyHz(100L);
+
+            Set<ConstraintViolation<ChannelRequestDTO>> violations = validator.validate(dto);
+
+            assertTrue(violations.isEmpty());
+        }
+    }
 }

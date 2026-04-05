@@ -52,6 +52,8 @@ class GlobalExceptionHandlerTest
                 null, "too long"));
         bindingResult.addError(new FieldError("request", "authorizationHeader", "Basic abcdef", false, null,
             null, "too long"));
+        bindingResult.addError(new FieldError("request", "email", "user@example.com", false, null,
+            null, "too long"));
         bindingResult.addError(new FieldError("request", "key", "plain-value", false, null, null, "too long"));
         bindingResult.addError(new FieldError("request", "keyboardLayout", "us", false, null, null, "too long"));
 
@@ -74,6 +76,7 @@ class GlobalExceptionHandlerTest
         assertRedacted(errors, "ssn");
         assertRedacted(errors, "socialSecurityNumber");
         assertRedacted(errors, "authorizationHeader");
+        assertRedacted(errors, "email");
         assertVisible(errors, "key", "plain-value");
         assertVisible(errors, "keyboardLayout", "us");
     }

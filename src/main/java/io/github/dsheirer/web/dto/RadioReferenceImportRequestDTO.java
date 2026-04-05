@@ -105,7 +105,7 @@ public class RadioReferenceImportRequestDTO
 
     public void setSiteIds(List<Integer> siteIds)
     {
-        mSiteIds = siteIds;
+        mSiteIds = siteIds == null ? null : List.copyOf(siteIds);
     }
 
     public List<Integer> getTalkgroupIds()
@@ -115,7 +115,7 @@ public class RadioReferenceImportRequestDTO
 
     public void setTalkgroupIds(List<Integer> talkgroupIds)
     {
-        mTalkgroupIds = talkgroupIds;
+        mTalkgroupIds = talkgroupIds == null ? null : List.copyOf(talkgroupIds);
     }
 
     public Boolean getImportChannels()

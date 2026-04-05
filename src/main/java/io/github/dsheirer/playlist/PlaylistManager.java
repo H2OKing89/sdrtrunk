@@ -49,8 +49,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -415,59 +418,47 @@ public class PlaylistManager implements Listener<ChannelEvent>
         }
 
         boolean dirty = false;
-
-        if(playlist.getChannels() != null)
-        {
-            for(io.github.dsheirer.controller.channel.Channel channel : playlist.getChannels())
-            {
-                if(channel.getUuid() == null || channel.getUuid().isEmpty())
-                {
-                    channel.setUuid(UUID.randomUUID().toString());
-                    dirty = true;
-                }
-            }
-        }
-
-        if(playlist.getAliases() != null)
-        {
-            for(io.github.dsheirer.alias.Alias alias : playlist.getAliases())
-            {
-                if(alias.getUuid() == null || alias.getUuid().isEmpty())
-                {
-                    alias.setUuid(UUID.randomUUID().toString());
-                    dirty = true;
-                }
-            }
-        }
-
-        if(playlist.getBroadcastConfigurations() != null)
-        {
-            for(io.github.dsheirer.audio.broadcast.BroadcastConfiguration bc : playlist.getBroadcastConfigurations())
-            {
-                if(bc.getUuid() == null || bc.getUuid().isEmpty())
-                {
-                    bc.setUuid(UUID.randomUUID().toString());
-                    dirty = true;
-                }
-            }
-        }
-
-        if(playlist.getChannelMaps() != null)
-        {
-            for(io.github.dsheirer.controller.channel.map.ChannelMap map : playlist.getChannelMaps())
-            {
-                if(map.getUuid() == null || map.getUuid().isEmpty())
-                {
-                    map.setUuid(UUID.randomUUID().toString());
-                    dirty = true;
-                }
-            }
-        }
+        dirty |= backfillMissingUuids(playlist.getChannels(),
+                io.github.dsheirer.controller.channel.Channel::getUuid,
+                io.github.dsheirer.controller.channel.Channel::setUuid);
+        dirty |= backfillMissingUuids(playlist.getAliases(),
+                io.github.dsheirer.alias.Alias::getUuid,
+                io.github.dsheirer.alias.Alias::setUuid);
+        dirty |= backfillMissingUuids(playlist.getBroadcastConfigurations(),
+                io.github.dsheirer.audio.broadcast.BroadcastConfiguration::getUuid,
+                io.github.dsheirer.audio.broadcast.BroadcastConfiguration::setUuid);
+        dirty |= backfillMissingUuids(playlist.getChannelMaps(),
+                io.github.dsheirer.controller.channel.map.ChannelMap::getUuid,
+                io.github.dsheirer.controller.channel.map.ChannelMap::setUuid);
 
         if(dirty)
         {
             mLog.info("PlaylistManager - backfilled missing UUIDs; will save after models are loaded");
         }
+        return dirty;
+    }
+
+    private static <T> boolean backfillMissingUuids(Collection<T> items,
+                                                    Function<T, String> uuidGetter,
+                                                    BiConsumer<T, String> uuidSetter)
+    {
+        if(items == null)
+        {
+            return false;
+        }
+
+        boolean dirty = false;
+
+        for(T item : items)
+        {
+            String uuid = uuidGetter.apply(item);
+            if(uuid == null || uuid.isEmpty())
+            {
+                uuidSetter.accept(item, UUID.randomUUID().toString());
+                dirty = true;
+            }
+        }
+
         return dirty;
     }
 

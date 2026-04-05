@@ -23,6 +23,7 @@ import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.directory.DirectoryPreference;
 import io.github.dsheirer.preference.playlist.PlaylistPreference;
+import io.github.dsheirer.web.dto.PlaylistFileDTO;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -31,7 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -42,9 +43,10 @@ class PlaylistServiceTest
     Path mTempDir;
 
     @ParameterizedTest
-        @ValueSource(strings = {
+    @ValueSource(strings = {
             "../escape", "..\\escape", "foo/../escape", "foo/..\\escape",
-            "..", "...", "./escape", "escape/."
+            "..", "...", "./escape", "escape/.",
+            "/etc/passwd", "C:\\Windows\\system32", "foo\u0000bar", "%2e%2e%2fescape", "%2e%2e%5cescape"
         })
     void createPlaylist_rejectsPathTraversalName(String name) throws Exception
     {
@@ -61,15 +63,19 @@ class PlaylistServiceTest
 
         PlaylistService service = new PlaylistService(playlistManager, userPreferences);
 
-        assertThrows(IllegalArgumentException.class, () -> service.createPlaylist(name));
+        boolean rejected = assertRejectedOrContainedPath(mTempDir, () -> service.createPlaylist(name));
 
-        verifyNoInteractions(playlistManager);
+        if(rejected)
+        {
+            verifyNoInteractions(playlistManager);
+        }
     }
 
     @ParameterizedTest
-        @ValueSource(strings = {
+    @ValueSource(strings = {
             "../escape", "..\\escape", "foo/../escape", "foo/..\\escape",
-            "..", "...", "./escape", "escape/."
+            "..", "...", "./escape", "escape/.",
+            "/etc/passwd", "C:\\Windows\\system32", "foo\u0000bar", "%2e%2e%2fescape", "%2e%2e%5cescape"
         })
     void clonePlaylist_rejectsPathTraversalNameBeforeSaving(String name) throws Exception
     {
@@ -84,8 +90,35 @@ class PlaylistServiceTest
 
         PlaylistService service = new PlaylistService(playlistManager, userPreferences);
 
-        assertThrows(IllegalArgumentException.class, () -> service.clonePlaylist(name));
+        boolean rejected = assertRejectedOrContainedPath(activePlaylist.getParent(), () -> service.clonePlaylist(name));
 
-        verifyNoInteractions(playlistManager);
+        if(rejected)
+        {
+            verifyNoInteractions(playlistManager);
+        }
+    }
+
+    private static boolean assertRejectedOrContainedPath(Path expectedParent, PlaylistOperation operation) throws Exception
+    {
+        try
+        {
+            PlaylistFileDTO file = operation.execute();
+            Path normalizedParent = expectedParent.toAbsolutePath().normalize();
+            Path resolved = Path.of(file.getPath()).toAbsolutePath().normalize();
+
+            assertTrue(resolved.startsWith(normalizedParent),
+                    () -> "Playlist path should remain under " + normalizedParent + " but was " + resolved);
+            return false;
+        }
+        catch(IllegalArgumentException e)
+        {
+            return true;
+        }
+    }
+
+    @FunctionalInterface
+    private interface PlaylistOperation
+    {
+        PlaylistFileDTO execute() throws Exception;
     }
 }

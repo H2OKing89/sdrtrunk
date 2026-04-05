@@ -92,25 +92,25 @@ class PlaylistControllerTest
     }
 
     @Test
-        void switchActivePlaylist_success_returns200() throws Exception
-        {
-                when(mMockPlaylistService.switchActivePlaylist("default.xml"))
-                                .thenReturn(new PlaylistFileDTO("default.xml", "/tmp/default.xml", true));
+    void switchActivePlaylist_success_returns200() throws Exception
+    {
+        when(mMockPlaylistService.switchActivePlaylist("default.xml"))
+                .thenReturn(new PlaylistFileDTO("default.xml", "/tmp/default.xml", true));
 
-                mMvc.perform(post("/api/v1/playlists/active")
-                                                .accept(MediaType.APPLICATION_JSON)
-                                                .contentType(MediaType.APPLICATION_JSON)
-                                                .content("""
-                                                                {"name":"default.xml"}
-                                                                """))
-                                .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.name").value("default.xml"))
-                                .andExpect(jsonPath("$.active").value(true));
+        mMvc.perform(post("/api/v1/playlists/active")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"default.xml"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("default.xml"))
+                .andExpect(jsonPath("$.active").value(true));
 
-                verify(mMockPlaylistService).switchActivePlaylist("default.xml");
-        }
+        verify(mMockPlaylistService).switchActivePlaylist("default.xml");
+    }
 
-        @Test
+    @Test
     void switchActivePlaylist_returns429_whenRateLimited() throws Exception
     {
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);

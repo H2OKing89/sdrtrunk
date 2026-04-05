@@ -116,19 +116,19 @@ class CalibrationControllerTest
         verifyNoInteractions(mMockCalibrationService);
     }
 
-        @Test
-        void reset_returns200WhenSuccessful() throws Exception
-        {
-                CalibrationStatusDTO status = new CalibrationStatusDTO(false, true, false, 0, 12, null, 100);
-                when(mMockCalibrationService.resetCalibrations()).thenReturn(status);
+    @Test
+    void reset_returns200WhenSuccessful() throws Exception
+    {
+        CalibrationStatusDTO status = new CalibrationStatusDTO(false, true, false, 0, 12, null, 100);
+        when(mMockCalibrationService.resetCalibrations()).thenReturn(status);
 
-                mMvc.perform(post("/api/v1/calibration/reset").accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.running").value(false))
-                                .andExpect(jsonPath("$.hideDialog").value(true));
+        mMvc.perform(post("/api/v1/calibration/reset").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.running").value(false))
+                .andExpect(jsonPath("$.hideDialog").value(true));
 
-                verify(mMockCalibrationService).resetCalibrations();
-        }
+        verify(mMockCalibrationService).resetCalibrations();
+    }
 
     @Test
     void reset_returns409WhenCalibrationAlreadyRunning() throws Exception

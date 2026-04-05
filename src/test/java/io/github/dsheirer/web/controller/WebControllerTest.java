@@ -59,7 +59,7 @@ class WebControllerTest
 {
     private SystemService mMockSystemService;
     private ChannelService mMockChannelService;
-        private MutationRateLimiter mMockMutationRateLimiter;
+    private MutationRateLimiter mMockMutationRateLimiter;
     private MockMvc mSystemMvc;
     private MockMvc mChannelMvc;
 
@@ -123,21 +123,21 @@ class WebControllerTest
                 .andExpect(jsonPath("$.startTimeEpochMs").value(1700000000000L));
     }
 
-        @Test
-        void getSystemResources_returns200WithExpectedFields() throws Exception
-        {
-                SystemResourcesDTO dto = new SystemResourcesDTO(18.75, 640L, 2048L, 24);
-                when(mMockSystemService.getResources()).thenReturn(dto);
+    @Test
+    void getSystemResources_returns200WithExpectedFields() throws Exception
+    {
+        SystemResourcesDTO dto = new SystemResourcesDTO(18.75, 640L, 2048L, 24);
+        when(mMockSystemService.getResources()).thenReturn(dto);
 
-                mSystemMvc.perform(get("/api/v1/system/resources")
-                                                .accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isOk())
-                                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
-                                .andExpect(jsonPath("$.cpuPercent").value(18.75))
-                                .andExpect(jsonPath("$.heapUsedMb").value(640))
-                                .andExpect(jsonPath("$.heapTotalMb").value(2048))
-                                .andExpect(jsonPath("$.threadCount").value(24));
-        }
+        mSystemMvc.perform(get("/api/v1/system/resources")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(jsonPath("$.cpuPercent").value(18.75))
+                .andExpect(jsonPath("$.heapUsedMb").value(640))
+                .andExpect(jsonPath("$.heapTotalMb").value(2048))
+                .andExpect(jsonPath("$.threadCount").value(24));
+    }
 
     // ── POST /api/v1/system/playlist/save ────────────────────────────────────
 
@@ -149,36 +149,36 @@ class WebControllerTest
         verify(mMockSystemService, times(1)).savePlaylist();
     }
 
-        @Test
-        void savePlaylist_returns429_whenRateLimited() throws Exception
-        {
-                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+    @Test
+    void savePlaylist_returns429_whenRateLimited() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
-                mSystemMvc.perform(post("/api/v1/system/playlist/save"))
-                                .andExpect(status().isTooManyRequests());
+        mSystemMvc.perform(post("/api/v1/system/playlist/save"))
+                .andExpect(status().isTooManyRequests());
 
-                verifyNoInteractions(mMockSystemService);
-        }
+        verifyNoInteractions(mMockSystemService);
+    }
 
-        @Test
-        void reloadPlaylist_returns429_whenRateLimited() throws Exception
-        {
-                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+    @Test
+    void reloadPlaylist_returns429_whenRateLimited() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
-                mSystemMvc.perform(post("/api/v1/system/playlist/reload"))
-                                .andExpect(status().isTooManyRequests());
+        mSystemMvc.perform(post("/api/v1/system/playlist/reload"))
+                .andExpect(status().isTooManyRequests());
 
-                verifyNoInteractions(mMockSystemService);
-        }
+        verifyNoInteractions(mMockSystemService);
+    }
 
-        @Test
-        void reloadPlaylist_returns409_whenReloadAlreadyInProgress() throws Exception
-        {
-                when(mMockSystemService.reloadPlaylist()).thenReturn(false);
+    @Test
+    void reloadPlaylist_returns409_whenReloadAlreadyInProgress() throws Exception
+    {
+        when(mMockSystemService.reloadPlaylist()).thenReturn(false);
 
-                mSystemMvc.perform(post("/api/v1/system/playlist/reload"))
-                                .andExpect(status().isConflict());
-        }
+        mSystemMvc.perform(post("/api/v1/system/playlist/reload"))
+                .andExpect(status().isConflict());
+    }
 
     // ── GET /api/v1/channels ─────────────────────────────────────────────────
 

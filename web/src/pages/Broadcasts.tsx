@@ -269,7 +269,7 @@ function parsePort(value: string): { value?: number; error?: string } {
   }
 
   const parsed = Number.parseInt(trimmed, 10)
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+  if (parsed < 1 || parsed > 65535) {
     return { error: 'Port must be an integer between 1 and 65535.' }
   }
 
@@ -451,7 +451,7 @@ export function Broadcasts() {
     refetchInterval: 30_000,
   })
 
-  const { data: types = [] } = useQuery({
+  const { data: types = [], error: typesError } = useQuery({
     queryKey: ['broadcast-types'],
     queryFn: broadcastsApi.getTypes,
     staleTime: Infinity,
@@ -636,11 +636,16 @@ export function Broadcasts() {
           />
           <button
             onClick={startCreateConfig}
-            disabled={types.length === 0}
+            disabled={types.length === 0 || Boolean(typesError)}
             className="rounded bg-blue-700 px-3 py-2 text-sm text-white transition-colors hover:bg-blue-600 disabled:opacity-50"
           >
             + New Broadcast
           </button>
+          {(types.length === 0 || Boolean(typesError)) && (
+            <p className="self-center text-xs text-amber-300">
+              {typesError ? 'Failed to load types' : 'No broadcast types available'}
+            </p>
+          )}
         </div>
       </div>
 

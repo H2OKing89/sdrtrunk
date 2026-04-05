@@ -28,6 +28,7 @@ import io.github.dsheirer.identifier.configuration.AliasListConfigurationIdentif
 import io.github.dsheirer.module.decode.event.PlottableDecodeEvent;
 import io.github.dsheirer.sample.Listener;
 import java.awt.EventQueue;
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -104,7 +105,22 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
         }
         else
         {
-            EventQueue.invokeLater(action);
+            try
+            {
+                EventQueue.invokeAndWait(action);
+            }
+            catch(InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+                LOGGER.warn("Interrupted while deleting all tracks", e);
+                throw new RuntimeException("Interrupted while deleting all tracks", e);
+            }
+            catch(InvocationTargetException e)
+            {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                LOGGER.error("Failed to delete all tracks on the EDT", cause);
+                throw new RuntimeException("Failed to delete all tracks", cause);
+            }
         }
     }
 

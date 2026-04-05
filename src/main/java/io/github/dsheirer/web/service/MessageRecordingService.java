@@ -90,8 +90,12 @@ public class MessageRecordingService
             while(reader.hasNext())
             {
                 ByteBuffer buffer = reader.next();
-                for(byte value : buffer.array())
+
+                ByteBuffer view = buffer.slice();
+                while(view.hasRemaining())
                 {
+                    byte value = view.get();
+
                     for(int x = 0; x <= 3; x++)
                     {
                         framer.processWithHardSyncDetect(Dibit.parse(value, x));

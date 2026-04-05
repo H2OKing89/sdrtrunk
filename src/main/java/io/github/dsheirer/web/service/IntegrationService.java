@@ -192,7 +192,7 @@ public class IntegrationService
             Integer selectedCountryId = resolveSelectionId(countryId, preference.getPreferredCountryId(), countries,
                     Country::getCountryId, true, "countryId");
             List<RadioReferenceLocationDTO> countryOptions = countries.stream()
-                    .map(country -> new RadioReferenceLocationDTO(country.getCountryId(), country.getName()))
+                    .map(country -> new RadioReferenceLocationDTO(country.getCountryId(), normalizeReferenceName(country.getName())))
                     .toList();
 
             CountryInfo countryInfo = selectedCountryId != null ? service.getCountryInfo(selectedCountryId) : null;
@@ -200,7 +200,7 @@ public class IntegrationService
             Integer selectedStateId = resolveSelectionId(stateId, preference.getPreferredStateId(), states,
                     State::getStateId, false, "stateId");
             List<RadioReferenceLocationDTO> stateOptions = states.stream()
-                    .map(state -> new RadioReferenceLocationDTO(state.getStateId(), state.getName()))
+                    .map(state -> new RadioReferenceLocationDTO(state.getStateId(), normalizeReferenceName(state.getName())))
                     .toList();
 
             StateInfo stateInfo = selectedStateId != null ? service.getStateInfo(selectedStateId) : null;
@@ -208,7 +208,7 @@ public class IntegrationService
             Integer selectedCountyId = resolveSelectionId(countyId, preference.getPreferredCountyId(), counties,
                     County::getCountyId, false, "countyId");
             List<RadioReferenceLocationDTO> countyOptions = counties.stream()
-                    .map(county -> new RadioReferenceLocationDTO(county.getCountyId(), county.getName()))
+                    .map(county -> new RadioReferenceLocationDTO(county.getCountyId(), normalizeReferenceName(county.getName())))
                     .toList();
 
             CountyInfo countyInfo = selectedCountyId != null ? service.getCountyInfo(selectedCountyId) : null;
@@ -660,7 +660,8 @@ public class IntegrationService
                 .toList();
 
         List<RadioReferenceTalkgroupCategoryDTO> categoryDtos = categories.stream()
-                .map(category -> new RadioReferenceTalkgroupCategoryDTO(category.getTalkgroupCategoryId(), category.getName()))
+            .map(category -> new RadioReferenceTalkgroupCategoryDTO(category.getTalkgroupCategoryId(),
+                normalizeReferenceName(category.getName())))
                 .sorted(Comparator.comparing(RadioReferenceTalkgroupCategoryDTO::name,
                         Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
                 .toList();
@@ -1163,6 +1164,17 @@ public class IntegrationService
     private String nullToEmpty(String value)
     {
         return value == null ? "" : value;
+    }
+
+    static String normalizeReferenceName(String value)
+    {
+        if(value == null)
+        {
+            return "";
+        }
+
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? "" : trimmed;
     }
 
     private <T> List<T> safeList(List<T> values)

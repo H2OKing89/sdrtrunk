@@ -19,9 +19,17 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+import org.springframework.lang.NonNull;
+
 /**
  * Icon entry returned by the icon management endpoints.
  */
-public record IconDTO(String name, String path, boolean defaultIcon, boolean standardIcon)
+public record IconDTO(@NonNull String name, @NonNull String path, boolean defaultIcon, boolean standardIcon)
 {
+	public IconDTO
+	{
+		name = Objects.requireNonNull(name, "name");
+		path = Objects.requireNonNull(path, "path");
+	}
 }

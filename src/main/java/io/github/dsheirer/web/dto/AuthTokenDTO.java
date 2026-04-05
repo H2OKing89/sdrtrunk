@@ -19,12 +19,29 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+import org.springframework.lang.NonNull;
+
 /**
  * Response body for {@code POST /api/v1/auth/token} and {@code POST /api/v1/auth/refresh}.
  *
  * @param accessToken  the short-lived JWT access token
  * @param expiresIn    seconds until the access token expires
  */
-public record AuthTokenDTO(String accessToken, long expiresIn)
+public record AuthTokenDTO(@NonNull String accessToken, long expiresIn)
 {
+	public AuthTokenDTO
+	{
+		accessToken = Objects.requireNonNull(accessToken, "accessToken");
+
+		if(accessToken.isBlank())
+		{
+			throw new IllegalArgumentException("accessToken must not be blank");
+		}
+
+		if(expiresIn <= 0)
+		{
+			throw new IllegalArgumentException("expiresIn must be > 0");
+		}
+	}
 }

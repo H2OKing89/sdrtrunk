@@ -92,6 +92,7 @@ public class SystemController
     @Operation(summary = "Trigger an immediate playlist save to disk")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "No Content"),
+        @ApiResponse(responseCode = "429", description = "Too Many Requests"),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
     })
     public ResponseEntity<Void> savePlaylist(HttpServletRequest request)

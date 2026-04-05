@@ -3,8 +3,12 @@
  * Uses TextEncoder so multi-byte characters (e.g. non-ASCII passwords) are
  * correctly encoded rather than the Latin-1-only btoa() built-in.
  */
+declare global {
+  interface Uint8Array {
+    toBase64(): string
+  }
+}
+
 export function utf8ToBase64(str: string): string {
-  const encoded = new TextEncoder().encode(str)
-  const binary = Array.from(encoded, (byte) => String.fromCharCode(byte)).join('')
-  return btoa(binary)
+  return new TextEncoder().encode(str).toBase64()
 }

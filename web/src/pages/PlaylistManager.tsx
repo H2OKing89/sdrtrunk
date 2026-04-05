@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, playlistsApi, type PlaylistFileDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
+
+type PlaylistErrorKey = 'create' | 'clone' | 'switch' | 'delete' | 'query'
 
 export function PlaylistManager() {
   const queryClient = useQueryClient()
@@ -9,10 +11,13 @@ export function PlaylistManager() {
   const [showCreate, setShowCreate] = useState(false)
   const [cloneTarget, setCloneTarget] = useState<PlaylistFileDTO | null>(null)
   const [cloneName, setCloneName] = useState('')
-  const [createError, setCreateError] = useState<string | null>(null)
-  const [cloneError, setCloneError] = useState<string | null>(null)
-  const [switchError, setSwitchError] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [errors, setErrors] = useState<Record<PlaylistErrorKey, string | null>>({
+    create: null,
+    clone: null,
+    switch: null,
+    delete: null,
+    query: null,
+  })
   const [pendingSwitchName, setPendingSwitchName] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<{
     name: string
@@ -24,53 +29,68 @@ export function PlaylistManager() {
     queryFn: playlistsApi.getAll,
   })
 
+  useEffect(() => {
+    setErrors((current) => ({
+      ...current,
+      query: error ? getApiErrorMessage(error, 'Failed to load playlists.') : null,
+    }))
+  }, [error])
+
   const switchMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.switchActive(name),
     onMutate: (name: string) => {
-      setSwitchError(null)
+      setErrors((current) => ({ ...current, switch: null }))
       setPendingSwitchName(name)
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      setErrors((current) => ({ ...current, switch: null }))
+    },
     onError: (err: unknown) => {
-      setSwitchError(getApiErrorMessage(err, 'Failed to switch playlist.'))
+      setErrors((current) => ({ ...current, switch: getApiErrorMessage(err, 'Failed to switch playlist.') }))
     },
     onSettled: () => setPendingSwitchName(null),
   })
 
   const createMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.create(name),
-    onMutate: () => setCreateError(null),
+    onMutate: () => setErrors((current) => ({ ...current, create: null })),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      void queryClient.invalidateQueries({ queryKey: ['playlists'] })
       setNewName('')
       setShowCreate(false)
-      setCreateError(null)
+      setErrors((current) => ({ ...current, create: null }))
     },
-    onError: (err: unknown) => setCreateError(getApiErrorMessage(err, 'Create failed.')),
+    onError: (err: unknown) => {
+      setErrors((current) => ({ ...current, create: getApiErrorMessage(err, 'Create failed.') }))
+    },
   })
 
   const cloneMutation = useMutation({
     mutationFn: ({ name, sourceName }: { name: string; sourceName?: string }) =>
       playlistsApi.clone(name, sourceName),
-    onMutate: () => setCloneError(null),
+    onMutate: () => setErrors((current) => ({ ...current, clone: null })),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      void queryClient.invalidateQueries({ queryKey: ['playlists'] })
       setCloneTarget(null)
       setCloneName('')
-      setCloneError(null)
+      setErrors((current) => ({ ...current, clone: null }))
     },
-    onError: (err: unknown) => setCloneError(getApiErrorMessage(err, 'Clone failed.')),
+    onError: (err: unknown) => {
+      setErrors((current) => ({ ...current, clone: getApiErrorMessage(err, 'Clone failed.') }))
+    },
   })
 
   const deleteMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.delete(name),
-    onMutate: () => setDeleteError(null),
+    onMutate: () => setErrors((current) => ({ ...current, delete: null })),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      void queryClient.invalidateQueries({ queryKey: ['playlists'] })
       setDeleteConfirm(null)
+      setErrors((current) => ({ ...current, delete: null }))
     },
     onError: (err: unknown) => {
-      setDeleteError(getApiErrorMessage(err, 'Failed to delete playlist.'))
+      setErrors((current) => ({ ...current, delete: getApiErrorMessage(err, 'Failed to delete playlist.') }))
     },
   })
 
@@ -78,12 +98,12 @@ export function PlaylistManager() {
 
   function closeDeleteModal() {
     deleteMutation.reset()
-    setDeleteError(null)
+    setErrors((current) => ({ ...current, delete: null }))
     setDeleteConfirm(null)
   }
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
-  if (error) return <p className="text-red-400">Failed to load playlists.</p>
+  if (errors.query) return <p className="text-red-400">{errors.query}</p>
 
   return (
     <div className="space-y-4">
@@ -92,7 +112,10 @@ export function PlaylistManager() {
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-400">{playlists.length} playlists</span>
           <button
-            onClick={() => { setShowCreate(v => !v); setCreateError(null) }}
+            onClick={() => {
+              setShowCreate(v => !v)
+              setErrors((current) => ({ ...current, create: null }))
+            }}
             className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded"
           >
             {showCreate ? 'Cancel' : '+ New Playlist'}
@@ -103,7 +126,7 @@ export function PlaylistManager() {
       {showCreate && (
         <div className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-3">
           <h2 className="text-white font-semibold text-sm">New Playlist</h2>
-          {createError && <p className="text-red-400 text-sm">{createError}</p>}
+          {errors.create && <p className="text-red-400 text-sm">{errors.create}</p>}
           <div>
             <label className="block text-xs text-gray-400 mb-1">Name *</label>
             <input
@@ -117,7 +140,10 @@ export function PlaylistManager() {
             <button
               onClick={() => {
                 const trimmed = newName.trim()
-                if (!trimmed) { setCreateError('Name is required.'); return }
+                if (!trimmed) {
+                  setErrors((current) => ({ ...current, create: 'Name is required.' }))
+                  return
+                }
                 createMutation.mutate(trimmed)
               }}
               disabled={createMutation.isPending}
@@ -126,7 +152,11 @@ export function PlaylistManager() {
               {createMutation.isPending ? 'Creating…' : 'Create'}
             </button>
             <button
-              onClick={() => { setShowCreate(false); setNewName(''); setCreateError(null) }}
+              onClick={() => {
+                setShowCreate(false)
+                setNewName('')
+                setErrors((current) => ({ ...current, create: null }))
+              }}
               className="px-4 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded"
             >
               Cancel
@@ -138,7 +168,7 @@ export function PlaylistManager() {
       {cloneTarget && (
         <div className="rounded-lg border border-yellow-700 bg-gray-900 p-4 space-y-3">
           <h2 className="text-white font-semibold text-sm">Clone "{cloneTarget.name}"</h2>
-          {cloneError && <p className="text-red-400 text-sm">{cloneError}</p>}
+          {errors.clone && <p className="text-red-400 text-sm">{errors.clone}</p>}
           <div>
             <label className="block text-xs text-gray-400 mb-1">New Name *</label>
             <input
@@ -152,7 +182,10 @@ export function PlaylistManager() {
             <button
               onClick={() => {
                 const trimmed = cloneName.trim()
-                if (!trimmed) { setCloneError('Name is required.'); return }
+                if (!trimmed) {
+                  setErrors((current) => ({ ...current, clone: 'Name is required.' }))
+                  return
+                }
                 cloneMutation.mutate({ name: trimmed, sourceName: cloneTarget.name })
               }}
               disabled={cloneMutation.isPending}
@@ -161,7 +194,11 @@ export function PlaylistManager() {
               {cloneMutation.isPending ? 'Cloning…' : 'Clone'}
             </button>
             <button
-              onClick={() => { setCloneTarget(null); setCloneName(''); setCloneError(null) }}
+              onClick={() => {
+                setCloneTarget(null)
+                setCloneName('')
+                setErrors((current) => ({ ...current, clone: null }))
+              }}
               className="px-4 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded"
             >
               Cancel
@@ -170,8 +207,8 @@ export function PlaylistManager() {
         </div>
       )}
 
-      {switchError && <p className="text-red-400 text-sm">{switchError}</p>}
-      {deleteError && <p className="text-red-400 text-sm">{deleteError}</p>}
+      {errors.switch && <p className="text-red-400 text-sm">{errors.switch}</p>}
+      {errors.delete && <p className="text-red-400 text-sm">{errors.delete}</p>}
 
       {playlists.length === 0 ? (
         <p className="text-gray-500 text-sm">No playlists found.</p>
@@ -209,7 +246,11 @@ export function PlaylistManager() {
                       {switchMutation.isPending && pendingSwitchName === p.name ? 'Switching…' : 'Switch to'}
                     </button>
                     <button
-                      onClick={() => { setCloneTarget(p); setCloneName(''); setCloneError(null) }}
+                      onClick={() => {
+                        setCloneTarget(p)
+                        setCloneName('')
+                        setErrors((current) => ({ ...current, clone: null }))
+                      }}
                       className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded"
                     >
                       Clone
@@ -234,6 +275,7 @@ export function PlaylistManager() {
           title="Delete playlist?"
           description={deleteConfirm.name}
           confirmBusy={deleteMutation.isPending}
+          errorMessage={deleteMutation.isError ? errors.delete : null}
           restoreFocusTo={deleteConfirm.trigger}
           onConfirm={() => deleteMutation.mutate(deleteConfirm.name)}
           onCancel={closeDeleteModal}

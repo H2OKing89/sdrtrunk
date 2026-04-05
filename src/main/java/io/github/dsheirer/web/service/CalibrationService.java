@@ -190,9 +190,9 @@ public class CalibrationService
             {
                 throw new IllegalStateException("A calibration run is already in progress");
             }
-
-            CalibrationManager.getInstance(mUserPreferences).reset();
         }
+
+        CalibrationManager.getInstance(mUserPreferences).reset();
 
         return getStatus();
     }

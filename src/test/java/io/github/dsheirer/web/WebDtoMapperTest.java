@@ -76,4 +76,30 @@ class WebDtoMapperTest
         assertEquals("channel-1", dto.getChannelUuid());
         assertEquals("Channel 1", dto.getChannelName());
     }
+
+    @Test
+    void toCallDto_usesPrefixedChannelIdWhenUuidMissing()
+    {
+        Channel channel = mock(Channel.class);
+        when(channel.getUuid()).thenReturn(null);
+        when(channel.getChannelID()).thenReturn(42);
+
+        IDecodeEvent event = mock(IDecodeEvent.class);
+        when(event.getEventType()).thenReturn(DecodeEventType.CALL_IN_PROGRESS);
+
+        CallDTO dto = WebDtoMapper.toCallDTO(channel, event);
+
+        assertEquals("id:42", dto.getChannelUuid());
+    }
+
+    @Test
+    void toCallDto_mapsUnhandledLifecycleTypeToUnknown()
+    {
+        IDecodeEvent event = mock(IDecodeEvent.class);
+        when(event.getEventType()).thenReturn(DecodeEventType.CALL);
+
+        CallDTO dto = WebDtoMapper.toCallDTO(null, event);
+
+        assertEquals("call.unknown", dto.getEvent());
+    }
 }

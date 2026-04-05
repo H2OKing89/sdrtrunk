@@ -127,8 +127,14 @@ public class IconController
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
 
+        String originalFileName = file.getOriginalFilename();
+        if(originalFileName == null || originalFileName.isBlank())
+        {
+            throw new IllegalArgumentException("Uploaded icon file must include a filename with extension");
+        }
+
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(mIconService.createIcon(validateName(name), file.getOriginalFilename(), file.getBytes(), setAsDefault));
+                .body(mIconService.createIcon(validateName(name), originalFileName, file.getBytes(), setAsDefault));
     }
 
     @PutMapping(value = "/{name}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

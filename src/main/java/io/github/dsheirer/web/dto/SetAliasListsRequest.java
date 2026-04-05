@@ -35,11 +35,16 @@ public class SetAliasListsRequest
 
     public List<String> getAliasListNames()
     {
-        return mAliasListNames == null ? null : Collections.unmodifiableList(mAliasListNames);
+        return Collections.unmodifiableList(mAliasListNames);
     }
 
     public void setAliasListNames(List<String> aliasListNames)
     {
-        mAliasListNames = aliasListNames == null ? null : new ArrayList<>(aliasListNames);
+        if(aliasListNames == null)
+        {
+            throw new IllegalArgumentException("aliasListNames must not be null");
+        }
+
+        mAliasListNames = new ArrayList<>(aliasListNames);
     }
 }

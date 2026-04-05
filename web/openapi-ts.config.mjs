@@ -7,7 +7,7 @@ const fallbackInput = './specs/openapi.json'
 const requestedInput = process.env.OPENAPI_INPUT?.trim()
 const defaultInputCheckTimeoutMs = 7_000
 
-async function canUseInput(input: string): Promise<boolean> {
+async function canUseInput(input) {
   if (input.startsWith('http://') || input.startsWith('https://')) {
     const timeoutValue = Number(process.env.OPENAPI_INPUT_CHECK_TIMEOUT_MS ?? defaultInputCheckTimeoutMs)
     const timeoutMs = Number.isFinite(timeoutValue) && timeoutValue > 0

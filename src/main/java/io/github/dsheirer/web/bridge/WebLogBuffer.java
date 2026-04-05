@@ -60,8 +60,20 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
         IThrowableProxy tp = event.getThrowableProxy();
         if(tp != null)
         {
+                        final int maxDepth = 10;
+                        int depth = 0;
+
             for(IThrowableProxy current = tp; current != null; current = current.getCause())
             {
+                                if(depth >= maxDepth)
+                                {
+                                        sb.append(System.lineSeparator())
+                                            .append("\t...")
+                                            .append(" throwable cause chain truncated at depth ")
+                                            .append(maxDepth);
+                                        break;
+                                }
+
                 sb.append(System.lineSeparator())
                   .append(current.getClassName()).append(": ").append(current.getMessage());
                 StackTraceElementProxy[] steps = current.getStackTraceElementProxyArray();
@@ -72,6 +84,8 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
                         sb.append(System.lineSeparator()).append("\t").append(step);
                     }
                 }
+
+                depth++;
             }
         }
 

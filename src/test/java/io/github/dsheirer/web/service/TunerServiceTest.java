@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
@@ -87,7 +88,7 @@ class TunerServiceTest
                 () -> service.updateTuner("rtl-001", request));
 
         assertEquals("RTL2832 hardware error: invalid bias-t state", exception.getMessage());
-        assertTrue(exception.getCause() instanceof IllegalArgumentException);
+        assertInstanceOf(IllegalArgumentException.class, exception.getCause());
     }
 
     private static TunerManager mockTunerManager(DiscoveredTuner discoveredTuner)

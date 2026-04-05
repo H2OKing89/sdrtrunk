@@ -201,6 +201,7 @@ public class GlobalExceptionHandler
                 || normalized.contains("token")
                 || normalized.contains("credential")
                 || normalized.contains("authorization")
+            || normalized.contains("email")
                 || containsSensitiveKeyFieldName(normalized)
                 || normalized.contains("pin")
                 || normalized.contains("ssn")

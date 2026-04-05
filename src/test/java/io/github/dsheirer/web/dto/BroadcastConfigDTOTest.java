@@ -34,7 +34,7 @@ class BroadcastConfigDTOTest
     private final ObjectMapper mObjectMapper = new ObjectMapper();
 
     @Test
-  void aliasListNames_returnsEmptyWhenMissing() throws Exception
+    void aliasListNames_returnsEmptyWhenMissing() throws Exception
     {
         BroadcastConfigDTO missing = mObjectMapper.readValue("""
                 {

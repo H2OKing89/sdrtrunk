@@ -19,9 +19,18 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+import org.springframework.lang.NonNull;
+
 /**
  * RadioReference talkgroup category option.
+ *
+ * <p>The {@code name} field is always non-null.
  */
-public record RadioReferenceTalkgroupCategoryDTO(int talkgroupCategoryId, String name)
+public record RadioReferenceTalkgroupCategoryDTO(int talkgroupCategoryId, @NonNull String name)
 {
+	public RadioReferenceTalkgroupCategoryDTO
+	{
+		name = Objects.requireNonNull(name, "name");
+	}
 }

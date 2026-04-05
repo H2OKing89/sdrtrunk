@@ -127,7 +127,7 @@ public class PlaylistController
         try
         {
             return ResponseEntity.ok(mPlaylistService.switchActivePlaylist(
-                    normalizeRequiredName(req != null ? req.getName() : null)));
+                    normalizeRequiredName(req.getName())));
         }
         catch(IOException e)
         {

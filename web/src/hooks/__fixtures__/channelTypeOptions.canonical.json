@@ -1,0 +1,35 @@
+{
+  "decoderTypes": [
+    "AM",
+    "DMR",
+    "LTR",
+    "LTR_NET",
+    "MPT1327",
+    "NBFM",
+    "PASSPORT",
+    "P25_PHASE1",
+    "P25_PHASE2"
+  ],
+  "auxiliaryDecoders": [
+    "DCS",
+    "FLEETSYNC2",
+    "LJ_1200",
+    "MDC1200",
+    "TAIT_1200"
+  ],
+  "recordingTypes": [
+    "AUDIO",
+    "BASEBAND",
+    "DEMODULATED_BIT_STREAM",
+    "TRAFFIC_BASEBAND",
+    "TRAFFIC_DEMODULATED_BIT_STREAM",
+    "MBE_CALL_SEQUENCE",
+    "TRAFFIC_MBE_CALL_SEQUENCE"
+  ],
+  "eventLogTypes": [
+    "DECODED_MESSAGE",
+    "TRAFFIC_DECODED_MESSAGE",
+    "CALL_EVENT",
+    "TRAFFIC_CALL_EVENT"
+  ]
+}

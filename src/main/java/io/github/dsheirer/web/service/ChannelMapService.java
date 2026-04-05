@@ -80,6 +80,17 @@ public class ChannelMapService
             return Optional.empty();
         }
         ChannelMap map = match.get();
+        String responseName = req.getName() != null ? req.getName().trim() : map.getName();
+        List<ChannelMapDTO.RangeDTO> responseRanges = req.getRanges() != null
+                ? req.getRanges()
+                : map.getRanges().stream()
+                .map(r -> new ChannelMapDTO.RangeDTO(
+                        r.getFirstChannelNumber(),
+                        r.getLastChannelNumber(),
+                        r.getBaseFrequency(),
+                        r.getStepSize()))
+                .toList();
+
         FxThreadHelper.runOnFxThread(() -> {
             if(req.getName() != null)
             {
@@ -88,7 +99,8 @@ public class ChannelMapService
             applyRanges(map, req.getRanges());
             mPlaylistManager.schedulePlaylistSave();
         });
-        return Optional.of(toDTO(map));
+
+        return Optional.of(new ChannelMapDTO(map.getUuid(), responseName, responseRanges));
     }
 
     public boolean deleteChannelMap(String uuid)

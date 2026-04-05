@@ -2,9 +2,9 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { channelsApi, type ChannelTypeOptionsDTO } from '../api/client'
 
-// The backend ChannelTypeOptionsDTO response is the source of truth. Keep this fallback in sync
-// only as a resilience path for startup, older servers, or transient request failures.
-const DEFAULT_CHANNEL_TYPE_OPTIONS: ChannelTypeOptionsDTO = {
+// The backend ChannelTypeOptionsDTO response is the source of truth. Keep this fallback in sync with
+// web/src/hooks/__fixtures__/channelTypeOptions.canonical.json; useChannelTypeOptions.test.ts enforces this.
+export const DEFAULT_CHANNEL_TYPE_OPTIONS: ChannelTypeOptionsDTO = {
   decoderTypes: ['AM', 'DMR', 'LTR', 'LTR_NET', 'MPT1327', 'NBFM', 'PASSPORT', 'P25_PHASE1', 'P25_PHASE2'],
   auxiliaryDecoders: ['DCS', 'FLEETSYNC2', 'LJ_1200', 'MDC1200', 'TAIT_1200'],
   recordingTypes: [

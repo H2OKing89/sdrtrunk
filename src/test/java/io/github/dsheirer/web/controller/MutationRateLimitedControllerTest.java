@@ -23,10 +23,13 @@ import io.github.dsheirer.web.exception.GlobalExceptionHandler;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.IconService;
 import io.github.dsheirer.web.service.JmbeService;
+import io.github.dsheirer.web.service.MessageRecordingService;
 import io.github.dsheirer.web.service.PreferenceService;
+import io.github.dsheirer.web.service.RecordingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -35,6 +38,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -44,11 +48,14 @@ class MutationRateLimitedControllerTest
     private PreferenceService mMockPreferenceService;
     private JmbeService mMockJmbeService;
     private IconService mMockIconService;
+    private RecordingService mMockRecordingService;
+    private MessageRecordingService mMockMessageRecordingService;
     private MutationRateLimiter mMockMutationRateLimiter;
 
     private MockMvc mPreferenceMvc;
     private MockMvc mJmbeMvc;
     private MockMvc mIconMvc;
+    private MockMvc mRecordingMvc;
 
     @BeforeEach
     void setUp()
@@ -56,6 +63,8 @@ class MutationRateLimitedControllerTest
         mMockPreferenceService = mock(PreferenceService.class);
         mMockJmbeService = mock(JmbeService.class);
         mMockIconService = mock(IconService.class);
+        mMockRecordingService = mock(RecordingService.class);
+        mMockMessageRecordingService = mock(MessageRecordingService.class);
         mMockMutationRateLimiter = mock(MutationRateLimiter.class);
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
@@ -73,6 +82,12 @@ class MutationRateLimitedControllerTest
 
         mIconMvc = MockMvcBuilders
                 .standaloneSetup(new IconController(mMockIconService, mMockMutationRateLimiter))
+                .setControllerAdvice(exceptionHandler)
+                .build();
+
+        mRecordingMvc = MockMvcBuilders
+                .standaloneSetup(new RecordingController(mMockRecordingService, mMockMessageRecordingService,
+                        mMockMutationRateLimiter))
                 .setControllerAdvice(exceptionHandler)
                 .build();
     }
@@ -143,5 +158,42 @@ class MutationRateLimitedControllerTest
                 .andExpect(status().isTooManyRequests());
 
         verifyNoInteractions(mMockIconService);
+    }
+
+    @Test
+    void createIcon_returns429_whenRateLimited() throws Exception
+    {
+        MockMultipartFile file = new MockMultipartFile("file", "test.png", "image/png", new byte[] {1, 2, 3});
+
+        mIconMvc.perform(multipart("/api/v1/icons")
+                        .file(file)
+                        .param("name", "test")
+                        .param("setAsDefault", "false"))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockIconService);
+    }
+
+    @Test
+    void updateIcon_returns429_whenRateLimited() throws Exception
+    {
+        mIconMvc.perform(multipart("/api/v1/icons/{name}", "test")
+                        .with(request -> {
+                            request.setMethod("PUT");
+                            return request;
+                        })
+                        .param("newName", "updated"))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockIconService);
+    }
+
+    @Test
+    void deleteRecording_returns429_whenRateLimited() throws Exception
+    {
+        mRecordingMvc.perform(delete("/api/v1/recordings/sample.wav"))
+                .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockRecordingService, mMockMessageRecordingService);
     }
 }

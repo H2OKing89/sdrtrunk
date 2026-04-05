@@ -38,6 +38,42 @@ function normalizeRangeValue(field: keyof ChannelMapRangeDTO, value: number) {
   return Math.max(minimum, Math.trunc(value))
 }
 
+function validateRanges(ranges: EditableChannelMapRange[]): string[] {
+  const errors: string[] = []
+
+  ranges.forEach((range, index) => {
+    const prefix = `Range ${index + 1}`
+
+    if (!Number.isFinite(range.first)) {
+      errors.push(`${prefix}: first must be a finite number.`)
+    } else if (range.first < 0) {
+      errors.push(`${prefix}: first must be 0 or greater.`)
+    }
+
+    if (!Number.isFinite(range.last)) {
+      errors.push(`${prefix}: last must be a finite number.`)
+    }
+
+    if (Number.isFinite(range.first) && Number.isFinite(range.last) && range.last <= range.first) {
+      errors.push(`${prefix}: last must be greater than first.`)
+    }
+
+    if (!Number.isFinite(range.baseFrequencyHz)) {
+      errors.push(`${prefix}: base frequency must be a finite number.`)
+    } else if (range.baseFrequencyHz < 0) {
+      errors.push(`${prefix}: base frequency must be 0 or greater.`)
+    }
+
+    if (!Number.isFinite(range.stepSizeHz)) {
+      errors.push(`${prefix}: step size must be a finite number.`)
+    } else if (range.stepSizeHz < 1) {
+      errors.push(`${prefix}: step size must be at least 1 Hz.`)
+    }
+  })
+
+  return errors
+}
+
 export function ChannelMaps() {
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
@@ -59,7 +95,7 @@ export function ChannelMaps() {
     mutationFn: (req: ChannelMapRequest) => channelMapsApi.create(req),
     onMutate: () => setMutationError(null),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
+      void queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
       setShowCreate(false)
     },
     onError: (error: unknown) => {
@@ -72,7 +108,7 @@ export function ChannelMaps() {
       channelMapsApi.update(id, req),
     onMutate: () => setMutationError(null),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
+      void queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
       setEditing(null)
     },
     onError: (error: unknown) => {
@@ -84,7 +120,7 @@ export function ChannelMaps() {
     mutationFn: (id: string) => channelMapsApi.delete(id),
     onMutate: () => setMutationError(null),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
+      void queryClient.invalidateQueries({ queryKey: ['channel-maps'] })
       setDeleteConfirm(null)
     },
     onError: (error: unknown) => {
@@ -325,18 +361,9 @@ function ChannelMapForm({
       return
     }
     setNameError(null)
-    const invalidRange = ranges.some(r => (
-      !Number.isFinite(r.first)
-      || !Number.isFinite(r.last)
-      || !Number.isFinite(r.baseFrequencyHz)
-      || !Number.isFinite(r.stepSizeHz)
-      || r.first < 0
-      || r.last <= r.first
-      || r.baseFrequencyHz < 0
-      || r.stepSizeHz < 1
-    ))
-    if (invalidRange) {
-      setRangeError('Invalid range: first must be 0 or greater, last must be greater than first, base frequency must be 0 or greater, and step size must be at least 1.')
+    const rangeErrors = validateRanges(ranges)
+    if (rangeErrors.length > 0) {
+      setRangeError(rangeErrors.join(' '))
       return
     }
 

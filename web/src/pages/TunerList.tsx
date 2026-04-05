@@ -236,6 +236,15 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
   }
 
   function handleHardwareSave() {
+    const parseIntegerField = (value: string, fieldName: string): number | null => {
+      const parsed = Number.parseInt(value, 10)
+      if (!Number.isInteger(parsed)) {
+        setErrorMessage(`${fieldName} must be an integer.`)
+        return null
+      }
+      return parsed
+    }
+
     const request: Partial<TunerDTO> = {}
 
     if (tuner.frequencyCorrection != null) {
@@ -252,27 +261,24 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
     }
 
     if (tuner.lnaGain != null) {
-      const value = Number.parseInt(hardwareForm.lnaGain, 10)
-      if (!Number.isInteger(value)) {
-        setErrorMessage('LNA gain must be an integer.')
+      const value = parseIntegerField(hardwareForm.lnaGain, 'LNA gain')
+      if (value == null) {
         return
       }
       request.lnaGain = value
     }
 
     if (tuner.ifGain != null) {
-      const value = Number.parseInt(hardwareForm.ifGain, 10)
-      if (!Number.isInteger(value)) {
-        setErrorMessage('IF gain must be an integer.')
+      const value = parseIntegerField(hardwareForm.ifGain, 'IF gain')
+      if (value == null) {
         return
       }
       request.ifGain = value
     }
 
     if (tuner.mixerGain != null) {
-      const value = Number.parseInt(hardwareForm.mixerGain, 10)
-      if (!Number.isInteger(value)) {
-        setErrorMessage('Mixer gain must be an integer.')
+      const value = parseIntegerField(hardwareForm.mixerGain, 'Mixer gain')
+      if (value == null) {
         return
       }
       request.mixerGain = value
@@ -295,9 +301,8 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
     }
 
     if (tuner.basebandGainReduction != null) {
-      const value = Number.parseInt(hardwareForm.basebandGainReduction, 10)
-      if (!Number.isInteger(value)) {
-        setErrorMessage('Baseband gain reduction must be an integer.')
+      const value = parseIntegerField(hardwareForm.basebandGainReduction, 'Baseband gain reduction')
+      if (value == null) {
         return
       }
       request.basebandGainReduction = value

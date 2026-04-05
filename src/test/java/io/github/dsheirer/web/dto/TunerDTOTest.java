@@ -21,6 +21,7 @@ package io.github.dsheirer.web.dto;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TunerDTOTest
@@ -38,10 +39,12 @@ class TunerDTOTest
 
         String value = dto.toString();
 
-        assertTrue(value.contains("rtl-001"));
-        assertTrue(value.contains("RTL_2832"));
-        assertTrue(value.contains("RTL-SDR Blog V3"));
-        assertTrue(value.contains("ENABLED"));
-        assertTrue(value.contains("162550000"));
+        assertAll(
+            () -> assertTrue(value.contains("rtl-001")),
+            () -> assertTrue(value.contains("RTL_2832")),
+            () -> assertTrue(value.contains("RTL-SDR Blog V3")),
+            () -> assertTrue(value.contains("ENABLED")),
+            () -> assertTrue(value.contains("162550000"))
+        );
     }
 }

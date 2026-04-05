@@ -13,10 +13,12 @@ import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
 const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
 // Intentionally module-scoped warning dedupe state: non-critical if concurrent renders race,
-// and bounded by MAX_WARNED_ALIAS_FALLBACK_KEYS to avoid unbounded growth. NEW_ALIAS_KEY marks local draft rows.
+// and bounded by MAX_WARNED_ALIAS_FALLBACK_KEYS to avoid unbounded growth. Eviction is insertion-order only (not
+// true LRU); we intentionally do not reorder existing keys on access. NEW_ALIAS_KEY marks local draft rows.
 const MAX_WARNED_ALIAS_FALLBACK_KEYS = 500
 const warnedFallbackKeys = new Set<string>()
 const NEW_ALIAS_KEY = '__new_alias__'
+let editableIdentifierSequence = 0
 const WRITABLE_IDENTIFIER_TYPES = [
   'TALKGROUP',
   'TALKGROUP_RANGE',
@@ -33,6 +35,7 @@ const RADIO_ID_PROTOCOL_OPTIONS = ['APCO25', 'DMR', 'PASSPORT'] as const
 type WritableIdentifierType = (typeof WRITABLE_IDENTIFIER_TYPES)[number]
 
 interface EditableAliasIdentifier {
+  id: string
   type: WritableIdentifierType
   protocol: string
   value: string
@@ -113,7 +116,7 @@ function formatAction(action: AliasActionDTO): string {
 }
 
 function isWritableIdentifierType(type: string | null | undefined): type is WritableIdentifierType {
-  return typeof type === 'string' && WRITABLE_IDENTIFIER_TYPES.includes(type as WritableIdentifierType)
+  return typeof type === 'string' && (WRITABLE_IDENTIFIER_TYPES as readonly string[]).includes(type)
 }
 
 function isWritableIdentifier(identifier: AliasIdentifierDTO): boolean {
@@ -133,8 +136,14 @@ function getProtocolOptions(type: WritableIdentifierType): readonly string[] {
   }
 }
 
+function createEditableIdentifierId(): string {
+  editableIdentifierSequence += 1
+  return `identifier-${editableIdentifierSequence}`
+}
+
 function createEditableIdentifier(type: WritableIdentifierType = 'TALKGROUP'): EditableAliasIdentifier {
   return {
+    id: createEditableIdentifierId(),
     type,
     protocol: getProtocolOptions(type)[0] ?? 'APCO25',
     value: '',
@@ -148,7 +157,8 @@ function createEditableIdentifier(type: WritableIdentifierType = 'TALKGROUP'): E
 }
 
 function toEditableIdentifier(identifier: AliasIdentifierDTO): EditableAliasIdentifier {
-  const editable = createEditableIdentifier(identifier.type as WritableIdentifierType)
+  const editableType = isWritableIdentifierType(identifier.type) ? identifier.type : 'TALKGROUP'
+  const editable = createEditableIdentifier(editableType)
 
   return {
     ...editable,
@@ -576,7 +586,9 @@ export function AliasList() {
   // Dirty detection for unsaved alias changes.
   const serializedDraft = useMemo(() => (draft ? JSON.stringify(draft) : null), [draft])
   const isDirty = serializedDraft !== null && serializedDraft !== savedDraftRef.current
-  isDirtyRef.current = isDirty
+  useEffect(() => {
+    isDirtyRef.current = isDirty
+  }, [isDirty])
   const blocker = useBlocker(() => isDirtyRef.current)
 
   useEffect(() => {
@@ -821,7 +833,7 @@ export function AliasList() {
                     <div className="space-y-3">
                       {draft.identifiers.map((identifier, index) => (
                         <EditableIdentifierCard
-                          key={`${identifier.type}-${index}`}
+                          key={identifier.id}
                           identifier={identifier}
                           index={index}
                           disabled={draft.unsupportedIdentifiers.length > 0}
@@ -829,8 +841,9 @@ export function AliasList() {
                             if (!current) {
                               return current
                             }
-                            const identifiers = [...current.identifiers]
-                            identifiers[index] = nextIdentifier
+                            const identifiers = current.identifiers.map((existingIdentifier) => (
+                              existingIdentifier.id === identifier.id ? nextIdentifier : existingIdentifier
+                            ))
                             return { ...current, identifiers }
                           })}
                           onRemove={() => setDraft((current) => {
@@ -839,7 +852,7 @@ export function AliasList() {
                             }
                             return {
                               ...current,
-                              identifiers: current.identifiers.filter((_, identifierIndex) => identifierIndex !== index),
+                              identifiers: current.identifiers.filter((existingIdentifier) => existingIdentifier.id !== identifier.id),
                             }
                           })}
                         />
@@ -1017,7 +1030,10 @@ function EditableIdentifierCard({
           <select
             aria-label="Identifier type"
             value={identifier.type}
-            onChange={(event) => onChange(createEditableIdentifier(event.target.value as WritableIdentifierType))}
+            onChange={(event) => onChange({
+              ...createEditableIdentifier(event.target.value as WritableIdentifierType),
+              id: identifier.id,
+            })}
             disabled={disabled}
             className="rounded border border-gray-700 bg-gray-950 px-2 py-1 text-sm text-white"
           >

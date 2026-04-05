@@ -75,5 +75,11 @@ authentication or protecting the port with a firewall or reverse proxy that enfo
 > JWT-based token auth (replacing HTTP Basic) is planned for a future release. Until then, consider placing
 > a reverse proxy such as nginx or Caddy in front of the web console for production deployments.
 
+## Web Console Frontend Tooling
+The web frontend workspace under `web/` requires Node.js 20.11 or newer.
+
+This requirement aligns with `web/package.json` (`engines.node`) and ensures tooling that depends on modern ESM
+features works consistently across local development and CI-like environments.
+
 ## VS Code Debugging
 This repository does not set `java.debug.settings.onBuildFailureProceed` in workspace settings. Developers who want VS Code to allow debugging past local Java 25 incubating-module warnings should enable `java.debug.settings.onBuildFailureProceed: true` in their personal User Settings, not in the shared workspace settings.

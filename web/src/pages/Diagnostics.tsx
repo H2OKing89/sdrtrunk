@@ -273,7 +273,7 @@ function LogViewer() {
   const { data: logLines = [], refetch, isFetching } = useQuery({
     queryKey: ['diagnostics', 'logs', lines, filter],
     queryFn: () => diagnosticsApi.getLogs(lines, filter || undefined),
-    enabled: false,
+    enabled: true,
     refetchInterval: false,
   })
 
@@ -309,7 +309,7 @@ function LogViewer() {
       {isFetching
         ? null
         : logLines.length === 0
-          ? <p className="text-gray-600 text-xs">No log lines (click Refresh to load)</p>
+          ? <p className="text-gray-600 text-xs">No log lines found for the current filter.</p>
         : (
           <pre className="text-xs text-gray-400 font-mono bg-black/30 rounded p-3 max-h-80 overflow-auto whitespace-pre-wrap break-all">
             {logLines.join('\n')}

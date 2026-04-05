@@ -349,10 +349,7 @@ public class WebAudioService
      */
     private void processAudioSegments()
     {
-        synchronized(mIncoming)
-        {
-            mIncoming.drainTo(mPending);
-        }
+        mIncoming.drainTo(mPending);
 
         Iterator<PendingAudioSegment> it = mPending.iterator();
         while(it.hasNext())

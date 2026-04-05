@@ -70,8 +70,13 @@ public class JmbeDownloadTask implements Runnable
      *
      * @param release          GitHub release to download
      * @param libraryPath      destination path for the built JMBE jar
-     * @param progressCallback receives human-readable progress/status lines
-     * @param onSuccess        called (on the same thread) when the build exits successfully
+        * @param progressCallback receives human-readable progress/status lines. This callback can be
+        *                         invoked from both the caller thread (status messages emitted in
+        *                         {@link #run()}) and a daemon thread that streams external process
+        *                         output, so implementations must be thread-safe or marshal updates to
+        *                         a single thread.
+        * @param onSuccess        called on the same thread as {@link #run()} when the build exits
+        *                         successfully
      */
     public JmbeDownloadTask(Release release, Path libraryPath,
                              Consumer<String> progressCallback, Runnable onSuccess)
@@ -94,6 +99,7 @@ public class JmbeDownloadTask implements Runnable
         }
 
         Path tempDirectory = null;
+        Process process = null;
         try
         {
             tempDirectory = Files.createTempDirectory("sdrtrunk-jmbe-creator");
@@ -149,8 +155,9 @@ public class JmbeDownloadTask implements Runnable
 
             ProcessBuilder pb = new ProcessBuilder(script.toString(), mLibraryPath.toString());
             pb.redirectErrorStream(true);
-            Process process = pb.start();
-            Thread outputReader = new Thread(() -> streamProcessOutput(process), "jmbe-creator-output");
+            process = pb.start();
+            Process runningProcess = process;
+            Thread outputReader = new Thread(() -> streamProcessOutput(runningProcess), "jmbe-creator-output");
             outputReader.setDaemon(true);
             outputReader.start();
 
@@ -203,6 +210,24 @@ public class JmbeDownloadTask implements Runnable
         }
         finally
         {
+            if(process != null && process.isAlive())
+            {
+                process.destroy();
+
+                try
+                {
+                    if(!process.waitFor(PROCESS_SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    {
+                        process.destroyForcibly();
+                    }
+                }
+                catch(InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                    mLog.warn("Interrupted while waiting for JMBE creator process to terminate", e);
+                }
+            }
+
             if(tempDirectory != null)
             {
                 try

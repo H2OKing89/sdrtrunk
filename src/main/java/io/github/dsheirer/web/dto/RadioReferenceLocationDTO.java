@@ -19,9 +19,18 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+import org.springframework.lang.NonNull;
+
 /**
  * RadioReference location option.
+ *
+ * <p>The {@code name} field is always non-null.
  */
-public record RadioReferenceLocationDTO(int id, String name)
+public record RadioReferenceLocationDTO(int id, @NonNull String name)
 {
+	public RadioReferenceLocationDTO
+	{
+		name = Objects.requireNonNull(name, "name");
+	}
 }

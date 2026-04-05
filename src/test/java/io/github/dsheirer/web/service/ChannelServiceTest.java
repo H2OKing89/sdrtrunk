@@ -22,11 +22,15 @@ package io.github.dsheirer.web.service;
 import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
 import io.github.dsheirer.controller.channel.ChannelModel;
+import io.github.dsheirer.module.decode.DecoderType;
+import io.github.dsheirer.module.log.EventLogType;
 import io.github.dsheirer.playlist.PlaylistManager;
+import io.github.dsheirer.record.RecorderType;
 import io.github.dsheirer.source.config.SourceConfigNone;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.ChannelRequestDTO;
 import io.github.dsheirer.web.dto.ChannelTypeOptionsDTO;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -63,15 +67,18 @@ class ChannelServiceTest
 
         ChannelTypeOptionsDTO options = service.getChannelTypeOptions();
 
-        assertEquals(List.of("AM", "DMR", "LTR", "LTR_NET", "MPT1327", "NBFM", "PASSPORT",
-                "P25_PHASE1", "P25_PHASE2"), options.decoderTypes());
-        assertEquals(List.of("DCS", "FLEETSYNC2", "LJ_1200", "MDC1200", "TAIT_1200"),
-                options.auxiliaryDecoders());
-        assertEquals(List.of("AUDIO", "BASEBAND", "DEMODULATED_BIT_STREAM", "TRAFFIC_BASEBAND",
-                "TRAFFIC_DEMODULATED_BIT_STREAM", "MBE_CALL_SEQUENCE", "TRAFFIC_MBE_CALL_SEQUENCE"),
-                options.recordingTypes());
-        assertEquals(List.of("DECODED_MESSAGE", "TRAFFIC_DECODED_MESSAGE", "CALL_EVENT", "TRAFFIC_CALL_EVENT"),
-                options.eventLogTypes());
+        List<String> expectedDecoderTypes = DecoderType.PRIMARY_DECODERS.stream().map(Enum::name).toList();
+        List<String> expectedAuxiliaryDecoders = DecoderType.AUX_DECODERS.stream().map(Enum::name).toList();
+        List<String> expectedRecordingTypes = EnumSet.allOf(RecorderType.class).stream().map(Enum::name).toList();
+        List<String> expectedEventLogTypes = EnumSet.allOf(EventLogType.class).stream()
+            .filter(type -> type != EventLogType.BINARY_MESSAGE)
+            .map(Enum::name)
+            .toList();
+
+        assertEquals(expectedDecoderTypes, options.decoderTypes());
+        assertEquals(expectedAuxiliaryDecoders, options.auxiliaryDecoders());
+        assertEquals(expectedRecordingTypes, options.recordingTypes());
+        assertEquals(expectedEventLogTypes, options.eventLogTypes());
     }
 
     @Test

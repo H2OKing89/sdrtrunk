@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { toPng } from 'html-to-image'
 
 interface CaptureViewButtonProps {
@@ -22,6 +22,23 @@ export function CaptureViewButton({
 }: CaptureViewButtonProps) {
   const [isCapturing, setIsCapturing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const clearErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  function clearErrorTimer() {
+    if (clearErrorTimerRef.current !== null) {
+      clearTimeout(clearErrorTimerRef.current)
+      clearErrorTimerRef.current = null
+    }
+  }
+
+  useEffect(() => {
+    clearErrorTimer()
+    setError(null)
+
+    return () => {
+      clearErrorTimer()
+    }
+  }, [targetRef])
 
   const handleCapture = async () => {
     const target = targetRef.current
@@ -29,6 +46,7 @@ export function CaptureViewButton({
       return
     }
 
+    clearErrorTimer()
     setIsCapturing(true)
     setError(null)
 
@@ -49,6 +67,10 @@ export function CaptureViewButton({
     } catch (captureError) {
       console.warn('CaptureViewButton: failed to capture PNG', captureError)
       setError('Capture failed')
+      clearErrorTimerRef.current = setTimeout(() => {
+        setError(null)
+        clearErrorTimerRef.current = null
+      }, 4_000)
     } finally {
       setIsCapturing(false)
     }

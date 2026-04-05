@@ -30,6 +30,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -52,8 +53,8 @@ public class IntegrationController
 
     public IntegrationController(IntegrationService integrationService, MutationRateLimiter mutationRateLimiter)
     {
-        mIntegrationService = integrationService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mIntegrationService = Objects.requireNonNull(integrationService, "integrationService");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter");
     }
 
     @PostMapping("/login")

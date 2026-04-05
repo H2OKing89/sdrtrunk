@@ -27,7 +27,7 @@ export function Login() {
     try {
       const { accessToken, expiresIn } = await authApi.login(username, password)
       setAccessToken(accessToken, expiresIn, username)
-      navigate(redirectTarget, { replace: true })
+      void navigate(redirectTarget, { replace: true })
     } catch (err: unknown) {
       setPassword('')
       if (isUnauthorizedAxiosError(err)) {
@@ -55,10 +55,11 @@ export function Login() {
           className="bg-gray-900 rounded-lg p-6 border border-gray-800 space-y-4"
         >
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">
+            <label htmlFor="login-username" className="block text-sm font-medium text-gray-300 mb-1">
               Username
             </label>
             <input
+              id="login-username"
               type="text"
               value={username}
               onChange={e => setUsername(e.target.value)}
@@ -70,10 +71,11 @@ export function Login() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">
+            <label htmlFor="login-password" className="block text-sm font-medium text-gray-300 mb-1">
               Password
             </label>
             <input
+              id="login-password"
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}

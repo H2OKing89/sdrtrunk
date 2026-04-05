@@ -39,4 +39,28 @@ class MapEntityDTOTest
         assertEquals(List.of(point), dto.getTrackHistory());
         assertThrows(UnsupportedOperationException.class, () -> dto.getTrackHistory().add(point));
     }
+
+    @Test
+    void setTrackHistory_emptyList_remainsEmptyAndImmutable()
+    {
+        MapEntityDTO dto = new MapEntityDTO();
+
+        dto.setTrackHistory(List.of());
+
+        assertEquals(List.of(), dto.getTrackHistory());
+        assertThrows(UnsupportedOperationException.class,
+                () -> dto.getTrackHistory().add(new MapTrackPointDTO(43.0, -76.0, 1234L)));
+    }
+
+    @Test
+    void setTrackHistory_allNullEntries_remainsEmptyAndImmutable()
+    {
+        MapEntityDTO dto = new MapEntityDTO();
+
+        dto.setTrackHistory(Arrays.asList((MapTrackPointDTO)null, null));
+
+        assertEquals(List.of(), dto.getTrackHistory());
+        assertThrows(UnsupportedOperationException.class,
+                () -> dto.getTrackHistory().add(new MapTrackPointDTO(43.0, -76.0, 1234L)));
+    }
 }

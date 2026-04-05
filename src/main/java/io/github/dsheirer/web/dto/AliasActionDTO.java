@@ -19,6 +19,8 @@
 
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * Discriminated-union representation of a single {@link io.github.dsheirer.alias.action.AliasAction}.
  *
@@ -34,6 +36,7 @@ package io.github.dsheirer.web.dto;
  */
 public class AliasActionDTO
 {
+    @NotBlank(message = "type is required")
     private String type;
     private String path;
     private String script;

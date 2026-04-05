@@ -19,11 +19,17 @@
 
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -80,5 +86,68 @@ class ChannelMapDTOTest
         assertTrue(dto.getRanges().isEmpty());
         assertThrows(UnsupportedOperationException.class,
                 () -> dto.getRanges().add(new ChannelMapDTO.RangeDTO()));
+    }
+
+    @Test
+    void rangeValidation_rejectsFirstAndLastBelowMinimum()
+    {
+        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
+        {
+            Validator validator = validatorFactory.getValidator();
+            ChannelMapDTO.RangeDTO range = new ChannelMapDTO.RangeDTO(0, 0, 851_000_000L, 12_500L);
+
+            Set<ConstraintViolation<ChannelMapDTO.RangeDTO>> violations = validator.validate(range);
+
+            assertFalse(violations.isEmpty());
+            assertTrue(violations.stream().anyMatch(v -> "first".equals(v.getPropertyPath().toString())));
+            assertTrue(violations.stream().anyMatch(v -> "last".equals(v.getPropertyPath().toString())));
+        }
+    }
+
+    @Test
+    void rangeValidation_rejectsNegativeBaseFrequency()
+    {
+        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
+        {
+            Validator validator = validatorFactory.getValidator();
+            ChannelMapDTO.RangeDTO range = new ChannelMapDTO.RangeDTO(1, 2, -1L, 12_500L);
+
+            Set<ConstraintViolation<ChannelMapDTO.RangeDTO>> violations = validator.validate(range);
+
+            assertFalse(violations.isEmpty());
+            assertTrue(violations.stream()
+                    .anyMatch(v -> "baseFrequencyHz".equals(v.getPropertyPath().toString())));
+        }
+    }
+
+    @Test
+    void rangeValidation_rejectsNonPositiveStepSize()
+    {
+        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
+        {
+            Validator validator = validatorFactory.getValidator();
+            ChannelMapDTO.RangeDTO range = new ChannelMapDTO.RangeDTO(1, 2, 851_000_000L, 0L);
+
+            Set<ConstraintViolation<ChannelMapDTO.RangeDTO>> violations = validator.validate(range);
+
+            assertFalse(violations.isEmpty());
+            assertTrue(violations.stream().anyMatch(v -> "stepSizeHz".equals(v.getPropertyPath().toString())));
+        }
+    }
+
+    @Test
+    void rangeValidation_rejectsInvalidChannelOrder()
+    {
+        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
+        {
+            Validator validator = validatorFactory.getValidator();
+            ChannelMapDTO.RangeDTO range = new ChannelMapDTO.RangeDTO(5, 4, 851_000_000L, 12_500L);
+
+            Set<ConstraintViolation<ChannelMapDTO.RangeDTO>> violations = validator.validate(range);
+
+            assertFalse(violations.isEmpty());
+            assertTrue(violations.stream()
+                    .anyMatch(v -> "channelOrderValid".equals(v.getPropertyPath().toString())));
+        }
     }
 }

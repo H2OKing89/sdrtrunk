@@ -26,6 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.UUID;
@@ -270,7 +271,7 @@ public class JwtSecurityConfig
         {
             return InetAddress.getByName(bindAddress.trim()).isLoopbackAddress();
         }
-        catch(Exception e)
+        catch(UnknownHostException e)
         {
             return false;
         }

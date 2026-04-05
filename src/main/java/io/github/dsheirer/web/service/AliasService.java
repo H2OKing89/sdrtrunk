@@ -61,7 +61,7 @@ import org.slf4j.LoggerFactory;
  *
  * All access to the JavaFX-thread-affine {@code ObservableList} is done via a snapshot
  * copy so REST-handler threads never touch the live observable collection directly.
- * Mutations are dispatched to the FX thread via {@link FxThreadHelper#runOnFxThread}.
+ * Mutations are dispatched synchronously on the FX thread via {@link FxThreadHelper#runAndWait(Runnable)}.
  */
 public class AliasService
 {
@@ -118,7 +118,7 @@ public class AliasService
         Alias alias = new Alias(req.getName() != null ? req.getName() : "");
         alias.setUuid(UUID.randomUUID().toString());
         applyRequest(alias, req);
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
         {
             mPlaylistManager.getAliasModel().addAlias(alias);
             mPlaylistManager.schedulePlaylistSave();
@@ -141,7 +141,7 @@ public class AliasService
             return Optional.empty();
         }
         Alias alias = match.get();
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
         {
             applyRequest(alias, req);
             mPlaylistManager.schedulePlaylistSave();
@@ -163,7 +163,7 @@ public class AliasService
             return false;
         }
         Alias alias = match.get();
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
         {
             mPlaylistManager.getAliasModel().removeAlias(alias);
             mPlaylistManager.schedulePlaylistSave();

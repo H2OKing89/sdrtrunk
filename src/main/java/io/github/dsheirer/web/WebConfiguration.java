@@ -339,9 +339,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public DiagnosticsController diagnosticsController(DiagnosticsService diagnosticsService)
+    public DiagnosticsController diagnosticsController(DiagnosticsService diagnosticsService,
+                                                       MutationRateLimiter mutationRateLimiter)
     {
-        return new DiagnosticsController(diagnosticsService);
+        return new DiagnosticsController(diagnosticsService, mutationRateLimiter);
     }
 
     @Bean

@@ -177,15 +177,21 @@ public class WebSpectralService extends AbstractWebSocketHandler
         }
 
         mSessionToTunerId.put(session.getId(), tunerId);
-        mGroups.compute(tunerId, (id, existing) -> {
-            TunerSessionGroup group = (existing != null) ? existing : new TunerSessionGroup(id, tuner);
-            group.addSession(session);
-            return group;
+        TunerSessionGroup joined = mGroups.compute(tunerId, (id, existing) -> {
+            if(existing != null)
+            {
+                existing.addSession(session);
+                return existing;
+            }
+
+            TunerSessionGroup created = new TunerSessionGroup(id, tuner);
+            created.start();
+            created.addSession(session);
+            return created;
         });
 
-        TunerSessionGroup joined = mGroups.get(tunerId);
         LOGGER.debug("Spectrum WebSocket: session {} joined tuner '{}' ({} total)",
-                session.getId(), tunerId, joined != null ? joined.sessionCount() : 0);
+                session.getId(), tunerId, joined.sessionCount());
     }
 
     @Override
@@ -350,11 +356,26 @@ public class WebSpectralService extends AbstractWebSocketHandler
             mConverter.addListener(this);
 
             mProcessor.addConverter(mConverter);
+        }
 
-            TunerController controller = tuner.getTunerController();
+        void start()
+        {
+            TunerController controller = mTuner.getTunerController();
             controller.addBufferListener(mProcessor);
+            LOGGER.debug("Spectrum WebSocket: DFT processor started for tuner '{}'", mTunerId);
+        }
 
-            LOGGER.debug("Spectrum WebSocket: DFT processor started for tuner '{}'", tunerId);
+        void stop()
+        {
+            try
+            {
+                mTuner.getTunerController().removeBufferListener(mProcessor);
+            }
+            catch(Exception e)
+            {
+                LOGGER.debug("Spectrum WebSocket: error removing buffer listener from tuner '{}': {}",
+                        mTunerId, e.getMessage());
+            }
         }
 
         void addSession(WebSocketSession session)
@@ -374,16 +395,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
 
         void dispose()
         {
-            try
-            {
-                mTuner.getTunerController().removeBufferListener(mProcessor);
-            }
-            catch(Exception e)
-            {
-                LOGGER.debug("Spectrum WebSocket: error removing buffer listener from tuner '{}': {}",
-                        mTunerId, e.getMessage());
-            }
-
+            stop();
             mProcessor.dispose();
         }
 

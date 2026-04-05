@@ -67,8 +67,6 @@ export function useSpectrumStream(tunerId: string | null) {
         bins[index] = view.getFloat32(14 + index * 4, false)
       }
 
-      setLatestFrame({ centerFrequencyHz, sampleRateHz, bins })
-
       // Update meta when frequency/sampleRate may have changed (cheap comparison)
       const currentMeta = useSpectrumStore.getState().meta
       if (
@@ -81,6 +79,8 @@ export function useSpectrumStream(tunerId: string | null) {
         const base: SpectrumMeta = currentMeta ?? { tunerId: '', tunerName: '', centerFrequencyHz: 0, sampleRateHz: 0, binCount: 0, frameRate: 0 }
         setMeta({ ...base, ...partial })
       }
+
+      setLatestFrame({ centerFrequencyHz, sampleRateHz, bins })
     }
 
     function connect() {
@@ -100,7 +100,14 @@ export function useSpectrumStream(tunerId: string | null) {
       }
 
       ws.onmessage = (evt: MessageEvent<ArrayBuffer>) => {
-        if (!(evt.data instanceof ArrayBuffer)) return
+        if (!(evt.data instanceof ArrayBuffer)) {
+          const payloadType = evt.data === null ? 'null' : typeof evt.data
+          console.warn('useSpectrumStream ws.onmessage: expected ArrayBuffer for decodeFrame', {
+            payloadType,
+            payload: evt.data,
+          })
+          return
+        }
         decodeFrame(evt.data)
       }
 

@@ -40,6 +40,7 @@ export function NowPlaying() {
   const navigate = useNavigate()
   const captureRef = useRef<HTMLDivElement>(null)
   const hasSeededRef = useRef(false)
+  const missingUuidWarningKeysRef = useRef(new Set<string>())
   const { data: activeSeed = [] } = useQuery({
     queryKey: ['channels', 'active'],
     queryFn: channelsApi.getActive,
@@ -134,6 +135,21 @@ export function NowPlaying() {
   })
 
   const activeList = Array.from(activeChannels.values())
+
+  useEffect(() => {
+    for (let index = 0; index < activeList.length; index += 1) {
+      const channel = activeList[index]
+      if (channel.uuid) {
+        continue
+      }
+
+      const warningKey = `${channel.name}:${index}`
+      if (!missingUuidWarningKeysRef.current.has(warningKey)) {
+        missingUuidWarningKeysRef.current.add(warningKey)
+        console.warn('NowPlaying: active channel missing uuid', { name: channel.name })
+      }
+    }
+  }, [activeList])
   const filteredCalls = calls.filter(call =>
     matchesFilter(deferredFilter, [
       call.channelName,
@@ -227,9 +243,6 @@ export function NowPlaying() {
         ) : (
           <div className="flex flex-wrap gap-2">
             {activeList.map((channel, index) => {
-              if (!channel.uuid) {
-                console.warn('NowPlaying: active channel missing uuid', { name: channel.name })
-              }
               return (
               <button
                 key={channel.uuid ?? `${channel.name}:${index}`}
@@ -267,7 +280,7 @@ export function NowPlaying() {
                   key={stableKey}
                   onClick={() => {
                     if (call.channelUuid) {
-                      navigate(`/channels/${call.channelUuid}`, { state: { handoffCall: call } })
+                      void navigate(`/channels/${call.channelUuid}`, { state: { handoffCall: call } })
                     }
                   }}
                   disabled={!call.channelUuid}

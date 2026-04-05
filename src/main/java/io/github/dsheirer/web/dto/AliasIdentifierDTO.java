@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.dto;
 
+import io.github.dsheirer.web.dto.validation.ValidAliasIdentifier;
 import jakarta.validation.constraints.NotBlank;
 
 /**
@@ -47,6 +48,7 @@ import jakarta.validation.constraints.NotBlank;
  *   <tr><td>RECORD, TONES, others</td><td>displayValue (toString fallback)</td></tr>
  * </table>
  */
+@ValidAliasIdentifier
 public class AliasIdentifierDTO
 {
     @NotBlank(message = "type is required")
