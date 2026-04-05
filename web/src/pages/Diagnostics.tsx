@@ -296,7 +296,6 @@ function LogViewer() {
   const { data: logLines = [], refetch, isFetching } = useQuery({
     queryKey: ['diagnostics', 'logs', lines, debouncedFilter],
     queryFn: () => diagnosticsApi.getLogs(lines, debouncedFilter || undefined),
-    enabled: true,
     refetchInterval: false,
   })
 

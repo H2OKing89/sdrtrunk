@@ -277,6 +277,7 @@ public class TunerService
         }
         else if(controller instanceof HydraSdrTunerController hydra)
         {
+            rejectUnsupported(req, EnumSet.of(TunerField.AGC_MODE, TunerField.ANTENNA_SELECTION));
             try
             {
                 if(req.getBiasTEnabled() != null) hydra.setBiasT(req.getBiasTEnabled());
@@ -285,7 +286,6 @@ public class TunerService
                 if(req.getMixerGain() != null) hydra.setMixerGain(req.getMixerGain());
                 if(req.getLnaAgc() != null) hydra.setLNAAGC(req.getLnaAgc());
                 if(req.getMixerAgc() != null) hydra.setMixerAGC(req.getMixerAgc());
-                rejectUnsupported(req, EnumSet.of(TunerField.AGC_MODE, TunerField.ANTENNA_SELECTION));
             }
             catch(Exception e)
             {
@@ -294,6 +294,7 @@ public class TunerService
         }
         else if(controller instanceof AirspyTunerController airspy)
         {
+            rejectUnsupported(req, EnumSet.of(TunerField.BIAS_T, TunerField.ANTENNA_SELECTION));
             try
             {
                 if(req.getLnaGain() != null) airspy.setLNAGain(req.getLnaGain());
@@ -301,7 +302,6 @@ public class TunerService
                 if(req.getMixerGain() != null) airspy.setMixerGain(req.getMixerGain());
                 if(req.getLnaAgc() != null) airspy.setLNAAGC(req.getLnaAgc());
                 if(req.getMixerAgc() != null) airspy.setMixerAGC(req.getMixerAgc());
-                rejectUnsupported(req, EnumSet.of(TunerField.BIAS_T, TunerField.ANTENNA_SELECTION));
             }
             catch(Exception e)
             {
@@ -341,6 +341,8 @@ public class TunerService
                 // RSP2-specific: biasT and antenna selection
                 if(rsp instanceof Rsp2TunerController rsp2)
                 {
+                    rejectUnsupported(req, EnumSet.of(TunerField.LNA_MIXER_AGC, TunerField.IF_GAIN,
+                            TunerField.MIXER_GAIN));
                     if(req.getBiasTEnabled() != null)
                     {
                         rsp2.getControlRsp().setBiasT(req.getBiasTEnabled());
@@ -359,8 +361,6 @@ public class TunerService
                         }
                         rsp2.getControlRsp().setAntennaSelection(sel);
                     }
-                    rejectUnsupported(req, EnumSet.of(TunerField.LNA_MIXER_AGC, TunerField.IF_GAIN,
-                            TunerField.MIXER_GAIN));
                 }
                 else
                 {

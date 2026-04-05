@@ -106,4 +106,17 @@ public class TunerSpectralInfoDTO
     {
         this.frameRate = frameRate;
     }
+
+    @Override
+    public String toString()
+    {
+        return "TunerSpectralInfoDTO{" +
+            "tunerId='" + tunerId + '\'' +
+            ", tunerName='" + tunerName + '\'' +
+            ", centerFrequencyHz=" + centerFrequencyHz +
+            ", sampleRateHz=" + sampleRateHz +
+            ", binCount=" + binCount +
+            ", frameRate=" + frameRate +
+            '}';
+    }
 }

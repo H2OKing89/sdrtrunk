@@ -150,8 +150,8 @@ public class WebSpectralService extends AbstractWebSocketHandler
             buf.putFloat(db);
         }
 
-        byte[] payload = buf.array().clone();
-        return new BinaryMessage(payload);
+        buf.flip();
+        return new BinaryMessage(buf);
     }
 
     // ── WebSocketHandler ─────────────────────────────────────────────────────

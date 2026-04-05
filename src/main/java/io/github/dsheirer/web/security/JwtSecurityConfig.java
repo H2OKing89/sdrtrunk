@@ -71,6 +71,32 @@ public class JwtSecurityConfig
     private static final Logger mLog = LoggerFactory.getLogger(JwtSecurityConfig.class);
     private static final String DISABLED_AUTH_USERNAME = "disabled-auth-user";
 
+    /**
+     * Content-Security-Policy applied to all responses.
+     *
+     * <ul>
+     *   <li>{@code default-src 'self'} — baseline: only same-origin resources allowed.</li>
+     *   <li>{@code connect-src 'self' ws: wss:} — permits same-origin REST <em>and</em> WebSocket
+     *       (STOMP/SockJS, spectrum) regardless of host IP, which is required for LAN deployments
+     *       where the browser connects via a local IP address rather than {@code localhost}.</li>
+     *   <li>{@code img-src 'self' data: blob:} — allows inline icons (data URIs) and map tile blobs.</li>
+     *   <li>{@code style-src 'self' 'unsafe-inline'} — required by Tailwind CSS 4 inline styles until
+     *       nonce-based style injection is threaded through the build pipeline.</li>
+     *   <li>{@code font-src 'self'} — self-hosted fonts only.</li>
+     *   <li>{@code object-src 'none'} — blocks Flash / plugin objects.</li>
+     *   <li>{@code frame-ancestors 'none'} — equivalent to X-Frame-Options: DENY.</li>
+     * </ul>
+     */
+    static final String CSP_POLICY =
+        "default-src 'self'; " +
+        "connect-src 'self' ws: wss:; " +
+        "img-src 'self' data: blob:; " +
+        "script-src 'self'; " +
+        "style-src 'self' 'unsafe-inline'; " +
+        "font-src 'self'; " +
+        "object-src 'none'; " +
+        "frame-ancestors 'none'";
+
     private final UserPreferences mUserPreferences;
     private final ObjectMapper mObjectMapper;
 
@@ -211,6 +237,7 @@ public class JwtSecurityConfig
             http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(CSP_POLICY)))
                 .authorizeHttpRequests(authz -> authz
                     // Auth endpoints (login, refresh, logout) are always public.
                     .requestMatchers("/api/v1/auth/**").permitAll()
@@ -242,6 +269,7 @@ public class JwtSecurityConfig
             http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(CSP_POLICY)))
                 .authorizeHttpRequests(authz -> authz.anyRequest().permitAll());
         }
 

@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, tunersApi, type TunerDTO } from '../api/client'
@@ -147,6 +147,32 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
   const hasAdvancedControls = hasHardwareControls(tuner)
   const fieldIdPrefix = `tuner-${tuner.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`
 
+  const tunerFingerprint = useMemo(() => ({
+    centerFrequencyHz: tuner.centerFrequencyHz,
+    frequencyCorrection: tuner.frequencyCorrection,
+    biasTEnabled: tuner.biasTEnabled,
+    lnaGain: tuner.lnaGain,
+    ifGain: tuner.ifGain,
+    mixerGain: tuner.mixerGain,
+    lnaAgc: tuner.lnaAgc,
+    mixerAgc: tuner.mixerAgc,
+    agcMode: tuner.agcMode,
+    basebandGainReduction: tuner.basebandGainReduction,
+    antennaSelection: tuner.antennaSelection,
+  }), [
+    tuner.centerFrequencyHz,
+    tuner.frequencyCorrection,
+    tuner.biasTEnabled,
+    tuner.lnaGain,
+    tuner.ifGain,
+    tuner.mixerGain,
+    tuner.lnaAgc,
+    tuner.mixerAgc,
+    tuner.agcMode,
+    tuner.basebandGainReduction,
+    tuner.antennaSelection,
+  ])
+
   useEffect(() => {
     const justOpened = showControls && !wasControlsOpenRef.current
     wasControlsOpenRef.current = showControls
@@ -168,17 +194,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
   }, [
     showControls,
     isDirty,
-    tuner.centerFrequencyHz,
-    tuner.frequencyCorrection,
-    tuner.biasTEnabled,
-    tuner.lnaGain,
-    tuner.ifGain,
-    tuner.mixerGain,
-    tuner.lnaAgc,
-    tuner.mixerAgc,
-    tuner.agcMode,
-    tuner.basebandGainReduction,
-    tuner.antennaSelection,
+    tunerFingerprint,
   ])
 
   function syncUpdatedTuner(updated: TunerDTO) {

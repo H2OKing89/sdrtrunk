@@ -63,9 +63,22 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     @Override
     public void configureMessageBroker(@NonNull MessageBrokerRegistry registry)
     {
-        // In-memory broker — all topics live under /topic.
-        // This deployment assumes a single application instance; STOMP messages are not shared
-        // across nodes unless the server is migrated to an external broker relay.
+        // In-memory STOMP broker — all topics live under /topic.
+        //
+        // Single-node restriction: the simple broker holds all topic subscriptions in the local
+        // JVM.  Messages published on one node are not visible to subscribers on another node.
+        // This is appropriate for the sdrtrunk embedded deployment model (one process per SDR
+        // appliance).  If you need horizontal scaling, message durability, or cross-node fan-out,
+        // migrate to an external broker relay, for example:
+        //
+        //   registry.enableStompBrokerRelay("/topic")
+        //           .setRelayHost("localhost")
+        //           .setRelayPort(61613)          // RabbitMQ STOMP plugin or ActiveMQ default
+        //           .setClientLogin("guest")
+        //           .setClientPasscode("guest");
+        //
+        // Recommended brokers: RabbitMQ (with rabbitmq_stomp plugin) or Apache ActiveMQ.
+        // See WEB_PLATFORM_PLAN.md §Deployment for guidance on when to make this migration.
         registry.enableSimpleBroker("/topic");
         // Application-destination prefix for client-to-server @MessageMapping methods
         registry.setApplicationDestinationPrefixes("/app");

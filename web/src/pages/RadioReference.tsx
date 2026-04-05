@@ -260,7 +260,7 @@ export function RadioReference() {
       })
     : []
   const allSelected = useMemo(
-    () => filteredTalkgroups.every(talkgroup => selectedTalkgroupSet.has(talkgroup.talkgroupId)),
+    () => filteredTalkgroups.length > 0 && filteredTalkgroups.every(talkgroup => selectedTalkgroupSet.has(talkgroup.talkgroupId)),
     [filteredTalkgroups, selectedTalkgroupSet],
   )
 
@@ -342,7 +342,7 @@ export function RadioReference() {
       channelMode: 'ALL',
       channelGrouping: 'FOR_EACH',
     }))
-  }, [selectedSystem?.systemId, selectedSystem?.ltr])
+  }, [selectedSystem])
 
   const importBlockedReason = getImportBlockedReason(selectedSystem, importState, selectedSiteIds, selectedTalkgroupIds)
   const selectedSiteSummary = `${selectedSiteIds.length} site${selectedSiteIds.length === 1 ? '' : 's'} selected`

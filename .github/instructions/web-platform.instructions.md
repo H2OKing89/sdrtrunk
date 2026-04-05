@@ -60,7 +60,8 @@ public class <Resource>Controller {
 - Mutations that touch JavaFX-thread models go through `FxThreadHelper.runOnFxThread(Runnable)`.
 - FX dispatch timeout is configured globally via `FxThreadHelper.setTimeoutSeconds()` (not passed per call).
 - Read-only calls inside an `ObservableList` snapshot are safe without `FxThreadHelper` if the list is only ever mutated on the FX thread.
-- Timeout → `FxThreadTimeoutException` → `GlobalExceptionHandler` → `503 Service Unavailable`.
+- Timeout → `FxThreadTimeoutException` → `GlobalExceptionHandler` → `503 Service Unavailable` (applies to FX-thread dispatch only).
+- Services that wrap **Swing-based models** (e.g., `MapEntityService`) must NOT use `FxThreadHelper`. Instead dispatch mutations to the Swing EDT via `EventQueue.invokeAndWait()` (blocking) or `EventQueue.invokeLater()` (fire-and-forget). Read-only snapshots are safe without EDT dispatch only when all mutations are also confined to the Swing EDT.
 
 ### DTOs
 

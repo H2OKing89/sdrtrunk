@@ -81,7 +81,7 @@ function getAliasRowKey(alias: AliasDTO): string {
     return alias.uuid
   }
 
-  const fallbackKey = `${alias.aliasListName ?? ''}:${alias.name ?? ''}:${[...(alias.identifiers ?? [])].map(formatIdentifier).sort().join('|')}`
+  const fallbackKey = `${alias.aliasListName ?? ''}:${alias.name ?? ''}:${JSON.stringify([...(alias.identifiers ?? [])].map(formatIdentifier).sort())}`
 
   if (!warnedFallbackKeys.has(fallbackKey)) {
     if (warnedFallbackKeys.size >= MAX_WARNED_ALIAS_FALLBACK_KEYS) {
@@ -288,6 +288,32 @@ function createIdentifierDTO(fields: {
   }
 }
 
+function buildRangeIdentifierDTO(
+  identifier: EditableAliasIdentifier,
+  label: string,
+): { dto?: AliasIdentifierDTO; error?: string } {
+  const minValue = parseIntegerField(identifier.minValue, `${label} min value`)
+  if (minValue.error) return { error: minValue.error }
+  const maxValue = parseIntegerField(identifier.maxValue, `${label} max value`)
+  if (maxValue.error) return { error: maxValue.error }
+  const min = minValue.value
+  const max = maxValue.value
+  if (min == null || max == null) {
+    return { error: `${label} min and max values are required.` }
+  }
+  if (min > max) {
+    return { error: `${label} must have min value less than or equal to max value.` }
+  }
+  return {
+    dto: createIdentifierDTO({
+      type: identifier.type,
+      protocol: identifier.protocol,
+      minValue: min,
+      maxValue: max,
+    }),
+  }
+}
+
 function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number): { dto?: AliasIdentifierDTO; error?: string } {
   const label = `Identifier ${index + 1}`
 
@@ -298,26 +324,7 @@ function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number):
       return { dto: createIdentifierDTO({ type: identifier.type, protocol: identifier.protocol, value: value.value ?? null }) }
     }
     case 'TALKGROUP_RANGE': {
-      const minValue = parseIntegerField(identifier.minValue, `${label} min value`)
-      if (minValue.error) return { error: minValue.error }
-      const maxValue = parseIntegerField(identifier.maxValue, `${label} max value`)
-      if (maxValue.error) return { error: maxValue.error }
-      const min = minValue.value
-      const max = maxValue.value
-      if (min == null || max == null) {
-        return { error: `${label} min and max values are required.` }
-      }
-      if (min > max) {
-        return { error: `${label} must have min value less than or equal to max value.` }
-      }
-      return {
-        dto: createIdentifierDTO({
-          type: identifier.type,
-          protocol: identifier.protocol,
-          minValue: min,
-          maxValue: max,
-        }),
-      }
+      return buildRangeIdentifierDTO(identifier, label)
     }
     case 'RADIO_ID': {
       const value = parseIntegerField(identifier.value, `${label} value`)
@@ -325,26 +332,7 @@ function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number):
       return { dto: createIdentifierDTO({ type: identifier.type, protocol: identifier.protocol, value: value.value ?? null }) }
     }
     case 'RADIO_ID_RANGE': {
-      const minValue = parseIntegerField(identifier.minValue, `${label} min value`)
-      if (minValue.error) return { error: minValue.error }
-      const maxValue = parseIntegerField(identifier.maxValue, `${label} max value`)
-      if (maxValue.error) return { error: maxValue.error }
-      const min = minValue.value
-      const max = maxValue.value
-      if (min == null || max == null) {
-        return { error: `${label} min and max values are required.` }
-      }
-      if (min > max) {
-        return { error: `${label} must have min value less than or equal to max value.` }
-      }
-      return {
-        dto: createIdentifierDTO({
-          type: identifier.type,
-          protocol: identifier.protocol,
-          minValue: min,
-          maxValue: max,
-        }),
-      }
+      return buildRangeIdentifierDTO(identifier, label)
     }
     case 'P25_FULLY_QUALIFIED_TALKGROUP':
     case 'P25_FULLY_QUALIFIED_RADIO_ID': {

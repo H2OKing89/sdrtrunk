@@ -146,6 +146,18 @@ class JwtSecurityConfigTest
         assertFalse(response.containsHeader("WWW-Authenticate"));
     }
 
+    @Test
+    void cspPolicy_containsRequiredDirectives()
+    {
+        String policy = JwtSecurityConfig.CSP_POLICY;
+
+        assertTrue(policy.contains("default-src 'self'"), "CSP must set default-src 'self'");
+        assertTrue(policy.contains("connect-src 'self' ws: wss:"), "CSP must permit ws: and wss: for WebSocket");
+        assertTrue(policy.contains("script-src 'self'"), "CSP must restrict scripts to same-origin");
+        assertTrue(policy.contains("object-src 'none'"), "CSP must block plugin objects");
+        assertTrue(policy.contains("frame-ancestors 'none'"), "CSP must block framing");
+    }
+
     private static JwtSecurityConfig newConfig(UserPreferences userPreferences, String passwordOverride)
     {
         return new JwtSecurityConfig(userPreferences, newObjectMapper())

@@ -25,8 +25,12 @@ import io.github.dsheirer.web.dto.AudioDeviceDTO;
 import io.github.dsheirer.web.dto.SetActiveDeviceRequest;
 import io.github.dsheirer.web.service.AudioService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -71,14 +75,33 @@ public class AudioController
 {
     private static final Logger mLog = LoggerFactory.getLogger(AudioController.class);
     private static final MediaType AUDIO_MPEG = MediaType.valueOf("audio/mpeg");
+    /** Maximum number of concurrent audio stream writer threads. */
+    private static final int MAX_STREAM_THREADS = 20;
 
     private final AudioService mAudioService;
     private final WebAudioService mWebAudioService;
+    private final ExecutorService mStreamExecutor = new ThreadPoolExecutor(
+            0, MAX_STREAM_THREADS,
+            60L, TimeUnit.SECONDS,
+            new SynchronousQueue<>(),
+            r -> {
+                Thread t = new Thread(r);
+                t.setName("audio-stream-" + t.getId());
+                t.setDaemon(true);
+                return t;
+            },
+            new ThreadPoolExecutor.CallerRunsPolicy());
 
     public AudioController(AudioService audioService, WebAudioService webAudioService)
     {
         mAudioService = audioService;
         mWebAudioService = webAudioService;
+    }
+
+    @PreDestroy
+    public void destroy()
+    {
+        mStreamExecutor.shutdownNow();
     }
 
     // ── Streaming ─────────────────────────────────────────────────────────────
@@ -139,7 +162,7 @@ public class AudioController
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
 
-        Thread writer = new Thread(() -> {
+        Runnable streamTask = () -> {
             try
             {
                 while(!consumer.isClosed())
@@ -185,13 +208,12 @@ public class AudioController
                     // Emitter already completed by the container callback.
                 }
             }
-        }, "audio-stream-" + consumer.getId());
+        };
 
-        writer.setDaemon(true);
-        writer.start();
+        mStreamExecutor.submit(streamTask);
 
         return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_TYPE, AUDIO_MPEG.toString())
+                .header(HttpHeaders.CONTENT_TYPE, AUDIO_MPEG.toString())
                 .body(emitter);
     }
 

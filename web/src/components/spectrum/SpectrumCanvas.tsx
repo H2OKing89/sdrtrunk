@@ -36,6 +36,7 @@ export function SpectrumCanvas({
   const smoothedRef = useRef<Float32Array | null>(null)
   const rafRef = useRef<number | null>(null)
   const runningRef = useRef(false)
+  const hasFrameRef = useRef(false)
   const renderRef = useRef<() => void>(() => {})
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 })
   const smoothingFactor = Math.max(0, Math.min(0.999, smoothing))
@@ -189,13 +190,20 @@ export function SpectrumCanvas({
   // after an earlier guard exit stopped scheduling RAF callbacks.
   useEffect(() => {
     latestFrameRef.current = latestFrame
+    if (latestFrame !== null) {
+      hasFrameRef.current = true
+    }
+    // Restart the RAF loop if a new frame arrives and the loop has stalled.
+    if (hasFrameRef.current && runningRef.current && rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(renderRef.current)
+    }
   }, [latestFrame])
 
   useEffect(() => {
     const shouldRun = spectrumStatus === 'connecting' || spectrumStatus === 'connected'
     runningRef.current = shouldRun
 
-    if (shouldRun && rafRef.current === null) {
+    if (shouldRun && rafRef.current === null && hasFrameRef.current) {
       rafRef.current = requestAnimationFrame(renderRef.current)
     }
 

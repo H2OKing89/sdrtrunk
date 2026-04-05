@@ -79,6 +79,13 @@ class JwtServiceTest
     }
 
     @Test
+    void generateAccessToken_rejectsBlankUsername()
+    {
+        assertThrows(IllegalArgumentException.class, () -> mJwtService.generateAccessToken(""));
+        assertThrows(IllegalArgumentException.class, () -> mJwtService.generateAccessToken("   "));
+    }
+
+    @Test
     void generateAccessToken_roundTrip_extractsCorrectUsername()
     {
         String token = mJwtService.generateAccessToken("admin");

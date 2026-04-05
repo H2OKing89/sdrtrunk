@@ -33,6 +33,12 @@ class IntegrationServiceTest
     }
 
     @Test
+    void normalizeReferenceName_returnsEmptyStringForEmptyInput()
+    {
+        assertEquals("", IntegrationService.normalizeReferenceName(""));
+    }
+
+    @Test
     void normalizeReferenceName_returnsTrimmedValue()
     {
         assertEquals("County A", IntegrationService.normalizeReferenceName("  County A  "));

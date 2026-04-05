@@ -29,4 +29,13 @@ public record SystemPathsDTO(String applicationLogs,
                              String playlists,
                              String streaming)
 {
+    public SystemPathsDTO
+    {
+        java.util.Objects.requireNonNull(applicationLogs, "applicationLogs");
+        java.util.Objects.requireNonNull(recordings, "recordings");
+        java.util.Objects.requireNonNull(eventLogs, "eventLogs");
+        java.util.Objects.requireNonNull(screenCaptures, "screenCaptures");
+        java.util.Objects.requireNonNull(playlists, "playlists");
+        java.util.Objects.requireNonNull(streaming, "streaming");
+    }
 }

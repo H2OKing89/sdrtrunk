@@ -112,12 +112,12 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
     {
         String lowerFilter = (filter != null && !filter.isBlank()) ? filter.toLowerCase(Locale.ROOT) : null;
         List<String> snapshot;
-        int effectiveCount = Math.max(0, Math.min(count, CAPACITY));
+        int effectiveCount;
 
         synchronized(mBuffer)
         {
             snapshot = new ArrayList<>(mBuffer);
-            effectiveCount = Math.min(effectiveCount, snapshot.size());
+            effectiveCount = Math.max(0, Math.min(count, Math.min(CAPACITY, snapshot.size())));
         }
 
         List<String> result = new ArrayList<>(effectiveCount);

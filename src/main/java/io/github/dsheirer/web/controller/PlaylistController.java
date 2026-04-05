@@ -30,6 +30,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -40,6 +41,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriUtils;
 
 /**
  * REST controller for playlist file management (list / switch / create / clone / delete).
@@ -192,7 +194,7 @@ public class PlaylistController
 
         try
         {
-            mPlaylistService.deletePlaylist(normalizeRequiredName(name));
+            mPlaylistService.deletePlaylist(normalizeRequiredName(UriUtils.decode(name, StandardCharsets.UTF_8)));
             return ResponseEntity.noContent().build();
         }
         catch(IOException e)

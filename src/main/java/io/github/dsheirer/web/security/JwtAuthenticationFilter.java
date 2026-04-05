@@ -81,12 +81,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
         {
             try
             {
-                String username = mJwtService.extractUsername(token);
+                Claims claims = mJwtService.getClaims(token);
+                String username = claims.getSubject();
 
                 if(username != null && SecurityContextHolder.getContext().getAuthentication() == null)
                 {
                     // Verify it is an access token (not a refresh token used on an API endpoint).
-                    if(mJwtService.isAccessToken(token))
+                    if(mJwtService.isAccessToken(claims))
                     {
                         UsernamePasswordAuthenticationToken auth =
                                 new UsernamePasswordAuthenticationToken(

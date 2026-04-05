@@ -68,7 +68,7 @@ Playlists and configuration use **Jackson XML** (`jackson-dataformat-xml`). REST
 
 ## Key Build Details
 
-- Java 25 with `--enable-preview` and `--add-modules=jdk.incubator.vector` (Project Panama Vector API)
+- Java 25 with `--enable-preview` and `--add-modules=jdk.incubator.vector` (Project Panama Vector API — **incubator/experimental**: this API may change or be removed between Java releases; always test on a new JDK before upgrading and pin the Java version in CI)
 - `-parameters` compiler flag required for Spring `@PathVariable`/`@RequestParam` name binding
 - Spring Boot is used as a **library** (not bootJar) to preserve `org.beryx.runtime` plugin for jlink packaging
 - Web auth credentials via env vars `SDRTRUNK_WEB_USERNAME` / `SDRTRUNK_WEB_PASSWORD` (not JVM args)

@@ -201,4 +201,23 @@ class IntegrationControllerTest
 
         verify(mMockIntegrationService).importSystem(any());
     }
+
+    @Test
+    void importSystem_validationFailure_returns422() throws Exception
+    {
+        mMvc.perform(post("/api/v1/integrations/radioreference/import")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
+                        .content("""
+                                {
+                                  "stateId": 2,
+                                  "aliasListName": "Public Safety",
+                                  "siteIds": [1001],
+                                  "talkgroupIds": [2001]
+                                }
+                                """))
+                .andExpect(status().isUnprocessableEntity());
+
+        verifyNoInteractions(mMockIntegrationService);
+    }
 }

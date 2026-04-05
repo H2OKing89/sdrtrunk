@@ -50,7 +50,7 @@ export class ErrorBoundary extends Component<Props, State> {
       const retryDisabled = this.state.retryCount >= 2
 
       return (
-        <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
+        <div role="alert" className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
           <div className="text-red-400 text-lg font-semibold">Something went wrong</div>
           <div role="alert" className="max-w-md break-all font-mono text-sm text-gray-400">
             {!import.meta.env.PROD

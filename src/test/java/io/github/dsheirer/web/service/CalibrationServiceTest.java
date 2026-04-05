@@ -20,11 +20,9 @@
 package io.github.dsheirer.web.service;
 
 import io.github.dsheirer.preference.UserPreferences;
-import io.github.dsheirer.util.ThreadPool;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.ResourceLock;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,23 +45,13 @@ class CalibrationServiceTest
     }
 
     @Test
-    @ResourceLock("io.github.dsheirer.util.ThreadPool#CACHED")
     void startCalibration_resetsStateWhenExecutorRejects()
     {
-        CalibrationService service = new CalibrationService(mock(UserPreferences.class));
-        ExecutorService originalExecutor = ThreadPool.CACHED;
         ExecutorService rejectingExecutor = mock(ExecutorService.class);
         doThrow(new RejectedExecutionException("reject")).when(rejectingExecutor).execute(any(Runnable.class));
+        CalibrationService service = new CalibrationService(mock(UserPreferences.class), rejectingExecutor);
 
-        try
-        {
-            ThreadPool.CACHED = rejectingExecutor;
-            assertThrows(RejectedExecutionException.class, () -> service.startCalibration(null));
-            assertFalse(service.isRunningForTest());
-        }
-        finally
-        {
-            ThreadPool.CACHED = originalExecutor;
-        }
+        assertThrows(RejectedExecutionException.class, () -> service.startCalibration(null));
+        assertFalse(service.isRunningForTest());
     }
 }

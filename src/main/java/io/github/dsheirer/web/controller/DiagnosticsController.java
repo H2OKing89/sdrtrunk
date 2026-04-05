@@ -166,7 +166,7 @@ public class DiagnosticsController
                     if(!Files.deleteIfExists(reportPath))
                     {
                         registerCleanupFallback(reportPath, fileName,
-                                "file still present after stream completion", fallbackRegistered);
+                                "file not present after stream completion", fallbackRegistered);
                     }
                 }
                 catch(IOException deleteEx)

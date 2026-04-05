@@ -116,11 +116,20 @@ public class ChannelMap
     {
         if(mUuid == null || mUuid.isBlank())
         {
-            mUuid = UuidValidationUtils.validateAndSetUuid(UUID.randomUUID().toString(), mUuid, mLog,
-                    "ChannelMap");
+            mUuid = UUID.randomUUID().toString();
         }
 
         return mUuid;
+    }
+
+    /**
+     * Returns true if a UUID has already been assigned to this channel map,
+     * without auto-generating one.  Intended for playlist backfill checks.
+     */
+    @JsonIgnore
+    public boolean hasUuid()
+    {
+        return mUuid != null && !mUuid.isBlank();
     }
 
     /**

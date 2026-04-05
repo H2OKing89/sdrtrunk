@@ -62,7 +62,8 @@ public class ChannelMapService
 
     public ChannelMapDTO createChannelMap(ChannelMapDTO req)
     {
-        String name = req.getName() != null ? req.getName().trim() : "New Channel Map";
+        String trimmed = req.getName() != null ? req.getName().trim() : "";
+        String name = trimmed.isEmpty() ? "New Channel Map" : trimmed;
         ChannelMap map = new ChannelMap(name);
         map.setUuid(UUID.randomUUID().toString());
         applyRanges(map, req.getRanges());
@@ -88,7 +89,11 @@ public class ChannelMapService
             ChannelMap map = match.get();
             if(req.getName() != null)
             {
-                map.nameProperty().set(req.getName().trim());
+                String trimmed = req.getName().trim();
+                if(!trimmed.isBlank())
+                {
+                    map.nameProperty().set(trimmed);
+                }
             }
             applyRanges(map, req.getRanges());
             mPlaylistManager.schedulePlaylistSave();

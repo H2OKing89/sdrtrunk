@@ -5,6 +5,7 @@ import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type D
 import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { stampEvents, type StableEvent } from '../utils/stableEvents'
+import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
 function formatHistoryTime(timestamp: number) {
   return new Date(timestamp).toLocaleTimeString([], {
@@ -37,7 +38,7 @@ function messageHistoryKey(message: MessageHistoryDTO) {
     message.valid,
     message.timeslot,
     message.summary,
-    message.identifiers.join('|'),
+    JSON.stringify(message.identifiers),
   ].join('|')
 }
 
@@ -786,6 +787,7 @@ function ChannelEditor({
   const { options: channelTypeOptions } = useChannelTypeOptions()
   const [open, setOpen] = useState(initiallyOpen ?? false)
   const [loadingDecoderDefaults, setLoadingDecoderDefaults] = useState(false)
+  const [editorNavConfirmOpen, setEditorNavConfirmOpen] = useState(false)
   const decoderDefaultsRequestRef = useRef(0)
   const canEdit = !!channel.uuid
   const [form, setForm] = useState<ChannelRequest>({
@@ -894,13 +896,25 @@ function ChannelEditor({
 
   useEffect(() => {
     if (blocker.state === 'blocked') {
-      if (window.confirm('You have unsaved channel edits. Leave without saving?')) {
-        blocker.proceed()
-      } else {
-        blocker.reset()
-      }
+      setEditorNavConfirmOpen(true)
+      return
     }
-  }, [blocker])
+    setEditorNavConfirmOpen(false)
+  }, [blocker.state])
+
+  function confirmBlockedNavigation() {
+    if (blocker.state === 'blocked') {
+      blocker.proceed()
+    }
+    setEditorNavConfirmOpen(false)
+  }
+
+  function cancelBlockedNavigation() {
+    if (blocker.state === 'blocked') {
+      blocker.reset()
+    }
+    setEditorNavConfirmOpen(false)
+  }
 
   if (!canEdit) {
     return <p className="text-sm text-gray-500">This channel cannot be edited from the web console until it has a UUID.</p>
@@ -918,7 +932,8 @@ function ChannelEditor({
   }
 
   return (
-    <div className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-4">
+    <>
+      <div className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-4">
       <h2 className="text-white font-semibold">Edit Channel</h2>
       {updateMutation.isError && (
         <p className="text-red-400 text-sm">Save failed — check values and try again.</p>
@@ -1025,6 +1040,17 @@ function ChannelEditor({
         </button>
       </div>
     </div>
+    {editorNavConfirmOpen && blocker.state === 'blocked' && (
+      <ConfirmationModal
+        title="Discard unsaved changes?"
+        description="You have unsaved channel edits. Leave without saving?"
+        confirmLabel="Leave page"
+        cancelLabel="Stay"
+        onConfirm={confirmBlockedNavigation}
+        onCancel={cancelBlockedNavigation}
+      />
+    )}
+  </>
   )
 }
 

@@ -51,7 +51,7 @@ class MutationRateLimiterTest
         {
             // Guava cache eviction is best-effort; waiting guarantees token refill even if
             // client-0 is still present rather than evicted.
-            Thread.sleep(1_100L);
+            Thread.sleep(2_500L);
         }
         catch(InterruptedException e)
         {

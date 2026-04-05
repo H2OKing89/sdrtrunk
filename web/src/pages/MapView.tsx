@@ -453,33 +453,8 @@ export function MapView() {
   }, [entities, reconcileEntityLayers])
 
   useEffect(() => {
-    const layerGroup = layerRef.current
-    if (!layerGroup) {
-      return
-    }
-
-    for (const entity of entityMapRef.current.values()) {
-      const entry = entityLayersRef.current.get(entity.id)
-      if (!entry) {
-        continue
-      }
-
-      const history = getTrackCoordinates(entity, trackHistoryLength)
-      if (history.length > 1) {
-        if (entry.polyline) {
-          entry.polyline.setLatLngs(history)
-        } else {
-          entry.polyline = L.polyline(history)
-          applyPolylineStyle(entry.polyline, getEntityColor(entity), entity.id === selectedIdRef.current)
-          entry.polyline.addTo(layerGroup)
-        }
-      } else if (entry.polyline) {
-        entry.polyline.off()
-        layerGroup.removeLayer(entry.polyline)
-        entry.polyline = null
-      }
-    }
-  }, [trackHistoryLength])
+    reconcileEntityLayers([...entityMapRef.current.values()])
+  }, [trackHistoryLength, reconcileEntityLayers])
 
   useEffect(() => {
     const previousSelectedId = selectedIdRef.current

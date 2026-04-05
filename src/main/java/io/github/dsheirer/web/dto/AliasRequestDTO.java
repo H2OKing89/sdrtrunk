@@ -21,6 +21,7 @@ package io.github.dsheirer.web.dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -54,6 +55,6 @@ public class AliasRequestDTO
     public String getColorHex() { return colorHex; }
     public void setColorHex(String colorHex) { this.colorHex = colorHex; }
 
-    public List<AliasIdentifierDTO> getIdentifiers() { return identifiers; }
-    public void setIdentifiers(List<AliasIdentifierDTO> identifiers) { this.identifiers = identifiers; }
+    public List<AliasIdentifierDTO> getIdentifiers() { return identifiers == null ? null : new ArrayList<>(identifiers); }
+    public void setIdentifiers(List<AliasIdentifierDTO> identifiers) { this.identifiers = identifiers == null ? null : new ArrayList<>(identifiers); }
 }

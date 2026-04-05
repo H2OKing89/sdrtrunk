@@ -349,7 +349,7 @@ function buildBroadcastRequest(draft: BroadcastDraft, isEditing: boolean): { req
     name,
     type,
     host,
-    port: port.value ?? null,
+    port: port.value!,
     enabled: draft.enabled,
   }
 
@@ -491,6 +491,7 @@ export function Broadcasts() {
   const [draft, setDraft] = useState<BroadcastDraft | null>(null)
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
+  const [navigationConfirmOpen, setNavigationConfirmOpen] = useState(false)
   // Tracks the draft as it was last loaded/saved so we can detect unsaved changes.
   const savedDraftRef = useRef<string | null>(null)
   const isDirtyRef = useRef(false)
@@ -703,13 +704,25 @@ export function Broadcasts() {
   const blocker = useBlocker(() => isDirtyRef.current)
   useEffect(() => {
     if (blocker.state === 'blocked') {
-      if (window.confirm('You have unsaved broadcast configuration changes. Leave without saving?')) {
-        blocker.proceed()
-      } else {
-        blocker.reset()
-      }
+      setNavigationConfirmOpen(true)
+      return
     }
-  }, [blocker])
+    setNavigationConfirmOpen(false)
+  }, [blocker.state])
+
+  function confirmBlockedNavigation() {
+    if (blocker.state === 'blocked') {
+      blocker.proceed()
+    }
+    setNavigationConfirmOpen(false)
+  }
+
+  function cancelBlockedNavigation() {
+    if (blocker.state === 'blocked') {
+      blocker.reset()
+    }
+    setNavigationConfirmOpen(false)
+  }
 
   if (isLoading) {
     return <p className="text-gray-400">Loading…</p>
@@ -952,6 +965,17 @@ export function Broadcasts() {
           )}
         </section>
       </div>
+
+      {navigationConfirmOpen && blocker.state === 'blocked' && (
+        <ConfirmationModal
+          title="Discard unsaved changes?"
+          description="You have unsaved broadcast configuration changes. Leave without saving?"
+          confirmLabel="Leave page"
+          cancelLabel="Stay"
+          onConfirm={confirmBlockedNavigation}
+          onCancel={cancelBlockedNavigation}
+        />
+      )}
 
       {deleteConfirm && (
         <ConfirmationModal

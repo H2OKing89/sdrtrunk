@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, playlistsApi, type PlaylistFileDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
-type PlaylistErrorKey = 'create' | 'clone' | 'switch' | 'delete' | 'query'
+type PlaylistErrorKey = 'create' | 'clone' | 'query'
 
 export function PlaylistManager() {
   const queryClient = useQueryClient()
@@ -14,10 +14,10 @@ export function PlaylistManager() {
   const [errors, setErrors] = useState<Record<PlaylistErrorKey, string | null>>({
     create: null,
     clone: null,
-    switch: null,
-    delete: null,
     query: null,
   })
+  const [switchErrors, setSwitchErrors] = useState<Record<string, string>>({})
+  const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({})
   const [pendingSwitchName, setPendingSwitchName] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<{
     name: string
@@ -39,14 +39,14 @@ export function PlaylistManager() {
   const switchMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.switchActive(name),
     onMutate: (name: string) => {
-      setErrors((current) => ({ ...current, switch: null }))
+      setSwitchErrors(current => { const next = { ...current }; delete next[name]; return next })
       setPendingSwitchName(name)
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['playlists'] })
     },
-    onError: (err: unknown) => {
-      setErrors((current) => ({ ...current, switch: getApiErrorMessage(err, 'Failed to switch playlist.') }))
+    onError: (err: unknown, name: string) => {
+      setSwitchErrors(current => ({ ...current, [name]: getApiErrorMessage(err, 'Failed to switch playlist.') }))
     },
     onSettled: () => setPendingSwitchName(null),
   })
@@ -80,21 +80,25 @@ export function PlaylistManager() {
 
   const deleteMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.delete(name),
-    onMutate: () => setErrors((current) => ({ ...current, delete: null })),
+    onMutate: (name: string) => {
+      setDeleteErrors(current => { const next = { ...current }; delete next[name]; return next })
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['playlists'] })
       setDeleteConfirm(null)
     },
-    onError: (err: unknown) => {
-      setErrors((current) => ({ ...current, delete: getApiErrorMessage(err, 'Failed to delete playlist.') }))
+    onError: (err: unknown, name: string) => {
+      setDeleteErrors(current => ({ ...current, [name]: getApiErrorMessage(err, 'Failed to delete playlist.') }))
     },
   })
 
   const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables : null
 
   function closeDeleteModal() {
+    if (deleteConfirm) {
+      setDeleteErrors(current => { const next = { ...current }; delete next[deleteConfirm.name]; return next })
+    }
     deleteMutation.reset()
-    setErrors((current) => ({ ...current, delete: null }))
     setDeleteConfirm(null)
   }
 
@@ -203,9 +207,6 @@ export function PlaylistManager() {
         </div>
       )}
 
-      {errors.switch && <p className="text-red-400 text-sm">{errors.switch}</p>}
-      {errors.delete && <p className="text-red-400 text-sm">{errors.delete}</p>}
-
       {playlists.length === 0 ? (
         <p className="text-gray-500 text-sm">No playlists found.</p>
       ) : (
@@ -233,31 +234,35 @@ export function PlaylistManager() {
                   )}
                 </td>
                 <td className="py-2">
-                  <div className="flex justify-end gap-2">
-                    <button
-                      onClick={() => switchMutation.mutate(p.name)}
-                      disabled={p.active || switchMutation.isPending}
-                      className="px-2 py-1 bg-green-900 hover:bg-green-800 text-white text-xs rounded disabled:opacity-40"
-                    >
-                      {switchMutation.isPending && pendingSwitchName === p.name ? 'Switching…' : 'Switch to'}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setCloneTarget(p)
-                        setCloneName('')
-                        setErrors((current) => ({ ...current, clone: null }))
-                      }}
-                      className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded"
-                    >
-                      Clone
-                    </button>
-                    <button
-                      onClick={(event) => setDeleteConfirm({ name: p.name, trigger: event.currentTarget })}
-                      disabled={p.active || pendingDeleteName === p.name || pendingSwitchName === p.name}
-                      className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded disabled:opacity-40"
-                    >
-                      {pendingDeleteName === p.name ? 'Deleting…' : 'Delete'}
-                    </button>
+                  <div className="flex flex-col items-end gap-1">
+                    <div className="flex justify-end gap-2">
+                      <button
+                        onClick={() => switchMutation.mutate(p.name)}
+                        disabled={p.active || switchMutation.isPending}
+                        className="px-2 py-1 bg-green-900 hover:bg-green-800 text-white text-xs rounded disabled:opacity-40"
+                      >
+                        {switchMutation.isPending && pendingSwitchName === p.name ? 'Switching…' : 'Switch to'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setCloneTarget(p)
+                          setCloneName('')
+                          setErrors((current) => ({ ...current, clone: null }))
+                        }}
+                        className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded"
+                      >
+                        Clone
+                      </button>
+                      <button
+                        onClick={(event) => setDeleteConfirm({ name: p.name, trigger: event.currentTarget })}
+                        disabled={p.active || pendingDeleteName === p.name || pendingSwitchName === p.name}
+                        className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded disabled:opacity-40"
+                      >
+                        {pendingDeleteName === p.name ? 'Deleting…' : 'Delete'}
+                      </button>
+                    </div>
+                    {switchErrors[p.name] && <p className="text-red-400 text-xs">{switchErrors[p.name]}</p>}
+                    {deleteErrors[p.name] && <p className="text-red-400 text-xs">{deleteErrors[p.name]}</p>}
                   </div>
                 </td>
               </tr>
@@ -271,7 +276,7 @@ export function PlaylistManager() {
           title="Delete playlist?"
           description={deleteConfirm.name}
           confirmBusy={deleteMutation.isPending}
-          errorMessage={deleteMutation.isError ? errors.delete : null}
+          errorMessage={deleteConfirm ? (deleteErrors[deleteConfirm.name] ?? null) : null}
           restoreFocusTo={deleteConfirm.trigger}
           onConfirm={() => deleteMutation.mutate(deleteConfirm.name)}
           onCancel={closeDeleteModal}

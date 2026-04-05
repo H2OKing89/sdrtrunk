@@ -157,31 +157,37 @@ export function NowPlaying() {
       }
     }
   }, [activeList])
-  const filteredCalls = calls.filter(call =>
-    matchesFilter(deferredFilter, [
-      call.channelName,
-      call.eventType,
-      call.from,
-      call.to,
-      call.details,
-      call.protocol,
-      call.frequencyHz,
-    ]),
+  const filteredCalls = useMemo(() =>
+    calls.filter(call =>
+      matchesFilter(deferredFilter, [
+        call.channelName,
+        call.eventType,
+        call.from,
+        call.to,
+        call.details,
+        call.protocol,
+        call.frequencyHz,
+      ]),
+    ),
+    [calls, deferredFilter, matchesFilter],
   )
 
-  const filteredEvents = events.filter(event => {
-    const bucket = eventBucket(event.eventType)
-    const matchesScope = scope === 'all' || bucket === scope
-    return matchesScope && matchesFilter(deferredFilter, [
-      event.channelName,
-      event.eventType,
-      event.from,
-      event.to,
-      event.details,
-      event.protocol,
-      event.frequencyHz,
-    ])
-  })
+  const filteredEvents = useMemo(() =>
+    events.filter(event => {
+      const bucket = eventBucket(event.eventType)
+      const matchesScope = scope === 'all' || bucket === scope
+      return matchesScope && matchesFilter(deferredFilter, [
+        event.channelName,
+        event.eventType,
+        event.from,
+        event.to,
+        event.details,
+        event.protocol,
+        event.frequencyHz,
+      ])
+    }),
+    [events, deferredFilter, scope, matchesFilter, eventBucket],
+  )
 
   const keyedCalls = useMemo(() => {
     const seen = new Map<string, number>()

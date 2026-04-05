@@ -875,7 +875,6 @@ function TalkgroupsSection() {
 
 function JmbeSection() {
   const queryClient = useQueryClient()
-  const queryClientRef = useRef(queryClient)
   const { data, isLoading, error } = useQuery({
     queryKey: ['jmbe'],
     queryFn:  jmbeApi.getStatus,
@@ -886,10 +885,6 @@ function JmbeSection() {
   const [releaseChecking, setReleaseChecking] = useState(false)
   const [buildStatus, setBuildStatus] = useState<JmbeStatusDTO | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
-
-  useEffect(() => {
-    queryClientRef.current = queryClient
-  }, [queryClient])
 
   useEffect(() => {
     if (data) setLibraryPath(data.libraryPath ?? '')
@@ -906,7 +901,7 @@ function JmbeSection() {
       const update: JmbeStatusDTO = JSON.parse(msg.body)
       setBuildStatus(update)
       if (!update.building) {
-        queryClientRef.current.invalidateQueries({ queryKey: ['jmbe'] })
+        queryClient.invalidateQueries({ queryKey: ['jmbe'] })
       }
     } catch (err) {
       console.warn('Failed to parse STOMP message', err, msg.body)
@@ -1052,16 +1047,11 @@ function JmbeSection() {
 
 function CalibrationSection() {
   const queryClient = useQueryClient()
-  const queryClientRef = useRef(queryClient)
   const { data, isLoading, error } = useQuery({
     queryKey: ['calibration'],
     queryFn:  calibrationApi.getStatus,
   })
   const [liveStatus, setLiveStatus] = useState<CalibrationStatusDTO | null>(null)
-
-  useEffect(() => {
-    queryClientRef.current = queryClient
-  }, [queryClient])
 
   // STOMP: live progress during calibration run
   useStompSubscription('/topic/calibration/status', (msg) => {
@@ -1069,7 +1059,7 @@ function CalibrationSection() {
       const update: CalibrationStatusDTO = JSON.parse(msg.body)
       setLiveStatus(update)
       if (!update.running) {
-        queryClientRef.current?.invalidateQueries({ queryKey: ['calibration'] })
+        queryClient.invalidateQueries({ queryKey: ['calibration'] })
       }
     } catch (err) {
       console.warn('Failed to parse calibration status STOMP message', err, msg.body)

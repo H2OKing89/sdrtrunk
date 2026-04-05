@@ -104,7 +104,7 @@ public class RecordingService
         validateFileName(fileName);
         try
         {
-            Path recordingDir = getRecordingDirectory().toAbsolutePath().normalize();
+            Path recordingDir = getRecordingDirectory().toAbsolutePath().normalize().toRealPath();
             Path candidate = recordingDir.resolve(fileName);
             if(!candidate.normalize().startsWith(recordingDir))
             {

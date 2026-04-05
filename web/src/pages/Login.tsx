@@ -87,7 +87,7 @@ export function Login() {
           </div>
 
           {error && (
-            <p className="text-red-400 text-sm" role="alert" aria-live="polite">{error}</p>
+            <p className="text-red-400 text-sm" role="alert">{error}</p>
           )}
 
           <button

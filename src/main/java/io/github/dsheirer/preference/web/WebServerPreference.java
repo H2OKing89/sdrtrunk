@@ -212,7 +212,7 @@ public class WebServerPreference extends Preference
 
     public void setPasswordHash(String passwordHash)
     {
-        mPreferences.put(PREF_PASSWORD_HASH, passwordHash);
+        mPreferences.put(PREF_PASSWORD_HASH, passwordHash == null ? "" : passwordHash);
         notifyPreferenceUpdated();
     }
 

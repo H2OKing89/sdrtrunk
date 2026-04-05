@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { getApiErrorMessage, recordingsApi, type DecodedMessageDTO } from '../api/client'
 
 const PROTOCOLS = ['P25P1', 'P25P2', 'DMR'] as const
+const DISPLAY_LIMIT = 1_000
 type Protocol = typeof PROTOCOLS[number]
 
 function buildStableMessages(messages: DecodedMessageDTO[]) {
@@ -193,6 +194,11 @@ export function MessageRecordingViewer() {
             />
           </div>
 
+          {filteredMessages.length > DISPLAY_LIMIT && (
+            <p className="text-sm text-yellow-400">
+              Showing first {DISPLAY_LIMIT.toLocaleString()} of {filteredMessages.length.toLocaleString()} messages. Refine your filter to see more.
+            </p>
+          )}
           <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-auto max-h-[60vh]">
             <table className="w-full text-xs font-mono">
               <thead className="sticky top-0 bg-gray-900 border-b border-gray-800">
@@ -204,7 +210,7 @@ export function MessageRecordingViewer() {
                 </tr>
               </thead>
               <tbody>
-                {filteredMessages.map((msg) => (
+                {filteredMessages.slice(0, DISPLAY_LIMIT).map((msg) => (
                   <tr
                     key={msg.stableKey}
                     className={`border-b border-gray-800 last:border-0 ${

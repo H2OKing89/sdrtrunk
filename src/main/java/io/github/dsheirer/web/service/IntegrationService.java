@@ -844,6 +844,9 @@ public class IntegrationService
 
         if(channelMode == ChannelMode.CONTROL && decoder.isHybridMotorolaP25(system))
         {
+            // Hybrid Motorola P25 systems use analog control channels — the P25 voice channels
+            // are the relevant channels to import when CONTROL mode is requested.  Invert the
+            // filter so we select non-control (voice) frequencies rather than the analog control.
             return availableFrequencies.stream().filter(frequency -> !isControl(frequency)).toList();
         }
 

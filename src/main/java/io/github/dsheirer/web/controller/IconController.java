@@ -64,6 +64,8 @@ public class IconController
 {
     private static final Logger mLog = LoggerFactory.getLogger(IconController.class);
     private static final Pattern SAFE_ICON_NAME = Pattern.compile("^[^/\\\\\\p{Cntrl}]+$");
+    /** Maximum accepted upload size for icon images (1 MiB). */
+    private static final long MAX_ICON_UPLOAD_BYTES = 1_048_576L;
 
     private final IconService mIconService;
     private final MutationRateLimiter mMutationRateLimiter;
@@ -115,16 +117,16 @@ public class IconController
             }
         }
 
-            if(ifNoneMatch != null && !ifNoneMatch.isBlank()
-                && java.util.Arrays.stream(ifNoneMatch.split(","))
-                .map(String::trim)
-                .anyMatch(tag -> tag.equals(etag) || "*".equals(tag)))
-            {
-                return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
-                    .header(HttpHeaders.CACHE_CONTROL, cacheControl)
-                    .header(HttpHeaders.ETAG, etag)
-                    .build();
-            }
+        if(ifNoneMatch != null && !ifNoneMatch.isBlank()
+            && java.util.Arrays.stream(ifNoneMatch.split(","))
+            .map(String::trim)
+            .anyMatch(tag -> tag.equals(etag) || "*".equals(tag)))
+        {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                .header(HttpHeaders.CACHE_CONTROL, cacheControl)
+                .header(HttpHeaders.ETAG, etag)
+                .build();
+        }
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, mediaType.toString())
@@ -144,6 +146,11 @@ public class IconController
         if(!mMutationRateLimiter.tryAcquire(request))
         {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        if(file.getSize() > MAX_ICON_UPLOAD_BYTES)
+        {
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
         }
 
         String originalFileName = file.getOriginalFilename();

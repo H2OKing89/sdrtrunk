@@ -169,15 +169,15 @@ class CalibrationControllerTest
     }
 
     @Test
-        void updatePreferences_withoutChangesReturns400() throws Exception
+    void updatePreferences_withoutChangesReturns400() throws Exception
     {
         mMvc.perform(put("/api/v1/calibration/preferences")
                         .accept(MediaType.APPLICATION_JSON_VALUE)
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("{}"))
-                                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest());
 
-                verifyNoInteractions(mMockCalibrationService);
+        verifyNoInteractions(mMockCalibrationService);
     }
 
     @Test

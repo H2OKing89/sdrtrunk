@@ -76,14 +76,7 @@ function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: s
       binCount: tunerInfo.binCount,
       frameRate: tunerInfo.frameRate,
     }
-  }, [
-    tunerInfo?.tunerId,
-    tunerInfo?.tunerName,
-    tunerInfo?.centerFrequencyHz,
-    tunerInfo?.sampleRateHz,
-    tunerInfo?.binCount,
-    tunerInfo?.frameRate,
-  ])
+  }, [tunerInfo])
 
   useEffect(() => {
     if (!memoMeta) {

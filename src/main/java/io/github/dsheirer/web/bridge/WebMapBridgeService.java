@@ -29,7 +29,6 @@ import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -52,8 +51,8 @@ public class WebMapBridgeService implements IPlottableUpdateListener
         return thread;
     });
     private final Object mPublishStateLock = new Object();
-    private final AtomicBoolean mPublishQueued = new AtomicBoolean(false);
-    private final AtomicBoolean mRepublishRequested = new AtomicBoolean(false);
+    private boolean mPublishQueued = false;
+    private boolean mRepublishRequested = false;
 
     public WebMapBridgeService(MapService mapService,
                                MapEntityService mapEntityService,
@@ -103,14 +102,14 @@ public class WebMapBridgeService implements IPlottableUpdateListener
 
         synchronized(mPublishStateLock)
         {
-            if(!mPublishQueued.get())
+            if(!mPublishQueued)
             {
-                mPublishQueued.set(true);
+                mPublishQueued = true;
                 shouldQueue = true;
             }
             else
             {
-                mRepublishRequested.set(true);
+                mRepublishRequested = true;
             }
         }
 
@@ -137,13 +136,14 @@ public class WebMapBridgeService implements IPlottableUpdateListener
 
             synchronized(mPublishStateLock)
             {
-                if(mRepublishRequested.getAndSet(false))
+                if(mRepublishRequested)
                 {
+                    mRepublishRequested = false;
                     shouldRepublish = true;
                 }
                 else
                 {
-                    mPublishQueued.set(false);
+                    mPublishQueued = false;
                 }
             }
 

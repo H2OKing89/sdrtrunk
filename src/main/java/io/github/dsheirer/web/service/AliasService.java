@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -184,18 +185,24 @@ public class AliasService
      */
     public boolean deleteAlias(String uuid)
     {
-        Optional<Alias> match = findByUuid(uuid);
-        if(match.isEmpty())
+        if(uuid == null)
         {
             return false;
         }
-        Alias alias = match.get();
+        AtomicBoolean removed = new AtomicBoolean(false);
         FxThreadHelper.runAndWait(() ->
         {
-            mPlaylistManager.getAliasModel().removeAlias(alias);
-            mPlaylistManager.schedulePlaylistSave();
+            mPlaylistManager.getAliasModel().getAliases().stream()
+                    .filter(a -> uuid.equals(a.getUuid()))
+                    .findFirst()
+                    .ifPresent(alias ->
+                    {
+                        mPlaylistManager.getAliasModel().removeAlias(alias);
+                        mPlaylistManager.schedulePlaylistSave();
+                        removed.set(true);
+                    });
         });
-        return true;
+        return removed.get();
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

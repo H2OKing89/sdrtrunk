@@ -70,6 +70,7 @@ class SystemStatusDTOTest
         assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, -0.1, 1L, 2L, 1, 1, 1));
         assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 100.1, 1L, 2L, 1, 1, 1));
         assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, -1L, 2L, 1, 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, -1L, 1, 1, 1));
         assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 3L, 2L, 1, 1, 1));
         assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, 2L, -1, 1, 1));
         assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, 2L, 1, -1, 1));

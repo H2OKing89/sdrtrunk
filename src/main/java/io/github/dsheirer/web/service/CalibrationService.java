@@ -28,6 +28,7 @@ import io.github.dsheirer.vector.calibrate.CalibrationManager;
 import io.github.dsheirer.web.dto.CalibrationStatusDTO;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +44,7 @@ public class CalibrationService
     private static final String CALIBRATION_STATUS_TOPIC = "/topic/calibration/status";
 
     private final UserPreferences mUserPreferences;
+    private final Executor mExecutor;
     private final Object mStateLock = new Object();
     private boolean mRunning = false;
     private String mCurrentCalibration = null;
@@ -52,7 +54,14 @@ public class CalibrationService
 
     public CalibrationService(UserPreferences userPreferences)
     {
+        this(userPreferences, ThreadPool.CACHED);
+    }
+
+    /** Package-private constructor for testing; allows injecting a custom executor. */
+    CalibrationService(UserPreferences userPreferences, Executor executor)
+    {
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
+        mExecutor = Objects.requireNonNull(executor, "executor must not be null");
     }
 
     /**
@@ -108,7 +117,7 @@ public class CalibrationService
 
         try
         {
-            ThreadPool.CACHED.execute(() -> runCalibrationTask(messaging));
+            mExecutor.execute(() -> runCalibrationTask(messaging));
         }
         catch(RejectedExecutionException e)
         {
@@ -190,8 +199,6 @@ public class CalibrationService
 
             synchronized(mStateLock)
             {
-                mRunning = false;
-                mCurrentCalibration = null;
                 mSuccessCount = 0;
                 mFailureCount = 0;
                 mTotalPending = 0;

@@ -71,11 +71,11 @@ export function SpectrumControls({
           min="0"
           max="0.95"
           step="0.05"
-          value={smoothing}
-          onChange={(e) => onSmoothingChange(Number(e.target.value))}
+          value={Math.max(0, Math.min(0.95, smoothing))}
+          onChange={(e) => onSmoothingChange(Math.max(0, Math.min(0.95, Number(e.target.value))))}
           className="w-28 accent-cyan-400"
         />
-        <span className="w-12 tabular-nums">{Math.round(smoothing * 100)}%</span>
+        <span className="w-12 tabular-nums">{Math.round(Math.max(0, Math.min(0.95, smoothing)) * 100)}%</span>
       </label>
     </div>
   )

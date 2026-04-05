@@ -53,7 +53,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiConsumer;
-import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -433,16 +433,16 @@ public class PlaylistManager implements Listener<ChannelEvent>
 
         boolean dirty = false;
         dirty |= backfillMissingUuids(playlist.getChannels(),
-                io.github.dsheirer.controller.channel.Channel::getUuid,
+                io.github.dsheirer.controller.channel.Channel::hasUuid,
                 io.github.dsheirer.controller.channel.Channel::setUuid);
         dirty |= backfillMissingUuids(playlist.getAliases(),
-                io.github.dsheirer.alias.Alias::getUuid,
+                io.github.dsheirer.alias.Alias::hasUuid,
                 io.github.dsheirer.alias.Alias::setUuid);
         dirty |= backfillMissingUuids(playlist.getBroadcastConfigurations(),
-                io.github.dsheirer.audio.broadcast.BroadcastConfiguration::getUuid,
+                io.github.dsheirer.audio.broadcast.BroadcastConfiguration::hasUuid,
                 io.github.dsheirer.audio.broadcast.BroadcastConfiguration::setUuid);
         dirty |= backfillMissingUuids(playlist.getChannelMaps(),
-                io.github.dsheirer.controller.channel.map.ChannelMap::getUuid,
+                io.github.dsheirer.controller.channel.map.ChannelMap::hasUuid,
                 io.github.dsheirer.controller.channel.map.ChannelMap::setUuid);
 
         if(dirty)
@@ -453,7 +453,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
     }
 
     private static <T> boolean backfillMissingUuids(Collection<T> items,
-                                                    Function<T, String> uuidGetter,
+                                                    Predicate<T> hasUuid,
                                                     BiConsumer<T, String> uuidSetter)
     {
         if(items == null)
@@ -465,8 +465,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
 
         for(T item : items)
         {
-            String uuid = uuidGetter.apply(item);
-            if(uuid == null || uuid.isBlank())
+            if(!hasUuid.test(item))
             {
                 uuidSetter.accept(item, UUID.randomUUID().toString());
                 dirty = true;

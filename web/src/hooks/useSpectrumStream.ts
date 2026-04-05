@@ -68,7 +68,11 @@ export function useSpectrumStream(tunerId: string | null) {
         bins[index] = view.getFloat32(14 + index * 4, false)
       }
 
-      // Update meta when frequency/sampleRate may have changed (cheap comparison)
+      // Update meta when frequency/sampleRate may have changed (cheap comparison).
+      // Dual-source pattern: the STOMP subscription may have already populated `meta` with
+      // tuner identity fields (tunerId, tunerName, frameRate) that this binary stream does
+      // not carry.  We merge the frame-derived fields on top of whatever is in the store so
+      // neither source overwrites the other's exclusive fields.
       const currentMeta = useSpectrumStore.getState().meta
       if (currentMeta) {
         metaRef.current = currentMeta

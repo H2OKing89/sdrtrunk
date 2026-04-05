@@ -74,6 +74,10 @@ public class JwtService
     public String generateAccessToken(String username)
     {
         Objects.requireNonNull(username, "username must not be null");
+        if (username.isBlank())
+        {
+            throw new IllegalArgumentException("username must not be blank");
+        }
         Date now = new Date();
         Date expiry = new Date(now.getTime() + ACCESS_TOKEN_EXPIRY_MS);
 
@@ -143,6 +147,7 @@ public class JwtService
         Objects.requireNonNull(token, "token must not be null");
         return Jwts.parser()
                 .verifyWith(getSecretKey())
+                .requireIssuer(ISSUER)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
@@ -164,6 +169,21 @@ public class JwtService
     }
 
     /**
+     * Parses and validates the token, returning its claims.
+     *
+     * <p>Prefer this method over combining the boolean type-check methods with
+     * {@link #extractUsername(String)} to avoid parsing the same token multiple times.
+     *
+     * @param token compact JWT string
+     * @return parsed {@link Claims}
+     * @throws JwtException if the token is invalid, expired, or has a bad signature
+     */
+    public Claims getClaims(String token)
+    {
+        return validateToken(token);
+    }
+
+    /**
      * Returns {@code true} if the token carries a {@code type=access} claim and is not expired.
      */
     public boolean isAccessToken(String token)
@@ -177,6 +197,14 @@ public class JwtService
         {
             return false;
         }
+    }
+
+    /**
+     * Returns {@code true} if pre-parsed claims carry a {@code type=access} claim.
+     */
+    public boolean isAccessToken(Claims claims)
+    {
+        return TYPE_ACCESS.equals(claims.get(CLAIM_TYPE, String.class));
     }
 
     /**
@@ -196,6 +224,14 @@ public class JwtService
     }
 
     /**
+     * Returns {@code true} if pre-parsed claims carry a {@code type=refresh} claim.
+     */
+    public boolean isRefreshToken(Claims claims)
+    {
+        return TYPE_REFRESH.equals(claims.get(CLAIM_TYPE, String.class));
+    }
+
+    /**
      * Returns {@code true} if the token carries a {@code type=query} claim and is not expired.
      */
     public boolean isQueryToken(String token)
@@ -209,6 +245,14 @@ public class JwtService
         {
             return false;
         }
+    }
+
+    /**
+     * Returns {@code true} if pre-parsed claims carry a {@code type=query} claim.
+     */
+    public boolean isQueryToken(Claims claims)
+    {
+        return TYPE_QUERY.equals(claims.get(CLAIM_TYPE, String.class));
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────

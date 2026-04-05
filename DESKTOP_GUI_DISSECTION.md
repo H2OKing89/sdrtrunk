@@ -7,6 +7,7 @@ maintainer: Dennis Sheirer <dsheirer@users.noreply.github.com>
 reviewFrequency: 6 months
 CI: docs-check pipeline — validates that all linked .java paths exist under src/main/java
 -->
+
 ## Scope
 
 - This document is a static source-level dissection of the legacy desktop GUI as implemented under `src/main/java`.

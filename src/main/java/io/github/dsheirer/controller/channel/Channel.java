@@ -441,6 +441,16 @@ public class Channel extends Configuration implements Listener<SourceEvent>
         return mUuid;
     }
 
+    /**
+     * Returns true if a UUID has already been assigned to this channel,
+     * without auto-generating one.  Intended for playlist backfill checks.
+     */
+    @JsonIgnore
+    public boolean hasUuid()
+    {
+        return mUuid != null && !mUuid.isBlank();
+    }
+
     public void setUuid(String uuid)
     {
         mUuid = UuidValidationUtils.validateAndSetUuid(uuid, mUuid, mLog, "Channel");

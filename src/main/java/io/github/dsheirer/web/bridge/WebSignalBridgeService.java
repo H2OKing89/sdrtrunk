@@ -238,13 +238,17 @@ public class WebSignalBridgeService
             }
             case NOTIFICATION_SQUELCH_AUTO_TRACK ->
             {
-                if(event.getValue() != null)
+                if(event.getValue() == null)
                 {
-                    synchronized(state)
-                    {
-                        state.mSquelchAutoTrack = event.getValue().intValue() == 1;
-                        state.mDirty = true;
-                    }
+                    LOGGER.warn("Ignoring source event {} for channel {} from source {}: value is null",
+                            event.getEvent(), channelUuid, event.getSource());
+                    break;
+                }
+
+                synchronized(state)
+                {
+                    state.mSquelchAutoTrack = event.getValue().intValue() == 1;
+                    state.mDirty = true;
                 }
             }
             default -> { /* ignore other source events */ }

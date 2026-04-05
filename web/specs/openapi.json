@@ -918,10 +918,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
+                "$ref": "#/components/schemas/SetActiveDeviceRequest"
               }
             }
           },
@@ -1189,8 +1186,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1408,8 +1405,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1523,8 +1520,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1618,8 +1615,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1671,8 +1668,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -2527,6 +2524,15 @@
   },
   "components": {
     "schemas": {
+      "SetActiveDeviceRequest": {
+        "type": "object",
+        "required": ["deviceIdentifier"],
+        "properties": {
+          "deviceIdentifier": {
+            "type": "string"
+          }
+        }
+      },
       "TunerDTO": {
         "type": "object",
         "properties": {

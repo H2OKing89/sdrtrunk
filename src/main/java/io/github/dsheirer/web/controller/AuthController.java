@@ -21,6 +21,7 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.AuthTokenDTO;
 import io.github.dsheirer.web.security.JwtService;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -134,7 +135,8 @@ public class AuthController
 
         try
         {
-            if(!mJwtService.isRefreshToken(refreshToken))
+            Claims claims = mJwtService.getClaims(refreshToken);
+            if(!mJwtService.isRefreshToken(claims))
             {
                 ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
                         "Invalid or expired refresh token");
@@ -143,7 +145,7 @@ public class AuthController
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(pd);
             }
 
-            String username = mJwtService.extractUsername(refreshToken);
+            String username = claims.getSubject();
             String newAccessToken = mJwtService.generateAccessToken(username);
             String newRefreshToken = mJwtService.generateRefreshToken(username);
 
@@ -180,11 +182,11 @@ public class AuthController
         }
 
         String bearerToken = header.substring("Bearer ".length()).trim();
-        boolean accessTokenValid;
+        Claims bearerClaims;
 
         try
         {
-            accessTokenValid = !bearerToken.isBlank() && mJwtService.isAccessToken(bearerToken);
+            bearerClaims = bearerToken.isBlank() ? null : mJwtService.getClaims(bearerToken);
         }
         catch(JwtException e)
         {
@@ -195,7 +197,7 @@ public class AuthController
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(pd);
         }
 
-        if(!accessTokenValid)
+        if(bearerClaims == null || !mJwtService.isAccessToken(bearerClaims))
         {
             ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
                     "Invalid access token");
@@ -204,7 +206,7 @@ public class AuthController
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(pd);
         }
 
-        String username = mJwtService.extractUsername(bearerToken);
+        String username = bearerClaims.getSubject();
         String queryToken = mJwtService.generateQueryToken(username);
 
         return ResponseEntity.ok(new AuthTokenDTO(queryToken, JwtService.QUERY_TOKEN_EXPIRY_MS / 1_000));

@@ -31,6 +31,7 @@ export function ChannelList() {
   const [createFormResetKey, setCreateFormResetKey] = useState(0)
   const [createError, setCreateError] = useState<string | null>(null)
   const generatedRouteIdsRef = useRef<Map<string, string>>(new Map())
+  const usedGeneratedRouteIdsRef = useRef<Set<string>>(new Set())
   const warnedMissingIdSignaturesRef = useRef<Set<string>>(new Set())
   const { options: channelTypeOptions } = useChannelTypeOptions()
 
@@ -54,6 +55,13 @@ export function ChannelList() {
         hash |= 0
       }
       generatedRouteId = `generated-${Math.abs(hash).toString(36)}`
+      // Resolve hash collisions: if this hash is already used by a different signature, append a counter.
+      let suffix = 1
+      while (usedGeneratedRouteIdsRef.current.has(generatedRouteId) && generatedRouteIdsRef.current.get(generatedRouteId) !== signature) {
+        generatedRouteId = `generated-${Math.abs(hash).toString(36)}-${suffix}`
+        suffix += 1
+      }
+      usedGeneratedRouteIdsRef.current.add(generatedRouteId)
       generatedRouteIdsRef.current.set(signature, generatedRouteId)
     }
 

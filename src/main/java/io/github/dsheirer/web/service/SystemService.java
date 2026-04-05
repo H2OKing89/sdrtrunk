@@ -77,7 +77,7 @@ public class SystemService
 
         int activeChannels = (int) List.copyOf(mPlaylistManager.getChannelModel().channelList())
                 .stream()
-            .filter(Channel::isProcessing)
+                .filter(Channel::isProcessing)
                 .count();
 
         int activeTuners = mTunerManager.getDiscoveredTunerModel().getAvailableTuners().size();

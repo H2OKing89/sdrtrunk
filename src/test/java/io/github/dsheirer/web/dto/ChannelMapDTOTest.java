@@ -150,4 +150,20 @@ class ChannelMapDTOTest
                     .anyMatch(v -> "channelOrderValid".equals(v.getPropertyPath().toString())));
         }
     }
+
+    @Test
+    void rangeValidation_rejectsFirstEqualsLast()
+    {
+        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
+        {
+            Validator validator = validatorFactory.getValidator();
+            ChannelMapDTO.RangeDTO range = new ChannelMapDTO.RangeDTO(3, 3, 851_000_000L, 12_500L);
+
+            Set<ConstraintViolation<ChannelMapDTO.RangeDTO>> violations = validator.validate(range);
+
+            assertFalse(violations.isEmpty());
+            assertTrue(violations.stream()
+                    .anyMatch(v -> "channelOrderValid".equals(v.getPropertyPath().toString())));
+        }
+    }
 }
