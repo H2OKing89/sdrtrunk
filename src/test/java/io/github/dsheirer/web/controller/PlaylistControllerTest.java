@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -91,6 +92,25 @@ class PlaylistControllerTest
     }
 
     @Test
+        void switchActivePlaylist_success_returns200() throws Exception
+        {
+                when(mMockPlaylistService.switchActivePlaylist("default.xml"))
+                                .thenReturn(new PlaylistFileDTO("default.xml", "/tmp/default.xml", true));
+
+                mMvc.perform(post("/api/v1/playlists/active")
+                                                .accept(MediaType.APPLICATION_JSON)
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"name":"default.xml"}
+                                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.name").value("default.xml"))
+                                .andExpect(jsonPath("$.active").value(true));
+
+                verify(mMockPlaylistService).switchActivePlaylist("default.xml");
+        }
+
+        @Test
     void switchActivePlaylist_returns429_whenRateLimited() throws Exception
     {
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
@@ -143,9 +163,8 @@ class PlaylistControllerTest
     {
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
-        mMvc.perform(delete("/api/v1/playlists")
-                        .accept(MediaType.APPLICATION_JSON)
-                        .param("name", "default.xml"))
+        mMvc.perform(delete("/api/v1/playlists/{name}", "default.xml")
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isTooManyRequests());
 
         verifyNoInteractions(mMockPlaylistService);
@@ -170,9 +189,8 @@ class PlaylistControllerTest
     @Test
     void deletePlaylist_blankName_returns400ProblemDetail() throws Exception
     {
-        mMvc.perform(delete("/api/v1/playlists")
-                        .accept(MediaType.APPLICATION_JSON)
-                        .param("name", "   "))
+        mMvc.perform(delete("/api/v1/playlists/{name}", "   ")
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("name must not be blank"));
 

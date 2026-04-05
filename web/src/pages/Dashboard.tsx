@@ -52,15 +52,16 @@ export function Dashboard() {
     }
 
     const seeded = new Map<string, ChannelStateDTO>()
-    for (const channel of activeSeed) {
-      const key = channel.uuid ?? String(channel.id)
+    activeSeed.forEach((channel, index) => {
+      const key = channel.uuid
+        ?? (channel.id != null ? String(channel.id) : `missing-${index}`)
       seeded.set(key, {
         uuid: key,
         name: channel.name,
         processing: channel.processing,
         event: 'SNAPSHOT',
       })
-    }
+    })
     setActiveChannels(seeded)
   }, [activeSeed, connected])
 
@@ -123,7 +124,8 @@ export function Dashboard() {
   if (error) return <p className="text-red-400">Failed to load system status</p>
 
   const status = liveStatus ?? statusSeed
-  const activeList = Array.from(activeChannels.values())
+  const activeEntries = Array.from(activeChannels.entries())
+  const activeList = activeEntries.map(([, channel]) => channel)
   const uptimeHours = status && Number.isFinite(status.uptimeSeconds)
     ? Math.floor(status.uptimeSeconds / 3600)
     : null
@@ -182,9 +184,9 @@ export function Dashboard() {
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-            {activeList.map((channel, idx) => {
+            {activeEntries.map(([entryKey, channel]) => {
               const channelId = (channel as ChannelStateDTO & { id?: string | number }).id
-              const key = channel.uuid ?? (channelId != null ? `id:${channelId}` : `fallback:${idx}`)
+              const key = channel.uuid ?? (channelId != null ? `id:${channelId}` : entryKey)
               return (
               <Link
                 key={key}

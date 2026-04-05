@@ -270,7 +270,12 @@ tasks.register('buildFrontend', Exec) {
 tasks.register('copyFrontend', Copy) {
     description = 'Copy the React build output into build/generated/frontend (included in classpath as /static)'
     dependsOn 'buildFrontend'
-    onlyIf { new File("$webDir/dist").exists() }
+    doFirst {
+        if(!new File("$webDir/dist").exists())
+        {
+            throw new GradleException("Frontend build output missing at $webDir/dist after buildFrontend")
+        }
+    }
     from "$webDir/dist"
     into layout.buildDirectory.dir('generated/frontend')
 }

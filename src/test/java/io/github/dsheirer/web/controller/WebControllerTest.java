@@ -172,12 +172,12 @@ class WebControllerTest
         }
 
         @Test
-        void reloadPlaylist_returns429_whenReloadAlreadyInProgress() throws Exception
+        void reloadPlaylist_returns409_whenReloadAlreadyInProgress() throws Exception
         {
                 when(mMockSystemService.reloadPlaylist()).thenReturn(false);
 
                 mSystemMvc.perform(post("/api/v1/system/playlist/reload"))
-                                .andExpect(status().isTooManyRequests());
+                                .andExpect(status().isConflict());
         }
 
     // ── GET /api/v1/channels ─────────────────────────────────────────────────

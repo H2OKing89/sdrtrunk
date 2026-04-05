@@ -109,10 +109,8 @@ public class IconController
             }
         }
 
-        MediaType responseMediaType = mediaType != null ? mediaType : MediaType.APPLICATION_OCTET_STREAM;
-
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_TYPE, responseMediaType.toString())
+            .header(HttpHeaders.CONTENT_TYPE, mediaType.toString())
                 .contentLength(image.bytes().length)
                 .body(image.bytes());
     }

@@ -685,7 +685,7 @@ class Phase2ControllerTest
         when(mMockTunerService.addRecordingTuner(eq("/recordings/test.wav"), eq(162_550_000L)))
                 .thenReturn(created);
 
-        mTunerMvc.perform(post("/api/v1/tuners")
+        mTunerMvc.perform(post("/api/v1/tuners/recordings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"recordingPath\":\"/recordings/test.wav\",\"centerFrequencyHz\":162550000}")
                 .accept(MediaType.APPLICATION_JSON))
@@ -697,7 +697,7 @@ class Phase2ControllerTest
     @Test
     void addRecordingTuner_missingPath_returns422() throws Exception
     {
-        mTunerMvc.perform(post("/api/v1/tuners")
+                mTunerMvc.perform(post("/api/v1/tuners/recordings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"centerFrequencyHz\":162550000}")
                 .accept(MediaType.APPLICATION_JSON))
@@ -707,7 +707,7 @@ class Phase2ControllerTest
     @Test
     void addRecordingTuner_missingFrequency_returns422() throws Exception
     {
-        mTunerMvc.perform(post("/api/v1/tuners")
+                mTunerMvc.perform(post("/api/v1/tuners/recordings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"recordingPath\":\"/recordings/test.wav\"}")
                 .accept(MediaType.APPLICATION_JSON))
@@ -749,7 +749,7 @@ class Phase2ControllerTest
     {
         when(mMockTunerService.removeRecordingTuner("Recording 1234567890")).thenReturn(true);
 
-                mTunerMvc.perform(delete("/api/v1/tuners/recording/Recording 1234567890"))
+                                mTunerMvc.perform(delete("/api/v1/tuners/recordings/Recording 1234567890"))
                 .andExpect(status().isNoContent());
     }
 
@@ -759,7 +759,7 @@ class Phase2ControllerTest
         String tunerId = "Recording 2025-01-15 14:30:00";
         when(mMockTunerService.removeRecordingTuner(tunerId)).thenReturn(true);
 
-        mTunerMvc.perform(delete("/api/v1/tuners/recording/{id}", tunerId))
+                mTunerMvc.perform(delete("/api/v1/tuners/recordings/{id}", tunerId))
                 .andExpect(status().isNoContent());
     }
 
@@ -768,7 +768,7 @@ class Phase2ControllerTest
     {
         when(mMockTunerService.removeRecordingTuner("no-such-id")).thenReturn(false);
 
-                mTunerMvc.perform(delete("/api/v1/tuners/recording/no-such-id"))
+                                mTunerMvc.perform(delete("/api/v1/tuners/recordings/no-such-id"))
                 .andExpect(status().isNotFound());
     }
 }

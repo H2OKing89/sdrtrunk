@@ -189,8 +189,7 @@ function CreateChannelForm({
       className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-3"
     >
       <h2 className="text-white font-semibold text-sm">New Channel</h2>
-      {error && <p className="text-red-400 text-sm">{error}</p>}
-      {formError && <p className="text-red-400 text-sm">{formError}</p>}
+      {(formError || error) && <p className="text-red-400 text-sm">{formError || error}</p>}
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor="channel-name" className="block text-xs text-gray-400 mb-1">Name *</label>

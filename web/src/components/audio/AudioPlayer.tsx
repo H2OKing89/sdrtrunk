@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, type SyntheticEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAudioStore } from '../../store/audioStore'
 import { useAudioStream } from '../../hooks/useAudioStream'
@@ -34,6 +34,7 @@ export function AudioPlayer() {
     stop,
     setVolume,
     setMuted,
+    setStreamState,
   } = useAudioStore(useShallow(s => ({
     channelUuid: s.channelUuid,
     playing: s.playing,
@@ -45,6 +46,7 @@ export function AudioPlayer() {
     stop: s.stop,
     setVolume: s.setVolume,
     setMuted: s.setMuted,
+    setStreamState: s.setStreamState,
   })))
 
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -70,11 +72,28 @@ export function AudioPlayer() {
     ? (streamError ?? 'Audio stream unavailable')
     : null
 
+  const reportAudioError = (event: SyntheticEvent<HTMLAudioElement, Event>) => {
+    const targetError = event.currentTarget.error
+    const elementError = audioRef.current?.error
+    const mediaError = targetError ?? elementError
+    const errorMessage = mediaError
+      ? `Audio playback error${mediaError.code ? ` (code ${mediaError.code})` : ''}${mediaError.message ? `: ${mediaError.message}` : ''}`
+      : 'Audio playback error.'
+
+    console.warn('AudioPlayer: native audio element error', {
+      code: mediaError?.code,
+      message: mediaError?.message,
+      currentSrc: audioRef.current?.currentSrc,
+    })
+
+    setStreamState('error', errorMessage)
+  }
+
   return (
     <div className="shrink-0 bg-gray-900 border-t border-gray-800 px-4 py-2 flex items-center gap-4">
       {/* Hidden audio element */}
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-      <audio ref={audioRef} preload="none" className="hidden" />
+      <audio ref={audioRef} preload="none" className="hidden" onError={reportAudioError} />
 
       {/* Play / Stop */}
       <button

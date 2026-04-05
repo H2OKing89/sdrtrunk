@@ -40,7 +40,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     // TODO: replace auto-logout with proactive refresh before expiry once token lifecycle policy is finalized.
     authExpiryTimer = setTimeout(() => {
       useAuthStore.getState().logout()
-    }, Math.max(0, expiresAt - Date.now()))
+    }, Math.max(0, expiresInSeconds * 1_000))
 
     set({ isAuthenticated: true, username, accessToken: token, expiresAt })
   },

@@ -46,17 +46,17 @@ class ChannelMapDTOTest
     @Test
     void getRanges_returnsUnmodifiableList()
     {
-    ChannelMapDTO dto = new ChannelMapDTO("map-1", "Metro",
-        List.of(new ChannelMapDTO.RangeDTO(1, 4, 851_012_500L, 12_500L)));
+        ChannelMapDTO dto = new ChannelMapDTO("map-1", "Metro",
+                List.of(new ChannelMapDTO.RangeDTO(1, 4, 851_012_500L, 12_500L)));
 
-    assertThrows(UnsupportedOperationException.class,
-        () -> dto.getRanges().add(new ChannelMapDTO.RangeDTO()));
+        assertThrows(UnsupportedOperationException.class,
+                () -> dto.getRanges().add(new ChannelMapDTO.RangeDTO()));
     }
 
     @Test
     void setRanges_defensivelyCopies()
     {
-    ChannelMapDTO dto = new ChannelMapDTO("map-1", "Metro", List.of());
+        ChannelMapDTO dto = new ChannelMapDTO("map-1", "Metro", List.of());
 
         ChannelMapDTO.RangeDTO replacement = new ChannelMapDTO.RangeDTO(10, 12, 852_000_000L, 6_250L);
         List<ChannelMapDTO.RangeDTO> updated = new ArrayList<>();

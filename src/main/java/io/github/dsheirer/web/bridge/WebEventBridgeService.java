@@ -46,11 +46,13 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -73,8 +75,12 @@ public class WebEventBridgeService
     private static final int MAX_BATCH_SIZE = 500;
     /** Maximum number of flush iterations per invocation to prevent an infinite loop if events arrive faster than they drain. */
     private static final int MAX_FLUSH_ITERATIONS = 20;
+    /** Hard ceiling for queued decode events. */
+    private static final int MAX_QUEUE_SIZE = MAX_BATCH_SIZE * MAX_FLUSH_ITERATIONS;
     /** Log a warning when the pending-event queue exceeds this size. */
-    private static final int QUEUE_ALERT_THRESHOLD = MAX_BATCH_SIZE * MAX_FLUSH_ITERATIONS;
+    private static final int QUEUE_ALERT_THRESHOLD = (MAX_QUEUE_SIZE * 3) / 4;
+    /** Drop queued decode events that have waited too long to keep the stream responsive under sustained load. */
+    private static final long MAX_EVENT_AGE_MS = TimeUnit.SECONDS.toMillis(30);
     private static final long SYSTEM_STATUS_INTERVAL_MS = 2_000L;
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 5L;
 
@@ -86,11 +92,12 @@ public class WebEventBridgeService
     private final SimpMessagingTemplate mMessaging;
     private final long mEventBatchMs;
 
-    private final ConcurrentLinkedQueue<DecodeEventDTO> mPendingEvents = new ConcurrentLinkedQueue<>();
+        private final BlockingQueue<PendingDecodeEvent> mPendingEvents = new LinkedBlockingDeque<>(MAX_QUEUE_SIZE);
     private final Map<ProcessingChain, ProcessingChainRegistration> mProcessingChainRegistrations =
             new ConcurrentHashMap<>();
     private final Object mSyncLock = new Object();
-    private long mDelayedEventCount = 0L;
+        private final AtomicLong mDelayedEventCount = new AtomicLong(0L);
+        private final AtomicLong mDroppedEventCount = new AtomicLong(0L);
 
     private final ScheduledExecutorService mScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "web-event-bridge");
@@ -201,7 +208,7 @@ public class WebEventBridgeService
 
         if(mEventBatchMs > 0)
         {
-            mPendingEvents.offer(dto);
+            enqueueDecodeEvent(dto);
         }
         else
         {
@@ -225,6 +232,39 @@ public class WebEventBridgeService
                 LOGGER.warn("Error publishing call event", e);
             }
         }
+    }
+
+    private void enqueueDecodeEvent(DecodeEventDTO dto)
+    {
+        PendingDecodeEvent pending = new PendingDecodeEvent(dto, System.currentTimeMillis());
+
+        if(mPendingEvents.offer(pending))
+        {
+            int queueSize = mPendingEvents.size();
+            if(queueSize > QUEUE_ALERT_THRESHOLD)
+            {
+                LOGGER.warn("WebEventBridgeService: pending queue nearing capacity (size={} threshold={} max={})",
+                        queueSize, QUEUE_ALERT_THRESHOLD, MAX_QUEUE_SIZE);
+            }
+            return;
+        }
+
+        // Queue is full: drop oldest event to keep newest activity flowing.
+        mPendingEvents.poll();
+        long droppedTotal = mDroppedEventCount.incrementAndGet();
+
+        if(!mPendingEvents.offer(pending))
+        {
+            long finalDroppedTotal = mDroppedEventCount.incrementAndGet();
+            LOGGER.warn("WebEventBridgeService: queue overflow persisted while enqueueing event; "
+                            + "dropped oldest and newest event. droppedTotal={} queueSize={} max={}",
+                    finalDroppedTotal, mPendingEvents.size(), MAX_QUEUE_SIZE);
+            return;
+        }
+
+        LOGGER.warn("WebEventBridgeService: queue full; dropped oldest decode event to enqueue latest. "
+                        + "droppedTotal={} queueSize={} max={} alertThreshold={}",
+                droppedTotal, mPendingEvents.size(), MAX_QUEUE_SIZE, QUEUE_ALERT_THRESHOLD);
     }
 
     private void publishPerChannelEvent(DecodeEventDTO dto)
@@ -255,37 +295,56 @@ public class WebEventBridgeService
         if(queueSize > QUEUE_ALERT_THRESHOLD)
         {
             LOGGER.warn("WebEventBridgeService: pending event queue size {} exceeds alert threshold {} "
-                    + "(MAX_BATCH_SIZE={}, MAX_FLUSH_ITERATIONS={}); events may be delayed. Total delayed so far: {}",
-                    queueSize, QUEUE_ALERT_THRESHOLD, MAX_BATCH_SIZE, MAX_FLUSH_ITERATIONS, mDelayedEventCount);
+                    + "(MAX_BATCH_SIZE={}, MAX_FLUSH_ITERATIONS={}, MAX_QUEUE_SIZE={}); events may be delayed. "
+                    + "Total delayed so far: {}",
+                    queueSize, QUEUE_ALERT_THRESHOLD, MAX_BATCH_SIZE, MAX_FLUSH_ITERATIONS, MAX_QUEUE_SIZE,
+                    mDelayedEventCount.get());
         }
 
-        List<DecodeEventDTO> batch;
-        DecodeEventDTO dto;
+        int droppedThisFlush = 0;
         int iterations = 0;
+        long now = System.currentTimeMillis();
 
-        do
+        while(iterations < MAX_FLUSH_ITERATIONS)
         {
-            batch = new ArrayList<>();
-            while(batch.size() < MAX_BATCH_SIZE && (dto = mPendingEvents.poll()) != null)
+            List<DecodeEventDTO> batch = new ArrayList<>(MAX_BATCH_SIZE);
+            PendingDecodeEvent pending;
+
+            while(batch.size() < MAX_BATCH_SIZE && (pending = mPendingEvents.poll()) != null)
             {
-                batch.add(dto);
+                if(now - pending.enqueuedAtMs() > MAX_EVENT_AGE_MS)
+                {
+                    droppedThisFlush++;
+                    continue;
+                }
+
+                batch.add(pending.dto());
             }
 
-            if(!batch.isEmpty())
+            if(batch.isEmpty())
             {
-                publishDecodeBatch(batch);
+                break;
             }
+
+            publishDecodeBatch(batch);
             iterations++;
         }
-        while(!batch.isEmpty() && iterations < MAX_FLUSH_ITERATIONS);
+
+        if(droppedThisFlush > 0)
+        {
+            long droppedTotal = mDroppedEventCount.addAndGet(droppedThisFlush);
+            LOGGER.warn("WebEventBridgeService: dropped {} stale decode events older than {} ms during flush. "
+                            + "droppedTotal={} queueSize={}.",
+                    droppedThisFlush, MAX_EVENT_AGE_MS, droppedTotal, mPendingEvents.size());
+        }
 
         // Count events that remain after the iteration cap was reached.
         int remaining = mPendingEvents.size();
         if(remaining > 0)
         {
-            mDelayedEventCount += remaining;
+            long delayedTotal = mDelayedEventCount.addAndGet(remaining);
             LOGGER.warn("WebEventBridgeService: flush cap reached; {} events remain queued for later delivery. "
-                    + "Cumulative delayed: {}", remaining, mDelayedEventCount);
+                    + "Cumulative delayed: {}", remaining, delayedTotal);
         }
     }
 
@@ -342,9 +401,10 @@ public class WebEventBridgeService
 
     private void syncProcessingChainListeners()
     {
+        Map<Channel,ProcessingChain> snapshot = mChannelProcessingManager.getProcessingChainsSnapshot();
+
         synchronized(mSyncLock)
         {
-            Map<Channel,ProcessingChain> snapshot = mChannelProcessingManager.getProcessingChainsSnapshot();
             Map<ProcessingChain,Channel> channelByChain = new IdentityHashMap<>();
             snapshot.forEach((channel, chain) -> channelByChain.put(chain, channel));
 
@@ -398,6 +458,10 @@ public class WebEventBridgeService
     {
         processingChain.removeDecodeEventListener(registration.listener());
         mProcessingChainRegistrations.remove(processingChain, registration);
+    }
+
+    private record PendingDecodeEvent(DecodeEventDTO dto, long enqueuedAtMs)
+    {
     }
 
     private record ProcessingChainRegistration(Channel channel, Listener<IDecodeEvent> listener)

@@ -246,6 +246,9 @@ public class JmbeService
             }
         }
 
+        // Safe without extra synchronization: startDownload() gates the build flow with
+        // mBuilding.compareAndSet(false, true), so only one build thread updates mBuildState
+        // via recordBuildProgress at a time.
         mBuildState = new BuildProgressState(buildLog, computeProgress(buildLog), buildError);
     }
 

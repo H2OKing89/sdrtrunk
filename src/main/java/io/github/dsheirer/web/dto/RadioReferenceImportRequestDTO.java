@@ -100,7 +100,7 @@ public class RadioReferenceImportRequestDTO
 
     public List<Integer> getSiteIds()
     {
-        return mSiteIds;
+        return mSiteIds == null ? List.of() : List.copyOf(mSiteIds);
     }
 
     public void setSiteIds(List<Integer> siteIds)
@@ -110,7 +110,7 @@ public class RadioReferenceImportRequestDTO
 
     public List<Integer> getTalkgroupIds()
     {
-        return mTalkgroupIds;
+        return mTalkgroupIds == null ? List.of() : List.copyOf(mTalkgroupIds);
     }
 
     public void setTalkgroupIds(List<Integer> talkgroupIds)

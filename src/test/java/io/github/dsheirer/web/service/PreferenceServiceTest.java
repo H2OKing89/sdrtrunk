@@ -39,6 +39,34 @@ import static org.mockito.Mockito.when;
 class PreferenceServiceTest
 {
     @Test
+    void updatePreferences_acceptsValidApplicationTimeout()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        ApplicationPreference applicationPreference = mock(ApplicationPreference.class);
+        when(userPreferences.getApplicationPreference()).thenReturn(applicationPreference);
+
+        PreferenceService service = new PreferenceService(userPreferences);
+
+        service.updatePreferences("application", Map.of("channelAutoStartTimeout", 30));
+
+        verify(applicationPreference).setChannelAutoStartTimeout(30);
+    }
+
+    @Test
+    void updatePreferences_acceptsValidWebMutationRateLimitAtIntMax()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        WebServerPreference webServerPreference = mock(WebServerPreference.class);
+        when(userPreferences.getWebServerPreference()).thenReturn(webServerPreference);
+
+        PreferenceService service = new PreferenceService(userPreferences);
+
+        service.updatePreferences("web", Map.of("mutationRateLimitRps", Integer.MAX_VALUE));
+
+        verify(webServerPreference).setMutationRateLimitRps(Integer.MAX_VALUE);
+    }
+
+    @Test
     void updatePreferences_rejectsOutOfRangeIntegerValues()
     {
         UserPreferences userPreferences = mock(UserPreferences.class);

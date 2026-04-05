@@ -80,11 +80,14 @@ public final class UuidValidationUtils
             return "entity";
         }
 
-        if("ChannelMap".equals(entityLabel))
-        {
-            return "channel map";
-        }
+        String normalized = entityLabel.trim()
+                .replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2")
+                .replaceAll("([a-z0-9])([A-Z])", "$1 $2")
+                .replace('_', ' ')
+                .replace('-', ' ')
+                .replaceAll("\\s+", " ")
+                .trim();
 
-        return entityLabel.toLowerCase(Locale.ROOT);
+        return normalized.isEmpty() ? "entity" : normalized.toLowerCase(Locale.ROOT);
     }
 }

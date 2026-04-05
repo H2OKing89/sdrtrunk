@@ -27,7 +27,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -43,7 +42,10 @@ class PlaylistServiceTest
     Path mTempDir;
 
     @ParameterizedTest
-    @ValueSource(strings = {"../escape", "..\\escape", "foo/../escape", "foo/..\\escape"})
+        @ValueSource(strings = {
+            "../escape", "..\\escape", "foo/../escape", "foo/..\\escape",
+            "..", "...", "./escape", "escape/."
+        })
     void createPlaylist_rejectsPathTraversalName(String name) throws Exception
     {
         UserPreferences userPreferences = mock(UserPreferences.class);
@@ -65,7 +67,10 @@ class PlaylistServiceTest
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"../escape", "..\\escape", "foo/../escape", "foo/..\\escape"})
+        @ValueSource(strings = {
+            "../escape", "..\\escape", "foo/../escape", "foo/..\\escape",
+            "..", "...", "./escape", "escape/."
+        })
     void clonePlaylist_rejectsPathTraversalNameBeforeSaving(String name) throws Exception
     {
         UserPreferences userPreferences = mock(UserPreferences.class);

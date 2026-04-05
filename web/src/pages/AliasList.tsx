@@ -236,6 +236,36 @@ function parseIntegerField(value: string, label: string): { value?: number; erro
   return { value: parsed }
 }
 
+function createIdentifierDTO(fields: {
+  type: WritableIdentifierType
+  protocol?: string | null
+  value?: number | null
+  minValue?: number | null
+  maxValue?: number | null
+  wacn?: number | null
+  system?: number | null
+  esn?: string | null
+  channelName?: string | null
+}): AliasIdentifierDTO {
+  return {
+    type: fields.type,
+    protocol: fields.protocol ?? null,
+    value: fields.value ?? null,
+    minValue: fields.minValue ?? null,
+    maxValue: fields.maxValue ?? null,
+    wacn: fields.wacn ?? null,
+    system: fields.system ?? null,
+    status: null,
+    channelName: fields.channelName ?? null,
+    priority: null,
+    esn: fields.esn ?? null,
+    dcsCode: null,
+    loJackId: null,
+    loJackFunction: null,
+    displayValue: null,
+  }
+}
+
 function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number): { dto?: AliasIdentifierDTO; error?: string } {
   const label = `Identifier ${index + 1}`
 
@@ -243,7 +273,7 @@ function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number):
     case 'TALKGROUP': {
       const value = parseIntegerField(identifier.value, `${label} value`)
       if (value.error) return { error: value.error }
-      return { dto: { type: identifier.type, protocol: identifier.protocol, value: value.value ?? null, minValue: null, maxValue: null, wacn: null, system: null, status: null, channelName: null, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+      return { dto: createIdentifierDTO({ type: identifier.type, protocol: identifier.protocol, value: value.value ?? null }) }
     }
     case 'TALKGROUP_RANGE': {
       const minValue = parseIntegerField(identifier.minValue, `${label} min value`)
@@ -253,12 +283,19 @@ function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number):
       if ((minValue.value ?? 0) > (maxValue.value ?? 0)) {
         return { error: `${label} must have min value less than or equal to max value.` }
       }
-      return { dto: { type: identifier.type, protocol: identifier.protocol, value: null, minValue: minValue.value ?? null, maxValue: maxValue.value ?? null, wacn: null, system: null, status: null, channelName: null, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+      return {
+        dto: createIdentifierDTO({
+          type: identifier.type,
+          protocol: identifier.protocol,
+          minValue: minValue.value ?? null,
+          maxValue: maxValue.value ?? null,
+        }),
+      }
     }
     case 'RADIO_ID': {
       const value = parseIntegerField(identifier.value, `${label} value`)
       if (value.error) return { error: value.error }
-      return { dto: { type: identifier.type, protocol: identifier.protocol, value: value.value ?? null, minValue: null, maxValue: null, wacn: null, system: null, status: null, channelName: null, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+      return { dto: createIdentifierDTO({ type: identifier.type, protocol: identifier.protocol, value: value.value ?? null }) }
     }
     case 'RADIO_ID_RANGE': {
       const minValue = parseIntegerField(identifier.minValue, `${label} min value`)
@@ -268,7 +305,14 @@ function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number):
       if ((minValue.value ?? 0) > (maxValue.value ?? 0)) {
         return { error: `${label} must have min value less than or equal to max value.` }
       }
-      return { dto: { type: identifier.type, protocol: identifier.protocol, value: null, minValue: minValue.value ?? null, maxValue: maxValue.value ?? null, wacn: null, system: null, status: null, channelName: null, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+      return {
+        dto: createIdentifierDTO({
+          type: identifier.type,
+          protocol: identifier.protocol,
+          minValue: minValue.value ?? null,
+          maxValue: maxValue.value ?? null,
+        }),
+      }
     }
     case 'P25_FULLY_QUALIFIED_TALKGROUP':
     case 'P25_FULLY_QUALIFIED_RADIO_ID': {
@@ -278,21 +322,28 @@ function buildIdentifierDTO(identifier: EditableAliasIdentifier, index: number):
       if (system.error) return { error: system.error }
       const value = parseIntegerField(identifier.value, `${label} value`)
       if (value.error) return { error: value.error }
-      return { dto: { type: identifier.type, protocol: null, value: value.value ?? null, minValue: null, maxValue: null, wacn: wacn.value ?? null, system: system.value ?? null, status: null, channelName: null, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+      return {
+        dto: createIdentifierDTO({
+          type: identifier.type,
+          value: value.value ?? null,
+          wacn: wacn.value ?? null,
+          system: system.value ?? null,
+        }),
+      }
     }
     case 'ESN': {
       const esn = identifier.esn.trim()
       if (!esn) {
         return { error: `${label} ESN is required.` }
       }
-      return { dto: { type: identifier.type, protocol: null, value: null, minValue: null, maxValue: null, wacn: null, system: null, status: null, channelName: null, priority: null, esn, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+      return { dto: createIdentifierDTO({ type: identifier.type, esn }) }
     }
     case 'BROADCAST_CHANNEL': {
       const channelName = identifier.channelName.trim()
       if (!channelName) {
         return { error: `${label} channel name is required.` }
       }
-      return { dto: { type: identifier.type, protocol: null, value: null, minValue: null, maxValue: null, wacn: null, system: null, status: null, channelName, priority: null, esn: null, dcsCode: null, loJackId: null, loJackFunction: null, displayValue: null } }
+      return { dto: createIdentifierDTO({ type: identifier.type, channelName }) }
     }
   }
 }

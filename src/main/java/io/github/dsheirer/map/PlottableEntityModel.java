@@ -35,12 +35,15 @@ import java.util.Map;
 import java.util.TreeSet;
 
 import javax.swing.table.AbstractTableModel;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Table model for plottable entity history elements.
  */
 public class PlottableEntityModel extends AbstractTableModel implements Listener<PlottableDecodeEvent>
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(PlottableEntityModel.class);
     private static final int COLUMN_ID = 0;
     private static final int COLUMN_ALIAS = 1;
     private static final int COLUMN_ALIAS_LIST = 2;
@@ -79,11 +82,18 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
 
                 for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
                 {
-                    for(PlottableEntityHistory entityHistory : removed)
+                    try
                     {
-                        listener.removePlottableEntity(entityHistory);
+                        for(PlottableEntityHistory entityHistory : removed)
+                        {
+                            listener.removePlottableEntity(entityHistory);
+                        }
+                        listener.entitiesUpdated();
                     }
-                    listener.entitiesUpdated();
+                    catch(Exception e)
+                    {
+                        LOGGER.warn("Error notifying plottable update listener {} while deleting all tracks", listener, e);
+                    }
                 }
             }
         };
@@ -164,7 +174,15 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
 
                     for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
                     {
-                        listener.removePlottableEntity(track);
+                        try
+                        {
+                            listener.removePlottableEntity(track);
+                        }
+                        catch(Exception e)
+                        {
+                            LOGGER.warn("Error notifying plottable update listener {} while removing track {}",
+                                    listener, track, e);
+                        }
                     }
                 }
 
@@ -173,7 +191,14 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
 
             for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
             {
-                listener.entitiesUpdated();
+                try
+                {
+                    listener.entitiesUpdated();
+                }
+                catch(Exception e)
+                {
+                    LOGGER.warn("Error notifying plottable update listener {} after delete", listener, e);
+                }
             }
         };
 

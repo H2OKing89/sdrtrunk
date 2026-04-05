@@ -41,6 +41,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,13 +96,19 @@ public class WebSpectralService extends AbstractWebSocketHandler
     /** Reverse map: session → tunerId, used during close/error to find the group quickly. */
     private final Map<String, String> mSessionToTunerId = new ConcurrentHashMap<>();
 
-    /** Executor used for non-blocking WebSocket sends — insulates the DFT callback thread from slow clients. */
-    private final java.util.concurrent.ExecutorService mSendExecutor =
-            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+    /** Executor used for non-blocking WebSocket sends — bounded to avoid unbounded backlog under slow clients. */
+    private final ThreadPoolExecutor mSendExecutor = new ThreadPoolExecutor(
+            2,
+            2,
+            30L,
+            TimeUnit.SECONDS,
+            new LinkedBlockingDeque<>(512),
+            r -> {
                 Thread t = new Thread(r, "web-spectrum-send");
                 t.setDaemon(true);
                 return t;
-            });
+            },
+            new ThreadPoolExecutor.DiscardOldestPolicy());
 
     public WebSpectralService(TunerManager tunerManager)
     {
@@ -409,24 +418,32 @@ public class WebSpectralService extends AbstractWebSocketHandler
                 {
                     continue;
                 }
-                mSendExecutor.execute(() -> {
-                    try
-                    {
-                        synchronized(session)
+                try
+                {
+                    mSendExecutor.execute(() -> {
+                        try
                         {
-                            if(session.isOpen())
+                            synchronized(session)
                             {
-                                session.sendMessage(message);
+                                if(session.isOpen())
+                                {
+                                    session.sendMessage(message);
+                                }
                             }
                         }
-                    }
-                    catch(IOException e)
-                    {
-                        LOGGER.debug("Spectrum WebSocket: send failed on session {} — removing: {}",
-                                session.getId(), e.getMessage());
-                        // Removal happens via afterConnectionClosed / handleTransportError
-                    }
-                });
+                        catch(IOException e)
+                        {
+                            LOGGER.debug("Spectrum WebSocket: send failed on session {} — removing: {}",
+                                    session.getId(), e.getMessage());
+                            // Removal happens via afterConnectionClosed / handleTransportError
+                        }
+                    });
+                }
+                catch(RejectedExecutionException e)
+                {
+                    LOGGER.debug("Spectrum WebSocket: dropped queued frame for session {} (send executor saturated)",
+                            session.getId());
+                }
             }
         }
     }

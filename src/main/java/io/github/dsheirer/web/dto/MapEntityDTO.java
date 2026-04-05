@@ -64,6 +64,18 @@ public class MapEntityDTO
 
     public void setLatitude(Double latitude)
     {
+        if(latitude != null)
+        {
+            if(!Double.isFinite(latitude))
+            {
+                throw new IllegalArgumentException("latitude must be finite, got: " + latitude);
+            }
+            if(latitude < -90.0 || latitude > 90.0)
+            {
+                throw new IllegalArgumentException("latitude must be in [-90, 90], got: " + latitude);
+            }
+        }
+
         this.latitude = latitude;
     }
 
@@ -74,6 +86,18 @@ public class MapEntityDTO
 
     public void setLongitude(Double longitude)
     {
+        if(longitude != null)
+        {
+            if(!Double.isFinite(longitude))
+            {
+                throw new IllegalArgumentException("longitude must be finite, got: " + longitude);
+            }
+            if(longitude < -180.0 || longitude > 180.0)
+            {
+                throw new IllegalArgumentException("longitude must be in [-180, 180], got: " + longitude);
+            }
+        }
+
         this.longitude = longitude;
     }
 

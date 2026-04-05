@@ -133,9 +133,11 @@ class JwtSecurityConfigTest
         config.authenticationEntryPoint().commence(request, response, new BadCredentialsException("bad credentials"));
 
         JsonNode body = objectMapper.readTree(response.getContentAsString());
+        String contentType = response.getContentType();
 
         assertEquals(401, response.getStatus());
-        assertTrue(response.getContentType().startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE));
+        assertNotNull(contentType);
+        assertTrue(contentType.startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE));
         assertEquals("Unauthorized", body.get("title").asText());
         assertEquals("Authentication required", body.get("detail").asText());
         assertEquals(401, body.get("status").asInt());

@@ -332,9 +332,10 @@ public class WebConfiguration implements WebMvcConfigurer
 
     @Bean
     public RecordingController recordingController(RecordingService recordingService,
-                                                    MessageRecordingService messageRecordingService)
+                                                   MessageRecordingService messageRecordingService,
+                                                   MutationRateLimiter mutationRateLimiter)
     {
-        return new RecordingController(recordingService, messageRecordingService);
+        return new RecordingController(recordingService, messageRecordingService, mutationRateLimiter);
     }
 
     @Bean

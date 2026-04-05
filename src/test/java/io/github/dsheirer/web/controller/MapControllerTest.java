@@ -109,6 +109,7 @@ class MapControllerTest
         mMvc.perform(delete("/api/v1/map/entities"))
                 .andExpect(status().isNoContent());
 
+                verify(mMockMutationRateLimiter).tryAcquire(any());
         verify(mMockMapEntityService).deleteAllEntities();
         verify(mMockWebMapBridgeService).publishSnapshotAsync();
     }

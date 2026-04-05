@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, tunersApi, type TunerDTO } from '../api/client'
@@ -129,7 +129,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
   const [showControls, setShowControls] = useState(false)
   const [frequencyInput, setFrequencyInput] = useState(() => toFrequencyInputValue(tuner.centerFrequencyHz))
   const [hardwareForm, setHardwareForm] = useState<TunerHardwareFormState>(() => createHardwareFormState(tuner))
+  const [isDirty, setIsDirty] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const wasControlsOpenRef = useRef(showControls)
 
   const statusColor = STATUS_COLOR[tuner.status] ?? 'text-gray-400'
   const canMutate = tuner.status !== 'REMOVED'
@@ -137,14 +139,26 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
   const fieldIdPrefix = `tuner-${tuner.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`
 
   useEffect(() => {
+    const justOpened = showControls && !wasControlsOpenRef.current
+    wasControlsOpenRef.current = showControls
+
     if (!showControls) {
+      if (isDirty) {
+        setIsDirty(false)
+      }
       return
     }
 
-    setFrequencyInput(toFrequencyInputValue(tuner.centerFrequencyHz))
-    setHardwareForm(createHardwareFormState(tuner))
+    if (justOpened || !isDirty) {
+      setFrequencyInput(toFrequencyInputValue(tuner.centerFrequencyHz))
+      setHardwareForm(createHardwareFormState(tuner))
+      if (isDirty) {
+        setIsDirty(false)
+      }
+    }
   }, [
     showControls,
+    isDirty,
     tuner.centerFrequencyHz,
     tuner.frequencyCorrection,
     tuner.biasTEnabled,
@@ -162,6 +176,15 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
     queryClient.setQueryData<TunerDTO[]>(['tuners'], (existing) => patchTunerList(existing, updated))
     setFrequencyInput(toFrequencyInputValue(updated.centerFrequencyHz))
     setHardwareForm(createHardwareFormState(updated))
+    setIsDirty(false)
+  }
+
+  function updateHardwareFormField<K extends keyof TunerHardwareFormState>(
+    field: K,
+    value: TunerHardwareFormState[K],
+  ) {
+    setHardwareForm((current) => ({ ...current, [field]: value }))
+    setIsDirty(true)
   }
 
   const enabledMutation = useMutation({
@@ -192,11 +215,11 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
   })
 
   function toggleControls() {
-    if (!showControls) {
-      setFrequencyInput(toFrequencyInputValue(tuner.centerFrequencyHz))
-      setHardwareForm(createHardwareFormState(tuner))
-      setErrorMessage(null)
+    if (showControls) {
+      setIsDirty(false)
     }
+
+    setErrorMessage(null)
 
     setShowControls((current) => !current)
   }
@@ -363,7 +386,10 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                 <input
                   id={`${fieldIdPrefix}-center-frequency`}
                   value={frequencyInput}
-                  onChange={(event) => setFrequencyInput(event.target.value)}
+                  onChange={(event) => {
+                    setFrequencyInput(event.target.value)
+                    setIsDirty(true)
+                  }}
                   placeholder="851.012500"
                   inputMode="decimal"
                   className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
@@ -393,7 +419,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                       <input
                         id={`${fieldIdPrefix}-frequency-correction`}
                         value={hardwareForm.frequencyCorrection}
-                        onChange={(event) => setHardwareForm((current) => ({ ...current, frequencyCorrection: event.target.value }))}
+                        onChange={(event) => updateHardwareFormField('frequencyCorrection', event.target.value)}
                         inputMode="decimal"
                         className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
                       />
@@ -405,7 +431,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                       <input
                         id={`${fieldIdPrefix}-lna-gain`}
                         value={hardwareForm.lnaGain}
-                        onChange={(event) => setHardwareForm((current) => ({ ...current, lnaGain: event.target.value }))}
+                        onChange={(event) => updateHardwareFormField('lnaGain', event.target.value)}
                         inputMode="numeric"
                         className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
                       />
@@ -417,7 +443,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                       <input
                         id={`${fieldIdPrefix}-if-gain`}
                         value={hardwareForm.ifGain}
-                        onChange={(event) => setHardwareForm((current) => ({ ...current, ifGain: event.target.value }))}
+                        onChange={(event) => updateHardwareFormField('ifGain', event.target.value)}
                         inputMode="numeric"
                         className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
                       />
@@ -429,7 +455,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                       <input
                         id={`${fieldIdPrefix}-mixer-gain`}
                         value={hardwareForm.mixerGain}
-                        onChange={(event) => setHardwareForm((current) => ({ ...current, mixerGain: event.target.value }))}
+                        onChange={(event) => updateHardwareFormField('mixerGain', event.target.value)}
                         inputMode="numeric"
                         className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
                       />
@@ -441,7 +467,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                       <input
                         id={`${fieldIdPrefix}-baseband-gr`}
                         value={hardwareForm.basebandGainReduction}
-                        onChange={(event) => setHardwareForm((current) => ({ ...current, basebandGainReduction: event.target.value }))}
+                        onChange={(event) => updateHardwareFormField('basebandGainReduction', event.target.value)}
                         inputMode="numeric"
                         className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
                       />
@@ -453,7 +479,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                       <select
                         id={`${fieldIdPrefix}-agc-mode`}
                         value={hardwareForm.agcMode}
-                        onChange={(event) => setHardwareForm((current) => ({ ...current, agcMode: event.target.value }))}
+                        onChange={(event) => updateHardwareFormField('agcMode', event.target.value)}
                         className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
                       >
                         {RSP_AGC_OPTIONS.map((option) => (
@@ -468,7 +494,7 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                       <select
                         id={`${fieldIdPrefix}-antenna-selection`}
                         value={hardwareForm.antennaSelection}
-                        onChange={(event) => setHardwareForm((current) => ({ ...current, antennaSelection: event.target.value }))}
+                        onChange={(event) => updateHardwareFormField('antennaSelection', event.target.value)}
                         className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
                       >
                         {RSP2_ANTENNA_OPTIONS.map((option) => (
@@ -480,25 +506,28 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
 
                   {tuner.biasTEnabled != null && (
                     <CheckboxField
+                      id={`${fieldIdPrefix}-bias-t`}
                       label="Bias-T Power"
                       checked={hardwareForm.biasTEnabled}
-                      onChange={(checked) => setHardwareForm((current) => ({ ...current, biasTEnabled: checked }))}
+                      onChange={(checked) => updateHardwareFormField('biasTEnabled', checked)}
                     />
                   )}
 
                   {tuner.lnaAgc != null && (
                     <CheckboxField
+                      id={`${fieldIdPrefix}-lna-agc`}
                       label="LNA AGC"
                       checked={hardwareForm.lnaAgc}
-                      onChange={(checked) => setHardwareForm((current) => ({ ...current, lnaAgc: checked }))}
+                      onChange={(checked) => updateHardwareFormField('lnaAgc', checked)}
                     />
                   )}
 
                   {tuner.mixerAgc != null && (
                     <CheckboxField
+                      id={`${fieldIdPrefix}-mixer-agc`}
                       label="Mixer AGC"
                       checked={hardwareForm.mixerAgc}
-                      onChange={(checked) => setHardwareForm((current) => ({ ...current, mixerAgc: checked }))}
+                      onChange={(checked) => updateHardwareFormField('mixerAgc', checked)}
                     />
                   )}
                 </div>
@@ -513,7 +542,9 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
                   </button>
                   <button
                     onClick={() => {
+                      setFrequencyInput(toFrequencyInputValue(tuner.centerFrequencyHz))
                       setHardwareForm(createHardwareFormState(tuner))
+                      setIsDirty(false)
                       setErrorMessage(null)
                     }}
                     className="px-4 py-2 rounded bg-gray-800 text-white text-sm hover:bg-gray-700 transition-colors"
@@ -551,23 +582,26 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 }
 
 function CheckboxField({
+  id,
   label,
   checked,
   onChange,
 }: {
+  id?: string
   label: string
   checked: boolean
   onChange: (checked: boolean) => void
 }) {
   return (
-    <label className="flex items-center gap-3 rounded border border-gray-800 bg-gray-900 px-3 py-2 text-sm text-gray-200">
+    <div className="flex items-center gap-3 rounded border border-gray-800 bg-gray-900 px-3 py-2 text-sm text-gray-200">
       <input
+        id={id}
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
         className="h-4 w-4 rounded"
       />
-      <span>{label}</span>
-    </label>
+      <label htmlFor={id}>{label}</label>
+    </div>
   )
 }

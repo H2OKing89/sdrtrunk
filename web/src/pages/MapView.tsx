@@ -82,7 +82,7 @@ function getEntityColor(entity: MapEntityDTO) {
 
 function getTrackCoordinates(entity: MapEntityDTO, trackHistoryLength: number) {
   return [...(entity.trackHistory ?? [])]
-    .slice(0, Math.max(1, trackHistoryLength))
+    .slice(0, trackHistoryLength)
     .reverse()
     .map((point) => [point.latitude, point.longitude] as L.LatLngExpression)
 }
@@ -169,6 +169,8 @@ export function MapView() {
   const reconcileTimerRef = useRef<number | null>(null)
   const lastPersistedViewRef = useRef(viewKey(DEFAULT_VIEW))
   const hasAppliedSavedViewRef = useRef(false)
+  const hasReceivedStompRef = useRef(false)
+  const lastPannedCoordsRef = useRef<L.LatLngTuple | null>(null)
 
   const { data: initialEntities = [], isLoading: isLoadingEntities, error: entitiesError } = useQuery({
     queryKey: ['map', 'entities'],
@@ -306,11 +308,12 @@ export function MapView() {
             entry.marker.bindPopup(popupContent)
           }
         } else {
-          entry.marker = L.circleMarker(coordinates)
-          applyMarkerStyle(entry.marker, color, isSelected)
-          entry.marker.bindPopup(popupContent)
-          entry.marker.on('click', () => handleMarkerClick(entity.id, entry.marker!.getLatLng()))
-          entry.marker.addTo(layerGroup)
+          const marker = L.circleMarker(coordinates)
+          applyMarkerStyle(marker, color, isSelected)
+          marker.bindPopup(popupContent)
+          marker.on('click', () => handleMarkerClick(entity.id, marker.getLatLng()))
+          marker.addTo(layerGroup)
+          entry.marker = marker
         }
 
         if (isSelected) {
@@ -345,6 +348,10 @@ export function MapView() {
   })
 
   useEffect(() => {
+    if (hasReceivedStompRef.current) {
+      return
+    }
+
     setEntities(initialEntities)
   }, [initialEntities])
 
@@ -503,14 +510,31 @@ export function MapView() {
   }, [selectedId, updateSelectionStyle])
 
   useEffect(() => {
+    lastPannedCoordsRef.current = null
+  }, [followId])
+
+  useEffect(() => {
     if (!followId) {
+      lastPannedCoordsRef.current = null
       return
     }
 
     const followed = entities.find((entity) => entity.id === followId)
     const coordinates = followed ? getEntityCoordinates(followed) : null
-    if (coordinates && mapRef.current) {
+    if (!coordinates) {
+      lastPannedCoordsRef.current = null
+      return
+    }
+
+    const [lat, lng] = coordinates
+    const previous = lastPannedCoordsRef.current
+    if (previous && previous[0] === lat && previous[1] === lng) {
+      return
+    }
+
+    if (mapRef.current) {
       mapRef.current.panTo(coordinates)
+      lastPannedCoordsRef.current = [lat, lng]
     }
   }, [entities, followId])
 
@@ -532,6 +556,7 @@ export function MapView() {
         })
       }
 
+      hasReceivedStompRef.current = true
       setEntities(nextEntities)
       queryClient.setQueryData(['map', 'entities'], nextEntities)
     } catch (error) {

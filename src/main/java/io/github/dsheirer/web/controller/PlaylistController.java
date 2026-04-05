@@ -35,10 +35,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -180,9 +180,9 @@ public class PlaylistController
         }
     }
 
-    @DeleteMapping
+    @DeleteMapping("/{name}")
     @Operation(summary = "Delete a named playlist file (rejected if it is the active playlist)")
-    public ResponseEntity<Void> deletePlaylist(@RequestParam String name,
+    public ResponseEntity<Void> deletePlaylist(@PathVariable String name,
                                                HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))

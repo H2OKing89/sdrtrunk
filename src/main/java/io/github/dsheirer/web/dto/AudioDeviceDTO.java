@@ -22,6 +22,6 @@ package io.github.dsheirer.web.dto;
 /**
  * DTO for a Java Sound audio output device.
  */
-public record AudioDeviceDTO(String name, String description, boolean active)
+public record AudioDeviceDTO(String id, String name, String description, boolean active)
 {
 }

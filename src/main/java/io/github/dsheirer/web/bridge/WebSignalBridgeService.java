@@ -138,7 +138,11 @@ public class WebSignalBridgeService
         for(Map.Entry<String, ChannelSignalState> entry : mSignalStates.entrySet())
         {
             ChannelSignalState state = entry.getValue();
-            SignalQualityDTO dto;
+            String channelUuid;
+            double powerDb;
+            double peakPowerDb;
+            double squelchThresholdDb;
+            boolean squelchAutoTrack;
 
             synchronized(state)
             {
@@ -155,15 +159,21 @@ public class WebSignalBridgeService
                 }
 
                 state.mDirty = false;
-                dto = new SignalQualityDTO(
-                        entry.getKey(),
-                        state.mPowerDb,
-                        state.mPeakPowerDb,
-                        state.mSquelchThresholdDb,
-                        state.mSquelchAutoTrack,
-                        now
-                );
+                channelUuid = entry.getKey();
+                powerDb = state.mPowerDb;
+                peakPowerDb = state.mPeakPowerDb;
+                squelchThresholdDb = state.mSquelchThresholdDb;
+                squelchAutoTrack = state.mSquelchAutoTrack;
             }
+
+            SignalQualityDTO dto = new SignalQualityDTO(
+                    channelUuid,
+                    powerDb,
+                    peakPowerDb,
+                    squelchThresholdDb,
+                    squelchAutoTrack,
+                    now
+            );
 
             try
             {
@@ -171,7 +181,7 @@ public class WebSignalBridgeService
             }
             catch(Exception e)
             {
-                LOGGER.warn("Error publishing signal quality for channel {}", entry.getKey(), e);
+                LOGGER.warn("Error publishing signal quality for channel {}", channelUuid, e);
             }
         }
     }

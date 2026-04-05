@@ -20,7 +20,6 @@
 package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import java.util.Objects;
 
 /**
@@ -35,7 +34,6 @@ public class NameRequest
     @NotBlank(message = "Name is required")
     private String name;
 
-    @Size(min = 1, message = "sourceName must not be empty when provided")
     private String sourceName;
 
     public NameRequest()

@@ -21,16 +21,19 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.DecodedMessageDTO;
 import io.github.dsheirer.web.dto.RecordingDTO;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.MessageRecordingService;
 import io.github.dsheirer.web.service.RecordingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -55,11 +58,15 @@ public class RecordingController
 {
     private final RecordingService mRecordingService;
     private final MessageRecordingService mMessageRecordingService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
-    public RecordingController(RecordingService recordingService, MessageRecordingService messageRecordingService)
+    public RecordingController(RecordingService recordingService,
+                               MessageRecordingService messageRecordingService,
+                               MutationRateLimiter mutationRateLimiter)
     {
         mRecordingService = recordingService;
         mMessageRecordingService = messageRecordingService;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @GetMapping
@@ -108,8 +115,14 @@ public class RecordingController
     @Operation(summary = "Decode a binary recording (.bits) file")
     public ResponseEntity<List<DecodedMessageDTO>> decode(
             @RequestParam("file") MultipartFile file,
-            @RequestParam("protocol") String protocol) throws IOException
+            @RequestParam("protocol") String protocol,
+            HttpServletRequest request) throws IOException
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         if(file.isEmpty())
         {
             return ResponseEntity.badRequest().build();

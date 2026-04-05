@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -68,7 +69,7 @@ class CalibrationControllerTest
     {
         CalibrationStatusDTO status = new CalibrationStatusDTO(true, false, true, 1, 12, "FFT", 42);
         when(mMockCalibrationService.getStatus()).thenReturn(status);
-        org.mockito.Mockito.doThrow(new IllegalStateException("A calibration run is already in progress"))
+        doThrow(new IllegalStateException("A calibration run is already in progress"))
                 .when(mMockCalibrationService)
                 .startCalibration(mMockMessaging);
 
@@ -76,6 +77,21 @@ class CalibrationControllerTest
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.running").value(true))
                 .andExpect(jsonPath("$.percentComplete").value(42));
+    }
+
+    @Test
+    void run_returns202WhenCalibrationStartsSuccessfully() throws Exception
+    {
+        CalibrationStatusDTO status = new CalibrationStatusDTO(true, false, true, 1, 12, "FFT", 42);
+        when(mMockCalibrationService.getStatus()).thenReturn(status);
+
+        mMvc.perform(post("/api/v1/calibration/run").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.running").value(true))
+                .andExpect(jsonPath("$.percentComplete").value(42));
+
+        verify(mMockCalibrationService).startCalibration(mMockMessaging);
+        verify(mMockCalibrationService).getStatus();
     }
 
     @Test
@@ -99,6 +115,20 @@ class CalibrationControllerTest
 
         verifyNoInteractions(mMockCalibrationService);
     }
+
+        @Test
+        void reset_returns200WhenSuccessful() throws Exception
+        {
+                CalibrationStatusDTO status = new CalibrationStatusDTO(false, true, false, 0, 12, null, 100);
+                when(mMockCalibrationService.resetCalibrations()).thenReturn(status);
+
+                mMvc.perform(post("/api/v1/calibration/reset").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.running").value(false))
+                                .andExpect(jsonPath("$.hideDialog").value(true));
+
+                verify(mMockCalibrationService).resetCalibrations();
+        }
 
     @Test
     void reset_returns409WhenCalibrationAlreadyRunning() throws Exception

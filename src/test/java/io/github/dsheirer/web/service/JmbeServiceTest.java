@@ -94,7 +94,7 @@ class JmbeServiceTest
         assertFalse(succeeded.isBuilding());
         assertNull(succeeded.getBuildError());
         assertEquals(100, succeeded.getBuildProgress());
-        verify(mMessaging, atLeastOnce()).convertAndSend(eq("/topic/jmbe/status"), any(Object.class));
+        verify(mMessaging, atLeastOnce()).convertAndSend(eq("/topic/jmbe/status"), any(JmbeStatusDTO.class));
     }
 
     @Test
@@ -125,7 +125,7 @@ class JmbeServiceTest
     {
         Release release = new Release(null, new JsonObject());
         Deque<java.util.function.Function<TestBuildCallbacks, Runnable>> taskFactories = new ArrayDeque<>();
-        taskFactories.add(callbacks -> callbacks.onSuccess());
+        taskFactories.add(callbacks -> () -> callbacks.onSuccess().run());
 
         TestJmbeService service = new TestJmbeService(mUserPreferences, mMessaging, release, taskFactories);
 

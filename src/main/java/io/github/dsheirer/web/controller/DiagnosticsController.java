@@ -51,7 +51,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 @Tag(name = "Diagnostics", description = "Diagnostic report generation and log access")
 public class DiagnosticsController
 {
-    private static final Logger mLog = LoggerFactory.getLogger(DiagnosticsController.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(DiagnosticsController.class);
 
     private final DiagnosticsService mDiagnosticsService;
 
@@ -71,7 +71,7 @@ public class DiagnosticsController
         }
         catch(IOException e)
         {
-            mLog.error("Failed to generate processing report", e);
+            LOGGER.error("Failed to generate processing report", e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "Failed to generate processing report: " + e.getMessage());
         }
@@ -89,7 +89,7 @@ public class DiagnosticsController
         }
         catch(IOException e)
         {
-            mLog.error("Failed to generate thread-dump report", e);
+            LOGGER.error("Failed to generate thread-dump report", e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "Failed to generate thread-dump: " + e.getMessage());
         }
@@ -126,7 +126,7 @@ public class DiagnosticsController
             }
             catch(IOException e)
             {
-                mLog.error("Failed streaming diagnostic report '{}': {}", fileName, e.getMessage(), e);
+                LOGGER.error("Failed streaming diagnostic report '{}': {}", fileName, e.getMessage(), e);
                 throw new UncheckedIOException("Failed streaming diagnostic report '" + fileName + "'", e);
             }
             finally
@@ -137,7 +137,7 @@ public class DiagnosticsController
                 }
                 catch(IOException deleteEx)
                 {
-                    mLog.warn("Failed to delete temp report '{}': {}", fileName, deleteEx.getMessage());
+                    LOGGER.warn("Failed to delete temp report '{}': {}", fileName, deleteEx.getMessage());
                 }
             }
         };

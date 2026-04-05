@@ -219,6 +219,7 @@ public class AuthController
         ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE_NAME, refreshToken)
             .path(REFRESH_COOKIE_PATH)
             .httpOnly(true)
+            .secure(true)
             .sameSite("Strict")
             .maxAge(JwtService.REFRESH_TOKEN_EXPIRY_MS / 1_000)
             .build();

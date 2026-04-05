@@ -79,7 +79,7 @@ public class AliasController
     {
         return mAliasService.getAliasesByList(name)
                 .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+                .orElseThrow(() -> new NoSuchElementException("Alias list not found: " + name));
     }
 
     // ── Writes ────────────────────────────────────────────────────────────────

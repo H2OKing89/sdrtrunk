@@ -195,7 +195,8 @@ function RecordingRow({
     setDownloadError(null)
     try {
       await recordingsApi.download(rec.fileName)
-    } catch {
+    } catch (error) {
+      console.error('RecordingList: download failed', error)
       if (isAliveRef.current) {
         setDownloadError('Download failed')
       }

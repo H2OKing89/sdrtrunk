@@ -202,7 +202,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
-            mLog.debug("Cache miss for countryId={}, falling back to service", countryId, e);
+            mLog.debug("Cache load failed for countryId={}, falling back to service", countryId, e);
             return CachingRadioReferenceService.super.getCountryInfo(countryId);
         }
     }
@@ -216,7 +216,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
-            mLog.debug("Cache miss for agencyId={}, falling back to service", agencyId, e);
+            mLog.debug("Cache load failed for agencyId={}, falling back to service", agencyId, e);
             return CachingRadioReferenceService.super.getAgencyInfo(agencyId);
         }
     }
@@ -230,7 +230,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
-            mLog.debug("Cache miss for countyId={}, falling back to service", countyId, e);
+            mLog.debug("Cache load failed for countyId={}, falling back to service", countyId, e);
             return CachingRadioReferenceService.super.getCountyInfo(countyId);
         }
     }
@@ -244,7 +244,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
-            mLog.debug("Cache miss for stateId={}, falling back to service", stateId, e);
+            mLog.debug("Cache load failed for stateId={}, falling back to service", stateId, e);
             return CachingRadioReferenceService.super.getStateInfo(stateId);
         }
     }
@@ -258,7 +258,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
-            mLog.debug("Cache miss for systemId={}, falling back to service", systemId, e);
+            mLog.debug("Cache load failed for systemId={}, falling back to service", systemId, e);
             return CachingRadioReferenceService.super.getSystemInformation(systemId);
         }
     }
@@ -272,7 +272,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
-            mLog.debug("Cache miss for sites by systemId={}, falling back to service", systemId, e);
+            mLog.debug("Cache load failed for sites by systemId={}, falling back to service", systemId, e);
             return CachingRadioReferenceService.super.getSites(systemId);
         }
     }
@@ -286,7 +286,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
-            mLog.debug("Cache miss for subCategoryId={}, falling back to service", subCategoryId, e);
+            mLog.debug("Cache load failed for subCategoryId={}, falling back to service", subCategoryId, e);
             return CachingRadioReferenceService.super.getSubCategoryFrequencies(subCategoryId);
         }
     }
@@ -301,7 +301,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
-            mLog.debug("Cache miss for talkgroups by systemId={}, falling back to service", systemId, e);
+            mLog.debug("Cache load failed for talkgroups by systemId={}, falling back to service", systemId, e);
             return CachingRadioReferenceService.super.getTalkgroups(systemId);
         }
     }
@@ -315,7 +315,8 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
-            mLog.debug("Cache miss for talkgroup categories by systemId={}, falling back to service", systemId, e);
+            mLog.debug("Cache load failed for talkgroup categories by systemId={}, falling back to service", systemId,
+                    e);
             return CachingRadioReferenceService.super.getTalkgroupCategories(systemId);
         }
     }

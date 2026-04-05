@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import javax.sound.sampled.Mixer;
 
 /**
@@ -55,6 +56,7 @@ public class AudioService
 
         return AudioPlaybackDeviceManager.getAudioPlaybackDevices().stream()
                 .map(d -> new AudioDeviceDTO(
+                getDescriptorId(d),
                 getDescriptorName(d),
                         d.toString(),
                         isDescriptorActive(d, active)))
@@ -76,34 +78,40 @@ public class AudioService
         }
 
         return Optional.of(new AudioDeviceDTO(
-            getDescriptorName(active),
+                getDescriptorId(active),
+                getDescriptorName(active),
                 active.toString(),
                 true));
     }
 
     /**
-     * Persists a new active audio output device by name.  The first device whose mixer name
-     * equals {@code name} is selected; throws {@code 404} when no match is found.
+     * Persists a new active audio output device by stable device identifier.
      *
-    * @param name mixer name as returned by {@link AudioDeviceDTO#name()}
+     * <p>For backward compatibility, a unique legacy mixer-name match is still accepted.
+     * If a mixer name maps to multiple devices, the request is rejected and callers must
+     * disambiguate by submitting a full descriptor ID.
+     *
+    * @param deviceIdentifier stable descriptor ID (or a unique legacy mixer name)
      * @return the newly activated device
-     * @throws NoSuchElementException when the name does not match any available device
+     * @throws NoSuchElementException when no available device matches the identifier
      */
-    public AudioDeviceDTO setActiveDevice(String name)
+    public AudioDeviceDTO setActiveDevice(String deviceIdentifier)
     {
-        if(name == null || name.isBlank())
+        if(deviceIdentifier == null || deviceIdentifier.isBlank())
         {
-            throw new IllegalArgumentException("Audio device name required");
+            throw new IllegalArgumentException("Audio device identifier required");
         }
 
-        AudioPlaybackDeviceDescriptor target = AudioPlaybackDeviceManager.getAudioPlaybackDevices()
+        List<AudioPlaybackDeviceDescriptor> devices = AudioPlaybackDeviceManager.getAudioPlaybackDevices();
+
+        AudioPlaybackDeviceDescriptor target = devices
                 .stream()
-            .filter(d -> getDescriptorName(d).equals(name))
+                .filter(d -> getDescriptorId(d).equals(deviceIdentifier))
                 .findFirst()
-                .orElseThrow(() -> new NoSuchElementException("Audio device not found: " + name));
+                .orElseGet(() -> findByLegacyName(deviceIdentifier, devices));
 
         mUserPreferences.getPlaybackPreference().setAudioPlaybackDevice(target);
-        return new AudioDeviceDTO(getDescriptorName(target), target.toString(), true);
+        return new AudioDeviceDTO(getDescriptorId(target), getDescriptorName(target), target.toString(), true);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -115,7 +123,31 @@ public class AudioService
         {
             return false;
         }
-        return getDescriptorName(active).equals(getDescriptorName(candidate));
+        return getDescriptorId(active).equals(getDescriptorId(candidate));
+    }
+
+    private static AudioPlaybackDeviceDescriptor findByLegacyName(String name,
+                                                                  List<AudioPlaybackDeviceDescriptor> devices)
+    {
+        List<AudioPlaybackDeviceDescriptor> byName = devices.stream()
+                .filter(d -> getDescriptorName(d).equals(name))
+                .toList();
+
+        if(byName.isEmpty())
+        {
+            throw new NoSuchElementException("Audio device not found: " + name);
+        }
+
+        if(byName.size() > 1)
+        {
+            String matchingIds = byName.stream()
+                    .map(AudioService::getDescriptorId)
+                    .collect(Collectors.joining(", "));
+            throw new IllegalArgumentException("Audio device name '" + name +
+                    "' is ambiguous; use one of these device IDs instead: " + matchingIds);
+        }
+
+        return byName.get(0);
     }
 
     private static String getDescriptorName(AudioPlaybackDeviceDescriptor descriptor)
@@ -127,5 +159,26 @@ public class AudioService
         }
 
         return descriptor.toString();
+    }
+
+    private static String getDescriptorId(AudioPlaybackDeviceDescriptor descriptor)
+    {
+        Mixer.Info mixerInfo = descriptor.getMixerInfo();
+        String name = sanitizeIdentityPart(mixerInfo != null ? mixerInfo.getName() : null);
+        String vendor = sanitizeIdentityPart(mixerInfo != null ? mixerInfo.getVendor() : null);
+        String version = sanitizeIdentityPart(mixerInfo != null ? mixerInfo.getVersion() : null);
+        int channels = descriptor.getAudioFormat() != null ? descriptor.getAudioFormat().getChannels() : -1;
+
+        return name + "|" + vendor + "|" + version + "|" + channels;
+    }
+
+    private static String sanitizeIdentityPart(String value)
+    {
+        if(value == null || value.isBlank())
+        {
+            return "unknown";
+        }
+
+        return value.trim().replace('|', '_');
     }
 }

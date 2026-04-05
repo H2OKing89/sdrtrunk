@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.dto;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Result of a RadioReference import operation.
@@ -31,8 +32,10 @@ public record RadioReferenceImportResultDTO(
         int aliasesSkipped,
         List<String> warnings)
 {
-        public RadioReferenceImportResultDTO
-        {
-                warnings = warnings == null ? List.of() : List.copyOf(warnings);
-        }
+    public RadioReferenceImportResultDTO
+    {
+        warnings = warnings == null
+                ? List.of()
+                : warnings.stream().filter(Objects::nonNull).toList();
+    }
 }

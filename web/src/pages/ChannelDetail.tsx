@@ -71,6 +71,21 @@ function deepEqual(a: unknown, b: unknown): boolean {
     return false
   }
 
+  if (a instanceof Date || b instanceof Date) {
+    return a instanceof Date && b instanceof Date && a.valueOf() === b.valueOf()
+  }
+
+  if (a instanceof RegExp || b instanceof RegExp) {
+    return a instanceof RegExp
+      && b instanceof RegExp
+      && a.source === b.source
+      && a.flags === b.flags
+  }
+
+  if (a instanceof Map || b instanceof Map || a instanceof Set || b instanceof Set) {
+    return false
+  }
+
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
       return false
@@ -215,9 +230,9 @@ export function ChannelDetail() {
         const merged = [...prev, ...seededHistory]
         return merged.length > 200 ? merged.slice(0, 200) : merged
       })
-    })
 
-    setHistorySeeded(true)
+      setHistorySeeded(true)
+    })
   }, [eventHistory, historySeeded])
 
   useStompSubscription(channelUuid ? `/topic/events/${channelUuid}` : '/topic/events/unavailable', msg => {
@@ -864,9 +879,12 @@ function ChannelEditor({
 
   // Dirty detection: compare current form against channel's persisted values.
   const isDirty = open && !compareFormToChannel(form, channel)
-  // Keep a ref so the blocker function reads the current value at navigation time,
-  // not the stale closure value from the last render.
-  isDirtyRef.current = isDirty
+
+  useEffect(() => {
+    // Keep a ref so the blocker function reads the current value at navigation time,
+    // not the stale closure value from the last render.
+    isDirtyRef.current = open && isDirty
+  }, [isDirty, open])
 
   const blocker = useBlocker(() => isDirtyRef.current)
 

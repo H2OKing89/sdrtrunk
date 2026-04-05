@@ -199,7 +199,15 @@ public class TunerService
 
     private Optional<DiscoveredTuner> findDiscoveredTuner(String uniqueId)
     {
-        return mTunerManager.getDiscoveredTunerModel().getAvailableTuners()
+        var availableTuners = mTunerManager.getDiscoveredTunerModel().getAvailableTuners();
+        List<DiscoveredTuner> snapshot;
+
+        synchronized(availableTuners)
+        {
+            snapshot = new ArrayList<>(availableTuners);
+        }
+
+        return snapshot
                 .stream()
                 .filter(dt -> dt.hasTuner() && uniqueId.equals(dt.getTuner().getUniqueID()))
                 .findFirst();
@@ -261,10 +269,6 @@ public class TunerService
                 {
                     rtl.setBiasT(req.getBiasTEnabled());
                 }
-            }
-            catch(IllegalArgumentException e)
-            {
-                throw e;
             }
             catch(Exception e)
             {

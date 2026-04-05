@@ -11,7 +11,7 @@ const MAX_CALLS = 80
 const MAX_EVENTS = 200
 
 function callKey(call: CallDTO) {
-  return `${call.channelUuid}|${call.channelName}|${call.event}|${call.eventType}|${call.protocol}|${call.from}|${call.to}|${call.details}|${call.frequencyHz}|${call.timeStart}|${call.timeEnd}|${call.duration}|${call.timeslot}`
+  return `${call.channelUuid}|${call.channelName}|${call.event}|${call.eventType}|${call.protocol}|${call.from}|${call.to}|${call.details}|${call.frequencyHz}|${call.timeStart}|${call.timeslot}`
 }
 
 function formatTime(ms: number) {

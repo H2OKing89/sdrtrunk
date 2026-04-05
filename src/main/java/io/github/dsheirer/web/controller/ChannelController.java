@@ -89,7 +89,7 @@ public class ChannelController
 
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .header("X-Error", sanitizedError)
-                    .body(new ErrorDTO(e.getMessage()));
+                    .body(new ErrorDTO(sanitizedError));
         }
     }
 

@@ -76,17 +76,18 @@ class TunerServiceTest
     }
 
     @Test
-    void updateTuner_preservesIllegalArgumentExceptionFromRtlBiasT() throws Exception
+    void updateTuner_wrapsIllegalArgumentExceptionFromRtlBiasT() throws Exception
     {
         TunerService service = new TunerService(mockTunerManager(mockRtlDiscoveredTuner("rtl-001",
                 new IllegalArgumentException("invalid bias-t state"))), mock(UserPreferences.class));
         TunerDTO request = new TunerDTO();
         request.setBiasTEnabled(true);
 
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        SourceException exception = assertThrows(SourceException.class,
                 () -> service.updateTuner("rtl-001", request));
 
-        assertEquals("invalid bias-t state", exception.getMessage());
+        assertEquals("RTL2832 hardware error: invalid bias-t state", exception.getMessage());
+        assertTrue(exception.getCause() instanceof IllegalArgumentException);
     }
 
     private static TunerManager mockTunerManager(DiscoveredTuner discoveredTuner)
@@ -98,7 +99,7 @@ class TunerServiceTest
         return tunerManager;
     }
 
-    private static DiscoveredTuner mockRtlDiscoveredTunerSuccess(String uniqueId) throws Exception
+    private static DiscoveredTuner mockRtlDiscoveredTunerSuccess(String uniqueId)
     {
         return createSharedRtlDiscoveredTuner(uniqueId);
     }

@@ -61,7 +61,7 @@ The app runs a **Swing/JavaFX desktop GUI** alongside an **embedded Spring Boot 
 - **`eventbus/`** - Application-wide async event distribution
 
 ### Frontend (web/)
-React 19 + TypeScript + Vite + Tailwind CSS 4. State management via Zustand + TanStack Query. Real-time updates via STOMP/SockJS WebSocket (`@stomp/stompjs`).
+React 19.0 (package: `react@^19.0.0`) + TypeScript + Vite + Tailwind CSS 4. State management via Zustand + TanStack Query. Real-time updates via STOMP/SockJS WebSocket (`@stomp/stompjs`).
 
 ### Serialization
 Playlists and configuration use **Jackson XML** (`jackson-dataformat-xml`). REST API uses JSON.

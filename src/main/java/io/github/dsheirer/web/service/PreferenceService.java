@@ -423,8 +423,8 @@ public class PreferenceService
             }
             else if(fw != null)
             {
-                mLog.warn("Ignoring non-boolean fixedWidth value for protocol {}: {}",
-                        protocol.name(), fw.getClass().getSimpleName());
+                throw new IllegalArgumentException("Invalid fixedWidth value for protocol " + protocol.name() +
+                        ": expected boolean, got: " + fw.getClass().getSimpleName());
             }
         }
     }

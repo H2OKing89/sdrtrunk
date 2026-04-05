@@ -179,7 +179,7 @@ public class TunerController
         }
     }
 
-    @PostMapping
+    @PostMapping("/recordings")
     @Operation(summary = "Add a new recording-based tuner from a WAV file path")
     public ResponseEntity<TunerDTO> addRecordingTuner(@Valid @RequestBody AddRecordingRequest request,
                                                       HttpServletRequest servletRequest)
@@ -192,8 +192,8 @@ public class TunerController
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
-    @DeleteMapping("/recording/{id}")
-    @Operation(summary = "Remove a recording tuner by its configuration unique ID (recording tuner only)")
+    @DeleteMapping("/recordings/{id}")
+    @Operation(summary = "Remove a recording tuner by its configuration unique ID")
     public ResponseEntity<Void> removeRecordingTuner(@PathVariable String id,
                                                      HttpServletRequest servletRequest)
     {

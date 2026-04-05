@@ -60,14 +60,17 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
         IThrowableProxy tp = event.getThrowableProxy();
         if(tp != null)
         {
-            sb.append(System.lineSeparator())
-              .append(tp.getClassName()).append(": ").append(tp.getMessage());
-            StackTraceElementProxy[] steps = tp.getStackTraceElementProxyArray();
-            if(steps != null)
+            for(IThrowableProxy current = tp; current != null; current = current.getCause())
             {
-                for(StackTraceElementProxy step : steps)
+                sb.append(System.lineSeparator())
+                  .append(current.getClassName()).append(": ").append(current.getMessage());
+                StackTraceElementProxy[] steps = current.getStackTraceElementProxyArray();
+                if(steps != null)
                 {
-                    sb.append(System.lineSeparator()).append("\t").append(step);
+                    for(StackTraceElementProxy step : steps)
+                    {
+                        sb.append(System.lineSeparator()).append("\t").append(step);
+                    }
                 }
             }
         }

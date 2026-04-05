@@ -33,7 +33,8 @@ export function Login() {
       if (isUnauthorizedAxiosError(err)) {
         setError('Invalid username or password')
       } else {
-        console.warn('Login: failed to reach sdrtrunk server', err)
+        const errorSummary = axios.isAxiosError(err) ? err.message : 'Unknown error'
+        console.warn('Login: failed to reach sdrtrunk server', errorSummary)
         setError('Cannot reach sdrtrunk server — is it running?')
       }
     } finally {
@@ -84,7 +85,7 @@ export function Login() {
           </div>
 
           {error && (
-            <p className="text-red-400 text-sm">{error}</p>
+            <p className="text-red-400 text-sm" role="alert" aria-live="polite">{error}</p>
           )}
 
           <button

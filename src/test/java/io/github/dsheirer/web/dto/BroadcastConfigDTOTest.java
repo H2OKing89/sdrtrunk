@@ -34,7 +34,7 @@ class BroadcastConfigDTOTest
     private final ObjectMapper mObjectMapper = new ObjectMapper();
 
     @Test
-    void aliasListNames_preservesMissingVsEmptyJsonWhileGetterStaysSafe() throws Exception
+  void aliasListNames_returnsEmptyWhenMissing() throws Exception
     {
         BroadcastConfigDTO missing = mObjectMapper.readValue("""
                 {
@@ -49,10 +49,43 @@ class BroadcastConfigDTOTest
                 """, BroadcastConfigDTO.class);
 
         assertTrue(missing.getAliasListNames().isEmpty());
-        assertThrows(UnsupportedOperationException.class, () -> missing.getAliasListNames().add("x"));
         assertTrue(explicitEmpty.getAliasListNames().isEmpty());
         assertEquals(List.of(), explicitEmpty.getAliasListNames());
+    }
+
+    @Test
+    void aliasListNames_isUnmodifiable() throws Exception
+    {
+        BroadcastConfigDTO missing = mObjectMapper.readValue("""
+                {
+                  "type": "BROADCASTIFY_CALL"
+                }
+                """, BroadcastConfigDTO.class);
+        BroadcastConfigDTO explicitEmpty = mObjectMapper.readValue("""
+                {
+                  "type": "BROADCASTIFY_CALL",
+                  "aliasListNames": []
+                }
+                """, BroadcastConfigDTO.class);
+
+        assertThrows(UnsupportedOperationException.class, () -> missing.getAliasListNames().add("x"));
         assertThrows(UnsupportedOperationException.class, () -> explicitEmpty.getAliasListNames().add("Ops"));
+    }
+
+    @Test
+    void aliasListNames_preservesJsonSemantics() throws Exception
+    {
+        BroadcastConfigDTO missing = mObjectMapper.readValue("""
+                {
+                  "type": "BROADCASTIFY_CALL"
+                }
+                """, BroadcastConfigDTO.class);
+        BroadcastConfigDTO explicitEmpty = mObjectMapper.readValue("""
+                {
+                  "type": "BROADCASTIFY_CALL",
+                  "aliasListNames": []
+                }
+                """, BroadcastConfigDTO.class);
 
         JsonNode missingJson = mObjectMapper.readTree(mObjectMapper.writeValueAsBytes(missing));
         JsonNode explicitEmptyJson = mObjectMapper.readTree(mObjectMapper.writeValueAsBytes(explicitEmpty));

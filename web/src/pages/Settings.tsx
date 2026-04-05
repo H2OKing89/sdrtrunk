@@ -704,7 +704,7 @@ function AudioSection() {
     staleTime: 30_000,
   })
   const deviceMutation = useMutation({
-    mutationFn: (name: string) => audioApi.setActiveDevice(name),
+    mutationFn: (deviceId: string) => audioApi.setActiveDevice(deviceId),
     onMutate: () => setDeviceError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['audio', 'devices'] })
@@ -760,12 +760,12 @@ function AudioSection() {
         {devices && devices.length > 0 ? (
           <div className="space-y-2">
             {devices.map(d => (
-              <label key={d.name} className="flex items-start gap-3 cursor-pointer group">
+              <label key={d.id} className="flex items-start gap-3 cursor-pointer group">
                 <input
                   type="radio"
                   name="audioDevice"
                   checked={d.active}
-                  onChange={() => deviceMutation.mutate(d.name)}
+                  onChange={() => deviceMutation.mutate(d.id)}
                   className="mt-0.5 w-4 h-4 accent-blue-500 cursor-pointer"
                 />
                 <div>

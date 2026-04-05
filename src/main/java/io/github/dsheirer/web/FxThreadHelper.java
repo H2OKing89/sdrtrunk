@@ -24,6 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Platform;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Helper for dispatching model mutations that require the JavaFX Application Thread.
@@ -40,6 +42,7 @@ import javafx.application.Platform;
  */
 public class FxThreadHelper
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(FxThreadHelper.class);
     private static final AtomicLong sTimeoutSeconds = new AtomicLong(5L);
     private static final AtomicBoolean sHeadless =
             new AtomicBoolean(isHeadlessSafe());
@@ -108,17 +111,28 @@ public class FxThreadHelper
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<Throwable> taskError = new AtomicReference<>();
         AtomicBoolean cancelled = new AtomicBoolean(false);
+        AtomicBoolean timedOut = new AtomicBoolean(false);
         try
         {
             Platform.runLater(() ->
             {
+                if(timedOut.get())
+                {
+                    LOGGER.warn("FX dispatch task is executing after caller timeout: {}", task);
+                }
+
                 if(cancelled.get())
                 {
                     return;
                 }
+
                 try
                 {
                     task.run();
+                    if(timedOut.get())
+                    {
+                        LOGGER.warn("FX dispatch task completed after caller timeout: {}", task);
+                    }
                 }
                 catch(Throwable t)
                 {
@@ -144,6 +158,7 @@ public class FxThreadHelper
         {
             if(!latch.await(sTimeoutSeconds.get(), TimeUnit.SECONDS))
             {
+                timedOut.set(true);
                 cancelled.set(true);
                 throw new RuntimeException("Timed out waiting for FX thread dispatch");
             }

@@ -36,7 +36,6 @@ public class MutationRateLimiter
     private static final long BUCKET_MAX_SIZE = 10_000L;
 
     private final UserPreferences mUserPreferences;
-    private final boolean mTrustXForwardedFor;
     private final Cache<String, TokenBucket> mBuckets = CacheBuilder.newBuilder()
             .expireAfterAccess(BUCKET_EXPIRE_AFTER_ACCESS_MINUTES, TimeUnit.MINUTES)
             .maximumSize(BUCKET_MAX_SIZE)
@@ -45,7 +44,6 @@ public class MutationRateLimiter
     public MutationRateLimiter(UserPreferences userPreferences)
     {
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
-        mTrustXForwardedFor = userPreferences.getWebServerPreference().isTrustXForwardedFor();
     }
 
     public boolean tryAcquire(HttpServletRequest request)
@@ -76,7 +74,7 @@ public class MutationRateLimiter
             return "unknown";
         }
 
-        if(mTrustXForwardedFor)
+        if(mUserPreferences.getWebServerPreference().isTrustXForwardedFor())
         {
             String forwardedFor = request.getHeader("X-Forwarded-For");
             if(forwardedFor != null && !forwardedFor.isBlank())

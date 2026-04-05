@@ -29,6 +29,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -59,8 +60,8 @@ public class PreferenceController
 
     public PreferenceController(PreferenceService preferenceService, MutationRateLimiter mutationRateLimiter)
     {
-        mPreferenceService = preferenceService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mPreferenceService = Objects.requireNonNull(preferenceService, "preferenceService");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter");
     }
 
     @GetMapping

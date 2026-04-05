@@ -157,12 +157,12 @@ class ChannelMapControllerTest
     @Test
     void deleteChannelMap_returns204_whenSuccessful() throws Exception
     {
-        when(mMockChannelMapService.deleteChannelMap(any())).thenReturn(true);
+        when(mMockChannelMapService.deleteChannelMap(eq("map-1"))).thenReturn(true);
 
         mMvc.perform(delete("/api/v1/channel-maps/map-1"))
                 .andExpect(status().isNoContent());
 
-        verify(mMockChannelMapService).deleteChannelMap(any());
+        verify(mMockChannelMapService).deleteChannelMap(eq("map-1"));
     }
 
     @Test

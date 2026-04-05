@@ -7,7 +7,7 @@ const isMinified = args.includes('--minify')
 const outputFlagIndex = args.indexOf('--output')
 const outputPath = outputFlagIndex >= 0 ? args[outputFlagIndex + 1] : 'specs/openapi.json'
 
-if (outputFlagIndex >= 0 && !outputPath) {
+if (outputFlagIndex >= 0 && (!outputPath || !outputPath.trim() || outputPath.startsWith('--'))) {
   throw new Error('Missing value for --output')
 }
 

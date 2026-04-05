@@ -19,11 +19,14 @@
 
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * Request payload for selecting the active audio output device.
  */
 public class SetActiveDeviceRequest
 {
+    @NotBlank(message = "name is required")
     private String mName;
 
     public String getName()

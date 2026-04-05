@@ -432,6 +432,11 @@ public class Channel extends Configuration implements Listener<SourceEvent>
     @JacksonXmlProperty(isAttribute = true, localName = "uuid")
     public String getUuid()
     {
+        if(mUuid == null || mUuid.isBlank())
+        {
+            mUuid = UUID.randomUUID().toString();
+        }
+
         return mUuid;
     }
 
@@ -447,6 +452,7 @@ public class Channel extends Configuration implements Listener<SourceEvent>
             }
             catch(IllegalArgumentException e)
             {
+                mLog.warn("Invalid channel UUID '{}' - generating replacement UUID", uuid, e);
                 // Fall through to generate a replacement UUID
             }
         }

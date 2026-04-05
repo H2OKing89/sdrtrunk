@@ -33,12 +33,13 @@ class AudioDeviceDTOTest
     @Test
     void record_serializesAndDeserializesWithJackson() throws Exception
     {
-        AudioDeviceDTO dto = new AudioDeviceDTO("PulseAudio", "Built-in audio", true);
+        AudioDeviceDTO dto = new AudioDeviceDTO("pulse|vendor|1.0|2", "PulseAudio", "Built-in audio", true);
 
         String json = mObjectMapper.writeValueAsString(dto);
         AudioDeviceDTO restored = mObjectMapper.readValue(json, AudioDeviceDTO.class);
 
         JsonNode node = mObjectMapper.readTree(json);
+        assertEquals("pulse|vendor|1.0|2", node.get("id").asText());
         assertEquals("PulseAudio", node.get("name").asText());
         assertEquals("Built-in audio", node.get("description").asText());
         assertTrue(node.get("active").asBoolean());

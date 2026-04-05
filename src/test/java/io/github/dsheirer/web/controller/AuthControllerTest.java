@@ -49,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AuthControllerTest
 {
-        private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private JwtService mJwtService;
     private AuthenticationManager mMockAuthenticationManager;
@@ -166,46 +166,46 @@ class AuthControllerTest
                 .andExpect(status().isUnauthorized());
     }
 
-        // ── POST /api/v1/auth/query-token ────────────────────────────────────────
+    // ── POST /api/v1/auth/query-token ────────────────────────────────────────
 
-        @Test
-        void queryToken_withAccessToken_returnsShortLivedQueryToken() throws Exception
-        {
-                String accessToken = mJwtService.generateAccessToken("admin");
+    @Test
+    void queryToken_withAccessToken_returnsShortLivedQueryToken() throws Exception
+    {
+        String accessToken = mJwtService.generateAccessToken("admin");
 
-                String responseBody = mMvc.perform(post("/api/v1/auth/query-token")
-                                                .header("Authorization", "Bearer " + accessToken)
-                                                .accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.accessToken").isString())
-                                .andExpect(jsonPath("$.expiresIn").value(JwtService.QUERY_TOKEN_EXPIRY_MS / 1_000))
-                                .andReturn()
-                                .getResponse()
-                                .getContentAsString();
+        String responseBody = mMvc.perform(post("/api/v1/auth/query-token")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isString())
+                .andExpect(jsonPath("$.expiresIn").value(JwtService.QUERY_TOKEN_EXPIRY_MS / 1_000))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
-                String queryToken = OBJECT_MAPPER.readTree(responseBody).get("accessToken").asText();
-                assertTrue(mJwtService.isQueryToken(queryToken));
-                assertFalse(mJwtService.isAccessToken(queryToken));
-        }
+        String queryToken = OBJECT_MAPPER.readTree(responseBody).get("accessToken").asText();
+        assertTrue(mJwtService.isQueryToken(queryToken));
+        assertFalse(mJwtService.isAccessToken(queryToken));
+    }
 
-        @Test
-        void queryToken_withoutAuthorizationHeader_returns401() throws Exception
-        {
-                mMvc.perform(post("/api/v1/auth/query-token")
-                                                .accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isUnauthorized());
-        }
+    @Test
+    void queryToken_withoutAuthorizationHeader_returns401() throws Exception
+    {
+        mMvc.perform(post("/api/v1/auth/query-token")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+    }
 
-        @Test
-        void queryToken_withRefreshToken_returns401() throws Exception
-        {
-                String refreshToken = mJwtService.generateRefreshToken("admin");
+    @Test
+    void queryToken_withRefreshToken_returns401() throws Exception
+    {
+        String refreshToken = mJwtService.generateRefreshToken("admin");
 
-                mMvc.perform(post("/api/v1/auth/query-token")
-                                                .header("Authorization", "Bearer " + refreshToken)
-                                                .accept(MediaType.APPLICATION_JSON))
-                                .andExpect(status().isUnauthorized());
-        }
+        mMvc.perform(post("/api/v1/auth/query-token")
+                        .header("Authorization", "Bearer " + refreshToken)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+    }
 
     // ── POST /api/v1/auth/logout ──────────────────────────────────────────────
 

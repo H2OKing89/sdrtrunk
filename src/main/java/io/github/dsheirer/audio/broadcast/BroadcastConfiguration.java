@@ -29,6 +29,7 @@ import io.github.dsheirer.audio.broadcast.openmhz.OpenMHzConfiguration;
 import io.github.dsheirer.audio.broadcast.icecast.IcecastConfiguration;
 import io.github.dsheirer.audio.broadcast.shoutcast.v1.ShoutcastV1Configuration;
 import io.github.dsheirer.audio.broadcast.shoutcast.v2.ShoutcastV2Configuration;
+import io.github.dsheirer.util.UuidValidationUtils;
 import javafx.beans.Observable;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
@@ -38,7 +39,6 @@ import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-import java.util.UUID;
 import javafx.util.Callback;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -197,29 +197,7 @@ public abstract class BroadcastConfiguration
      */
     public void setUuid(String uuid)
     {
-        if(uuid == null)
-        {
-            mUuid = null;
-            return;
-        }
-
-        try
-        {
-            UUID.fromString(uuid);
-            mUuid = uuid;
-        }
-        catch(IllegalArgumentException e)
-        {
-            if(mUuid == null || mUuid.isBlank())
-            {
-                mUuid = UUID.randomUUID().toString();
-                mLog.warn("Invalid broadcast configuration UUID '{}' — no existing UUID, generated new '{}'.", uuid, mUuid);
-            }
-            else
-            {
-                mLog.warn("Ignoring invalid broadcast configuration UUID '{}' — keeping existing '{}'.", uuid, mUuid);
-            }
-        }
+        mUuid = UuidValidationUtils.validateAndSetUuid(uuid, mUuid, mLog, "BroadcastConfiguration");
     }
 
     /**

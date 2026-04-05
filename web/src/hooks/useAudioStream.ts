@@ -57,7 +57,7 @@ export function useAudioStream(
     }
   }, [])
 
-  const stopStream = useCallback(() => {
+  const stopStream = useCallback((options?: { skipIdle?: boolean }) => {
     abortRef.current?.abort()
     abortRef.current = null
     if (retryRef.current !== null) {
@@ -65,7 +65,9 @@ export function useAudioStream(
       retryRef.current = null
     }
     retryCountRef.current = 0
-    setStreamState('idle')
+    if (!options?.skipIdle) {
+      setStreamState('idle')
+    }
     cleanupObjectUrl()
     const el = audioRef.current
     if (el) {
@@ -76,7 +78,7 @@ export function useAudioStream(
   }, [audioRef, cleanupObjectUrl, setStreamState])
 
   const startStream = useCallback(async (uuid: string | null) => {
-    stopStream()
+    stopStream({ skipIdle: true })
     backoffRef.current = BASE_BACKOFF_MS
     retryCountRef.current = 0
     setStreamState('connecting')
@@ -245,7 +247,27 @@ export function useAudioStream(
                 return
               }
             } catch (e) {
-              // QuotaExceededError or AbortError: evict old data then retry append.
+              if (abort.signal.aborted) {
+                return
+              }
+
+              const errorName =
+                e instanceof DOMException
+                  ? e.name
+                  : (typeof e === 'object' && e !== null && 'name' in e
+                      ? String((e as { name?: unknown }).name)
+                      : '')
+
+              if (errorName === 'AbortError') {
+                return
+              }
+
+              if (errorName !== 'QuotaExceededError') {
+                console.warn('useAudioStream: appendBuffer failed with non-quota error', e)
+                return
+              }
+
+              // QuotaExceededError: evict old data then retry append.
               try {
                 const buffered = sb.buffered
                 if (buffered.length > 0) {
@@ -264,7 +286,19 @@ export function useAudioStream(
                 if (!(await waitForUpdateEndOrAbort())) {
                   return
                 }
-              } catch (appendErr) { /* give up on this chunk */
+              } catch (appendErr) {
+                if (abort.signal.aborted) {
+                  return
+                }
+                const appendErrorName =
+                  appendErr instanceof DOMException
+                    ? appendErr.name
+                    : (typeof appendErr === 'object' && appendErr !== null && 'name' in appendErr
+                        ? String((appendErr as { name?: unknown }).name)
+                        : '')
+                if (appendErrorName === 'AbortError') {
+                  return
+                }
                 console.warn('useAudioStream: failed to append chunk after eviction', appendErr)
               }
             }

@@ -38,7 +38,17 @@ export const useSpectrumStore = create<SpectrumState>((set) => ({
   meta: null,
   latestFrame: null,
 
-  setActiveTunerId: (id) => set({ activeTunerId: id }),
+  setActiveTunerId: (id) => set((state) => {
+    if (state.activeTunerId === id) {
+      return { activeTunerId: id }
+    }
+
+    return {
+      activeTunerId: id,
+      meta: null,
+      latestFrame: null,
+    }
+  }),
 
   setStatus: (status, error = undefined) => set({ status, error }),
 

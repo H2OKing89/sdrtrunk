@@ -226,7 +226,19 @@ public class JwtService
                 if(mSecretKey == null)
                 {
                     String b64Secret = mUserPreferences.getWebServerPreference().getJwtSecretBase64();
-                    byte[] keyBytes = Base64.getDecoder().decode(b64Secret);
+                    byte[] keyBytes;
+
+                    try
+                    {
+                        keyBytes = Base64.getDecoder().decode(b64Secret);
+                    }
+                    catch(IllegalArgumentException e)
+                    {
+                        throw new IllegalStateException(
+                                "Invalid Base64 JWT secret from WebServerPreference.getJwtSecretBase64()",
+                                e);
+                    }
+
                     mSecretKey = Keys.hmacShaKeyFor(keyBytes);
                     mLog.debug("JWT signing key loaded ({} bytes)", keyBytes.length);
                 }

@@ -9,8 +9,9 @@ interface CaptureViewButtonProps {
 }
 
 function buildCaptureFileName(fileName: string) {
+  const base = fileName && fileName.trim() ? fileName.trim() : 'capture'
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-  return `${fileName}-${timestamp}.png`
+  return `${base}-${timestamp}.png`
 }
 
 export function CaptureViewButton({

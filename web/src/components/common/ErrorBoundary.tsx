@@ -2,7 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 
 interface Props {
   children: ReactNode
-  fallback?: ReactNode
+  fallback?: ReactNode | ((props: { error: Error | null; reset: () => void; retryCount: number }) => ReactNode)
 }
 
 interface State {
@@ -36,6 +36,14 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       if (this.props.fallback) {
+        if (typeof this.props.fallback === 'function') {
+          return this.props.fallback({
+            error: this.state.error,
+            reset: this.handleReset,
+            retryCount: this.state.retryCount,
+          })
+        }
+
         return this.props.fallback
       }
 
