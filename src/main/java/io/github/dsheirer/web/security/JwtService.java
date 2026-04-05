@@ -28,8 +28,6 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.Objects;
 import javax.crypto.SecretKey;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Issues and validates HS256-signed JWTs for the embedded web server.
@@ -44,8 +42,6 @@ import org.slf4j.LoggerFactory;
  */
 public class JwtService
 {
-    private static final Logger mLog = LoggerFactory.getLogger(JwtService.class);
-
     /** 15 minutes in milliseconds. */
     public static final long ACCESS_TOKEN_EXPIRY_MS = 15L * 60 * 1_000;
 
@@ -86,7 +82,7 @@ public class JwtService
                 .claim(CLAIM_TYPE, TYPE_ACCESS)
                 .issuedAt(now)
                 .expiration(expiry)
-            .issuer(ISSUER)
+                .issuer(ISSUER)
                 .signWith(getSecretKey())
                 .compact();
     }
@@ -239,8 +235,12 @@ public class JwtService
                                 e);
                     }
 
+                    if(keyBytes.length < 32)
+                    {
+                        throw new IllegalStateException("JWT secret key must decode to at least 32 bytes (256 bits)");
+                    }
+
                     mSecretKey = Keys.hmacShaKeyFor(keyBytes);
-                    mLog.debug("JWT signing key loaded ({} bytes)", keyBytes.length);
                 }
             }
         }

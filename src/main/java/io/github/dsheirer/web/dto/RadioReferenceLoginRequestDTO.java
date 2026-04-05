@@ -63,4 +63,14 @@ public class RadioReferenceLoginRequestDTO
     {
         mStoreCredentials = storeCredentials;
     }
+
+    @Override
+    public String toString()
+    {
+        return "RadioReferenceLoginRequestDTO{" +
+                "mUsername='" + mUsername + '\'' +
+                ", mPassword='[REDACTED]'" +
+                ", mStoreCredentials=" + mStoreCredentials +
+                '}';
+    }
 }

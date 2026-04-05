@@ -93,6 +93,7 @@ export function Login() {
           <button
             type="submit"
             disabled={loading}
+            aria-busy={loading}
             className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-500 disabled:opacity-50
                        rounded font-medium text-white transition-colors"
           >

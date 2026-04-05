@@ -24,6 +24,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class RadioReferenceImportRequestDTOTest
 {
@@ -49,5 +50,45 @@ class RadioReferenceImportRequestDTOTest
         source.add(2003);
 
         assertEquals(List.of(2001, 2002), dto.getTalkgroupIds());
+    }
+
+    @Test
+    void getSiteIds_returnsUnmodifiableSnapshot()
+    {
+        RadioReferenceImportRequestDTO dto = new RadioReferenceImportRequestDTO();
+        dto.setSiteIds(List.of(101, 102));
+
+        List<Integer> returned = dto.getSiteIds();
+        assertThrows(UnsupportedOperationException.class, () -> returned.add(103));
+        assertEquals(List.of(101, 102), dto.getSiteIds());
+    }
+
+    @Test
+    void setSiteIds_nullYieldsEmptyList()
+    {
+        RadioReferenceImportRequestDTO dto = new RadioReferenceImportRequestDTO();
+        dto.setSiteIds(null);
+
+        assertEquals(List.of(), dto.getSiteIds());
+    }
+
+    @Test
+    void getTalkgroupIds_returnsUnmodifiableSnapshot()
+    {
+        RadioReferenceImportRequestDTO dto = new RadioReferenceImportRequestDTO();
+        dto.setTalkgroupIds(List.of(2001, 2002));
+
+        List<Integer> returned = dto.getTalkgroupIds();
+        assertThrows(UnsupportedOperationException.class, () -> returned.add(2003));
+        assertEquals(List.of(2001, 2002), dto.getTalkgroupIds());
+    }
+
+    @Test
+    void setTalkgroupIds_nullYieldsEmptyList()
+    {
+        RadioReferenceImportRequestDTO dto = new RadioReferenceImportRequestDTO();
+        dto.setTalkgroupIds(null);
+
+        assertEquals(List.of(), dto.getTalkgroupIds());
     }
 }

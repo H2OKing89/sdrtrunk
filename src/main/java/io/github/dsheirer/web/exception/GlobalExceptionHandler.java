@@ -123,7 +123,7 @@ public class GlobalExceptionHandler
 
         if("id".equals(ex.getName()) && (requiredType == Integer.class || requiredType == Integer.TYPE))
         {
-            detail += ". Expected an integer id. Use /channels/uuid/{uuid} for UUID lookups.";
+            detail += ". Expected an integer id.";
         }
         else if(requiredType != null)
         {
@@ -217,6 +217,9 @@ public class GlobalExceptionHandler
     {
         return normalized.contains("apikey")
                 || normalized.contains("api_key")
+            || normalized.contains("authtoken")
+            || normalized.contains("authkey")
+            || normalized.contains("authheader")
                 || normalized.contains("secretkey")
                 || normalized.contains("secret_key")
                 || normalized.contains("privatekey")

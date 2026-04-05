@@ -58,6 +58,7 @@ export const useSpectrumStore = create<SpectrumState>((set) => ({
 
   reset: () =>
     set({
+      activeTunerId: null,
       status: 'disconnected',
       error: undefined,
       meta: null,

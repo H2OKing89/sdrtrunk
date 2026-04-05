@@ -197,6 +197,15 @@ public class PlaylistService
         {
             throw new IllegalStateException("No active playlist is configured");
         }
+
+        if(Files.notExists(source))
+        {
+            String sourceDescriptor = sourceName == null || sourceName.isBlank()
+                    ? source.toAbsolutePath().toString()
+                    : sourceName;
+            throw new IllegalArgumentException("Source playlist '" + sourceDescriptor + "' not found");
+        }
+
         Path cloned = resolveContainedPath(source.getParent(), filename);
 
         if(Files.exists(cloned))

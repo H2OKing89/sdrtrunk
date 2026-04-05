@@ -288,7 +288,7 @@ function parseOptionalPositiveInteger(value: string, label: string): { value?: n
   }
 
   const parsed = Number.parseInt(trimmed, 10)
-  if (!Number.isInteger(parsed) || parsed <= 0) {
+  if (parsed <= 0) {
     return { error: `${label} must be a positive integer.` }
   }
 

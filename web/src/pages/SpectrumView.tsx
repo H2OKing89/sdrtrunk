@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { spectrumApi } from '../api/client'
@@ -62,42 +62,35 @@ function SpectrumDisplay({ tunerId, tunerName }: { tunerId: string; tunerName: s
     enabled: !!tunerId,
   })
 
-  const tunerInfoTunerId = tunerInfo?.tunerId
-  const tunerInfoTunerName = tunerInfo?.tunerName
-  const tunerInfoCenterFrequencyHz = tunerInfo?.centerFrequencyHz
-  const tunerInfoSampleRateHz = tunerInfo?.sampleRateHz
-  const tunerInfoBinCount = tunerInfo?.binCount
-  const tunerInfoFrameRate = tunerInfo?.frameRate
+  const memoMeta = useMemo(() => {
+    if (!tunerInfo) {
+      return null
+    }
+
+    return {
+      tunerId: tunerInfo.tunerId,
+      tunerName: tunerInfo.tunerName,
+      centerFrequencyHz: tunerInfo.centerFrequencyHz,
+      sampleRateHz: tunerInfo.sampleRateHz,
+      binCount: tunerInfo.binCount,
+      frameRate: tunerInfo.frameRate,
+    }
+  }, [
+    tunerInfo?.tunerId,
+    tunerInfo?.tunerName,
+    tunerInfo?.centerFrequencyHz,
+    tunerInfo?.sampleRateHz,
+    tunerInfo?.binCount,
+    tunerInfo?.frameRate,
+  ])
 
   useEffect(() => {
-    if (
-      tunerInfoTunerId == null
-      || tunerInfoTunerName == null
-      || tunerInfoCenterFrequencyHz == null
-      || tunerInfoSampleRateHz == null
-      || tunerInfoBinCount == null
-      || tunerInfoFrameRate == null
-    ) {
+    if (!memoMeta) {
       return
     }
 
-    setMeta({
-      tunerId: tunerInfoTunerId,
-      tunerName: tunerInfoTunerName,
-      centerFrequencyHz: tunerInfoCenterFrequencyHz,
-      sampleRateHz: tunerInfoSampleRateHz,
-      binCount: tunerInfoBinCount,
-      frameRate: tunerInfoFrameRate,
-    })
-  }, [
-    setMeta,
-    tunerInfoBinCount,
-    tunerInfoCenterFrequencyHz,
-    tunerInfoFrameRate,
-    tunerInfoSampleRateHz,
-    tunerInfoTunerId,
-    tunerInfoTunerName,
-  ])
+    setMeta(memoMeta)
+  }, [memoMeta, setMeta])
 
   // Connect the binary WebSocket
   useSpectrumStream(tunerId)

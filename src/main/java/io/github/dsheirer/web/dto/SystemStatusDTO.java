@@ -33,4 +33,39 @@ public record SystemStatusDTO(
         @JsonProperty("activeChannels") int activeChannels,
         @JsonProperty("activeTuners") int activeTuners)
 {
+        public SystemStatusDTO
+        {
+                if(uptimeSeconds < 0)
+                {
+                        throw new IllegalArgumentException("uptimeSeconds must be >= 0");
+                }
+                if(heapUsedMb < 0)
+                {
+                        throw new IllegalArgumentException("heapUsedMb must be >= 0");
+                }
+                if(heapTotalMb < 0)
+                {
+                        throw new IllegalArgumentException("heapTotalMb must be >= 0");
+                }
+                if(heapUsedMb > heapTotalMb)
+                {
+                        throw new IllegalArgumentException("heapUsedMb must be <= heapTotalMb");
+                }
+                if(threadCount < 0)
+                {
+                        throw new IllegalArgumentException("threadCount must be >= 0");
+                }
+                if(activeChannels < 0)
+                {
+                        throw new IllegalArgumentException("activeChannels must be >= 0");
+                }
+                if(activeTuners < 0)
+                {
+                        throw new IllegalArgumentException("activeTuners must be >= 0");
+                }
+                if(cpuPercent < 0.0 || cpuPercent > 100.0)
+                {
+                        throw new IllegalArgumentException("cpuPercent must be in range [0.0, 100.0]");
+                }
+        }
 }

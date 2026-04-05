@@ -131,53 +131,53 @@ public class JmbeService
             throw new IllegalStateException("A JMBE build is already in progress");
         }
 
-        Release release = getLatestRelease();
-        if(release == null)
-        {
-            mBuilding.set(false);
-            throw new IllegalStateException("Could not fetch latest JMBE release from GitHub");
-        }
-
-        Path libraryDir = mUserPreferences.getDirectoryPreference().getDirectoryJmbe();
-        String rawName = Objects.toString(release.getVersion(), "unknown").replace(" ", "-") + ".jar";
-        // Guard against path traversal characters injected via the remote version string.
-        String jarName = rawName.replaceAll("[/\\\\]", "-");
-        if(!jarName.equals(rawName))
-        {
-            mLog.warn("JMBE release version string contained path-separator characters; sanitised: '{}'", rawName);
-        }
-        Path libraryPath = libraryDir.resolve(jarName);
-        Path normalizedLibraryPath = libraryPath.toAbsolutePath().normalize();
-        Path normalizedLibraryDir = libraryDir.toAbsolutePath().normalize();
-        if(!normalizedLibraryPath.startsWith(normalizedLibraryDir))
-        {
-            mLog.error("JMBE library path escapes library directory: '{}'", libraryPath);
-            mBuilding.set(false);
-            throw new IllegalStateException("Invalid JMBE library path: " + jarName);
-        }
-
         mBuildState = new BuildProgressState(null, 0, null);
         StringBuilder log = new StringBuilder();
 
         try
         {
-            Runnable task = createBuildTask(release, libraryPath, line -> {
-                recordBuildProgress(line, log);
-                publishStatus();
-            }, () -> {
-                // Success callback — save path in preferences
-                if(Files.exists(libraryPath))
-                {
-                    mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(libraryPath);
-                    mLog.info("JMBE library installed at '{}'", libraryPath);
-                }
-                mBuildState = new BuildProgressState(log.toString(), 100, null);
-                publishStatus();
-            });
-
             executeBuildTask(() -> {
                 try
                 {
+                    Release release = getLatestRelease();
+                    if(release == null)
+                    {
+                        throw new IllegalStateException("Could not fetch latest JMBE release from GitHub");
+                    }
+
+                    Path libraryDir = mUserPreferences.getDirectoryPreference().getDirectoryJmbe();
+                    String rawName = Objects.toString(release.getVersion(), "unknown").replace(" ", "-") + ".jar";
+                    // Guard against path traversal characters injected via the remote version string.
+                    String jarName = rawName.replaceAll("[/\\\\]", "-");
+                    if(!jarName.equals(rawName))
+                    {
+                        mLog.warn("JMBE release version string contained path-separator characters; sanitised: '{}'",
+                                rawName);
+                    }
+
+                    Path libraryPath = libraryDir.resolve(jarName);
+                    Path normalizedLibraryPath = libraryPath.toAbsolutePath().normalize();
+                    Path normalizedLibraryDir = libraryDir.toAbsolutePath().normalize();
+                    if(!normalizedLibraryPath.startsWith(normalizedLibraryDir))
+                    {
+                        mLog.error("JMBE library path escapes library directory: '{}'", libraryPath);
+                        throw new IllegalStateException("Invalid JMBE library path: " + jarName);
+                    }
+
+                    Runnable task = createBuildTask(release, libraryPath, line -> {
+                        recordBuildProgress(line, log);
+                        publishStatus();
+                    }, () -> {
+                        // Success callback — save path in preferences
+                        if(Files.exists(libraryPath))
+                        {
+                            mUserPreferences.getJmbeLibraryPreference().setPathJmbeLibrary(libraryPath);
+                            mLog.info("JMBE library installed at '{}'", libraryPath);
+                        }
+                        mBuildState = new BuildProgressState(log.toString(), 100, null);
+                        publishStatus();
+                    });
+
                     task.run();
                 }
                 catch(Throwable t)
@@ -205,7 +205,7 @@ public class JmbeService
             mBuildState = new BuildProgressState(log.toString(), buildState.buildProgress(), buildError);
             mBuilding.set(false);
             publishStatus();
-            mLog.error("Failed to initialise JMBE build task", t);
+            mLog.error("Failed to schedule JMBE build task", t);
 
             if(t instanceof RuntimeException runtimeException)
             {

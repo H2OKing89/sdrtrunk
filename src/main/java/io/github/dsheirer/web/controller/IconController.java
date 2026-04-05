@@ -31,6 +31,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +39,7 @@ import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -90,11 +92,15 @@ public class IconController
 
     @GetMapping("/{name}/image")
     @Operation(summary = "Get the raw image content for an icon preview")
-    public ResponseEntity<byte[]> getIconImage(@PathVariable String name) throws IOException
+    public ResponseEntity<byte[]> getIconImage(@PathVariable String name,
+                                               HttpServletRequest request) throws IOException
     {
         IconService.IconImage image = mIconService.getIconImage(decodeAndValidateName(name));
         String contentType = image.contentType();
         MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        String etag = '"' + Integer.toHexString(java.util.Arrays.hashCode(image.bytes())) + '"';
+        String ifNoneMatch = request.getHeader(HttpHeaders.IF_NONE_MATCH);
+        String cacheControl = CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic().getHeaderValue();
 
         if(contentType != null && !contentType.isBlank())
         {
@@ -109,8 +115,21 @@ public class IconController
             }
         }
 
+            if(ifNoneMatch != null && !ifNoneMatch.isBlank()
+                && java.util.Arrays.stream(ifNoneMatch.split(","))
+                .map(String::trim)
+                .anyMatch(tag -> tag.equals(etag) || "*".equals(tag)))
+            {
+                return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                    .header(HttpHeaders.CACHE_CONTROL, cacheControl)
+                    .header(HttpHeaders.ETAG, etag)
+                    .build();
+            }
+
         return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_TYPE, mediaType.toString())
+                .header(HttpHeaders.CONTENT_TYPE, mediaType.toString())
+                .header(HttpHeaders.CACHE_CONTROL, cacheControl)
+                .header(HttpHeaders.ETAG, etag)
                 .contentLength(image.bytes().length)
                 .body(image.bytes());
     }

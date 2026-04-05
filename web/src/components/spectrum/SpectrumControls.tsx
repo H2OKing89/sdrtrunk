@@ -1,5 +1,3 @@
-import { useEffect, useRef } from 'react'
-
 interface Props {
   minDb: number
   maxDb: number
@@ -32,42 +30,6 @@ export function SpectrumControls({
   const maxDbMin = Math.min(maxCeiling, Math.max(minFloor + 1, minDb + 1))
   const safeMinDb = Math.max(minFloor, Math.min(minDb, minDbMax))
   const safeMaxDb = Math.min(maxCeiling, Math.max(maxDb, maxDbMin))
-
-  // Keep refs current so the effect below does not need the callbacks in its dependency array,
-  // preventing spurious re-runs when parents pass new function references on every render.
-  const onMinDbChangeRef = useRef(onMinDbChange)
-  const onMaxDbChangeRef = useRef(onMaxDbChange)
-  const correctionAppliedRef = useRef<{ min: string | null; max: string | null }>({
-    min: null,
-    max: null,
-  })
-
-  useEffect(() => {
-    onMinDbChangeRef.current = onMinDbChange
-    onMaxDbChangeRef.current = onMaxDbChange
-  }, [onMinDbChange, onMaxDbChange])
-
-  useEffect(() => {
-    if (safeMinDb !== minDb) {
-      const minToken = `${minDb}->${safeMinDb}`
-      if (correctionAppliedRef.current.min !== minToken) {
-        correctionAppliedRef.current.min = minToken
-        onMinDbChangeRef.current(safeMinDb)
-      }
-    } else {
-      correctionAppliedRef.current.min = null
-    }
-
-    if (safeMaxDb !== maxDb) {
-      const maxToken = `${maxDb}->${safeMaxDb}`
-      if (correctionAppliedRef.current.max !== maxToken) {
-        correctionAppliedRef.current.max = maxToken
-        onMaxDbChangeRef.current(safeMaxDb)
-      }
-    } else {
-      correctionAppliedRef.current.max = null
-    }
-  }, [maxDb, minDb, safeMaxDb, safeMinDb])
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-400">

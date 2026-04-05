@@ -190,7 +190,7 @@ public class ChannelService
         channel.setUuid(UUID.randomUUID().toString());
         applyRequest(channel, req);
 
-        FxThreadHelper.runOnFxThread(() -> mPlaylistManager.getChannelModel().addChannel(channel));
+        FxThreadHelper.runAndWait(() -> mPlaylistManager.getChannelModel().addChannel(channel));
         return toDTO(channel);
     }
 

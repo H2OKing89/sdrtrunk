@@ -32,6 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -112,6 +113,13 @@ class PlaylistServiceTest
         }
         catch(IllegalArgumentException e)
         {
+            String message = e.getMessage();
+            assertNotNull(message);
+            String lowerMessage = message.toLowerCase();
+            assertTrue(lowerMessage.contains("path")
+                            || lowerMessage.contains("playlist name")
+                            || message.contains(expectedParent.toString()),
+                    () -> "Expected rejection message to include path context but was: " + message);
             return true;
         }
     }

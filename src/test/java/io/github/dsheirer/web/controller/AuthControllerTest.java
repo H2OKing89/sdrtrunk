@@ -207,6 +207,16 @@ class AuthControllerTest
                 .andExpect(status().isUnauthorized());
     }
 
+        @Test
+        void queryToken_withMalformedToken_returns401() throws Exception
+        {
+                mMvc.perform(post("/api/v1/auth/query-token")
+                                                .header("Authorization", "Bearer not-a-jwt")
+                                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isUnauthorized())
+                                .andExpect(jsonPath("$.detail").value("Invalid access token"));
+        }
+
     // ── POST /api/v1/auth/logout ──────────────────────────────────────────────
 
     @Test

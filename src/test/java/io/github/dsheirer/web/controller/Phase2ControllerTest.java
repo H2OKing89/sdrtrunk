@@ -749,7 +749,7 @@ class Phase2ControllerTest
     {
         when(mMockTunerService.removeRecordingTuner("Recording 1234567890")).thenReturn(true);
 
-                                mTunerMvc.perform(delete("/api/v1/tuners/recordings/Recording 1234567890"))
+                mTunerMvc.perform(delete("/api/v1/tuners/recordings/Recording 1234567890"))
                 .andExpect(status().isNoContent());
     }
 

@@ -47,6 +47,18 @@ class MutationRateLimiterTest
             assertTrue(limiter.tryAcquire("client-" + index));
         }
 
+        try
+        {
+            // Guava cache eviction is best-effort; waiting guarantees token refill even if
+            // client-0 is still present rather than evicted.
+            Thread.sleep(1_100L);
+        }
+        catch(InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Interrupted while waiting for token refill", e);
+        }
+
         assertTrue(limiter.tryAcquire("client-0"));
     }
 

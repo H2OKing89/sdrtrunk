@@ -54,10 +54,10 @@ class CalibrationServiceTest
         ExecutorService originalExecutor = ThreadPool.CACHED;
         ExecutorService rejectingExecutor = mock(ExecutorService.class);
         doThrow(new RejectedExecutionException("reject")).when(rejectingExecutor).execute(any(Runnable.class));
-        ThreadPool.CACHED = rejectingExecutor;
 
         try
         {
+            ThreadPool.CACHED = rejectingExecutor;
             assertThrows(RejectedExecutionException.class, () -> service.startCalibration(null));
             assertFalse(service.isRunningForTest());
         }

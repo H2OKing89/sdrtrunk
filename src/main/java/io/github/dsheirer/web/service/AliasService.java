@@ -87,18 +87,35 @@ public class AliasService
     /** Returns all distinct alias list names. */
     public List<String> getAliasListNames()
     {
-        return List.copyOf(mPlaylistManager.getAliasModel().aliasListNames());
+        AtomicReference<List<String>> snapshot = new AtomicReference<>(List.of());
+        FxThreadHelper.runAndWait(() ->
+                snapshot.set(new ArrayList<>(mPlaylistManager.getAliasModel().aliasListNames())));
+        return List.copyOf(snapshot.get());
     }
 
     /** Returns all aliases belonging to the specified alias list, if the list exists. */
     public Optional<List<AliasDTO>> getAliasesByList(String listName)
     {
-        if(listName == null || !mPlaylistManager.getAliasModel().aliasListNames().contains(listName))
+        if(listName == null)
         {
             return Optional.empty();
         }
 
-        return Optional.of(snapshotAliases()
+        AtomicReference<List<String>> aliasListNames = new AtomicReference<>(List.of());
+        AtomicReference<List<Alias>> aliasesSnapshot = new AtomicReference<>(List.of());
+
+        FxThreadHelper.runAndWait(() ->
+        {
+            aliasListNames.set(new ArrayList<>(mPlaylistManager.getAliasModel().aliasListNames()));
+            aliasesSnapshot.set(new ArrayList<>(mPlaylistManager.getAliasModel().getAliases()));
+        });
+
+        if(!aliasListNames.get().contains(listName))
+        {
+            return Optional.empty();
+        }
+
+        return Optional.of(aliasesSnapshot.get()
                 .stream()
                 .filter(a -> Objects.equals(listName, a.getAliasListName()))
                 .map(this::toDTO)
@@ -135,18 +152,28 @@ public class AliasService
      */
     public Optional<AliasDTO> updateAlias(String uuid, AliasRequestDTO req)
     {
-        Optional<Alias> match = findByUuid(uuid);
-        if(match.isEmpty())
+        if(uuid == null)
         {
             return Optional.empty();
         }
-        Alias alias = match.get();
+
+        AtomicReference<Alias> updatedAlias = new AtomicReference<>();
+
         FxThreadHelper.runAndWait(() ->
         {
-            applyRequest(alias, req);
-            mPlaylistManager.schedulePlaylistSave();
+            for(Alias alias : mPlaylistManager.getAliasModel().getAliases())
+            {
+                if(uuid.equals(alias.getUuid()))
+                {
+                    applyRequest(alias, req);
+                    mPlaylistManager.schedulePlaylistSave();
+                    updatedAlias.set(alias);
+                    break;
+                }
+            }
         });
-        return Optional.of(toDTO(alias));
+
+        return Optional.ofNullable(updatedAlias.get()).map(this::toDTO);
     }
 
     /**

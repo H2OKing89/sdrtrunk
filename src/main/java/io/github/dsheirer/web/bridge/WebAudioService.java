@@ -478,15 +478,12 @@ public class WebAudioService
         PendingAudioSegment dropped = null;
         boolean enqueued;
 
-        synchronized(mIncoming)
-        {
-            enqueued = mIncoming.offerLast(pendingAudioSegment);
+        enqueued = mIncoming.offerLast(pendingAudioSegment);
 
-            if(!enqueued)
-            {
-                dropped = mIncoming.pollFirst();
-                enqueued = mIncoming.offerLast(pendingAudioSegment);
-            }
+        if(!enqueued)
+        {
+            dropped = mIncoming.pollFirst();
+            enqueued = mIncoming.offerLast(pendingAudioSegment);
         }
 
         if(dropped != null)
@@ -506,18 +503,12 @@ public class WebAudioService
 
     private PendingAudioSegment pollIncoming()
     {
-        synchronized(mIncoming)
-        {
-            return mIncoming.pollFirst();
-        }
+        return mIncoming.pollFirst();
     }
 
     private boolean isIncomingEmpty()
     {
-        synchronized(mIncoming)
-        {
-            return mIncoming.isEmpty();
-        }
+        return mIncoming.isEmpty();
     }
 
     private static byte[] concatenate(List<byte[]> frames)

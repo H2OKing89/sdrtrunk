@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -18,7 +18,6 @@ const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
 const MAX_WARNED_ALIAS_FALLBACK_KEYS = 500
 const warnedFallbackKeys = new Set<string>()
 const NEW_ALIAS_KEY = '__new_alias__'
-let editableIdentifierSequence = 0
 const WRITABLE_IDENTIFIER_TYPES = [
   'TALKGROUP',
   'TALKGROUP_RANGE',
@@ -136,14 +135,17 @@ function getProtocolOptions(type: WritableIdentifierType): readonly string[] {
   }
 }
 
-function createEditableIdentifierId(): string {
-  editableIdentifierSequence += 1
-  return `identifier-${editableIdentifierSequence}`
+function createEditableIdentifierId(sequenceRef: MutableRefObject<number>): string {
+  sequenceRef.current += 1
+  return `identifier-${sequenceRef.current}`
 }
 
-function createEditableIdentifier(type: WritableIdentifierType = 'TALKGROUP'): EditableAliasIdentifier {
+function createEditableIdentifier(
+  sequenceRef: MutableRefObject<number>,
+  type: WritableIdentifierType = 'TALKGROUP',
+): EditableAliasIdentifier {
   return {
-    id: createEditableIdentifierId(),
+    id: createEditableIdentifierId(sequenceRef),
     type,
     protocol: getProtocolOptions(type)[0] ?? 'APCO25',
     value: '',
@@ -156,9 +158,12 @@ function createEditableIdentifier(type: WritableIdentifierType = 'TALKGROUP'): E
   }
 }
 
-function toEditableIdentifier(identifier: AliasIdentifierDTO): EditableAliasIdentifier {
+function toEditableIdentifier(
+  sequenceRef: MutableRefObject<number>,
+  identifier: AliasIdentifierDTO,
+): EditableAliasIdentifier {
   const editableType = isWritableIdentifierType(identifier.type) ? identifier.type : 'TALKGROUP'
-  const editable = createEditableIdentifier(editableType)
+  const editable = createEditableIdentifier(sequenceRef, editableType)
 
   return {
     ...editable,
@@ -178,9 +183,16 @@ function normalizeColorHex(value: string): string {
   return trimmed.startsWith('#') ? trimmed : `#${trimmed}`
 }
 
-function createAliasDraft(alias: AliasDTO | null, selectedList: string | null, listNames: string[]): AliasDraft {
+function createAliasDraft(
+  sequenceRef: MutableRefObject<number>,
+  alias: AliasDTO | null,
+  selectedList: string | null,
+  listNames: string[],
+): AliasDraft {
   if (alias) {
-    const editableIdentifiers = alias.identifiers.filter(isWritableIdentifier).map(toEditableIdentifier)
+    const editableIdentifiers = alias.identifiers
+      .filter(isWritableIdentifier)
+      .map((identifier) => toEditableIdentifier(sequenceRef, identifier))
     const unsupportedIdentifiers = alias.identifiers.filter((identifier) => !isWritableIdentifier(identifier))
 
     return {
@@ -411,6 +423,7 @@ export function AliasList() {
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [navigationConfirmOpen, setNavigationConfirmOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState<{ uuid: string; name: string; trigger: HTMLButtonElement | null } | null>(null)
+  const editableIdentifierSequenceRef = useRef(0)
   const savedDraftRef = useRef<string | null>(null)
   const isDirtyRef = useRef(false)
 
@@ -465,7 +478,7 @@ export function AliasList() {
         isDirtyRef.current = false
         void navigate(`/aliases/${encodeURIComponent(createdAlias.aliasListName)}`)
       }
-      const newDraft = createAliasDraft(createdAlias, createdAlias.aliasListName, listNames)
+      const newDraft = createAliasDraft(editableIdentifierSequenceRef, createdAlias, createdAlias.aliasListName, listNames)
       savedDraftRef.current = JSON.stringify(newDraft)
       setSelectedAliasKey(getAliasRowKey(createdAlias))
       setDraft(newDraft)
@@ -484,7 +497,7 @@ export function AliasList() {
         isDirtyRef.current = false
         void navigate(`/aliases/${encodeURIComponent(updatedAlias.aliasListName)}`)
       }
-      const newDraft = createAliasDraft(updatedAlias, updatedAlias.aliasListName, listNames)
+      const newDraft = createAliasDraft(editableIdentifierSequenceRef, updatedAlias, updatedAlias.aliasListName, listNames)
       savedDraftRef.current = JSON.stringify(newDraft)
       setSelectedAliasKey(getAliasRowKey(updatedAlias))
       setDraft(newDraft)
@@ -510,7 +523,7 @@ export function AliasList() {
   })
 
   function selectAlias(alias: AliasDTO) {
-    const d = createAliasDraft(alias, selectedList, listNames)
+    const d = createAliasDraft(editableIdentifierSequenceRef, alias, selectedList, listNames)
     savedDraftRef.current = JSON.stringify(d)
     setSelectedAliasKey(getAliasRowKey(alias))
     setDraft(d)
@@ -518,7 +531,7 @@ export function AliasList() {
   }
 
   function startCreateAlias() {
-    const d = createAliasDraft(null, selectedList, listNames)
+    const d = createAliasDraft(editableIdentifierSequenceRef, null, selectedList, listNames)
     savedDraftRef.current = JSON.stringify(d)
     setSelectedAliasKey(NEW_ALIAS_KEY)
     setDraft(d)
@@ -527,7 +540,7 @@ export function AliasList() {
 
   function resetDraft() {
     if (selectedAliasKey === NEW_ALIAS_KEY) {
-      const d = createAliasDraft(null, selectedList, listNames)
+      const d = createAliasDraft(editableIdentifierSequenceRef, null, selectedList, listNames)
       savedDraftRef.current = JSON.stringify(d)
       setDraft(d)
       setMutationError(null)
@@ -535,7 +548,7 @@ export function AliasList() {
     }
 
     if (selectedAlias) {
-      const d = createAliasDraft(selectedAlias, selectedList, listNames)
+      const d = createAliasDraft(editableIdentifierSequenceRef, selectedAlias, selectedList, listNames)
       savedDraftRef.current = JSON.stringify(d)
       setDraft(d)
       setMutationError(null)
@@ -813,7 +826,12 @@ export function AliasList() {
                       </p>
                     </div>
                     <button
-                      onClick={() => setDraft((current) => current ? { ...current, identifiers: [...current.identifiers, createEditableIdentifier()] } : current)}
+                      onClick={() => setDraft((current) => current
+                        ? {
+                            ...current,
+                            identifiers: [...current.identifiers, createEditableIdentifier(editableIdentifierSequenceRef)],
+                          }
+                        : current)}
                       disabled={draft.unsupportedIdentifiers.length > 0}
                       className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white hover:bg-gray-700 disabled:opacity-50 transition-colors"
                     >
@@ -837,6 +855,7 @@ export function AliasList() {
                           identifier={identifier}
                           index={index}
                           disabled={draft.unsupportedIdentifiers.length > 0}
+                          createIdentifier={(type) => createEditableIdentifier(editableIdentifierSequenceRef, type)}
                           onChange={(nextIdentifier) => setDraft((current) => {
                             if (!current) {
                               return current
@@ -1007,12 +1026,14 @@ function EditableIdentifierCard({
   identifier,
   index,
   disabled,
+  createIdentifier,
   onChange,
   onRemove,
 }: {
   identifier: EditableAliasIdentifier
   index: number
   disabled: boolean
+  createIdentifier: (type?: WritableIdentifierType) => EditableAliasIdentifier
   onChange: (identifier: EditableAliasIdentifier) => void
   onRemove: () => void
 }) {
@@ -1031,7 +1052,7 @@ function EditableIdentifierCard({
             aria-label="Identifier type"
             value={identifier.type}
             onChange={(event) => onChange({
-              ...createEditableIdentifier(event.target.value as WritableIdentifierType),
+              ...createIdentifier(event.target.value as WritableIdentifierType),
               id: identifier.id,
             })}
             disabled={disabled}

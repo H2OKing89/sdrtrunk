@@ -24,6 +24,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Request payload for assigning alias lists to a broadcast configuration.
@@ -31,7 +32,8 @@ import java.util.List;
 public class SetAliasListsRequest
 {
     @NotNull(message = "aliasListNames is required")
-    private List<@NotBlank(message = "aliasListNames entries must not be blank") String> mAliasListNames;
+    private List<@NotBlank(message = "aliasListNames entries must not be blank") String> mAliasListNames =
+            new ArrayList<>();
 
     public List<String> getAliasListNames()
     {
@@ -40,11 +42,7 @@ public class SetAliasListsRequest
 
     public void setAliasListNames(List<String> aliasListNames)
     {
-        if(aliasListNames == null)
-        {
-            throw new IllegalArgumentException("aliasListNames must not be null");
-        }
-
-        mAliasListNames = new ArrayList<>(aliasListNames);
+        mAliasListNames = new ArrayList<>(Objects.requireNonNull(aliasListNames,
+                "aliasListNames must not be null"));
     }
 }

@@ -692,7 +692,7 @@
           "Calibration"
         ],
         "summary": "Update vectorEnabled and/or hideDialog preferences",
-        "operationId": "updatePreferences_1",
+        "operationId": "updateCalibrationPreferences",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1191,7 +1191,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/PlaylistFileDTO"
                 }
               }
             }
@@ -1244,7 +1244,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/PlaylistFileDTO"
                 }
               }
             }
@@ -1294,7 +1294,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/PlaylistFileDTO"
                 }
               }
             }

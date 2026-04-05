@@ -23,8 +23,11 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Date;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -40,14 +43,15 @@ import static org.mockito.Mockito.when;
 class JwtServiceTest
 {
     private JwtService mJwtService;
+    private byte[] mKeyBytes;
 
     @BeforeEach
     void setUp()
     {
         // Generate a fresh 256-bit secret for each test.
-        byte[] keyBytes = new byte[32];
-        new SecureRandom().nextBytes(keyBytes);
-        String secret = Base64.getEncoder().encodeToString(keyBytes);
+        mKeyBytes = new byte[32];
+        new SecureRandom().nextBytes(mKeyBytes);
+        String secret = Base64.getEncoder().encodeToString(mKeyBytes);
 
         WebServerPreference prefs = mock(WebServerPreference.class);
         when(prefs.getJwtSecretBase64()).thenReturn(secret);
@@ -66,6 +70,12 @@ class JwtServiceTest
         String token = mJwtService.generateAccessToken("admin");
         assertNotNull(token);
         assertFalse(token.isBlank());
+    }
+
+    @Test
+    void generateAccessToken_rejectsNullUsername()
+    {
+        assertThrows(NullPointerException.class, () -> mJwtService.generateAccessToken(null));
     }
 
     @Test
@@ -172,5 +182,32 @@ class JwtServiceTest
     {
         // Cannot easily fast-forward time, but we can verify the method returns false on garbage.
         assertFalse(mJwtService.isAccessToken("garbage.token.value"));
+    }
+
+    @Test
+    void isRefreshToken_returnsFalseOnMalformedToken()
+    {
+        assertFalse(mJwtService.isRefreshToken("garbage.token.value"));
+    }
+
+    @Test
+    void isQueryToken_returnsFalseOnMalformedToken()
+    {
+        assertFalse(mJwtService.isQueryToken("garbage.token.value"));
+    }
+
+    @Test
+    void isAccessToken_returnsFalseOnExpiredToken()
+    {
+        String expiredAccessToken = Jwts.builder()
+                .subject("admin")
+                .claim("type", "access")
+                .issuedAt(new Date(System.currentTimeMillis() - 5_000L))
+                .expiration(new Date(System.currentTimeMillis() - 1_000L))
+                .issuer("sdrtrunk")
+                .signWith(Keys.hmacShaKeyFor(mKeyBytes))
+                .compact();
+
+        assertFalse(mJwtService.isAccessToken(expiredAccessToken));
     }
 }

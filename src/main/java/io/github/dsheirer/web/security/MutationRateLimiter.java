@@ -26,12 +26,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Lightweight per-client token-bucket limiter for REST mutation endpoints.
  */
 public class MutationRateLimiter
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(MutationRateLimiter.class);
     private static final long BUCKET_EXPIRE_AFTER_ACCESS_MINUTES = 30L;
     private static final long BUCKET_MAX_SIZE = 10_000L;
 
@@ -82,10 +85,26 @@ public class MutationRateLimiter
                 int comma = forwardedFor.indexOf(',');
                 return (comma >= 0 ? forwardedFor.substring(0, comma) : forwardedFor).trim();
             }
+
+            logUnknownBucketFallback(request, "trusted proxy mode enabled but X-Forwarded-For header missing");
+            return "unknown";
         }
 
         String remoteAddr = request.getRemoteAddr();
-        return (remoteAddr == null || remoteAddr.isBlank()) ? "unknown" : remoteAddr;
+
+        if(remoteAddr == null || remoteAddr.isBlank())
+        {
+            logUnknownBucketFallback(request, "remote address missing");
+            return "unknown";
+        }
+
+        return remoteAddr;
+    }
+
+    private void logUnknownBucketFallback(HttpServletRequest request, String reason)
+    {
+        LOGGER.warn("MutationRateLimiter: using shared 'unknown' client bucket ({}) method={} uri={}",
+                reason, request.getMethod(), request.getRequestURI());
     }
 
     private static class TokenBucket

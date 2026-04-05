@@ -83,7 +83,7 @@ public class DiagnosticsController
         {
             LOGGER.error("Failed to generate processing report", e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Failed to generate processing report: " + e.getMessage());
+                "Failed to generate processing report");
         }
         return buildFileDownloadResponse(reportPath);
     }
@@ -106,7 +106,7 @@ public class DiagnosticsController
         {
             LOGGER.error("Failed to generate thread-dump report", e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Failed to generate thread-dump: " + e.getMessage());
+                "Failed to generate thread-dump");
         }
         return buildFileDownloadResponse(reportPath);
     }

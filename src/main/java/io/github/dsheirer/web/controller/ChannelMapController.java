@@ -28,6 +28,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -55,8 +56,9 @@ public class ChannelMapController
 
     public ChannelMapController(ChannelMapService channelMapService, MutationRateLimiter mutationRateLimiter)
     {
-        mChannelMapService = channelMapService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mChannelMapService = Objects.requireNonNull(channelMapService, "channelMapService must not be null");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter,
+                "mutationRateLimiter must not be null");
     }
 
     @GetMapping

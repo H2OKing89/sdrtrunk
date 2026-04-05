@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, tunersApi, type TunerDTO } from '../api/client'
@@ -577,11 +577,29 @@ function SummaryItem({ label, children }: { label: string; children: React.React
   )
 }
 
-function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+function Field({
+  id,
+  label,
+  children,
+}: {
+  id: string
+  label: string
+  children: ReactElement<{ id?: string }> | ((id: string) => ReactNode)
+}) {
+  let content: ReactNode
+
+  if (typeof children === 'function') {
+    content = children(id)
+  } else if (isValidElement<{ id?: string }>(children)) {
+    content = children.props.id ? children : cloneElement(children, { id })
+  } else {
+    content = children
+  }
+
   return (
     <div className="block space-y-1">
       <label htmlFor={id} className="text-xs text-gray-400">{label}</label>
-      {children}
+      {content}
     </div>
   )
 }

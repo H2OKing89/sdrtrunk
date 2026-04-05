@@ -37,4 +37,10 @@ class IntegrationServiceTest
     {
         assertEquals("County A", IntegrationService.normalizeReferenceName("  County A  "));
     }
+
+    @Test
+    void normalizeReferenceName_preservesInternalWhitespace()
+    {
+        assertEquals("County  A", IntegrationService.normalizeReferenceName("County  A"));
+    }
 }

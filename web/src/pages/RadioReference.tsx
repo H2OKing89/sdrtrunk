@@ -48,16 +48,24 @@ const emptySelection: SelectionState = {
   systemId: null,
 }
 
-export function RadioReference() {
-  const queryClient = useQueryClient()
-  const [selection, setSelection] = useState<SelectionState>(emptySelection)
-  const [selectionHydrated, setSelectionHydrated] = useState(false)
-  const [importDefaultsHydrated, setImportDefaultsHydrated] = useState(false)
+function useRadioLogin() {
   const [loginForm, setLoginForm] = useState<LoginFormState>({
     username: '',
     password: '',
     storeCredentials: true,
   })
+  const [loginError, setLoginError] = useState<string | null>(null)
+
+  return {
+    loginForm,
+    setLoginForm,
+    loginError,
+    setLoginError,
+  }
+}
+
+function useRadioImport() {
+  const [importDefaultsHydrated, setImportDefaultsHydrated] = useState(false)
   const [importState, setImportState] = useState<ImportState>({
     aliasListName: '',
     importChannels: true,
@@ -66,17 +74,82 @@ export function RadioReference() {
     channelGrouping: 'SINGLE',
     markEncryptedTalkgroupsDoNotMonitor: true,
   })
+  const [importError, setImportError] = useState<string | null>(null)
+  const [importResult, setImportResult] = useState<RadioReferenceImportResultDTO | null>(null)
+
+  return {
+    importDefaultsHydrated,
+    setImportDefaultsHydrated,
+    importState,
+    setImportState,
+    importError,
+    setImportError,
+    importResult,
+    setImportResult,
+  }
+}
+
+function useSelectionState() {
+  const [selection, setSelection] = useState<SelectionState>(emptySelection)
+  const [selectionHydrated, setSelectionHydrated] = useState(false)
   const [selectedSiteIds, setSelectedSiteIds] = useState<number[]>([])
   const [selectedTalkgroupIds, setSelectedTalkgroupIds] = useState<number[]>([])
   const [talkgroupSearch, setTalkgroupSearch] = useState('')
   const deferredTalkgroupSearch = useDeferredValue(talkgroupSearch)
   const [categoryId, setCategoryId] = useState<number | null>(null)
-  const [loginError, setLoginError] = useState<string | null>(null)
-  const [importError, setImportError] = useState<string | null>(null)
-  const [importResult, setImportResult] = useState<RadioReferenceImportResultDTO | null>(null)
 
   const selectedSiteSet = useMemo(() => new Set(selectedSiteIds), [selectedSiteIds])
   const selectedTalkgroupSet = useMemo(() => new Set(selectedTalkgroupIds), [selectedTalkgroupIds])
+
+  return {
+    selection,
+    setSelection,
+    selectionHydrated,
+    setSelectionHydrated,
+    selectedSiteIds,
+    setSelectedSiteIds,
+    selectedTalkgroupIds,
+    setSelectedTalkgroupIds,
+    selectedSiteSet,
+    selectedTalkgroupSet,
+    talkgroupSearch,
+    setTalkgroupSearch,
+    deferredTalkgroupSearch,
+    categoryId,
+    setCategoryId,
+  }
+}
+
+export function RadioReference() {
+  const queryClient = useQueryClient()
+  const {
+    selection,
+    setSelection,
+    selectionHydrated,
+    setSelectionHydrated,
+    selectedSiteIds,
+    setSelectedSiteIds,
+    selectedTalkgroupIds,
+    setSelectedTalkgroupIds,
+    selectedSiteSet,
+    selectedTalkgroupSet,
+    talkgroupSearch,
+    setTalkgroupSearch,
+    deferredTalkgroupSearch,
+    categoryId,
+    setCategoryId,
+  } = useSelectionState()
+  const { loginForm, setLoginForm, loginError, setLoginError } = useRadioLogin()
+  const {
+    importDefaultsHydrated,
+    setImportDefaultsHydrated,
+    importState,
+    setImportState,
+    importError,
+    setImportError,
+    importResult,
+    setImportResult,
+  } = useRadioImport()
 
   const browserQuery = useQuery({
     queryKey: ['radioReference', 'browser', selection.countryId, selection.stateId, selection.countyId, selection.systemId],
@@ -186,6 +259,10 @@ export function RadioReference() {
         return haystacks.some(value => value?.toLowerCase().includes(searchTerm))
       })
     : []
+  const allSelected = useMemo(
+    () => filteredTalkgroups.every(talkgroup => selectedTalkgroupSet.has(talkgroup.talkgroupId)),
+    [filteredTalkgroups, selectedTalkgroupSet],
+  )
 
   useEffect(() => {
     if (!browser || selectionHydrated) {
@@ -693,9 +770,8 @@ export function RadioReference() {
                         <th className="px-3 py-2 text-left">
                           <input
                             type="checkbox"
-                            checked={filteredTalkgroups.every(tg => selectedTalkgroupSet.has(tg.talkgroupId))}
+                            checked={allSelected}
                             onChange={() => {
-                              const allSelected = filteredTalkgroups.every(tg => selectedTalkgroupSet.has(tg.talkgroupId))
                               if (allSelected) {
                                 startTransition(() => {
                                   setSelectedTalkgroupIds(current => current.filter(id => !filteredTalkgroups.some(tg => tg.talkgroupId === id)))

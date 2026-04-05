@@ -32,6 +32,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -60,9 +61,11 @@ public class MapController
                          MutationRateLimiter mutationRateLimiter,
                          WebMapBridgeService webMapBridgeService)
     {
-        mMapEntityService = mapEntityService;
-        mMutationRateLimiter = mutationRateLimiter;
-        mWebMapBridgeService = webMapBridgeService;
+        mMapEntityService = Objects.requireNonNull(mapEntityService, "mapEntityService must not be null");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter,
+            "mutationRateLimiter must not be null");
+        mWebMapBridgeService = Objects.requireNonNull(webMapBridgeService,
+            "webMapBridgeService must not be null");
     }
 
     @GetMapping("/entities")

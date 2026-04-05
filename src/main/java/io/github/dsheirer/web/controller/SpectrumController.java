@@ -28,6 +28,7 @@ import io.github.dsheirer.web.dto.TunerSpectralInfoDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -56,8 +57,8 @@ public class SpectrumController
 
     public SpectrumController(TunerManager tunerManager, WebSpectralService webSpectralService)
     {
-        mDiscoveredTunerModel = tunerManager.getDiscoveredTunerModel();
-        mWebSpectralService = webSpectralService;
+        mDiscoveredTunerModel = Objects.requireNonNull(tunerManager, "tunerManager").getDiscoveredTunerModel();
+        mWebSpectralService = Objects.requireNonNull(webSpectralService, "webSpectralService");
     }
 
     @GetMapping

@@ -36,7 +36,6 @@ export function ChannelList() {
     onMutate: () => setCreateError(null),
     onSuccess: (createdChannel) => {
       void queryClient.invalidateQueries({ queryKey: ['channels'] })
-      setCreateError(null)
 
       const channelRouteId = createdChannel.uuid ?? (createdChannel.id != null ? String(createdChannel.id) : null)
       if (!channelRouteId) {

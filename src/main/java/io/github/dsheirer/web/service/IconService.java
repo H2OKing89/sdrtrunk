@@ -35,6 +35,8 @@ import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 /**
@@ -98,7 +100,7 @@ public class IconService
         Path storedPath = writeManagedIconFile(normalizedName, originalFileName, imageBytes);
         Icon icon = new Icon(normalizedName, storedPath.toString());
 
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
         {
             mIconModel.addIcon(icon);
 
@@ -132,7 +134,8 @@ public class IconService
         }
 
         Path finalUpdatedPath = updatedPath;
-        FxThreadHelper.runOnFxThread(() ->
+        AtomicReference<IconDTO> updatedDto = new AtomicReference<>();
+        FxThreadHelper.runAndWait(() ->
         {
             icon.setName(normalizedName);
 
@@ -140,6 +143,8 @@ public class IconService
             {
                 icon.setPath(finalUpdatedPath.toString());
             }
+
+            updatedDto.set(toDTO(icon));
         });
 
         if(previousManagedPath != null && finalUpdatedPath != null && !previousManagedPath.equals(finalUpdatedPath))
@@ -147,7 +152,7 @@ public class IconService
             deleteManagedFile(previousManagedPath);
         }
 
-        return toDTO(icon);
+        return updatedDto.get();
     }
 
     /**
@@ -159,7 +164,7 @@ public class IconService
     public IconDTO setDefaultIcon(String name)
     {
         Icon icon = findByName(name);
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
         {
             mIconModel.setDefaultIcon(icon);
 
@@ -288,7 +293,7 @@ public class IconService
             stem = "icon";
         }
 
-        return stem + "-" + Integer.toUnsignedString(iconName.hashCode(), 16) + "." + extension;
+        return stem + "-" + UUID.randomUUID() + "." + extension;
     }
 
     private Path resolveManagedIconPath(String iconPath)

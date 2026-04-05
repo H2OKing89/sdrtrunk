@@ -95,7 +95,6 @@ class WebEventBridgeServiceTest
         WebEventBridgeService service = new WebEventBridgeService(channelProcessingManager, playlistManager,
                 tunerManager, systemService, tunerService, messagingTemplate, 100L);
 
-        long sentAtNanos;
         try
         {
             service.start();
@@ -113,28 +112,28 @@ class WebEventBridgeServiceTest
             when(decodeEvent.getTimeslot()).thenReturn(1);
             when(decodeEvent.getIdentifierCollection()).thenReturn(new IdentifierCollection());
 
-            sentAtNanos = System.nanoTime();
+            long sentAtNanos = System.nanoTime();
             listener.receive(decodeEvent);
 
             assertTrue(latch.await(MAX_EVENT_LATENCY_MS * 2, TimeUnit.MILLISECONDS),
                 "Expected the batched decode event to be published to /topic/events");
             assertTrue(channelLatch.await(MAX_EVENT_LATENCY_MS * 2, TimeUnit.MILLISECONDS),
                 "Expected the immediate per-channel event to be published to /topic/events/{channelId}");
+
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(publishedAtNanos.get() - sentAtNanos);
+            assertTrue(elapsedMs <= MAX_EVENT_LATENCY_MS,
+                "Expected batched event latency <= " + MAX_EVENT_LATENCY_MS + "ms but was " + elapsedMs + "ms");
+
+            // Per-channel events are published immediately (not batched) — they should always
+            // arrive before the batched publish, i.e. at or before the batch window.
+            long channelElapsedMs = TimeUnit.NANOSECONDS.toMillis(channelPublishedAtNanos.get() - sentAtNanos);
+            assertTrue(channelElapsedMs <= MAX_EVENT_LATENCY_MS,
+                "Expected per-channel event latency <= " + MAX_EVENT_LATENCY_MS + "ms but was " + channelElapsedMs + "ms");
         }
         finally
         {
             service.stop();
         }
-
-        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(publishedAtNanos.get() - sentAtNanos);
-        assertTrue(elapsedMs <= MAX_EVENT_LATENCY_MS,
-            "Expected batched event latency <= " + MAX_EVENT_LATENCY_MS + "ms but was " + elapsedMs + "ms");
-
-        // Per-channel events are published immediately (not batched) — they should always
-        // arrive before the batched publish, i.e. at or before the batch window.
-        long channelElapsedMs = TimeUnit.NANOSECONDS.toMillis(channelPublishedAtNanos.get() - sentAtNanos);
-        assertTrue(channelElapsedMs <= MAX_EVENT_LATENCY_MS,
-            "Expected per-channel event latency <= " + MAX_EVENT_LATENCY_MS + "ms but was " + channelElapsedMs + "ms");
     }
 
     @SuppressWarnings("null")

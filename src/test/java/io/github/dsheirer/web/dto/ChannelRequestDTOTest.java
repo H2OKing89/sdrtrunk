@@ -84,4 +84,20 @@ class ChannelRequestDTOTest
             assertTrue(violations.isEmpty());
         }
     }
+
+    @Test
+    void frequencyHz_acceptsNullValue()
+    {
+        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
+        {
+            Validator validator = validatorFactory.getValidator();
+            ChannelRequestDTO dto = new ChannelRequestDTO();
+            dto.setName("Test Channel");
+            dto.setFrequencyHz(null);
+
+            Set<ConstraintViolation<ChannelRequestDTO>> violations = validator.validate(dto);
+
+            assertTrue(violations.isEmpty());
+        }
+    }
 }

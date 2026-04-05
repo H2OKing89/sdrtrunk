@@ -64,7 +64,7 @@ public class ChannelMapService
         ChannelMap map = new ChannelMap(name);
         map.setUuid(UUID.randomUUID().toString());
         applyRanges(map, req.getRanges());
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
         {
             mPlaylistManager.getChannelMapModel().addChannelMap(map);
             mPlaylistManager.schedulePlaylistSave();
@@ -80,18 +80,7 @@ public class ChannelMapService
             return Optional.empty();
         }
         ChannelMap map = match.get();
-        String responseName = req.getName() != null ? req.getName().trim() : map.getName();
-        List<ChannelMapDTO.RangeDTO> responseRanges = req.getRanges() != null
-                ? req.getRanges()
-                : map.getRanges().stream()
-                .map(r -> new ChannelMapDTO.RangeDTO(
-                        r.getFirstChannelNumber(),
-                        r.getLastChannelNumber(),
-                        r.getBaseFrequency(),
-                        r.getStepSize()))
-                .toList();
-
-        FxThreadHelper.runOnFxThread(() -> {
+        FxThreadHelper.runAndWait(() -> {
             if(req.getName() != null)
             {
                 map.nameProperty().set(req.getName().trim());
@@ -100,7 +89,7 @@ public class ChannelMapService
             mPlaylistManager.schedulePlaylistSave();
         });
 
-        return Optional.of(new ChannelMapDTO(map.getUuid(), responseName, responseRanges));
+        return Optional.of(toDTO(map));
     }
 
     public boolean deleteChannelMap(String uuid)
@@ -110,7 +99,7 @@ public class ChannelMapService
         {
             return false;
         }
-        FxThreadHelper.runOnFxThread(() ->
+        FxThreadHelper.runAndWait(() ->
         {
             mPlaylistManager.getChannelMapModel().removeChannelMap(match.get());
             mPlaylistManager.schedulePlaylistSave();

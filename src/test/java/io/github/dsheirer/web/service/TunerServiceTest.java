@@ -91,6 +91,19 @@ class TunerServiceTest
         assertInstanceOf(IllegalArgumentException.class, exception.getCause());
     }
 
+    @Test
+    void updateTuner_returnsEmptyOptionalWhenTunerNotFound()
+    {
+        TunerService service = new TunerService(mockTunerManager(mockRtlDiscoveredTunerSuccess("rtl-001")),
+                mock(UserPreferences.class));
+        TunerDTO request = new TunerDTO();
+        request.setBiasTEnabled(true);
+
+        Optional<TunerDTO> response = assertDoesNotThrow(() -> service.updateTuner("nonexistent-id", request));
+
+        assertTrue(response.isEmpty());
+    }
+
     private static TunerManager mockTunerManager(DiscoveredTuner discoveredTuner)
     {
         TunerManager tunerManager = mock(TunerManager.class);

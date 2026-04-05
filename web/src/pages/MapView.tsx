@@ -4,8 +4,10 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as L from 'leaflet'
 import { CaptureViewButton } from '../components/common/CaptureViewButton'
+import { ConfirmationModal } from '../components/common/ConfirmationModal'
 import { getApiErrorMessage, mapApi, type MapEntityDTO, type MapViewSettingsDTO } from '../api/client'
 import { useStompSubscription } from '../hooks/useStompSubscription'
+import { isMapEntityPayload } from '../validators/map'
 
 const DEFAULT_VIEW: MapViewSettingsDTO = {
   latitude: 43.048,
@@ -25,6 +27,19 @@ type EntityLayerEntry = {
   marker: L.CircleMarker | null
   polyline: L.Polyline | null
 }
+
+type DeleteConfirmState =
+  | {
+      kind: 'selected'
+      id: string
+      label: string
+      trigger: HTMLButtonElement | null
+    }
+  | {
+      kind: 'all'
+      count: number
+      trigger: HTMLButtonElement | null
+    }
 
 function hasCoordinates(entity: MapEntityDTO): entity is PositionedMapEntity {
   return entity.latitude !== null && entity.longitude !== null
@@ -87,49 +102,6 @@ function getTrackCoordinates(entity: MapEntityDTO, trackHistoryLength: number) {
     .map((point) => [point.latitude, point.longitude] as L.LatLngExpression)
 }
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
-function isNullableFiniteNumber(value: unknown): value is number | null {
-  return value === null || isFiniteNumber(value)
-}
-
-function isNullableString(value: unknown): value is string | null {
-  return value === null || typeof value === 'string'
-}
-
-function isMapTrackPoint(value: unknown): boolean {
-  if (!value || typeof value !== 'object') {
-    return false
-  }
-
-  const point = value as Record<string, unknown>
-  return isFiniteNumber(point.latitude)
-    && isFiniteNumber(point.longitude)
-    && isFiniteNumber(point.timestampMs)
-}
-
-function isMapEntityPayload(value: unknown): value is MapEntityDTO {
-  if (!value || typeof value !== 'object') {
-    return false
-  }
-
-  const entity = value as Record<string, unknown>
-
-  return typeof entity.id === 'string'
-    && entity.id.length > 0
-    && typeof entity.label === 'string'
-    && isNullableFiniteNumber(entity.latitude)
-    && isNullableFiniteNumber(entity.longitude)
-    && isFiniteNumber(entity.lastSeen)
-    && isNullableString(entity.protocol)
-    && isNullableString(entity.aliasColor)
-    && isNullableString(entity.aliasIcon)
-    && Array.isArray(entity.trackHistory)
-    && entity.trackHistory.every(isMapTrackPoint)
-}
-
 function applyMarkerStyle(marker: L.CircleMarker, color: string, isSelected: boolean) {
   marker.setStyle({
     color: isSelected ? '#f8fafc' : color,
@@ -160,6 +132,7 @@ export function MapView() {
   const [centerOnSelection, setCenterOnSelection] = useState(true)
   const [trackHistoryLength, setTrackHistoryLength] = useState(3)
   const [mutationError, setMutationError] = useState<string | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
   const entityLayersRef = useRef<Map<string, EntityLayerEntry>>(new Map())
   const entityMapRef = useRef<Map<string, MapEntityDTO>>(new Map())
   const selectedIdRef = useRef<string | null>(null)
@@ -203,6 +176,7 @@ export function MapView() {
       setEntities((current) => current.filter((entity) => entity.id !== entityId))
       setSelectedId((current) => current === entityId ? null : current)
       setFollowId((current) => current === entityId ? null : current)
+      setDeleteConfirm(null)
       void queryClient.invalidateQueries({ queryKey: ['map', 'entities'] })
     },
     onError: (error) => {
@@ -217,6 +191,7 @@ export function MapView() {
       setEntities([])
       setSelectedId(null)
       setFollowId(null)
+      setDeleteConfirm(null)
       void queryClient.invalidateQueries({ queryKey: ['map', 'entities'] })
     },
     onError: (error) => {
@@ -565,6 +540,54 @@ export function MapView() {
   })
 
   const selectedEntity = selectedId ? entities.find((entity) => entity.id === selectedId) ?? null : null
+  const confirmBusy = deleteConfirm?.kind === 'all'
+    ? deleteAllMutation.isPending
+    : deleteEntityMutation.isPending
+  const confirmError = deleteConfirm?.kind === 'all'
+    ? (deleteAllMutation.isError ? 'Failed to delete all tracks.' : null)
+    : (deleteEntityMutation.isError ? 'Failed to delete selected track.' : null)
+
+  function handleOpenConfirmSelected(trigger: HTMLButtonElement | null) {
+    if (!selectedEntity) {
+      return
+    }
+
+    setDeleteConfirm({
+      kind: 'selected',
+      id: selectedEntity.id,
+      label: selectedEntity.label,
+      trigger,
+    })
+  }
+
+  function handleOpenConfirmAll(trigger: HTMLButtonElement | null) {
+    if (entities.length === 0) {
+      return
+    }
+
+    setDeleteConfirm({
+      kind: 'all',
+      count: entities.length,
+      trigger,
+    })
+  }
+
+  function handleConfirmDelete() {
+    if (!deleteConfirm) {
+      return
+    }
+
+    if (deleteConfirm.kind === 'all') {
+      deleteAllMutation.mutate()
+      return
+    }
+
+    deleteEntityMutation.mutate(deleteConfirm.id)
+  }
+
+  function handleCancelConfirm() {
+    setDeleteConfirm(null)
+  }
 
   return (
     <div className="space-y-4">
@@ -614,11 +637,7 @@ export function MapView() {
 
         <button
           type="button"
-          onClick={() => {
-            if (selectedEntity && window.confirm(`Delete track for ${selectedEntity.label}?`)) {
-              deleteEntityMutation.mutate(selectedEntity.id)
-            }
-          }}
+          onClick={(event) => handleOpenConfirmSelected(event.currentTarget)}
           disabled={!selectedEntity || deleteEntityMutation.isPending}
           className="rounded bg-red-700 px-3 py-1.5 font-medium text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-40"
         >
@@ -627,11 +646,7 @@ export function MapView() {
 
         <button
           type="button"
-          onClick={() => {
-            if (entities.length > 0 && window.confirm('Delete all plotted tracks?')) {
-              deleteAllMutation.mutate()
-            }
-          }}
+          onClick={(event) => handleOpenConfirmAll(event.currentTarget)}
           disabled={entities.length === 0 || deleteAllMutation.isPending}
           className="rounded bg-gray-700 px-3 py-1.5 font-medium text-white transition hover:bg-gray-600 disabled:cursor-not-allowed disabled:opacity-40"
         >
@@ -750,6 +765,21 @@ export function MapView() {
           </aside>
         </section>
       </div>
+
+      {deleteConfirm && (
+        <ConfirmationModal
+          title={deleteConfirm.kind === 'all' ? 'Delete all tracks?' : 'Delete selected track?'}
+          description={deleteConfirm.kind === 'all'
+            ? `Delete all ${deleteConfirm.count} plotted tracks?`
+            : `Delete track for ${deleteConfirm.label}?`}
+          confirmLabel={deleteConfirm.kind === 'all' ? 'Delete all' : 'Delete'}
+          confirmBusy={confirmBusy}
+          errorMessage={confirmError}
+          restoreFocusTo={deleteConfirm.trigger}
+          onConfirm={handleConfirmDelete}
+          onCancel={handleCancelConfirm}
+        />
+      )}
     </div>
   )
 }

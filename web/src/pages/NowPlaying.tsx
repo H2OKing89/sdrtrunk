@@ -83,8 +83,15 @@ export function NowPlaying() {
 
     startTransition(() => {
       setCalls(prev => {
-        const next = [call, ...prev]
-        return next.length > MAX_CALLS ? next.slice(0, MAX_CALLS) : next
+        const nextLength = Math.min(MAX_CALLS, prev.length + 1)
+        const next = new Array<CallDTO>(nextLength)
+        next[0] = call
+
+        for (let i = 1; i < nextLength; i += 1) {
+          next[i] = prev[i - 1]
+        }
+
+        return next
       })
     })
   })
@@ -137,13 +144,12 @@ export function NowPlaying() {
   const activeList = Array.from(activeChannels.values())
 
   useEffect(() => {
-    for (let index = 0; index < activeList.length; index += 1) {
-      const channel = activeList[index]
+    for (const channel of activeList) {
       if (channel.uuid) {
         continue
       }
 
-      const warningKey = `${channel.name}:${index}`
+      const warningKey = channel.name
       if (!missingUuidWarningKeysRef.current.has(warningKey)) {
         missingUuidWarningKeysRef.current.add(warningKey)
         console.warn('NowPlaying: active channel missing uuid', { name: channel.name })
@@ -242,10 +248,10 @@ export function NowPlaying() {
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {activeList.map((channel, index) => {
+            {activeList.map((channel) => {
               return (
               <button
-                key={channel.uuid ?? `${channel.name}:${index}`}
+                key={channel.uuid ?? channel.name}
                 onClick={() => channel.uuid && navigate(`/channels/${channel.uuid}`)}
                 className="inline-flex items-center gap-2 rounded-full border border-emerald-800 bg-emerald-950/60 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:border-emerald-700 hover:bg-emerald-950"
               >

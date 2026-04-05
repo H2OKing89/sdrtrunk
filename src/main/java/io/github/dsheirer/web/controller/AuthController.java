@@ -180,7 +180,22 @@ public class AuthController
         }
 
         String bearerToken = header.substring("Bearer ".length()).trim();
-        if(bearerToken.isBlank() || !mJwtService.isAccessToken(bearerToken))
+        boolean accessTokenValid;
+
+        try
+        {
+            accessTokenValid = !bearerToken.isBlank() && mJwtService.isAccessToken(bearerToken);
+        }
+        catch(JwtException e)
+        {
+            ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                    "Invalid access token");
+            pd.setTitle("Unauthorized");
+            pd.setType(URI.create("urn:sdrtrunk:error:unauthorized"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(pd);
+        }
+
+        if(!accessTokenValid)
         {
             ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
                     "Invalid access token");
@@ -204,7 +219,7 @@ public class AuthController
         ResponseCookie expiredCookie = ResponseCookie.from(REFRESH_COOKIE_NAME, "")
                 .path(REFRESH_COOKIE_PATH)
                 .httpOnly(true)
-            .secure(true)
+                .secure(true)
                 .sameSite("Strict")
                 .maxAge(0)
                 .build();

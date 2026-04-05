@@ -67,6 +67,7 @@ class JmbeServiceTest
         when(mDirectoryPreference.getDirectoryJmbe()).thenReturn(Path.of("/tmp"));
         when(mJmbePreference.getPathJmbeLibrary()).thenReturn(null);
     }
+
     @Test
     @SuppressWarnings("null")
     void startDownload_exposesBuildErrorFromFailedProgressAndClearsItOnSuccess()
@@ -161,6 +162,12 @@ class JmbeServiceTest
                                            Runnable onSuccess)
         {
             mLastLibraryPath = libraryPath;
+
+            if(mTaskFactories.isEmpty())
+            {
+                throw new IllegalStateException("No task factory configured for createBuildTask()");
+            }
+
             return mTaskFactories.removeFirst().apply(new TestBuildCallbacks(progressCallback, onSuccess));
         }
 

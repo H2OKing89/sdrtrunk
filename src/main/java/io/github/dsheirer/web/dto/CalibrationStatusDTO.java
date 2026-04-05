@@ -63,4 +63,18 @@ public class CalibrationStatusDTO
     public void setTotalCount(int totalCount) { this.totalCount = totalCount; }
     public void setCurrentCalibration(String currentCalibration) { this.currentCalibration = currentCalibration; }
     public void setPercentComplete(int percentComplete) { this.percentComplete = percentComplete; }
+
+    @Override
+    public String toString()
+    {
+        return "CalibrationStatusDTO{" +
+                "vectorEnabled=" + vectorEnabled +
+                ", hideDialog=" + hideDialog +
+                ", running=" + running +
+                ", pendingCount=" + pendingCount +
+                ", totalCount=" + totalCount +
+                ", currentCalibration='" + currentCalibration + '\'' +
+                ", percentComplete=" + percentComplete +
+                '}';
+    }
 }

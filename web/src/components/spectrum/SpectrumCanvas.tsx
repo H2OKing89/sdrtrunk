@@ -35,12 +35,14 @@ export function SpectrumCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const smoothedRef = useRef<Float32Array | null>(null)
   const rafRef = useRef<number | null>(null)
+  const runningRef = useRef(false)
   const renderRef = useRef<() => void>(() => {
     rafRef.current = null
   })
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 })
   const smoothingFactor = Math.max(0, Math.min(0.999, smoothing))
   const latestFrame = useSpectrumStore((s) => s.latestFrame)
+  const spectrumStatus = useSpectrumStore((s) => s.status)
   const latestFrameRef = useRef(latestFrame)
 
   useEffect(() => {
@@ -53,18 +55,34 @@ export function SpectrumCanvas({
     const render = () => {
       rafRef.current = null
 
+      if (!runningRef.current) {
+        return
+      }
+
       const frame = latestFrameRef.current
-      if (!frame) return
+      if (!frame) {
+        rafRef.current = requestAnimationFrame(renderRef.current)
+        return
+      }
 
       const { bins } = frame
       const n = bins.length
-      if (n === 0) return
+      if (n === 0) {
+        rafRef.current = requestAnimationFrame(renderRef.current)
+        return
+      }
 
       const { width: w, height: h, dpr } = sizeRef.current
-      if (w <= 0 || h <= 0) return
+      if (w <= 0 || h <= 0) {
+        rafRef.current = requestAnimationFrame(renderRef.current)
+        return
+      }
 
       const dbRange = maxDb - minDb
-      if (dbRange <= 0) return
+      if (dbRange <= 0) {
+        rafRef.current = requestAnimationFrame(renderRef.current)
+        return
+      }
 
       // Smooth
       let smoothed = smoothedRef.current
@@ -85,7 +103,10 @@ export function SpectrumCanvas({
       // Grid lines every 10 dB
       ctx.strokeStyle = gridColor
       ctx.lineWidth = 1
-      for (let db = minDb; db <= maxDb; db += 10) {
+      const startDb = Math.floor(minDb / 10) * 10
+      const endDb = Math.ceil(maxDb / 10) * 10
+
+      for (let db = startDb; db <= endDb; db += 10) {
         const y = Math.round(((maxDb - db) / dbRange) * h) + 0.5
         ctx.beginPath()
         ctx.moveTo(0, y)
@@ -117,6 +138,10 @@ export function SpectrumCanvas({
       ctx.fillStyle = lineColor
       ctx.fill(fillPath)
       ctx.globalAlpha = 1
+
+      if (runningRef.current) {
+        rafRef.current = requestAnimationFrame(renderRef.current)
+      }
     }
 
     renderRef.current = render
@@ -125,6 +150,7 @@ export function SpectrumCanvas({
       renderRef.current = () => {
         rafRef.current = null
       }
+      runningRef.current = false
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current)
         rafRef.current = null
@@ -165,11 +191,29 @@ export function SpectrumCanvas({
   // after an earlier guard exit stopped scheduling RAF callbacks.
   useEffect(() => {
     latestFrameRef.current = latestFrame
+  }, [latestFrame])
 
-    if (latestFrame && rafRef.current === null) {
+  useEffect(() => {
+    const shouldRun = spectrumStatus === 'connecting' || spectrumStatus === 'connected'
+    runningRef.current = shouldRun
+
+    if (shouldRun && rafRef.current === null) {
       rafRef.current = requestAnimationFrame(renderRef.current)
     }
-  }, [latestFrame])
+
+    if (!shouldRun && rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+
+    return () => {
+      runningRef.current = false
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
+    }
+  }, [spectrumStatus])
 
   return <canvas ref={canvasRef} className={className} style={{ width: '100%', height: '100%' }} />
 }

@@ -5,10 +5,33 @@
  */
 declare global {
   interface Uint8Array {
-    toBase64(): string
+    toBase64?: () => string
   }
 }
 
 export function utf8ToBase64(str: string): string {
-  return new TextEncoder().encode(str).toBase64()
+  const bytes = new TextEncoder().encode(str)
+  const nativeToBase64 = bytes.toBase64
+
+  if (typeof nativeToBase64 === 'function') {
+    return nativeToBase64.call(bytes)
+  }
+
+  const maybeBuffer = (globalThis as { Buffer?: { from: (data: Uint8Array) => { toString: (encoding: string) => string } } }).Buffer
+  if (maybeBuffer) {
+    return maybeBuffer.from(bytes).toString('base64')
+  }
+
+  if (typeof btoa === 'function') {
+    let binary = ''
+    const chunkSize = 0x8000
+
+    for (let index = 0; index < bytes.length; index += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize))
+    }
+
+    return btoa(binary)
+  }
+
+  throw new Error('Base64 encoding is not supported in this runtime.')
 }

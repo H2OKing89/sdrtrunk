@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 
 /**
@@ -53,4 +54,25 @@ public class AliasActionDTO
 
     public String getScript() { return script; }
     public void setScript(String script) { this.script = script; }
+
+    @AssertTrue(message = "path is required when type=CLIP; script is required when type=SCRIPT")
+    public boolean isValidForType()
+    {
+        if(type == null || type.isBlank())
+        {
+            return true;
+        }
+
+        if("CLIP".equalsIgnoreCase(type))
+        {
+            return path != null && !path.isBlank();
+        }
+
+        if("SCRIPT".equalsIgnoreCase(type))
+        {
+            return script != null && !script.isBlank();
+        }
+
+        return true;
+    }
 }

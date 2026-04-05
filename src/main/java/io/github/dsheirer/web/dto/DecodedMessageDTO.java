@@ -19,9 +19,20 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+
 /**
  * A single decoded message returned by {@code POST /api/v1/recordings/decode}.
+ *
+ * @param protocol non-null protocol name
+ * @param timestampMs message timestamp in epoch milliseconds
+ * @param valid indicates decoder validity
+ * @param summary optional human-readable summary; may be null when unavailable
  */
 public record DecodedMessageDTO(String protocol, long timestampMs, boolean valid, String summary)
 {
+	public DecodedMessageDTO
+	{
+		Objects.requireNonNull(protocol, "protocol must not be null");
+	}
 }

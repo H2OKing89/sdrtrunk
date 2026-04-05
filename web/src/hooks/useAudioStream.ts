@@ -105,6 +105,8 @@ export function useAudioStream(
             src = abs.toString()
           } catch (e) {
             console.warn('useAudioStream: failed to obtain query token for fallback stream URL', e)
+            setStreamState('error', 'Authentication failed')
+            return
           }
         }
         el.src = src

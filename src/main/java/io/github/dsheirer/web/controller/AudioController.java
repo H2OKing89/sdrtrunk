@@ -228,7 +228,7 @@ public class AudioController
     @PutMapping(value = "/devices/active", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AudioDeviceDTO> setActiveDevice(@Valid @RequestBody SetActiveDeviceRequest request)
     {
-        String name = request == null ? null : request.getName();
+        String name = request.getName();
         if(name == null || name.isBlank())
         {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();

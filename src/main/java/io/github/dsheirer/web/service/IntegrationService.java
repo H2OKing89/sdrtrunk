@@ -91,6 +91,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
@@ -466,6 +467,8 @@ public class IntegrationService
                 {
                     mPlaylistManager.getChannelModel().addChannel(channel);
                 }
+
+                mPlaylistManager.schedulePlaylistSave();
             });
 
             return new RadioReferenceImportResultDTO(
@@ -984,8 +987,12 @@ public class IntegrationService
     private Set<String> snapshotExistingTalkgroupAliasKeys(String aliasListName)
     {
         Set<String> keys = new HashSet<>();
+        AtomicReference<List<Alias>> aliasSnapshot = new AtomicReference<>(List.of());
 
-        for(Alias alias : List.copyOf(mPlaylistManager.getAliasModel().getAliases()))
+        FxThreadHelper.runAndWait(() ->
+                aliasSnapshot.set(List.copyOf(mPlaylistManager.getAliasModel().getAliases())));
+
+        for(Alias alias : aliasSnapshot.get())
         {
             if(aliasListName != null && !aliasListName.equals(alias.getAliasListName()))
             {
@@ -1006,7 +1013,12 @@ public class IntegrationService
 
     private Set<String> snapshotExistingChannelFingerprints()
     {
-        return List.copyOf(mPlaylistManager.getChannelModel().getChannels())
+        AtomicReference<List<Channel>> channelSnapshot = new AtomicReference<>(List.of());
+
+        FxThreadHelper.runAndWait(() ->
+            channelSnapshot.set(List.copyOf(mPlaylistManager.getChannelModel().getChannels())));
+
+        return channelSnapshot.get()
                 .stream()
                 .map(this::buildChannelFingerprint)
                 .collect(Collectors.toCollection(HashSet::new));

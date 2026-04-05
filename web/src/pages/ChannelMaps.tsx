@@ -34,8 +34,7 @@ function normalizeRangeValue(field: keyof ChannelMapRangeDTO, value: number) {
     return field === 'stepSizeHz' ? 1 : 0
   }
 
-  const minimum = field === 'stepSizeHz' ? 1 : 0
-  return Math.max(minimum, Math.trunc(value))
+  return Math.trunc(value)
 }
 
 function validateRanges(ranges: EditableChannelMapRange[]): string[] {
@@ -284,6 +283,7 @@ function ChannelMapForm({
   )
   const nameInputId = useId()
   const [rangeError, setRangeError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [nameError, setNameError] = useState<string | null>(null)
   const [baselineName, setBaselineName] = useState(initial?.name ?? '')
   const [baselineRangesJson, setBaselineRangesJson] = useState(() => JSON.stringify(initial?.ranges ?? []))
@@ -310,6 +310,7 @@ function ChannelMapForm({
     setBaselineName(nextName)
     setBaselineRangesJson(JSON.stringify(initial?.ranges ?? []))
     setRangeError(null)
+    setFieldErrors({})
     setNameError(null)
     setNavigationConfirmOpen(false)
   }, [initial])
@@ -345,13 +346,68 @@ function ChannelMapForm({
       { clientKey: createChannelMapRangeKey(), first: 1, last: 100, baseFrequencyHz: 450_000_000, stepSizeHz: 12_500 },
     ])
 
-  const updateRange = (clientKey: string, field: keyof ChannelMapRangeDTO, value: number) => {
-    const normalized = normalizeRangeValue(field, value)
+  const fieldKey = (clientKey: string, field: keyof ChannelMapRangeDTO) => `${clientKey}:${field}`
+
+  const fieldLabel = (field: keyof ChannelMapRangeDTO) => {
+    switch (field) {
+      case 'first':
+        return 'First'
+      case 'last':
+        return 'Last'
+      case 'baseFrequencyHz':
+        return 'Base (Hz)'
+      case 'stepSizeHz':
+        return 'Step (Hz)'
+    }
+  }
+
+  const updateRange = (clientKey: string, field: keyof ChannelMapRangeDTO, rawValue: string) => {
+    const trimmed = rawValue.trim()
+    const minimum = field === 'stepSizeHz' ? 1 : 0
+    const key = fieldKey(clientKey, field)
+    const label = fieldLabel(field)
+
+    if (!trimmed) {
+      setFieldErrors((prev) => ({ ...prev, [key]: `${label} is required.` }))
+      return
+    }
+
+    const parsed = Number(trimmed)
+    if (!Number.isFinite(parsed)) {
+      setFieldErrors((prev) => ({ ...prev, [key]: `${label} must be a finite number.` }))
+      return
+    }
+
+    if (parsed < minimum) {
+      const minimumText = minimum === 0 ? '0 or greater' : `${minimum} or greater`
+      setFieldErrors((prev) => ({ ...prev, [key]: `${label} must be ${minimumText}.` }))
+      return
+    }
+
+    setFieldErrors((prev) => {
+      if (!(key in prev)) {
+        return prev
+      }
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+
+    const normalized = normalizeRangeValue(field, parsed)
     setRanges(rs => rs.map((r) => (r.clientKey === clientKey ? { ...r, [field]: normalized } : r)))
   }
 
-  const removeRange = (clientKey: string) =>
+  const removeRange = (clientKey: string) => {
     setRanges(rs => rs.filter((r) => r.clientKey !== clientKey))
+    setFieldErrors((prev) => {
+      const next = { ...prev }
+      delete next[fieldKey(clientKey, 'first')]
+      delete next[fieldKey(clientKey, 'last')]
+      delete next[fieldKey(clientKey, 'baseFrequencyHz')]
+      delete next[fieldKey(clientKey, 'stepSizeHz')]
+      return next
+    })
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -361,6 +417,12 @@ function ChannelMapForm({
       return
     }
     setNameError(null)
+
+    if (Object.keys(fieldErrors).length > 0) {
+      setRangeError('Fix the highlighted range field errors before saving.')
+      return
+    }
+
     const rangeErrors = validateRanges(ranges)
     if (rangeErrors.length > 0) {
       setRangeError(rangeErrors.join(' '))
@@ -426,10 +488,38 @@ function ChannelMapForm({
         </div>
         {ranges.map((r) => (
           <div key={r.clientKey} className="grid grid-cols-5 gap-2 mb-2 items-center">
-            <RangeField id={`${r.clientKey}-first`} label="First" value={r.first} min={0} onChange={v => updateRange(r.clientKey, 'first', v)} />
-            <RangeField id={`${r.clientKey}-last`} label="Last" value={r.last} min={1} onChange={v => updateRange(r.clientKey, 'last', v)} />
-            <RangeField id={`${r.clientKey}-base`} label="Base (Hz)" value={r.baseFrequencyHz} min={0} onChange={v => updateRange(r.clientKey, 'baseFrequencyHz', v)} />
-            <RangeField id={`${r.clientKey}-step`} label="Step (Hz)" value={r.stepSizeHz} min={1} onChange={v => updateRange(r.clientKey, 'stepSizeHz', v)} />
+            <RangeField
+              id={`${r.clientKey}-first`}
+              label="First"
+              value={r.first}
+              min={0}
+              error={fieldErrors[fieldKey(r.clientKey, 'first')] ?? null}
+              onChange={v => updateRange(r.clientKey, 'first', v)}
+            />
+            <RangeField
+              id={`${r.clientKey}-last`}
+              label="Last"
+              value={r.last}
+              min={1}
+              error={fieldErrors[fieldKey(r.clientKey, 'last')] ?? null}
+              onChange={v => updateRange(r.clientKey, 'last', v)}
+            />
+            <RangeField
+              id={`${r.clientKey}-base`}
+              label="Base (Hz)"
+              value={r.baseFrequencyHz}
+              min={0}
+              error={fieldErrors[fieldKey(r.clientKey, 'baseFrequencyHz')] ?? null}
+              onChange={v => updateRange(r.clientKey, 'baseFrequencyHz', v)}
+            />
+            <RangeField
+              id={`${r.clientKey}-step`}
+              label="Step (Hz)"
+              value={r.stepSizeHz}
+              min={1}
+              error={fieldErrors[fieldKey(r.clientKey, 'stepSizeHz')] ?? null}
+              onChange={v => updateRange(r.clientKey, 'stepSizeHz', v)}
+            />
             <button
               type="button"
               onClick={() => removeRange(r.clientKey)}
@@ -480,13 +570,15 @@ function RangeField({
   label,
   value,
   min,
+  error,
   onChange,
 }: {
   id: string
   label: string
   value: number
   min: number
-  onChange: (v: number) => void
+  error: string | null
+  onChange: (v: string) => void
 }) {
   return (
     <div>
@@ -496,9 +588,14 @@ function RangeField({
         type="number"
         min={min}
         value={value}
-        onChange={e => onChange(Number(e.target.value))}
-        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-xs"
+        onChange={e => onChange(e.target.value)}
+        aria-invalid={error ? 'true' : undefined}
+        className={`w-full rounded px-2 py-1 text-white text-xs ${error
+          ? 'bg-gray-800 border border-red-500'
+          : 'bg-gray-800 border border-gray-700'
+        }`}
       />
+      {error && <p className="mt-1 text-xs text-red-400">{error}</p>}
     </div>
   )
 }

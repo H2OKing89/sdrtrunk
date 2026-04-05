@@ -27,15 +27,15 @@ import jakarta.validation.constraints.NotBlank;
 public class SetActiveDeviceRequest
 {
     @NotBlank(message = "name is required")
-    private String mName;
+    private String name;
 
     public String getName()
     {
-        return mName;
+        return name;
     }
 
     public void setName(String name)
     {
-        mName = name;
+        this.name = name;
     }
 }

@@ -51,6 +51,15 @@ class AuthTokenDTOTest
     }
 
     @Test
+    void constructor_rejectsNegativeExpiresIn()
+    {
+        IllegalArgumentException exception =
+                assertThrows(IllegalArgumentException.class, () -> new AuthTokenDTO("token", -1));
+
+        assertEquals("expiresIn must be > 0", exception.getMessage());
+    }
+
+    @Test
     void constructor_acceptsValidValues()
     {
         AuthTokenDTO dto = new AuthTokenDTO("abc.def", 900);

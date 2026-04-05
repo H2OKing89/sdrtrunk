@@ -94,9 +94,16 @@ public class BroadcastService
         BroadcastServerType type = parseBroadcastServerType(req.getType());
         BroadcastConfiguration config = newConfigForType(type);
         config.setUuid(UUID.randomUUID().toString());
+        String requestedName = req.getName() != null ? req.getName().trim() : null;
+
+        if(requestedName != null && !requestedName.isBlank() && broadcastNameExists(requestedName))
+        {
+            throw new IllegalArgumentException("Broadcast configuration name already exists: " + requestedName);
+        }
+
         if(req.getName() != null && !req.getName().isBlank())
         {
-            config.setName(req.getName());
+            config.setName(requestedName);
         }
         if(req.getHost() != null && !req.getHost().isBlank())
         {
@@ -284,6 +291,12 @@ public class BroadcastService
         });
     }
 
+    /**
+     * Removes {@link BroadcastChannel} alias identifiers for the given broadcast name.
+     * <p>
+     * This method mutates {@link Alias} and {@link AliasID} instances and therefore must be
+     * invoked on the JavaFX thread (for example via {@link FxThreadHelper#runAndWait(Runnable)}).
+     */
     private void removeBroadcastChannelAssignments(String broadcastName)
     {
         if(broadcastName == null)
@@ -305,6 +318,16 @@ public class BroadcastService
 
             toRemove.forEach(alias::removeAliasID);
         }
+    }
+
+    private boolean broadcastNameExists(String requestedName)
+    {
+        return List.copyOf(mPlaylistManager.getBroadcastModel().getBroadcastConfigurations())
+                .stream()
+                .map(BroadcastConfiguration::getName)
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .anyMatch(existingName -> existingName.equalsIgnoreCase(requestedName));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

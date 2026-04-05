@@ -1052,11 +1052,16 @@ function JmbeSection() {
 
 function CalibrationSection() {
   const queryClient = useQueryClient()
+  const queryClientRef = useRef(queryClient)
   const { data, isLoading, error } = useQuery({
     queryKey: ['calibration'],
     queryFn:  calibrationApi.getStatus,
   })
   const [liveStatus, setLiveStatus] = useState<CalibrationStatusDTO | null>(null)
+
+  useEffect(() => {
+    queryClientRef.current = queryClient
+  }, [queryClient])
 
   // STOMP: live progress during calibration run
   useStompSubscription('/topic/calibration/status', (msg) => {
@@ -1064,7 +1069,7 @@ function CalibrationSection() {
       const update: CalibrationStatusDTO = JSON.parse(msg.body)
       setLiveStatus(update)
       if (!update.running) {
-        queryClient.invalidateQueries({ queryKey: ['calibration'] })
+        queryClientRef.current?.invalidateQueries({ queryKey: ['calibration'] })
       }
     } catch (err) {
       console.warn('Failed to parse calibration status STOMP message', err, msg.body)

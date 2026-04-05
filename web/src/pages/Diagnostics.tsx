@@ -268,11 +268,22 @@ function ReportDownloads() {
 
 function LogViewer() {
   const [filter, setFilter] = useState('')
+  const [debouncedFilter, setDebouncedFilter] = useState('')
   const [lines, setLines] = useState(200)
 
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      setDebouncedFilter(filter)
+    }, 300)
+
+    return () => {
+      window.clearTimeout(handle)
+    }
+  }, [filter])
+
   const { data: logLines = [], refetch, isFetching } = useQuery({
-    queryKey: ['diagnostics', 'logs', lines, filter],
-    queryFn: () => diagnosticsApi.getLogs(lines, filter || undefined),
+    queryKey: ['diagnostics', 'logs', lines, debouncedFilter],
+    queryFn: () => diagnosticsApi.getLogs(lines, debouncedFilter || undefined),
     enabled: true,
     refetchInterval: false,
   })

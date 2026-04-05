@@ -46,7 +46,8 @@ public class CalibrationService
     private final Object mStateLock = new Object();
     private boolean mRunning = false;
     private String mCurrentCalibration = null;
-    private int mCompletedCount = 0;
+    private int mSuccessCount = 0;
+    private int mFailureCount = 0;
     private int mTotalPending = 0;
 
     public CalibrationService(UserPreferences userPreferences)
@@ -67,13 +68,15 @@ public class CalibrationService
 
         synchronized(mStateLock)
         {
-            snapshot = new CalibrationProgressSnapshot(mRunning, mCurrentCalibration, mCompletedCount, mTotalPending);
+            snapshot = new CalibrationProgressSnapshot(mRunning, mCurrentCalibration,
+                    mSuccessCount, mFailureCount, mTotalPending);
         }
 
         int percentComplete = 0;
         if(snapshot.running() && snapshot.totalPending() > 0)
         {
-            percentComplete = (int)Math.round(100.0 * snapshot.completedCount() / snapshot.totalPending());
+            int processedCount = snapshot.successCount() + snapshot.failureCount();
+            percentComplete = (int)Math.round(100.0 * processedCount / snapshot.totalPending());
         }
 
         return new CalibrationStatusDTO(pref.isVectorEnabled(), pref.isHideCalibrationDialog(), snapshot.running(),
@@ -98,7 +101,8 @@ public class CalibrationService
 
             mRunning = true;
             mCurrentCalibration = null;
-            mCompletedCount = 0;
+            mSuccessCount = 0;
+            mFailureCount = 0;
             mTotalPending = 0;
         }
 
@@ -112,7 +116,8 @@ public class CalibrationService
             {
                 mRunning = false;
                 mCurrentCalibration = null;
-                mCompletedCount = 0;
+                mSuccessCount = 0;
+                mFailureCount = 0;
                 mTotalPending = 0;
             }
 
@@ -145,15 +150,20 @@ public class CalibrationService
                 try
                 {
                     calibration.calibrate();
+
+                    synchronized(mStateLock)
+                    {
+                        mSuccessCount++;
+                    }
                 }
                 catch(CalibrationException ce)
                 {
                     mLog.error("Calibration error for {}", calibration.getType(), ce);
-                }
 
-                synchronized(mStateLock)
-                {
-                    mCompletedCount++;
+                    synchronized(mStateLock)
+                    {
+                        mFailureCount++;
+                    }
                 }
 
                 publish(messaging);
@@ -169,7 +179,8 @@ public class CalibrationService
             {
                 mRunning = false;
                 mCurrentCalibration = null;
-                mCompletedCount = 0;
+                mSuccessCount = 0;
+                mFailureCount = 0;
                 mTotalPending = 0;
             }
 
@@ -190,9 +201,9 @@ public class CalibrationService
             {
                 throw new IllegalStateException("A calibration run is already in progress");
             }
-        }
 
-        CalibrationManager.getInstance(mUserPreferences).reset();
+            CalibrationManager.getInstance(mUserPreferences).reset();
+        }
 
         return getStatus();
     }
@@ -255,7 +266,7 @@ public class CalibrationService
     }
 
     private record CalibrationProgressSnapshot(boolean running, String currentCalibration,
-                                               int completedCount, int totalPending)
+                                               int successCount, int failureCount, int totalPending)
     {
     }
 }

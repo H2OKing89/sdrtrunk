@@ -44,7 +44,6 @@ export function PlaylistManager() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['playlists'] })
-      setErrors((current) => ({ ...current, switch: null }))
     },
     onError: (err: unknown) => {
       setErrors((current) => ({ ...current, switch: getApiErrorMessage(err, 'Failed to switch playlist.') }))
@@ -59,7 +58,6 @@ export function PlaylistManager() {
       void queryClient.invalidateQueries({ queryKey: ['playlists'] })
       setNewName('')
       setShowCreate(false)
-      setErrors((current) => ({ ...current, create: null }))
     },
     onError: (err: unknown) => {
       setErrors((current) => ({ ...current, create: getApiErrorMessage(err, 'Create failed.') }))
@@ -74,7 +72,6 @@ export function PlaylistManager() {
       void queryClient.invalidateQueries({ queryKey: ['playlists'] })
       setCloneTarget(null)
       setCloneName('')
-      setErrors((current) => ({ ...current, clone: null }))
     },
     onError: (err: unknown) => {
       setErrors((current) => ({ ...current, clone: getApiErrorMessage(err, 'Clone failed.') }))
@@ -87,7 +84,6 @@ export function PlaylistManager() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['playlists'] })
       setDeleteConfirm(null)
-      setErrors((current) => ({ ...current, delete: null }))
     },
     onError: (err: unknown) => {
       setErrors((current) => ({ ...current, delete: getApiErrorMessage(err, 'Failed to delete playlist.') }))
@@ -240,7 +236,7 @@ export function PlaylistManager() {
                   <div className="flex justify-end gap-2">
                     <button
                       onClick={() => switchMutation.mutate(p.name)}
-                      disabled={p.active || switchMutation.isPending}
+                      disabled={p.active || (switchMutation.isPending && pendingSwitchName === p.name)}
                       className="px-2 py-1 bg-green-900 hover:bg-green-800 text-white text-xs rounded disabled:opacity-40"
                     >
                       {switchMutation.isPending && pendingSwitchName === p.name ? 'Switching…' : 'Switch to'}

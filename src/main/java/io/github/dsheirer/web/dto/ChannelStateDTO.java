@@ -19,6 +19,8 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+
 /**
  * Snapshot of a channel processing state change, published to STOMP {@code /topic/channels/state}.
  */
@@ -43,4 +45,39 @@ public class ChannelStateDTO
 
     public String getEvent() { return event; }
     public void setEvent(String event) { this.event = event; }
+
+    @Override
+    public boolean equals(Object o)
+    {
+        if(this == o)
+        {
+            return true;
+        }
+        if(o == null || getClass() != o.getClass())
+        {
+            return false;
+        }
+        ChannelStateDTO that = (ChannelStateDTO)o;
+        return processing == that.processing
+                && Objects.equals(uuid, that.uuid)
+                && Objects.equals(name, that.name)
+                && Objects.equals(event, that.event);
+    }
+
+    @Override
+    public int hashCode()
+    {
+        return Objects.hash(uuid, name, processing, event);
+    }
+
+    @Override
+    public String toString()
+    {
+        return "ChannelStateDTO{" +
+                "uuid='" + uuid + '\'' +
+                ", name='" + name + '\'' +
+                ", processing=" + processing +
+                ", event='" + event + '\'' +
+                '}';
+    }
 }

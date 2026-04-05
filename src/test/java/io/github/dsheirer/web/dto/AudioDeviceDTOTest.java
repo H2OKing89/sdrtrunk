@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AudioDeviceDTOTest
@@ -44,5 +45,14 @@ class AudioDeviceDTOTest
         assertEquals("Built-in audio", node.get("description").asText());
         assertTrue(node.get("active").asBoolean());
         assertEquals(dto, restored);
+    }
+
+    @Test
+    void record_rejectsNullIdOrName()
+    {
+        assertThrows(NullPointerException.class,
+                () -> new AudioDeviceDTO(null, "PulseAudio", "Built-in audio", true));
+        assertThrows(NullPointerException.class,
+                () -> new AudioDeviceDTO("pulse|vendor|1.0|2", null, "Built-in audio", true));
     }
 }

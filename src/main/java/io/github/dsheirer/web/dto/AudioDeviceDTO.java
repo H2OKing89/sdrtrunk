@@ -19,9 +19,16 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+
 /**
  * DTO for a Java Sound audio output device.
  */
 public record AudioDeviceDTO(String id, String name, String description, boolean active)
 {
+	public AudioDeviceDTO
+	{
+		Objects.requireNonNull(id, "id must not be null");
+		Objects.requireNonNull(name, "name must not be null");
+	}
 }

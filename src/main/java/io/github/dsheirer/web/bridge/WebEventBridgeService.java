@@ -92,12 +92,12 @@ public class WebEventBridgeService
     private final SimpMessagingTemplate mMessaging;
     private final long mEventBatchMs;
 
-        private final BlockingQueue<PendingDecodeEvent> mPendingEvents = new LinkedBlockingDeque<>(MAX_QUEUE_SIZE);
+    private final BlockingQueue<PendingDecodeEvent> mPendingEvents = new LinkedBlockingDeque<>(MAX_QUEUE_SIZE);
     private final Map<ProcessingChain, ProcessingChainRegistration> mProcessingChainRegistrations =
             new ConcurrentHashMap<>();
     private final Object mSyncLock = new Object();
-        private final AtomicLong mDelayedEventCount = new AtomicLong(0L);
-        private final AtomicLong mDroppedEventCount = new AtomicLong(0L);
+    private final AtomicLong mDelayedEventCount = new AtomicLong(0L);
+    private final AtomicLong mDroppedEventCount = new AtomicLong(0L);
 
     private final ScheduledExecutorService mScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "web-event-bridge");

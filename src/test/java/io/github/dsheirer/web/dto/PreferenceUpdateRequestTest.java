@@ -21,6 +21,7 @@ package io.github.dsheirer.web.dto;
 
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.core.converter.ResolvedSchema;
+import io.swagger.v3.oas.models.media.Schema;
 import java.lang.reflect.Modifier;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +40,10 @@ class PreferenceUpdateRequestTest
         assertTrue(Modifier.isPublic(PreferenceUpdateRequest.class.getModifiers()));
         assertNull(PreferenceUpdateRequest.class.getEnclosingClass());
         assertNotNull(resolvedSchema.schema);
-        assertNotNull(resolvedSchema.referencedSchemas.get("PreferenceUpdateRequest"));
-        assertNotNull(resolvedSchema.referencedSchemas.get("PreferenceUpdateRequest").getProperties().get("updates"));
+
+        Schema<?> requestSchema = resolvedSchema.referencedSchemas.get("PreferenceUpdateRequest");
+        assertNotNull(requestSchema);
+        assertNotNull(requestSchema.getProperties());
+        assertNotNull(requestSchema.getProperties().get("updates"));
     }
 }

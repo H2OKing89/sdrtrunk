@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.service;
 
+import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
@@ -29,6 +30,7 @@ import io.github.dsheirer.web.dto.SystemInfoDTO;
 import io.github.dsheirer.web.dto.SystemPathsDTO;
 import io.github.dsheirer.web.dto.SystemResourcesDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
+import jakarta.annotation.PostConstruct;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -40,13 +42,12 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public class SystemService
 {
-    private static final long START_TIME_MS = System.currentTimeMillis();
-
     private final ResourceMonitor mResourceMonitor;
     private final PlaylistManager mPlaylistManager;
     private final TunerManager mTunerManager;
     private final UserPreferences mUserPreferences;
     private final ReentrantLock mReloadLock = new ReentrantLock();
+    private volatile long mStartTimeMs;
 
     public SystemService(ResourceMonitor resourceMonitor,
                          PlaylistManager playlistManager,
@@ -57,11 +58,18 @@ public class SystemService
         mPlaylistManager = Objects.requireNonNull(playlistManager, "playlistManager must not be null");
         mTunerManager = Objects.requireNonNull(tunerManager, "tunerManager must not be null");
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
+        mStartTimeMs = System.currentTimeMillis();
+    }
+
+    @PostConstruct
+    void initializeStartTime()
+    {
+        mStartTimeMs = System.currentTimeMillis();
     }
 
     public SystemStatusDTO getStatus()
     {
-        long uptimeSeconds = (System.currentTimeMillis() - START_TIME_MS) / 1000L;
+        long uptimeSeconds = (System.currentTimeMillis() - mStartTimeMs) / 1000L;
 
         double cpuPercent = mResourceMonitor.cpuPercentageProperty().get();
         long heapUsedMb   = mResourceMonitor.memoryUsedProperty().get() / (1024L * 1024L);
@@ -70,7 +78,7 @@ public class SystemService
 
         int activeChannels = (int) List.copyOf(mPlaylistManager.getChannelModel().channelList())
                 .stream()
-                .filter(c -> c.isProcessing())
+            .filter(Channel::isProcessing)
                 .count();
 
         int activeTuners = mTunerManager.getDiscoveredTunerModel().getAvailableTuners().size();
@@ -85,7 +93,7 @@ public class SystemService
         String os = System.getProperty("os.name") + " " + System.getProperty("os.version");
         String jvm = System.getProperty("java.version");
         String jvmVendor = System.getProperty("java.vendor");
-        return new SystemInfoDTO(appName, os, jvm, jvmVendor, START_TIME_MS);
+        return new SystemInfoDTO(appName, os, jvm, jvmVendor, mStartTimeMs);
     }
 
     /** Returns current CPU, heap, and thread usage metrics. */

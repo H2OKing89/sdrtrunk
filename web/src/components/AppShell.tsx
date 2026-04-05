@@ -128,6 +128,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             onClick={logout}
             disabled={!username}
+            aria-label="Sign out"
+            aria-disabled={!username}
             className={`transition-colors ${
               username
                 ? 'text-gray-400 hover:text-white'
