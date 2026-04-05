@@ -123,7 +123,7 @@ class ChannelMapControllerTest
     void updateChannelMap_returns200_whenSuccessful() throws Exception
     {
         ChannelMapDTO updated = new ChannelMapDTO("map-1", "Metro Updated", List.of());
-        when(mMockChannelMapService.updateChannelMap(any(), any())).thenReturn(Optional.of(updated));
+        when(mMockChannelMapService.updateChannelMap(eq("map-1"), any())).thenReturn(Optional.of(updated));
 
         mMvc.perform(put("/api/v1/channel-maps/map-1")
                         .accept(MediaType.APPLICATION_JSON)
@@ -134,7 +134,7 @@ class ChannelMapControllerTest
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Metro Updated"));
 
-        verify(mMockChannelMapService).updateChannelMap(any(), any());
+        verify(mMockChannelMapService).updateChannelMap(eq("map-1"), any());
     }
 
     @Test

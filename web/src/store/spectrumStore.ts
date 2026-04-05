@@ -15,7 +15,7 @@ export interface SpectrumMeta {
   frameRate: number
 }
 
-type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'failed'
+type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'failed' // 'error' is retryable/transient; 'failed' is terminal until manual intervention.
 
 interface SpectrumState {
   activeTunerId: string | null

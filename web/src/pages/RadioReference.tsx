@@ -265,7 +265,7 @@ export function RadioReference() {
       channelMode: 'ALL',
       channelGrouping: 'FOR_EACH',
     }))
-  }, [selectedSystem?.systemId])
+  }, [selectedSystem?.systemId, selectedSystem?.ltr])
 
   const importBlockedReason = getImportBlockedReason(selectedSystem, importState, selectedSiteIds, selectedTalkgroupIds)
   const selectedSiteSummary = `${selectedSiteIds.length} site${selectedSiteIds.length === 1 ? '' : 's'} selected`
@@ -697,7 +697,9 @@ export function RadioReference() {
                             onChange={() => {
                               const allSelected = filteredTalkgroups.every(tg => selectedTalkgroupSet.has(tg.talkgroupId))
                               if (allSelected) {
-                                setSelectedTalkgroupIds(current => current.filter(id => !filteredTalkgroups.some(tg => tg.talkgroupId === id)))
+                                startTransition(() => {
+                                  setSelectedTalkgroupIds(current => current.filter(id => !filteredTalkgroups.some(tg => tg.talkgroupId === id)))
+                                })
                               } else {
                                 startTransition(() => setSelectedTalkgroupIds(current => [...new Set([...current, ...filteredTalkgroups.map(tg => tg.talkgroupId)])]))
                               }

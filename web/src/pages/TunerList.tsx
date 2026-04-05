@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, tunersApi, type TunerDTO } from '../api/client'
@@ -135,6 +135,28 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
   const canMutate = tuner.status !== 'REMOVED'
   const hasAdvancedControls = hasHardwareControls(tuner)
   const fieldIdPrefix = `tuner-${tuner.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`
+
+  useEffect(() => {
+    if (!showControls) {
+      return
+    }
+
+    setFrequencyInput(toFrequencyInputValue(tuner.centerFrequencyHz))
+    setHardwareForm(createHardwareFormState(tuner))
+  }, [
+    showControls,
+    tuner.centerFrequencyHz,
+    tuner.frequencyCorrection,
+    tuner.biasTEnabled,
+    tuner.lnaGain,
+    tuner.ifGain,
+    tuner.mixerGain,
+    tuner.lnaAgc,
+    tuner.mixerAgc,
+    tuner.agcMode,
+    tuner.basebandGainReduction,
+    tuner.antennaSelection,
+  ])
 
   function syncUpdatedTuner(updated: TunerDTO) {
     queryClient.setQueryData<TunerDTO[]>(['tuners'], (existing) => patchTunerList(existing, updated))

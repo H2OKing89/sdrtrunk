@@ -183,7 +183,8 @@ export function Dashboard() {
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
             {activeList.map((channel, idx) => {
-              const key = channel.uuid ?? `fallback:${idx}`
+              const channelId = (channel as ChannelStateDTO & { id?: string | number }).id
+              const key = channel.uuid ?? (channelId != null ? `id:${channelId}` : `fallback:${idx}`)
               return (
               <Link
                 key={key}

@@ -192,8 +192,8 @@ public class TunerController
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
-    @DeleteMapping("/{id}")
-    @Operation(summary = "Remove a recording tuner by its configuration unique ID")
+    @DeleteMapping("/recording/{id}")
+    @Operation(summary = "Remove a recording tuner by its configuration unique ID (recording tuner only)")
     public ResponseEntity<Void> removeRecordingTuner(@PathVariable String id,
                                                      HttpServletRequest servletRequest)
     {

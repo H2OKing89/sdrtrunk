@@ -322,8 +322,8 @@ public class WebServerPreference extends Preference
             }
             if(origin.equals("*"))
             {
-                LOGGER.warn("Wildcard CORS origin '*' is not allowed and will be ignored");
-                continue;
+                throw new IllegalArgumentException(
+                        "Wildcard CORS origin '*' is not permitted; remove it or replace it with explicit origins");
             }
             java.net.URI uri;
             try
@@ -392,7 +392,7 @@ public class WebServerPreference extends Preference
         }
 
         String stored = mPreferences.get(PREF_JWT_SECRET_BASE64, "");
-        if(stored != null && !stored.isBlank())
+        if(!stored.isBlank())
         {
             return stored;
         }

@@ -749,7 +749,7 @@ class Phase2ControllerTest
     {
         when(mMockTunerService.removeRecordingTuner("Recording 1234567890")).thenReturn(true);
 
-        mTunerMvc.perform(delete("/api/v1/tuners/Recording 1234567890"))
+                mTunerMvc.perform(delete("/api/v1/tuners/recording/Recording 1234567890"))
                 .andExpect(status().isNoContent());
     }
 
@@ -759,7 +759,7 @@ class Phase2ControllerTest
         String tunerId = "Recording 2025-01-15 14:30:00";
         when(mMockTunerService.removeRecordingTuner(tunerId)).thenReturn(true);
 
-        mTunerMvc.perform(delete("/api/v1/tuners/{id}", tunerId))
+        mTunerMvc.perform(delete("/api/v1/tuners/recording/{id}", tunerId))
                 .andExpect(status().isNoContent());
     }
 
@@ -768,7 +768,7 @@ class Phase2ControllerTest
     {
         when(mMockTunerService.removeRecordingTuner("no-such-id")).thenReturn(false);
 
-        mTunerMvc.perform(delete("/api/v1/tuners/no-such-id"))
+                mTunerMvc.perform(delete("/api/v1/tuners/recording/no-such-id"))
                 .andExpect(status().isNotFound());
     }
 }

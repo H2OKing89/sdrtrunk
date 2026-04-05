@@ -263,9 +263,10 @@ public class WebConfiguration implements WebMvcConfigurer
     // ── REST controllers ──────────────────────────────────────────────────────
 
     @Bean
-    public SystemController systemController(SystemService systemService)
+    public SystemController systemController(SystemService systemService,
+                                             MutationRateLimiter mutationRateLimiter)
     {
-        return new SystemController(systemService);
+        return new SystemController(systemService, mutationRateLimiter);
     }
 
     @Bean

@@ -78,6 +78,7 @@ export function PlaylistManager() {
 
   function closeDeleteModal() {
     deleteMutation.reset()
+    setDeleteError(null)
     setDeleteConfirm(null)
   }
 

@@ -50,7 +50,7 @@ public class JmbeController
     private final MutationRateLimiter mMutationRateLimiter;
 
     /** Request body for the set-path endpoint. */
-    private record PathRequest(@NotBlank(message = "path must not be blank") String path) {}
+    public record PathRequest(@NotBlank(message = "path must not be blank") String path) {}
 
     public JmbeController(JmbeService jmbeService, MutationRateLimiter mutationRateLimiter)
     {

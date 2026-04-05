@@ -165,6 +165,8 @@ export function MapView() {
   const selectedIdRef = useRef<string | null>(null)
   const trackHistoryLengthRef = useRef(trackHistoryLength)
   const persistTimerRef = useRef<number | null>(null)
+  const stagedEntitiesRef = useRef<MapEntityDTO[]>([])
+  const reconcileTimerRef = useRef<number | null>(null)
   const lastPersistedViewRef = useRef(viewKey(DEFAULT_VIEW))
   const hasAppliedSavedViewRef = useRef(false)
 
@@ -254,110 +256,17 @@ export function MapView() {
     }
   })
 
-  useEffect(() => {
-    setEntities(initialEntities)
-  }, [initialEntities])
-
-  useEffect(() => {
-    trackHistoryLengthRef.current = trackHistoryLength
-  }, [trackHistoryLength])
-
-  useEffect(() => {
-    if (selectedId && !entities.some((entity) => entity.id === selectedId)) {
-      setSelectedId(null)
-    }
-    if (followId && !entities.some((entity) => entity.id === followId)) {
-      setFollowId(null)
-    }
-  }, [entities, selectedId, followId])
-
-  useEffect(() => {
-    if (!containerRef.current || mapRef.current) {
-      return undefined
-    }
-
-    const map = L.map(containerRef.current, {
-      preferCanvas: true,
-      zoomControl: true,
-    }).setView([DEFAULT_VIEW.latitude, DEFAULT_VIEW.longitude], DEFAULT_VIEW.zoom)
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(map)
-
-    const layerGroup = L.layerGroup().addTo(map)
-    mapRef.current = map
-    layerRef.current = layerGroup
-
-    const schedulePersist = () => {
-      const liveMap = mapRef.current
-      if (!liveMap) {
-        return
-      }
-
-      const center = liveMap.getCenter()
-      const nextView: MapViewSettingsDTO = {
-        latitude: Number(center.lat.toFixed(6)),
-        longitude: Number(center.lng.toFixed(6)),
-        zoom: liveMap.getZoom(),
-      }
-
-      if (viewKey(nextView) === lastPersistedViewRef.current) {
-        return
-      }
-
-      if (persistTimerRef.current !== null) {
-        window.clearTimeout(persistTimerRef.current)
-      }
-
-      persistTimerRef.current = window.setTimeout(() => {
-        persistView(nextView)
-      }, 500)
-    }
-
-    map.on('moveend', schedulePersist)
-    map.on('zoomend', schedulePersist)
-
-    requestAnimationFrame(() => map.invalidateSize())
-
-    return () => {
-      if (persistTimerRef.current !== null) {
-        window.clearTimeout(persistTimerRef.current)
-      }
-      map.off('moveend', schedulePersist)
-      map.off('zoomend', schedulePersist)
-      layerGroup.clearLayers()
-      map.remove()
-      mapRef.current = null
-      layerRef.current = null
-      entityLayersRef.current.clear()
-      entityMapRef.current.clear()
-    }
-  }, [])
-
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || !savedView || hasAppliedSavedViewRef.current) {
-      return
-    }
-
-    map.setView([savedView.latitude, savedView.longitude], savedView.zoom)
-    lastPersistedViewRef.current = viewKey(savedView)
-    hasAppliedSavedViewRef.current = true
-  }, [savedView])
-
-  useEffect(() => {
+  const reconcileEntityLayers = useEffectEvent((nextEntities: MapEntityDTO[]) => {
     const layerGroup = layerRef.current
     if (!layerGroup) {
       return
     }
 
-    entityMapRef.current = new Map(entities.map((entity) => [entity.id, entity]))
+    entityMapRef.current = new Map(nextEntities.map((entity) => [entity.id, entity]))
     const nextIds = new Set<string>()
     const currentSelectedId = selectedIdRef.current
 
-    for (const entity of entities) {
+    for (const entity of nextEntities) {
       nextIds.add(entity.id)
 
       const color = getEntityColor(entity)
@@ -433,7 +342,125 @@ export function MapView() {
       }
       entityLayersRef.current.delete(entityId)
     }
-  }, [entities, handleMarkerClick])
+  })
+
+  useEffect(() => {
+    setEntities(initialEntities)
+  }, [initialEntities])
+
+  useEffect(() => {
+    trackHistoryLengthRef.current = trackHistoryLength
+  }, [trackHistoryLength])
+
+  useEffect(() => {
+    if (selectedId && !entities.some((entity) => entity.id === selectedId)) {
+      setSelectedId(null)
+    }
+    if (followId && !entities.some((entity) => entity.id === followId)) {
+      setFollowId(null)
+    }
+  }, [entities, selectedId, followId])
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) {
+      return undefined
+    }
+
+    const map = L.map(containerRef.current, {
+      preferCanvas: true,
+      zoomControl: true,
+    }).setView([DEFAULT_VIEW.latitude, DEFAULT_VIEW.longitude], DEFAULT_VIEW.zoom)
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map)
+
+    const layerGroup = L.layerGroup().addTo(map)
+    mapRef.current = map
+    layerRef.current = layerGroup
+
+    const schedulePersist = () => {
+      const liveMap = mapRef.current
+      if (!liveMap) {
+        return
+      }
+
+      const center = liveMap.getCenter()
+      const nextView: MapViewSettingsDTO = {
+        latitude: Number(center.lat.toFixed(6)),
+        longitude: Number(center.lng.toFixed(6)),
+        zoom: liveMap.getZoom(),
+      }
+
+      if (viewKey(nextView) === lastPersistedViewRef.current) {
+        return
+      }
+
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current)
+      }
+
+      persistTimerRef.current = window.setTimeout(() => {
+        persistView(nextView)
+      }, 500)
+    }
+
+    map.on('moveend', schedulePersist)
+    map.on('zoomend', schedulePersist)
+
+    requestAnimationFrame(() => map.invalidateSize())
+
+    return () => {
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current)
+      }
+      if (reconcileTimerRef.current !== null) {
+        window.clearTimeout(reconcileTimerRef.current)
+        reconcileTimerRef.current = null
+      }
+      map.off('moveend', schedulePersist)
+      map.off('zoomend', schedulePersist)
+      layerGroup.clearLayers()
+      map.remove()
+      mapRef.current = null
+      layerRef.current = null
+      entityLayersRef.current.clear()
+      entityMapRef.current.clear()
+    }
+  }, [])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !savedView || hasAppliedSavedViewRef.current) {
+      return
+    }
+
+    map.setView([savedView.latitude, savedView.longitude], savedView.zoom)
+    lastPersistedViewRef.current = viewKey(savedView)
+    hasAppliedSavedViewRef.current = true
+  }, [savedView])
+
+  useEffect(() => {
+    stagedEntitiesRef.current = entities
+
+    if (reconcileTimerRef.current !== null) {
+      window.clearTimeout(reconcileTimerRef.current)
+    }
+
+    // Batch bursty entity updates from STOMP into one layer reconciliation pass.
+    reconcileTimerRef.current = window.setTimeout(() => {
+      reconcileTimerRef.current = null
+      reconcileEntityLayers(stagedEntitiesRef.current)
+    }, 40)
+
+    return () => {
+      if (reconcileTimerRef.current !== null) {
+        window.clearTimeout(reconcileTimerRef.current)
+        reconcileTimerRef.current = null
+      }
+    }
+  }, [entities, reconcileEntityLayers])
 
   useEffect(() => {
     const layerGroup = layerRef.current

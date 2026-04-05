@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
@@ -35,6 +36,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -46,6 +49,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AuthControllerTest
 {
+        private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
     private JwtService mJwtService;
     private AuthenticationManager mMockAuthenticationManager;
     private MockMvc mMvc;
@@ -160,6 +165,47 @@ class AuthControllerTest
                 .cookie(new Cookie(AuthController.REFRESH_COOKIE_NAME, accessToken)))
                 .andExpect(status().isUnauthorized());
     }
+
+        // ── POST /api/v1/auth/query-token ────────────────────────────────────────
+
+        @Test
+        void queryToken_withAccessToken_returnsShortLivedQueryToken() throws Exception
+        {
+                String accessToken = mJwtService.generateAccessToken("admin");
+
+                String responseBody = mMvc.perform(post("/api/v1/auth/query-token")
+                                                .header("Authorization", "Bearer " + accessToken)
+                                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.accessToken").isString())
+                                .andExpect(jsonPath("$.expiresIn").value(JwtService.QUERY_TOKEN_EXPIRY_MS / 1_000))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+
+                String queryToken = OBJECT_MAPPER.readTree(responseBody).get("accessToken").asText();
+                assertTrue(mJwtService.isQueryToken(queryToken));
+                assertFalse(mJwtService.isAccessToken(queryToken));
+        }
+
+        @Test
+        void queryToken_withoutAuthorizationHeader_returns401() throws Exception
+        {
+                mMvc.perform(post("/api/v1/auth/query-token")
+                                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void queryToken_withRefreshToken_returns401() throws Exception
+        {
+                String refreshToken = mJwtService.generateRefreshToken("admin");
+
+                mMvc.perform(post("/api/v1/auth/query-token")
+                                                .header("Authorization", "Bearer " + refreshToken)
+                                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isUnauthorized());
+        }
 
     // ── POST /api/v1/auth/logout ──────────────────────────────────────────────
 

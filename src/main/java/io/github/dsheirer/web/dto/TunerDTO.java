@@ -67,6 +67,10 @@ public class TunerDTO
     // ── RSP2 ──────────────────────────────────────────────────────────────────
     /** Antenna port selection (e.g. {@code "ANT_A"}, {@code "ANT_B"}, {@code "HIGH_Z"}). RSP2 only; null otherwise. */
     private String antennaSelection;
+    /** True when a controller read failed while populating runtime control values. */
+    private Boolean controlReadError;
+    /** Optional message describing the control-read failure when {@code controlReadError} is true. */
+    private String controlReadErrorMessage;
 
     // ── Recording Tuner ───────────────────────────────────────────────────────
     /** Absolute file path for recording-based tuners. Null for hardware tuners. */
@@ -128,6 +132,12 @@ public class TunerDTO
 
     public String getAntennaSelection() { return antennaSelection; }
     public void setAntennaSelection(String antennaSelection) { this.antennaSelection = antennaSelection; }
+
+    public Boolean getControlReadError() { return controlReadError; }
+    public void setControlReadError(Boolean controlReadError) { this.controlReadError = controlReadError; }
+
+    public String getControlReadErrorMessage() { return controlReadErrorMessage; }
+    public void setControlReadErrorMessage(String controlReadErrorMessage) { this.controlReadErrorMessage = controlReadErrorMessage; }
 
     public String getRecordingPath() { return recordingPath; }
     public void setRecordingPath(String recordingPath) { this.recordingPath = recordingPath; }

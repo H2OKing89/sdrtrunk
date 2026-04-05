@@ -25,6 +25,7 @@ import io.github.dsheirer.web.exception.BadRequestException;
 import io.github.dsheirer.web.exception.InternalServerException;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.PlaylistService;
+import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -115,7 +116,7 @@ public class PlaylistController
 
     @PostMapping("/active")
     @Operation(summary = "Switch to a different playlist (triggers full reload)")
-    public ResponseEntity<PlaylistFileDTO> switchActivePlaylist(@RequestBody NameRequest req,
+    public ResponseEntity<PlaylistFileDTO> switchActivePlaylist(@Valid @RequestBody NameRequest req,
                                                                 HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))
@@ -136,7 +137,7 @@ public class PlaylistController
 
     @PostMapping
     @Operation(summary = "Create a new empty playlist file")
-    public ResponseEntity<PlaylistFileDTO> createPlaylist(@RequestBody NameRequest req,
+    public ResponseEntity<PlaylistFileDTO> createPlaylist(@Valid @RequestBody NameRequest req,
                                                           HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))
@@ -158,7 +159,7 @@ public class PlaylistController
 
     @PostMapping("/clone")
     @Operation(summary = "Clone a playlist to a new file")
-    public ResponseEntity<PlaylistFileDTO> clonePlaylist(@RequestBody NameRequest req,
+    public ResponseEntity<PlaylistFileDTO> clonePlaylist(@Valid @RequestBody NameRequest req,
                                                          HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))

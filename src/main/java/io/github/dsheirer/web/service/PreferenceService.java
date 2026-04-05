@@ -37,6 +37,8 @@ import io.github.dsheirer.preference.web.WebServerPreference;
 import io.github.dsheirer.gui.preference.tuner.RspDuoSelectionMode;
 import io.github.dsheirer.protocol.Protocol;
 import io.github.dsheirer.record.RecordFormat;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -478,6 +480,11 @@ public class PreferenceService
             Object val = updates.get(key);
             if(val instanceof Number n)
             {
+                if(!isIntegralNumber(n))
+                {
+                    throw new IllegalArgumentException("Expected integer value for '" + key + "' but got: " + val);
+                }
+
                 long longValue = n.longValue();
                 if(longValue < Integer.MIN_VALUE || longValue > Integer.MAX_VALUE)
                 {
@@ -490,6 +497,23 @@ public class PreferenceService
                 throw new IllegalArgumentException("Expected integer for '" + key + "' but got: " + val);
             }
         }
+    }
+
+    private static boolean isIntegralNumber(Number number)
+    {
+        if(number instanceof Byte || number instanceof Short || number instanceof Integer
+                || number instanceof Long || number instanceof BigInteger)
+        {
+            return true;
+        }
+
+        if(number instanceof BigDecimal bigDecimal)
+        {
+            return bigDecimal.stripTrailingZeros().scale() <= 0;
+        }
+
+        double value = number.doubleValue();
+        return Double.isFinite(value) && value == Math.rint(value);
     }
 
     private void applyBoolean(Map<String, Object> updates, String key, BooleanConsumer consumer)

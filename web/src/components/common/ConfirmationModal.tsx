@@ -77,7 +77,7 @@ export function ConfirmationModal({
         className="w-full max-w-sm rounded-lg border border-gray-700 bg-gray-900 p-6 mx-4"
       >
         <h2 id={titleId} className="text-white mb-1 text-base font-semibold">{title}</h2>
-        <div id={descriptionId} className="text-gray-400 text-sm mb-4 break-all">{description}</div>
+        <div id={descriptionId} className="text-gray-400 text-sm mb-4 break-words">{description}</div>
         <div className="flex gap-3">
           <button
             ref={confirmButtonRef}

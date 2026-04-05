@@ -22,14 +22,15 @@ package io.github.dsheirer.web.controller;
 import io.github.dsheirer.web.bridge.WebAudioService;
 import io.github.dsheirer.web.bridge.WebAudioService.StreamConsumer;
 import io.github.dsheirer.web.dto.AudioDeviceDTO;
+import io.github.dsheirer.web.dto.SetActiveDeviceRequest;
 import io.github.dsheirer.web.service.AudioService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.http.HttpHeaders;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -69,6 +70,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter
 public class AudioController
 {
     private static final Logger mLog = LoggerFactory.getLogger(AudioController.class);
+    private static final MediaType AUDIO_MPEG = MediaType.valueOf("audio/mpeg");
 
     private final AudioService mAudioService;
     private final WebAudioService mWebAudioService;
@@ -145,7 +147,17 @@ public class AudioController
                     byte[] chunk = consumer.getQueue().poll(1L, TimeUnit.SECONDS);
                     if(chunk != null && chunk.length > 0)
                     {
-                        emitter.send(chunk, MediaType.parseMediaType("audio/mpeg"));
+                        emitter.send(chunk, AUDIO_MPEG);
+                    }
+                }
+
+                // Flush any chunks queued just before close so callers receive final frames.
+                byte[] remaining;
+                while((remaining = consumer.getQueue().poll()) != null)
+                {
+                    if(remaining.length > 0)
+                    {
+                        emitter.send(remaining, AUDIO_MPEG);
                     }
                 }
             }
@@ -179,7 +191,7 @@ public class AudioController
         writer.start();
 
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType("audio/mpeg"))
+            .header(HttpHeaders.CONTENT_TYPE, AUDIO_MPEG.toString())
                 .body(emitter);
     }
 
@@ -208,14 +220,14 @@ public class AudioController
     /**
      * Changes the active audio output device.
      *
-     * @param body JSON object with a {@code name} field matching an entry from
+     * @param request JSON object with a {@code name} field matching an entry from
      *             {@code GET /api/v1/audio/devices}
      * @return the newly activated device
      */
     @PutMapping(value = "/devices/active", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<AudioDeviceDTO> setActiveDevice(@RequestBody Map<String, String> body)
+    public ResponseEntity<AudioDeviceDTO> setActiveDevice(@RequestBody SetActiveDeviceRequest request)
     {
-        String name = body == null ? null : body.get("name");
+        String name = request == null ? null : request.getName();
         if(name == null || name.isBlank())
         {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();

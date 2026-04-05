@@ -96,32 +96,26 @@ export function SpectrumCanvas({
       // FFT line
       ctx.strokeStyle = lineColor
       ctx.lineWidth = dpr
-      ctx.beginPath()
+
+      const spectrumPath = new Path2D()
       const denom = n > 1 ? n - 1 : 1
       for (let i = 0; i < n; i++) {
         const x = (i / denom) * w
         const db = Math.max(minDb, Math.min(maxDb, smoothed[i]))
         const y = ((maxDb - db) / dbRange) * h
-        if (i === 0) ctx.moveTo(x, y)
-        else ctx.lineTo(x, y)
+        if (i === 0) spectrumPath.moveTo(x, y)
+        else spectrumPath.lineTo(x, y)
       }
-      ctx.stroke()
+      ctx.stroke(spectrumPath)
 
       // Fill below line
-      ctx.beginPath()
-      for (let i = 0; i < n; i++) {
-        const x = (i / denom) * w
-        const db = Math.max(minDb, Math.min(maxDb, smoothed[i]))
-        const y = ((maxDb - db) / dbRange) * h
-        if (i === 0) ctx.moveTo(x, y)
-        else ctx.lineTo(x, y)
-      }
-      ctx.lineTo(w, h)
-      ctx.lineTo(0, h)
-      ctx.closePath()
+      const fillPath = new Path2D(spectrumPath)
+      fillPath.lineTo(w, h)
+      fillPath.lineTo(0, h)
+      fillPath.closePath()
       ctx.globalAlpha = 0.133
       ctx.fillStyle = lineColor
-      ctx.fill()
+      ctx.fill(fillPath)
       ctx.globalAlpha = 1
     }
 

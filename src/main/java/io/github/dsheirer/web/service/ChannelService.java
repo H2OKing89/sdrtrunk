@@ -546,11 +546,6 @@ public class ChannelService
         }
     }
 
-    private static int getInt(Map<String, Object> m, String key, int def)
-    {
-        return getInt(m, key, def, null);
-    }
-
     private static int getInt(Map<String, Object> m, String key, int def, List<String> invalidKeys)
     {
         Object v = m.get(key);
@@ -584,11 +579,6 @@ public class ChannelService
         }
 
         return def;
-    }
-
-    private static boolean getBool(Map<String, Object> m, String key, boolean def)
-    {
-        return getBool(m, key, def, null);
     }
 
     private static boolean getBool(Map<String, Object> m, String key, boolean def, List<String> invalidKeys)

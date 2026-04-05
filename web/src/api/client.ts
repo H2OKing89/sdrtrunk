@@ -35,6 +35,10 @@ const authClient = axios.create({
 export const authApi = {
   login: (username: string, password: string) =>
     authClient.post<AuthTokenDTO>('/token', { username, password }).then(r => r.data),
+  queryToken: (accessToken: string) =>
+    authClient.post<AuthTokenDTO>('/query-token', null, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }).then(r => r.data),
   refresh: () =>
     authClient.post<AuthTokenDTO>('/refresh').then(r => r.data),
   logout: () =>
@@ -59,7 +63,11 @@ let refreshPromise: Promise<string | null> | null = null
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config
+    const originalRequest = error?.config
+
+    if (!originalRequest) {
+      return Promise.reject(error)
+    }
 
     if (error.response?.status === 401 && !originalRequest._retried) {
       originalRequest._retried = true
@@ -82,6 +90,7 @@ apiClient.interceptors.response.use(
 
       const newToken = await refreshPromise
       if (newToken) {
+        originalRequest.headers = originalRequest.headers ?? {}
         originalRequest.headers['Authorization'] = `Bearer ${newToken}`
         return apiClient(originalRequest)
       }
@@ -627,7 +636,7 @@ export interface DecodeEventDTO {
   from: string | null
   to: string | null
   details: string | null
-  timeslot: number
+  timeslot: number | null
 }
 
 /** Published to /topic/calls. */
@@ -644,7 +653,7 @@ export interface CallDTO {
   timeStart: number
   timeEnd: number
   duration: number
-  timeslot: number
+  timeslot: number | null
 }
 
 export interface MessageHistoryDTO {

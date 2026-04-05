@@ -26,6 +26,7 @@ export function ChannelList() {
   const { data: channels = [], isPending, error } = useQuery({
     queryKey: ['channels'],
     queryFn: channelsApi.getAll,
+    staleTime: 5_000,
     refetchInterval: 10_000,
   })
 
@@ -161,21 +162,25 @@ function CreateChannelForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const trimmedName = form.name?.trim() ?? ''
+    const trimmedDecoderType = form.decoderType?.trim() ?? ''
+
     if (!trimmedName) {
       setFormError('Name is required.')
       return
     }
-    if (!form.decoderType?.trim()) {
+
+    if (!trimmedDecoderType) {
       setFormError('Decoder Type is required.')
       return
     }
+
     if (form.frequencyHz != null && (!Number.isFinite(form.frequencyHz) || form.frequencyHz <= 0)) {
       setFormError('Frequency must be a positive number.')
       return
     }
 
     setFormError(null)
-    onCreate({ ...form, name: trimmedName })
+    onCreate({ ...form, name: trimmedName, decoderType: trimmedDecoderType })
   }
 
   return (
@@ -188,8 +193,9 @@ function CreateChannelForm({
       {formError && <p className="text-red-400 text-sm">{formError}</p>}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Name *</label>
+          <label htmlFor="channel-name" className="block text-xs text-gray-400 mb-1">Name *</label>
           <input
+            id="channel-name"
             required
             aria-required="true"
             value={form.name ?? ''}
@@ -198,8 +204,9 @@ function CreateChannelForm({
           />
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Decoder Type *</label>
+          <label htmlFor="decoder-type" className="block text-xs text-gray-400 mb-1">Decoder Type *</label>
           <select
+            id="decoder-type"
             required
             aria-required="true"
             value={form.decoderType ?? ''}
@@ -213,8 +220,9 @@ function CreateChannelForm({
           </select>
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Frequency (Hz)</label>
+          <label htmlFor="channel-frequency-hz" className="block text-xs text-gray-400 mb-1">Frequency (Hz)</label>
           <input
+            id="channel-frequency-hz"
             type="number"
             step="1000"
             value={form.frequencyHz ?? ''}
@@ -223,24 +231,27 @@ function CreateChannelForm({
           />
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">System</label>
+          <label htmlFor="channel-system" className="block text-xs text-gray-400 mb-1">System</label>
           <input
+            id="channel-system"
             value={form.system ?? ''}
             onChange={e => setForm(f => ({ ...f, system: e.target.value }))}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Site</label>
+          <label htmlFor="channel-site" className="block text-xs text-gray-400 mb-1">Site</label>
           <input
+            id="channel-site"
             value={form.site ?? ''}
             onChange={e => setForm(f => ({ ...f, site: e.target.value }))}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Alias List</label>
+          <label htmlFor="channel-alias-list" className="block text-xs text-gray-400 mb-1">Alias List</label>
           <input
+            id="channel-alias-list"
             value={form.aliasListName ?? ''}
             onChange={e => setForm(f => ({ ...f, aliasListName: e.target.value }))}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"

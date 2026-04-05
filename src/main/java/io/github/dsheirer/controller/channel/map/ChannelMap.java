@@ -32,9 +32,8 @@ import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.util.Callback;
-import java.util.UUID;
-
 import java.util.List;
+import io.github.dsheirer.util.UuidValidationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -125,29 +124,7 @@ public class ChannelMap
      */
     public void setUuid(String uuid)
     {
-        if(uuid == null)
-        {
-            mUuid = null;
-            return;
-        }
-
-        try
-        {
-            UUID.fromString(uuid);
-            mUuid = uuid;
-        }
-        catch(IllegalArgumentException e)
-        {
-            if(mUuid == null || mUuid.isBlank())
-            {
-                mUuid = UUID.randomUUID().toString();
-                mLog.warn("Invalid channel map UUID '{}' — no existing UUID, generated new '{}'.", uuid, mUuid);
-            }
-            else
-            {
-                mLog.warn("Ignoring invalid channel map UUID '{}' — keeping existing '{}'.", uuid, mUuid);
-            }
-        }
+        mUuid = UuidValidationUtils.validateAndSetUuid(uuid, mUuid, mLog, "ChannelMap");
     }
 
     @JacksonXmlProperty(isAttribute = true, localName = "name")

@@ -41,9 +41,9 @@ function messageHistoryKey(message: MessageHistoryDTO) {
   ].join('|')
 }
 
-// Matches RFC 4122 UUID versions 1–5 (the range used by Java's UUID.randomUUID() is v4).
+// Matches RFC 9562 UUID versions 1–8.
 function isUuid(value: string) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 }
 
 function arraysEqual(a: string[] | undefined, b: string[] | undefined): boolean {
@@ -56,6 +56,8 @@ function arraysEqual(a: string[] | undefined, b: string[] | undefined): boolean 
   return true
 }
 
+// This comparator is intentionally limited to acyclic JSON-like structures used by ChannelRequest
+// and ChannelDTO decoder configs. It does not detect circular references.
 function deepEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) {
     return true

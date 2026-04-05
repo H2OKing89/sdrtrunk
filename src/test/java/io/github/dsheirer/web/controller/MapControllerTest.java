@@ -174,7 +174,7 @@ class MapControllerTest
         dto.setLatitude(40.123456);
         dto.setLongitude(-75.654321);
         dto.setZoom(11);
-                ArgumentCaptor<MapViewSettingsDTO> requestCaptor = ArgumentCaptor.forClass(MapViewSettingsDTO.class);
+        ArgumentCaptor<MapViewSettingsDTO> requestCaptor = ArgumentCaptor.forClass(MapViewSettingsDTO.class);
 
         when(mMockMapEntityService.updateMapView(any(MapViewSettingsDTO.class))).thenReturn(dto);
 

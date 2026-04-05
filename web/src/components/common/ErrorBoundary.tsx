@@ -8,15 +8,16 @@ interface Props {
 interface State {
   hasError: boolean
   error: Error | null
+  retryCount: number
 }
 
 export class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props)
-    this.state = { hasError: false, error: null }
+    this.state = { hasError: false, error: null, retryCount: 0 }
   }
 
-  static getDerivedStateFromError(error: Error): State {
+  static getDerivedStateFromError(error: Error): Partial<State> {
     return { hasError: true, error }
   }
 
@@ -25,7 +26,11 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   private handleReset = () => {
-    this.setState({ hasError: false, error: null })
+    this.setState((previousState) => ({
+      hasError: false,
+      error: null,
+      retryCount: previousState.retryCount + 1,
+    }))
   }
 
   render() {
@@ -33,6 +38,9 @@ export class ErrorBoundary extends Component<Props, State> {
       if (this.props.fallback) {
         return this.props.fallback
       }
+
+      const retryDisabled = this.state.retryCount >= 2
+
       return (
         <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
           <div className="text-red-400 text-lg font-semibold">Something went wrong</div>
@@ -44,7 +52,8 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="flex gap-2">
             <button
               onClick={this.handleReset}
-              className="rounded-md bg-blue-700 px-4 py-2 text-sm text-white hover:bg-blue-600"
+              disabled={retryDisabled}
+              className="rounded-md bg-blue-700 px-4 py-2 text-sm text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Try again
             </button>

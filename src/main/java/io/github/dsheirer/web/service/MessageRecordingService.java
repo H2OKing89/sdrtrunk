@@ -48,6 +48,7 @@ import org.slf4j.LoggerFactory;
 public class MessageRecordingService
 {
     private static final Logger mLog = LoggerFactory.getLogger(MessageRecordingService.class);
+    private static final int MAX_SUMMARY_LENGTH = 256;
 
     /**
      * Decodes a binary recording using the named protocol.
@@ -184,7 +185,26 @@ public class MessageRecordingService
 
     private static DecodedMessageDTO toDTO(String protocol, IMessage message)
     {
-        return new DecodedMessageDTO(protocol, message.getTimestamp(), message.isValid(), message.toString());
+        return new DecodedMessageDTO(protocol, message.getTimestamp(), message.isValid(), summarizeMessage(message));
+    }
+
+    private static String summarizeMessage(IMessage message)
+    {
+        String messageType = message.getClass().getSimpleName();
+        String text = String.valueOf(message).replaceAll("\\s+", " ").trim();
+
+        if(text.isEmpty())
+        {
+            return messageType;
+        }
+
+        String summary = messageType + ": " + text;
+        if(summary.length() <= MAX_SUMMARY_LENGTH)
+        {
+            return summary;
+        }
+
+        return summary.substring(0, MAX_SUMMARY_LENGTH - 3) + "...";
     }
 
     private void runCleanup(String action, Path path, Runnable cleanup)

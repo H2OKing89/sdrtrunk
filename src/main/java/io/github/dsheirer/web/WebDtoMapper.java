@@ -35,12 +35,16 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Shared domain-to-web DTO mapping helpers for the web platform.
  */
 public final class WebDtoMapper
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(WebDtoMapper.class);
+
     private WebDtoMapper()
     {
     }
@@ -138,6 +142,11 @@ public final class WebDtoMapper
 
     public static CallDTO toCallDTO(Channel channel, IDecodeEvent event)
     {
+        if(event == null)
+        {
+            return null;
+        }
+
         DecodeEventDTO source = toDecodeEventDTO(channel, event);
         CallDTO dto = new CallDTO();
         dto.setChannelUuid(source.getChannelUuid());
@@ -160,7 +169,8 @@ public final class WebDtoMapper
     {
         if(type == null)
         {
-            return "call.started";
+            LOGGER.warn("Null DecodeEventType encountered while mapping call lifecycle event");
+            return "call.unknown";
         }
 
         return switch(type)

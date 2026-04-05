@@ -1969,8 +1969,8 @@
         "summary": "Delete all plotted map entities and track histories",
         "operationId": "deleteAllEntities",
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -2492,8 +2492,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
           }
         }
       }

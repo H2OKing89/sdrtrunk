@@ -100,6 +100,20 @@ class TunerServiceTest
 
     private static DiscoveredTuner mockRtlDiscoveredTunerSuccess(String uniqueId) throws Exception
     {
+        return createSharedRtlDiscoveredTuner(uniqueId);
+    }
+
+    private static DiscoveredTuner mockRtlDiscoveredTuner(String uniqueId, RuntimeException biasTException)
+    {
+        DiscoveredTuner discoveredTuner = createSharedRtlDiscoveredTuner(uniqueId);
+        RTL2832TunerController controller =
+                (RTL2832TunerController) discoveredTuner.getTuner().getTunerController();
+        doThrow(biasTException).when(controller).setBiasT(true);
+        return discoveredTuner;
+    }
+
+    private static DiscoveredTuner createSharedRtlDiscoveredTuner(String uniqueId)
+    {
         DiscoveredTuner discoveredTuner = mock(DiscoveredTuner.class);
         Tuner tuner = mock(Tuner.class);
         RTL2832TunerController controller = mock(RTL2832TunerController.class);
@@ -113,21 +127,6 @@ class TunerServiceTest
         when(tuner.getTunerController()).thenReturn(controller);
         when(tuner.getTunerType()).thenReturn(TunerType.RAFAELMICRO_R820T);
         when(tuner.getPreferredName()).thenReturn("RTL2832");
-
-        return discoveredTuner;
-    }
-
-    private static DiscoveredTuner mockRtlDiscoveredTuner(String uniqueId, RuntimeException biasTException)
-    {
-        DiscoveredTuner discoveredTuner = mock(DiscoveredTuner.class);
-        Tuner tuner = mock(Tuner.class);
-        RTL2832TunerController controller = mock(RTL2832TunerController.class);
-
-        when(discoveredTuner.hasTuner()).thenReturn(true);
-        when(discoveredTuner.getTuner()).thenReturn(tuner);
-        when(tuner.getUniqueID()).thenReturn(uniqueId);
-        when(tuner.getTunerController()).thenReturn(controller);
-        doThrow(biasTException).when(controller).setBiasT(true);
 
         return discoveredTuner;
     }

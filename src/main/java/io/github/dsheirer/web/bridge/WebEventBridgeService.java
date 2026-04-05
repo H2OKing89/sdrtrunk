@@ -33,6 +33,7 @@ import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.source.tuner.ui.DiscoveredTunerModel;
 import io.github.dsheirer.web.WebDtoMapper;
 import io.github.dsheirer.web.dto.BroadcastStateDTO;
+import io.github.dsheirer.web.dto.CallDTO;
 import io.github.dsheirer.web.dto.ChannelStateDTO;
 import io.github.dsheirer.web.dto.DecodeEventDTO;
 import io.github.dsheirer.web.service.SystemService;
@@ -89,7 +90,7 @@ public class WebEventBridgeService
     private final Map<ProcessingChain, ProcessingChainRegistration> mProcessingChainRegistrations =
             new ConcurrentHashMap<>();
     private final Object mSyncLock = new Object();
-        private long mDelayedEventCount = 0L;
+    private long mDelayedEventCount = 0L;
 
     private final ScheduledExecutorService mScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "web-event-bridge");
@@ -213,7 +214,11 @@ public class WebEventBridgeService
         {
             try
             {
-                mMessaging.convertAndSend(TOPIC_CALLS, WebDtoMapper.toCallDTO(channel, event));
+                CallDTO callDTO = WebDtoMapper.toCallDTO(channel, event);
+                if(callDTO != null)
+                {
+                    mMessaging.convertAndSend(TOPIC_CALLS, callDTO);
+                }
             }
             catch(Exception e)
             {

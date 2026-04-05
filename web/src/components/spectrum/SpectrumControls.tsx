@@ -37,8 +37,11 @@ export function SpectrumControls({
   // preventing spurious re-runs when parents pass new function references on every render.
   const onMinDbChangeRef = useRef(onMinDbChange)
   const onMaxDbChangeRef = useRef(onMaxDbChange)
-  onMinDbChangeRef.current = onMinDbChange
-  onMaxDbChangeRef.current = onMaxDbChange
+
+  useEffect(() => {
+    onMinDbChangeRef.current = onMinDbChange
+    onMaxDbChangeRef.current = onMaxDbChange
+  }, [onMinDbChange, onMaxDbChange])
 
   useEffect(() => {
     if (safeMinDb !== minDb) {

@@ -66,4 +66,21 @@ public class BroadcastStateDTO
 
     public int getErrorCount() { return errorCount; }
     public void setErrorCount(int errorCount) { this.errorCount = errorCount; }
+
+    @Override
+    public String toString()
+    {
+        return "BroadcastStateDTO{" +
+                "id='" + id + '\'' +
+                ", name='" + name + '\'' +
+                ", type='" + type + '\'' +
+                ", enabled=" + enabled +
+                ", state='" + state + '\'' +
+                ", lastBadState='" + lastBadState + '\'' +
+                ", queueSize=" + queueSize +
+                ", streamedCount=" + streamedCount +
+                ", agedOffCount=" + agedOffCount +
+                ", errorCount=" + errorCount +
+                '}';
+    }
 }

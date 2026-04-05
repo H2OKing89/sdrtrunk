@@ -24,6 +24,7 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.playlist.PlaylistPreference;
 import io.github.dsheirer.web.dto.PlaylistFileDTO;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -122,12 +123,33 @@ public class PlaylistService
         }
         Path newPath = resolveContainedPath(dir, filename);
 
-        if(Files.exists(newPath))
+        try
         {
-            throw new IllegalArgumentException("A playlist named '" + filename + "' already exists");
+            Files.createFile(newPath);
+        }
+        catch(FileAlreadyExistsException e)
+        {
+            throw new IllegalArgumentException("A playlist named '" + filename + "' already exists", e);
         }
 
-        mPlaylistManager.createEmptyPlaylist(newPath);
+        try
+        {
+            mPlaylistManager.createEmptyPlaylist(newPath);
+        }
+        catch(IOException | RuntimeException e)
+        {
+            try
+            {
+                Files.deleteIfExists(newPath);
+            }
+            catch(IOException cleanupException)
+            {
+                mLog.warn("Failed to clean up newly created playlist file after write failure: {}", newPath,
+                        cleanupException);
+            }
+
+            throw e;
+        }
 
         // Register the new file in the playlist list
         Path normalizedNew = newPath.normalize();

@@ -103,7 +103,15 @@ public class WebAudioService
     private final LinkedBlockingDeque<PendingAudioSegment> mIncoming =
             new LinkedBlockingDeque<>(INCOMING_QUEUE_CAPACITY);
 
-    /** Segments received but not yet complete — checked on each scheduler tick. */
+    /**
+     * Segments received but not yet complete — checked on each scheduler tick.
+     *
+     * <p>Threading invariant: this list is intentionally non-thread-safe and must only be
+     * accessed by the single scheduler thread in {@link #processAudioSegments()} (and during
+     * shutdown after the scheduler has stopped). New work arrives on producer threads via
+     * {@link #mIncoming}, then gets drained here; stale entries are evicted when they exceed
+     * {@link #STALE_PENDING_THRESHOLD_MS}.
+     */
     private final List<PendingAudioSegment> mPending = new ArrayList<>();
 
     /** Cached ~0.5 s silent MP3 keepalive payloads keyed by MP3 setting. */
@@ -333,7 +341,12 @@ public class WebAudioService
 
     // ── Scheduled tasks ───────────────────────────────────────────────────────
 
-    /** Runs every 100 ms on the single scheduler thread. */
+    /**
+     * Runs every 100 ms on the single scheduler thread.
+     *
+     * <p>All reads/writes to {@link #mPending} happen here after draining {@link #mIncoming}.
+     * Any future scheduling changes must preserve this single-thread access model.
+     */
     private void processAudioSegments()
     {
         synchronized(mIncoming)

@@ -43,7 +43,7 @@ npm run generate-api # Generate TS client from OpenAPI spec
 ## Architecture
 
 ### Dual UI Architecture
-The app runs a **Swing/JavaFX desktop GUI** alongside an **embedded Spring Boot web server** (opt-in via `-Dsdrtrunk.web.enabled=true`). The web layer uses a **service facade pattern**: Spring services in `web/service/` wrap existing JavaFX-thread managers, dispatching calls via `Platform.runLater()` through bridge classes in `web/bridge/`.
+The app runs a **Swing/JavaFX desktop GUI** alongside an **embedded Spring Boot web server** (opt-in via `sdrtrunk.web.enabled`; with Gradle use `-Psdrtrunk.web.enabled=true`). The web layer uses a **service facade pattern**: Spring services in `web/service/` wrap existing JavaFX-thread managers, dispatching calls via `Platform.runLater()` through bridge classes in `web/bridge/`.
 
 ### Key Layers (Java: `src/main/java/io/github/dsheirer/`)
 - **`web/controller/`** - Spring REST endpoints at `/api/v1/*` with OpenAPI/Swagger docs

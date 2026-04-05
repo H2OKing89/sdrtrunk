@@ -75,7 +75,7 @@ public class WebServerManager
     private final SettingsManager mSettingsManager;
 
     private final AtomicReference<ConfigurableApplicationContext> mContextRef = new AtomicReference<>();
-    private Thread mServerThread;
+    private volatile Thread mServerThread;
 
     public WebServerManager(PlaylistManager playlistManager,
                              TunerManager tunerManager,

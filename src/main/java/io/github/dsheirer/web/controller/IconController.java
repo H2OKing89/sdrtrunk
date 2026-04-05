@@ -32,8 +32,12 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -56,6 +60,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 @Tag(name = "Icons", description = "Custom alias icon management")
 public class IconController
 {
+    private static final Logger mLog = LoggerFactory.getLogger(IconController.class);
     private static final Pattern SAFE_ICON_NAME = Pattern.compile("^[^/\\\\\\p{Cntrl}]+$");
 
     private final IconService mIconService;
@@ -89,12 +94,25 @@ public class IconController
     {
         IconService.IconImage image = mIconService.getIconImage(decodeAndValidateName(name));
         String contentType = image.contentType();
-        MediaType mediaType = (contentType == null || contentType.isBlank())
-            ? MediaType.APPLICATION_OCTET_STREAM
-            : MediaType.parseMediaType(contentType);
+        MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
+
+        if(contentType != null && !contentType.isBlank())
+        {
+            try
+            {
+                mediaType = MediaType.valueOf(contentType);
+            }
+            catch(InvalidMediaTypeException e)
+            {
+                mLog.warn("Icon '{}' has invalid content type '{}'; defaulting to application/octet-stream",
+                        name, contentType);
+            }
+        }
+
+        MediaType responseMediaType = mediaType != null ? mediaType : MediaType.APPLICATION_OCTET_STREAM;
 
         return ResponseEntity.ok()
-            .contentType(mediaType)
+                .header(HttpHeaders.CONTENT_TYPE, responseMediaType.toString())
                 .contentLength(image.bytes().length)
                 .body(image.bytes());
     }

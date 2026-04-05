@@ -29,10 +29,18 @@ function createEditDraft(icon: IconDTO): IconDraft {
   }
 }
 
+/**
+ * Returns true only for user-editable custom icons.
+ * IconDTO.standardIcon marks built-in assets and IconDTO.defaultIcon marks the active default icon.
+ */
 function isEditableIcon(icon: IconDTO) {
   return !icon.standardIcon && !icon.defaultIcon
 }
 
+/**
+ * Returns true for any non-standard icon, including the default custom icon.
+ * IconDTO.standardIcon identifies built-in assets while IconDTO.defaultIcon identifies the active default icon.
+ */
 function isCustomIcon(icon: IconDTO) {
   return !icon.standardIcon
 }
@@ -113,19 +121,21 @@ export function IconManager() {
   }, [editorMode, icons, selectedIconName])
 
   useEffect(() => {
-    if (icons.length === 0) {
+    const revokeCreatedUrls = () => {
       createdUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
       createdUrlsRef.current = []
+    }
+
+    if (icons.length === 0) {
+      revokeCreatedUrls()
       setPreviewUrls({})
       return
     }
 
     // Revoke all URLs from the previous run before creating new ones.
-    createdUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
-    createdUrlsRef.current = []
+    revokeCreatedUrls()
 
     let active = true
-    const urlsToRevoke: string[] = []
 
     void (async () => {
       const next: Record<string, string> = {}
@@ -140,7 +150,6 @@ export function IconManager() {
             return
           }
 
-          urlsToRevoke.push(objectUrl)
           createdUrlsRef.current.push(objectUrl)
           next[icon.name] = objectUrl
         } catch (error) {
@@ -160,7 +169,7 @@ export function IconManager() {
 
     return () => {
       active = false
-      urlsToRevoke.forEach((url) => URL.revokeObjectURL(url))
+      revokeCreatedUrls()
     }
   }, [icons])
 

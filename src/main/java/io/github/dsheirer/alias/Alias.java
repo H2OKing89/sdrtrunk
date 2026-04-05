@@ -28,13 +28,13 @@ import io.github.dsheirer.alias.id.broadcast.BroadcastChannel;
 import io.github.dsheirer.alias.id.priority.Priority;
 import io.github.dsheirer.alias.id.record.Record;
 import io.github.dsheirer.alias.id.talkgroup.StreamAsTalkgroup;
+import io.github.dsheirer.util.UuidValidationUtils;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.UUID;
 import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
@@ -234,29 +234,7 @@ public class Alias
 
     public void setUuid(String uuid)
     {
-        if(uuid == null)
-        {
-            mUuid = null;
-            return;
-        }
-
-        try
-        {
-            UUID.fromString(uuid);
-            mUuid = uuid;
-        }
-        catch(IllegalArgumentException e)
-        {
-            if(mUuid == null || mUuid.isBlank())
-            {
-                mUuid = UUID.randomUUID().toString();
-                mLog.warn("Invalid alias UUID '{}' — no existing UUID, generated new '{}'.", uuid, mUuid);
-            }
-            else
-            {
-                mLog.warn("Ignoring invalid alias UUID '{}' — keeping existing '{}'.", uuid, mUuid);
-            }
-        }
+        mUuid = UuidValidationUtils.validateAndSetUuid(uuid, mUuid, mLog, "Alias");
     }
 
     @JacksonXmlProperty(isAttribute = true, localName = "name")

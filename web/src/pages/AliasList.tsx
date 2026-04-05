@@ -348,6 +348,7 @@ export function AliasList() {
   const [selectedAliasKey, setSelectedAliasKey] = useState<string | null>(null)
   const [draft, setDraft] = useState<AliasDraft | null>(null)
   const [mutationError, setMutationError] = useState<string | null>(null)
+  const [navigationConfirmOpen, setNavigationConfirmOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState<{ uuid: string; name: string; trigger: HTMLButtonElement | null } | null>(null)
   const savedDraftRef = useRef<string | null>(null)
   const isDirtyRef = useRef(false)
@@ -526,15 +527,29 @@ export function AliasList() {
   const isDirty = serializedDraft !== null && serializedDraft !== savedDraftRef.current
   isDirtyRef.current = isDirty
   const blocker = useBlocker(() => isDirtyRef.current)
+
   useEffect(() => {
     if (blocker.state === 'blocked') {
-      if (window.confirm('You have unsaved alias changes. Leave without saving?')) {
-        blocker.proceed()
-      } else {
-        blocker.reset()
-      }
+      setNavigationConfirmOpen(true)
+      return
     }
-  }, [blocker])
+
+    setNavigationConfirmOpen(false)
+  }, [blocker.state])
+
+  function confirmBlockedNavigation() {
+    if (blocker.state === 'blocked') {
+      blocker.proceed()
+    }
+    setNavigationConfirmOpen(false)
+  }
+
+  function cancelBlockedNavigation() {
+    if (blocker.state === 'blocked') {
+      blocker.reset()
+    }
+    setNavigationConfirmOpen(false)
+  }
 
   return (
     <div className="flex gap-4 h-full min-h-0">
@@ -832,6 +847,17 @@ export function AliasList() {
         </div>
       </div>
 
+      {navigationConfirmOpen && blocker.state === 'blocked' && (
+        <ConfirmationModal
+          title="Discard unsaved changes?"
+          description="You have unsaved alias changes. Leave without saving?"
+          confirmLabel="Leave page"
+          cancelLabel="Stay"
+          onConfirm={confirmBlockedNavigation}
+          onCancel={cancelBlockedNavigation}
+        />
+      )}
+
       {deleteConfirm && (
         <ConfirmationModal
           title="Delete alias?"
@@ -938,6 +964,7 @@ function EditableIdentifierCard({
         <span className="text-sm font-medium text-white">Identifier {index + 1}</span>
         <div className="flex items-center gap-2">
           <select
+            aria-label="Identifier type"
             value={identifier.type}
             onChange={(event) => onChange(createEditableIdentifier(event.target.value as WritableIdentifierType))}
             disabled={disabled}

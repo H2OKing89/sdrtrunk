@@ -47,6 +47,7 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
     private static final String[] COLUMN_NAMES = {"ID", "Alias", "List"};
     private static final String KEY_NO_ALIAS_LIST = "(no alias list)";
     private Map<String,PlottableEntityHistory> mEntityHistoryMap = new HashMap<>();
+    private Map<PlottableEntityHistory,String> mHistoryToKeyMap = new HashMap<>();
     private List<PlottableEntityHistory> mEntityHistories = new ArrayList<>();
     private List<IPlottableUpdateListener> mPlottableUpdateListeners = new ArrayList<>();
     private AliasModel mAliasModel;
@@ -66,12 +67,13 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
     public void deleteAllTracks()
     {
         Runnable action = () -> {
-            if(mEntityHistories.size() > 0)
+            if(!mEntityHistories.isEmpty())
             {
                 int firstRow = 0;
                 int lastRow = mEntityHistories.size() - 1;
                 List<PlottableEntityHistory> removed = new ArrayList<>(mEntityHistories);
                 mEntityHistoryMap.clear();
+                mHistoryToKeyMap.clear();
                 mEntityHistories.clear();
                 fireTableRowsDeleted(firstRow, lastRow);
 
@@ -153,7 +155,12 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
 
                 for(PlottableEntityHistory track : removedTracks)
                 {
-                    mEntityHistoryMap.entrySet().removeIf(entry -> entry.getValue() == track);
+                    String key = mHistoryToKeyMap.remove(track);
+
+                    if(key != null)
+                    {
+                        mEntityHistoryMap.remove(key);
+                    }
 
                     for(IPlottableUpdateListener listener : mPlottableUpdateListeners)
                     {
@@ -201,6 +208,7 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
                         entityHistory = new PlottableEntityHistory(from, plottableDecodeEvent);
                         mEntityHistories.add(entityHistory);
                         mEntityHistoryMap.put(key, entityHistory);
+                        mHistoryToKeyMap.put(entityHistory, key);
                         int index = mEntityHistories.indexOf(entityHistory);
                         fireTableRowsInserted(index, index);
                     }
@@ -268,6 +276,22 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
     public List<PlottableEntityHistory> getAll()
     {
         return new ArrayList<>(mEntityHistories);
+    }
+
+    /**
+     * Gets a plottable entity history by its internal alias-list+identifier key.
+     *
+     * @param key internal key composed from alias-list name and identifier string
+     * @return matching history or null if not present
+     */
+    public PlottableEntityHistory getByEntityKey(String key)
+    {
+        if(key == null)
+        {
+            return null;
+        }
+
+        return mEntityHistoryMap.get(key);
     }
 
     @Override

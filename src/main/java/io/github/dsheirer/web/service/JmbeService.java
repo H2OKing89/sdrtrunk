@@ -139,7 +139,7 @@ public class JmbeService
         }
 
         Path libraryDir = mUserPreferences.getDirectoryPreference().getDirectoryJmbe();
-        String rawName = release.getVersion().toString().replace(" ", "-") + ".jar";
+        String rawName = Objects.toString(release.getVersion(), "unknown").replace(" ", "-") + ".jar";
         // Guard against path traversal characters injected via the remote version string.
         String jarName = rawName.replaceAll("[/\\\\]", "-");
         if(!jarName.equals(rawName))

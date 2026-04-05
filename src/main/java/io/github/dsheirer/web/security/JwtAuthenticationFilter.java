@@ -50,9 +50,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
 {
     private static final Logger mLog = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
     private static final String BEARER_PREFIX = "Bearer ";
-    private static final String ACCESS_TOKEN_TYPE = "access";
+    private static final String QUERY_TOKEN_TYPE = "query";
     private static final String TYPE_CLAIM = "type";
-    private static final long QUERY_TOKEN_MAX_REMAINING_MS = JwtService.ACCESS_TOKEN_EXPIRY_MS;
+    private static final long QUERY_TOKEN_MAX_REMAINING_MS = JwtService.QUERY_TOKEN_EXPIRY_MS;
 
     private final JwtService mJwtService;
 
@@ -128,7 +128,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
         }
 
         // Query-string tokens can leak via browser history, intermediary logs, and Referer headers.
-        // Restricting this fallback to audio streaming plus short-lived access tokens reduces risk.
+        // Restricting this fallback to audio streaming plus short-lived query tokens reduces risk.
         // See WEB_SECURITY_NOTES.md#jwt-query-token-fallback for trade-offs and preferred alternatives.
         if(isAudioStreamPath(request))
         {
@@ -160,7 +160,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
         {
             Claims claims = mJwtService.validateToken(token);
             String tokenType = claims.get(TYPE_CLAIM, String.class);
-            if(!ACCESS_TOKEN_TYPE.equals(tokenType))
+            if(!QUERY_TOKEN_TYPE.equals(tokenType))
             {
                 return false;
             }

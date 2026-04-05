@@ -22,6 +22,7 @@ package io.github.dsheirer.web.controller;
 import io.github.dsheirer.web.dto.ChannelDTO;
 import io.github.dsheirer.web.dto.ChannelTypeOptionsDTO;
 import io.github.dsheirer.web.dto.SystemInfoDTO;
+import io.github.dsheirer.web.dto.SystemResourcesDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
 import io.github.dsheirer.web.security.MutationRateLimiter;
@@ -42,6 +43,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -57,6 +59,7 @@ class WebControllerTest
 {
     private SystemService mMockSystemService;
     private ChannelService mMockChannelService;
+        private MutationRateLimiter mMockMutationRateLimiter;
     private MockMvc mSystemMvc;
     private MockMvc mChannelMvc;
 
@@ -65,18 +68,18 @@ class WebControllerTest
     {
         mMockSystemService = mock(SystemService.class);
         mMockChannelService = mock(ChannelService.class);
-        MutationRateLimiter mockRateLimiter = mock(MutationRateLimiter.class);
-        when(mockRateLimiter.tryAcquire(any())).thenReturn(true);
+        mMockMutationRateLimiter = mock(MutationRateLimiter.class);
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
 
         GlobalExceptionHandler exceptionHandler = new GlobalExceptionHandler();
 
         mSystemMvc = MockMvcBuilders
-                .standaloneSetup(new SystemController(mMockSystemService))
+                .standaloneSetup(new SystemController(mMockSystemService, mMockMutationRateLimiter))
                 .setControllerAdvice(exceptionHandler)
                 .build();
 
         mChannelMvc = MockMvcBuilders
-                .standaloneSetup(new ChannelController(mMockChannelService, mockRateLimiter))
+                .standaloneSetup(new ChannelController(mMockChannelService, mMockMutationRateLimiter))
                 .setControllerAdvice(exceptionHandler)
                 .build();
     }
@@ -120,6 +123,22 @@ class WebControllerTest
                 .andExpect(jsonPath("$.startTimeEpochMs").value(1700000000000L));
     }
 
+        @Test
+        void getSystemResources_returns200WithExpectedFields() throws Exception
+        {
+                SystemResourcesDTO dto = new SystemResourcesDTO(18.75, 640L, 2048L, 24);
+                when(mMockSystemService.getResources()).thenReturn(dto);
+
+                mSystemMvc.perform(get("/api/v1/system/resources")
+                                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
+                                .andExpect(jsonPath("$.cpuPercent").value(18.75))
+                                .andExpect(jsonPath("$.heapUsedMb").value(640))
+                                .andExpect(jsonPath("$.heapTotalMb").value(2048))
+                                .andExpect(jsonPath("$.threadCount").value(24));
+        }
+
     // ── POST /api/v1/system/playlist/save ────────────────────────────────────
 
     @Test
@@ -129,6 +148,37 @@ class WebControllerTest
                 .andExpect(status().isNoContent());
         verify(mMockSystemService, times(1)).savePlaylist();
     }
+
+        @Test
+        void savePlaylist_returns429_whenRateLimited() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mSystemMvc.perform(post("/api/v1/system/playlist/save"))
+                                .andExpect(status().isTooManyRequests());
+
+                verifyNoInteractions(mMockSystemService);
+        }
+
+        @Test
+        void reloadPlaylist_returns429_whenRateLimited() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mSystemMvc.perform(post("/api/v1/system/playlist/reload"))
+                                .andExpect(status().isTooManyRequests());
+
+                verifyNoInteractions(mMockSystemService);
+        }
+
+        @Test
+        void reloadPlaylist_returns429_whenReloadAlreadyInProgress() throws Exception
+        {
+                when(mMockSystemService.reloadPlaylist()).thenReturn(false);
+
+                mSystemMvc.perform(post("/api/v1/system/playlist/reload"))
+                                .andExpect(status().isTooManyRequests());
+        }
 
     // ── GET /api/v1/channels ─────────────────────────────────────────────────
 

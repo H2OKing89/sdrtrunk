@@ -28,6 +28,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.Objects;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -163,6 +164,38 @@ public class AuthController
     }
 
     /**
+     * Issues a dedicated short-lived query token for audio-streaming fallback clients.
+     */
+    @PostMapping(value = "/query-token", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> queryToken(HttpServletRequest request)
+    {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if(header == null || !header.startsWith("Bearer "))
+        {
+            ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                    "Authorization bearer token is required");
+            pd.setTitle("Unauthorized");
+            pd.setType(URI.create("urn:sdrtrunk:error:unauthorized"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(pd);
+        }
+
+        String bearerToken = header.substring("Bearer ".length()).trim();
+        if(bearerToken.isBlank() || !mJwtService.isAccessToken(bearerToken))
+        {
+            ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                    "Invalid access token");
+            pd.setTitle("Unauthorized");
+            pd.setType(URI.create("urn:sdrtrunk:error:unauthorized"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(pd);
+        }
+
+        String username = mJwtService.extractUsername(bearerToken);
+        String queryToken = mJwtService.generateQueryToken(username);
+
+        return ResponseEntity.ok(new AuthTokenDTO(queryToken, JwtService.QUERY_TOKEN_EXPIRY_MS / 1_000));
+    }
+
+    /**
      * Logout: clears the refresh cookie.
      */
     @PostMapping("/logout")
@@ -171,6 +204,7 @@ public class AuthController
         ResponseCookie expiredCookie = ResponseCookie.from(REFRESH_COOKIE_NAME, "")
                 .path(REFRESH_COOKIE_PATH)
                 .httpOnly(true)
+            .secure(true)
                 .sameSite("Strict")
                 .maxAge(0)
                 .build();

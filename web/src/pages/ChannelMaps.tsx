@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useBlocker } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelMapsApi, getApiErrorMessage, type ChannelMapDTO, type ChannelMapRangeDTO, type ChannelMapRequest } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
@@ -118,7 +119,7 @@ export function ChannelMaps() {
 
       {showCreate && (
         <ChannelMapForm
-          onSave={req => createMutation.mutate(req)}
+          onSave={req => createMutation.mutateAsync(req).then(() => undefined)}
           isPending={createMutation.isPending}
           saveError={mutationError}
           onCancel={() => setShowCreate(false)}
@@ -128,7 +129,10 @@ export function ChannelMaps() {
       {editing && (
         <ChannelMapForm
           initial={editing}
-          onSave={req => { const id = editing.id; updateMutation.mutate({ id, req }) }}
+          onSave={req => {
+            const id = editing.id
+            return updateMutation.mutateAsync({ id, req }).then(() => undefined)
+          }}
           isPending={updateMutation.isPending}
           saveError={mutationError}
           onCancel={() => setEditing(null)}
@@ -233,7 +237,7 @@ function ChannelMapForm({
   onCancel,
 }: {
   initial?: ChannelMapDTO
-  onSave: (req: ChannelMapRequest) => void
+  onSave: (req: ChannelMapRequest) => Promise<void>
   isPending: boolean
   saveError: string | null
   onCancel: () => void
@@ -245,13 +249,59 @@ function ChannelMapForm({
   const nameInputId = useId()
   const [rangeError, setRangeError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
+  const [baselineName, setBaselineName] = useState(initial?.name ?? '')
+  const [baselineRangesJson, setBaselineRangesJson] = useState(() => JSON.stringify(initial?.ranges ?? []))
+  const [navigationConfirmOpen, setNavigationConfirmOpen] = useState(false)
+  const isDirtyRef = useRef(false)
+
+  const requestedRanges = useMemo(
+    () => ranges.map(toRangeRequest),
+    [ranges],
+  )
+  const requestedRangesJson = useMemo(
+    () => JSON.stringify(requestedRanges),
+    [requestedRanges],
+  )
+  const isDirty = name !== baselineName || requestedRangesJson !== baselineRangesJson
+  isDirtyRef.current = isDirty
+  const blocker = useBlocker(() => isDirtyRef.current)
 
   useEffect(() => {
-    setName(initial?.name ?? '')
-    setRanges((initial?.ranges ?? []).map(toEditableRange))
+    const nextName = initial?.name ?? ''
+    const nextRanges = (initial?.ranges ?? []).map(toEditableRange)
+    setName(nextName)
+    setRanges(nextRanges)
+    setBaselineName(nextName)
+    setBaselineRangesJson(JSON.stringify(initial?.ranges ?? []))
     setRangeError(null)
     setNameError(null)
+    setNavigationConfirmOpen(false)
   }, [initial])
+
+  useEffect(() => {
+    if (!isDirty) {
+      return
+    }
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [isDirty])
+
+  useEffect(() => {
+    if (blocker.state === 'blocked') {
+      setNavigationConfirmOpen(true)
+      return
+    }
+
+    setNavigationConfirmOpen(false)
+  }, [blocker.state])
 
   const addRange = () =>
     setRanges(rs => [
@@ -267,9 +317,10 @@ function ChannelMapForm({
   const removeRange = (clientKey: string) =>
     setRanges(rs => rs.filter((r) => r.clientKey !== clientKey))
 
-  const handleSubmit = (e: React.FormEvent) => {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!name.trim()) {
+    const trimmedName = name.trim()
+    if (!trimmedName) {
       setNameError('Name is required')
       return
     }
@@ -288,8 +339,29 @@ function ChannelMapForm({
       setRangeError('Invalid range: first must be 0 or greater, last must be greater than first, base frequency must be 0 or greater, and step size must be at least 1.')
       return
     }
+
     setRangeError(null)
-    onSave({ name: name.trim(), ranges: ranges.map(toRangeRequest) })
+    try {
+      await onSave({ name: trimmedName, ranges: requestedRanges })
+      setBaselineName(trimmedName)
+      setBaselineRangesJson(requestedRangesJson)
+    } catch {
+      // Save errors are surfaced by saveError from the parent mutation handler.
+    }
+  }
+
+  function confirmBlockedNavigation() {
+    if (blocker.state === 'blocked') {
+      blocker.proceed()
+    }
+    setNavigationConfirmOpen(false)
+  }
+
+  function cancelBlockedNavigation() {
+    if (blocker.state === 'blocked') {
+      blocker.reset()
+    }
+    setNavigationConfirmOpen(false)
   }
 
   return (
@@ -361,6 +433,17 @@ function ChannelMapForm({
           Cancel
         </button>
       </div>
+
+      {navigationConfirmOpen && (
+        <ConfirmationModal
+          title="Discard unsaved changes?"
+          description="You have unsaved channel map edits. Leave this page and lose those changes?"
+          confirmLabel="Discard"
+          cancelLabel="Stay"
+          onConfirm={confirmBlockedNavigation}
+          onCancel={cancelBlockedNavigation}
+        />
+      )}
     </form>
   )
 }

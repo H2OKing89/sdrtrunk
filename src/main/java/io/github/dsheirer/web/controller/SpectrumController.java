@@ -94,7 +94,7 @@ public class SpectrumController
         {
             centerHz = tuner.getTunerController().getFrequency();
         }
-        catch(Exception e)
+        catch(RuntimeException e)
         {
             LOGGER.warn("Spectrum: could not read center frequency for '{}': {}", tunerId, e.getMessage());
         }
@@ -103,7 +103,7 @@ public class SpectrumController
         {
             sampleRate = tuner.getTunerController().getSampleRate();
         }
-        catch(Exception e)
+        catch(RuntimeException e)
         {
             LOGGER.warn("Spectrum: could not read sample rate for '{}': {}", tunerId, e.getMessage());
         }

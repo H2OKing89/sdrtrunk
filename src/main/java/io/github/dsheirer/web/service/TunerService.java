@@ -310,14 +310,14 @@ public class TunerService
             {
                 if(req.getLnaGain() != null || req.getBasebandGainReduction() != null)
                 {
-                synchronized(rsp)
-                {
-                int lna = req.getLnaGain() != null ? req.getLnaGain()
-                    : rsp.getControlRsp().getLNA();
-                int bbgr = req.getBasebandGainReduction() != null ? req.getBasebandGainReduction()
-                    : rsp.getControlRsp().getBasebandGainReduction();
-                rsp.getControlRsp().setGain(lna, bbgr);
-                }
+                    synchronized(rsp)
+                    {
+                        int lna = req.getLnaGain() != null ? req.getLnaGain()
+                                : rsp.getControlRsp().getLNA();
+                        int bbgr = req.getBasebandGainReduction() != null ? req.getBasebandGainReduction()
+                                : rsp.getControlRsp().getBasebandGainReduction();
+                        rsp.getControlRsp().setGain(lna, bbgr);
+                    }
                 }
                 if(req.getAgcMode() != null)
                 {
@@ -413,6 +413,8 @@ public class TunerService
     private TunerDTO toDTO(DiscoveredTuner dt)
     {
         TunerDTO dto = new TunerDTO();
+        dto.setControlReadError(false);
+        dto.setControlReadErrorMessage(null);
 
         if(!dt.hasTuner())
         {
@@ -480,11 +482,18 @@ public class TunerService
             {
                 try
                 {
+                    dto.setControlReadError(false);
+                    dto.setControlReadErrorMessage(null);
                     dto.setBiasTEnabled(rsp2.getControlRsp().isBiasT());
                     dto.setAntennaSelection(rsp2.getControlRsp().getAntennaSelection().name());
                 }
                 catch(Exception e)
                 {
+                    dto.setBiasTEnabled(null);
+                    dto.setAntennaSelection(null);
+                    dto.setControlReadError(true);
+                    dto.setControlReadErrorMessage(e.getMessage());
+
                     // Logged at WARN so repeated hardware initialisation failures are visible
                     // to operators without requiring debug-level logging enabled.
                     LOGGER.warn("Transient RSP2 control read error ({}): {}",

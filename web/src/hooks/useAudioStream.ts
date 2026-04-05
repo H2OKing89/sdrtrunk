@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react'
 import { useAuthStore } from '../store/authStore'
-import { audioApi } from '../api/client'
+import { audioApi, authApi } from '../api/client'
 import { useAudioStore } from '../store/audioStore'
 
 const MIME_TYPE = 'audio/mpeg'
@@ -92,14 +92,18 @@ export function useAudioStream(
         MediaSource.isTypeSupported(MIME_TYPE)
 
       if (!useMediaSource) {
-        // <audio src> cannot send custom headers.  Access tokens are short-lived (15 min)
-        // and the audio endpoint runs only on the local LAN, so we embed the token as a
-        // query parameter when one is available rather than using browser credential storage.
+        // <audio src> cannot send custom headers. Request a dedicated short-lived query token
+        // instead of placing the full access token on the URL.
         let src = audioApi.streamUrl(uuid)
         if (accessToken) {
-          const abs = new URL(src, window.location.href)
-          abs.searchParams.set('token', accessToken)
-          src = abs.toString()
+          try {
+            const { accessToken: queryToken } = await authApi.queryToken(accessToken)
+            const abs = new URL(src, window.location.href)
+            abs.searchParams.set('token', queryToken)
+            src = abs.toString()
+          } catch (e) {
+            console.warn('useAudioStream: failed to obtain query token for fallback stream URL', e)
+          }
         }
         el.src = src
         el.load()

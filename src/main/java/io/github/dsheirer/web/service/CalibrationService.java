@@ -169,6 +169,8 @@ public class CalibrationService
             {
                 mRunning = false;
                 mCurrentCalibration = null;
+                mCompletedCount = 0;
+                mTotalPending = 0;
             }
 
             publish(messaging);

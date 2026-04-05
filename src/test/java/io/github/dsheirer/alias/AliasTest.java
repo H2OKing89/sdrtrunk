@@ -30,6 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AliasTest
 {
+    private static final String UUID_PATTERN = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+            + "[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
+
     @Test
     void setUuid_generatesReplacementWhenValueIsMalformed()
     {
@@ -39,8 +42,19 @@ class AliasTest
 
         assertNotNull(alias.getUuid());
         assertNotEquals("not-a-uuid", alias.getUuid());
-        assertTrue(alias.getUuid().matches("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
-            + "[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"));
+        assertTrue(alias.getUuid().matches(UUID_PATTERN));
+    }
+
+    @Test
+    void setUuid_emptyString_generatesReplacementWhenValueIsEmpty()
+    {
+        Alias alias = new Alias();
+
+        assertDoesNotThrow(() -> alias.setUuid(""));
+
+        assertNotNull(alias.getUuid());
+        assertNotEquals("", alias.getUuid());
+        assertTrue(alias.getUuid().matches(UUID_PATTERN));
     }
 
     @Test

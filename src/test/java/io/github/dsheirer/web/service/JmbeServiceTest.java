@@ -119,12 +119,28 @@ class JmbeServiceTest
         assertEquals(100, status.getBuildProgress());
     }
 
+    @Test
+    @SuppressWarnings("null")
+    void startDownload_withNullReleaseVersion_usesUnknownJarName()
+    {
+        Release release = new Release(null, new JsonObject());
+        Deque<java.util.function.Function<TestBuildCallbacks, Runnable>> taskFactories = new ArrayDeque<>();
+        taskFactories.add(callbacks -> callbacks.onSuccess());
+
+        TestJmbeService service = new TestJmbeService(mUserPreferences, mMessaging, release, taskFactories);
+
+        service.startDownload();
+
+        assertEquals("unknown.jar", service.getLastLibraryPath().getFileName().toString());
+    }
+
     private record TestBuildCallbacks(Consumer<String> progress, Runnable onSuccess) {}
 
     private static class TestJmbeService extends JmbeService
     {
         private final Release mRelease;
         private final Deque<java.util.function.Function<TestBuildCallbacks, Runnable>> mTaskFactories;
+        private Path mLastLibraryPath;
 
         private TestJmbeService(UserPreferences userPreferences, SimpMessagingTemplate messaging, Release release,
                                 Deque<java.util.function.Function<TestBuildCallbacks, Runnable>> taskFactories)
@@ -144,6 +160,7 @@ class JmbeServiceTest
         protected Runnable createBuildTask(Release release, Path libraryPath, Consumer<String> progressCallback,
                                            Runnable onSuccess)
         {
+            mLastLibraryPath = libraryPath;
             return mTaskFactories.removeFirst().apply(new TestBuildCallbacks(progressCallback, onSuccess));
         }
 
@@ -151,6 +168,11 @@ class JmbeServiceTest
         protected void executeBuildTask(Runnable task)
         {
             task.run();
+        }
+
+        private Path getLastLibraryPath()
+        {
+            return mLastLibraryPath;
         }
     }
 }

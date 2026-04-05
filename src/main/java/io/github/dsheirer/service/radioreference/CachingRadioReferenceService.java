@@ -40,12 +40,16 @@ import io.github.dsheirer.rrapi.type.Talkgroup;
 import io.github.dsheirer.rrapi.type.TalkgroupCategory;
 
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Provides local caching for frequently retrieved items from the radio reference service
  */
 public class CachingRadioReferenceService extends RadioReferenceService
 {
+    private static final Logger mLog = LoggerFactory.getLogger(CachingRadioReferenceService.class);
+
     private volatile List<Country> mCountriesCache;
     private LoadingCache<Integer,AgencyInfo> mAgencyInfoCache;
     private LoadingCache<Integer,CountryInfo> mCountryInfoCache;
@@ -198,6 +202,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
+            mLog.debug("Cache miss for countryId={}, falling back to service", countryId, e);
             return CachingRadioReferenceService.super.getCountryInfo(countryId);
         }
     }
@@ -211,6 +216,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
+            mLog.debug("Cache miss for agencyId={}, falling back to service", agencyId, e);
             return CachingRadioReferenceService.super.getAgencyInfo(agencyId);
         }
     }
@@ -224,6 +230,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
+            mLog.debug("Cache miss for countyId={}, falling back to service", countyId, e);
             return CachingRadioReferenceService.super.getCountyInfo(countyId);
         }
     }
@@ -237,6 +244,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
+            mLog.debug("Cache miss for stateId={}, falling back to service", stateId, e);
             return CachingRadioReferenceService.super.getStateInfo(stateId);
         }
     }
@@ -250,6 +258,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
+            mLog.debug("Cache miss for systemId={}, falling back to service", systemId, e);
             return CachingRadioReferenceService.super.getSystemInformation(systemId);
         }
     }
@@ -263,6 +272,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
+            mLog.debug("Cache miss for sites by systemId={}, falling back to service", systemId, e);
             return CachingRadioReferenceService.super.getSites(systemId);
         }
     }
@@ -276,6 +286,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
+            mLog.debug("Cache miss for subCategoryId={}, falling back to service", subCategoryId, e);
             return CachingRadioReferenceService.super.getSubCategoryFrequencies(subCategoryId);
         }
     }
@@ -290,6 +301,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
+            mLog.debug("Cache miss for talkgroups by systemId={}, falling back to service", systemId, e);
             return CachingRadioReferenceService.super.getTalkgroups(systemId);
         }
     }
@@ -303,6 +315,7 @@ public class CachingRadioReferenceService extends RadioReferenceService
         }
         catch(Exception e)
         {
+            mLog.debug("Cache miss for talkgroup categories by systemId={}, falling back to service", systemId, e);
             return CachingRadioReferenceService.super.getTalkgroupCategories(systemId);
         }
     }

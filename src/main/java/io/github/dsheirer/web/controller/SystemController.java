@@ -21,12 +21,15 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.SystemInfoDTO;
 import io.github.dsheirer.web.dto.SystemPathsDTO;
+import io.github.dsheirer.web.dto.SystemResourcesDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.SystemService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -44,10 +47,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class SystemController
 {
     private final SystemService mSystemService;
+    private final MutationRateLimiter mMutationRateLimiter;
 
-    public SystemController(SystemService systemService)
+    public SystemController(SystemService systemService, MutationRateLimiter mutationRateLimiter)
     {
         mSystemService = Objects.requireNonNull(systemService, "systemService");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter");
     }
 
     @GetMapping("/status")
@@ -72,14 +77,29 @@ public class SystemController
         return ResponseEntity.ok(mSystemService.getInfo());
     }
 
+    @GetMapping("/resources")
+    @Operation(summary = "Current system resource usage snapshot")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Success"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
+    public ResponseEntity<SystemResourcesDTO> getResources()
+    {
+        return ResponseEntity.ok(mSystemService.getResources());
+    }
+
     @PostMapping("/playlist/save")
     @Operation(summary = "Trigger an immediate playlist save to disk")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "No Content"),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
     })
-    public ResponseEntity<Void> savePlaylist()
+    public ResponseEntity<Void> savePlaylist(HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         mSystemService.savePlaylist();
         return ResponseEntity.noContent().build();
     }
@@ -91,8 +111,13 @@ public class SystemController
         @ApiResponse(responseCode = "429", description = "A reload is already in progress; try again shortly"),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
     })
-    public ResponseEntity<Void> reloadPlaylist()
+    public ResponseEntity<Void> reloadPlaylist(HttpServletRequest request)
     {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
         if(!mSystemService.reloadPlaylist())
         {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();

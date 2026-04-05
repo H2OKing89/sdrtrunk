@@ -101,6 +101,7 @@ public class IntegrationService
 {
     private final PlaylistManager mPlaylistManager;
     private final UserPreferences mUserPreferences;
+    private final Object mImportPreferenceLock = new Object();
 
     private enum ChannelMode
     {
@@ -336,15 +337,21 @@ public class IntegrationService
             List<String> warnings = new ArrayList<>();
             int aliasesSkipped = 0;
             int channelsSkipped = 0;
-                boolean markEncryptedDoNotMonitor = request.getMarkEncryptedTalkgroupsDoNotMonitor() == null
-                    ? status.encryptedTalkgroupsDoNotMonitor()
-                    : request.getMarkEncryptedTalkgroupsDoNotMonitor();
+            Boolean requestedMarkEncrypted = request.getMarkEncryptedTalkgroupsDoNotMonitor();
+            boolean markEncryptedDoNotMonitor;
 
-                if(request.getMarkEncryptedTalkgroupsDoNotMonitor() != null)
+            synchronized(mImportPreferenceLock)
+            {
+                markEncryptedDoNotMonitor = requestedMarkEncrypted == null
+                        ? status.encryptedTalkgroupsDoNotMonitor()
+                        : requestedMarkEncrypted;
+
+                if(requestedMarkEncrypted != null)
                 {
-                mUserPreferences.getRadioReferencePreference()
-                    .setEncryptedTalkgroupDoNotMonitor(markEncryptedDoNotMonitor);
+                    mUserPreferences.getRadioReferencePreference()
+                            .setEncryptedTalkgroupDoNotMonitor(markEncryptedDoNotMonitor);
                 }
+            }
 
             if(importTalkgroups)
             {

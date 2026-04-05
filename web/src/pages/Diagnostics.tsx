@@ -5,7 +5,7 @@ import { systemApi, diagnosticsApi } from '../api/client'
 const MAX_HISTORY = 60 // keep last 60 samples (~5 min at 5-second intervals)
 
 function formatPercent(value: number | null | undefined) {
-  return Number.isFinite(value) ? `${(value as number).toFixed(1)}%` : 'N/A'
+  return typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(1)}%` : 'N/A'
 }
 
 interface Sample {

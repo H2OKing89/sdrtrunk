@@ -24,9 +24,12 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MP3AudioConverterReuseTest
 {
+    private static final int MIN_EXPECTED_MP3_BYTES = 1_200;
+
     @Test
     void reusesConverterAcrossMultipleConvertCalls()
     {
@@ -40,5 +43,13 @@ class MP3AudioConverterReuseTest
 
         assertFalse(first.isEmpty(), "first conversion should produce MP3 output");
         assertFalse(second.isEmpty(), "second conversion should produce MP3 output");
+
+        int totalFirst = first.stream().mapToInt(chunk -> chunk.length).sum();
+        int totalSecond = second.stream().mapToInt(chunk -> chunk.length).sum();
+
+        assertTrue(totalFirst >= MIN_EXPECTED_MP3_BYTES,
+                "first conversion should produce plausible MP3 byte count");
+        assertTrue(totalSecond >= MIN_EXPECTED_MP3_BYTES,
+                "second conversion should produce plausible MP3 byte count");
     }
 }

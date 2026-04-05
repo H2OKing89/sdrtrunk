@@ -13,7 +13,15 @@ if (outputFlagIndex >= 0 && !outputPath) {
 
 const inputPath = 'specs/openapi.json'
 const raw = await readFile(inputPath, 'utf8')
-const spec = JSON.parse(raw)
+let spec
+
+try {
+  spec = JSON.parse(raw)
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error)
+  throw new Error(`Failed to parse JSON for ${inputPath}: ${message}`)
+}
+
 const content = isMinified ? JSON.stringify(spec) : `${JSON.stringify(spec, null, 2)}\n`
 
 await mkdir(path.dirname(outputPath), { recursive: true })

@@ -1,13 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { recordingsApi, RecordingDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
 function formatBytes(bytes: number): string {
-  if (bytes < 1000) return `${bytes} B`
-  if (bytes < 1000 * 1000) return `${(bytes / 1000).toFixed(1)} KB`
-  if (bytes < 1000 * 1000 * 1000) return `${(bytes / (1000 * 1000)).toFixed(1)} MB`
-  return `${(bytes / (1000 * 1000 * 1000)).toFixed(1)} GB`
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GiB`
 }
 
 function formatDate(ms: number): string {
@@ -182,6 +182,13 @@ function RecordingRow({
 }) {
   const [isDownloading, setIsDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState<string | null>(null)
+  const isAliveRef = useRef(true)
+
+  useEffect(() => {
+    return () => {
+      isAliveRef.current = false
+    }
+  }, [])
 
   async function handleDownload() {
     setIsDownloading(true)
@@ -189,9 +196,13 @@ function RecordingRow({
     try {
       await recordingsApi.download(rec.fileName)
     } catch {
-      setDownloadError('Download failed')
+      if (isAliveRef.current) {
+        setDownloadError('Download failed')
+      }
     } finally {
-      setIsDownloading(false)
+      if (isAliveRef.current) {
+        setIsDownloading(false)
+      }
     }
   }
 

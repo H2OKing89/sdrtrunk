@@ -401,10 +401,12 @@ function buildBroadcastRequest(draft: BroadcastDraft, isEditing: boolean): { req
 
   if (typeConfig.fields.includes('systemName')) {
     const systemName = draft.systemName.trim()
-    if (!systemName) {
+    if (typeConfig.requiredFields.includes('systemName') && !systemName) {
       return { error: 'System name is required for this broadcast type.' }
     }
-    request.systemName = systemName
+    if (systemName) {
+      request.systemName = systemName
+    }
   }
 
   if (typeConfig.fields.includes('streamId')) {
@@ -422,10 +424,12 @@ function buildBroadcastRequest(draft: BroadcastDraft, isEditing: boolean): { req
 
   if (typeConfig.fields.includes('userId')) {
     const userId = draft.userId.trim()
-    if (!userId) {
+    if (typeConfig.requiredFields.includes('userId') && !userId) {
       return { error: 'User ID is required for this broadcast type.' }
     }
-    request.userId = userId
+    if (userId) {
+      request.userId = userId
+    }
   }
 
   return { request }

@@ -52,9 +52,14 @@ public class JwtService
     /** 7 days in milliseconds. */
     public static final long REFRESH_TOKEN_EXPIRY_MS = 7L * 24 * 60 * 60 * 1_000;
 
+    /** 60 seconds in milliseconds. */
+    public static final long QUERY_TOKEN_EXPIRY_MS = 60_000L;
+
     private static final String CLAIM_TYPE = "type";
     private static final String TYPE_ACCESS = "access";
     private static final String TYPE_REFRESH = "refresh";
+    private static final String TYPE_QUERY = "query";
+    private static final String ISSUER = "sdrtrunk";
 
     private final UserPreferences mUserPreferences;
     private volatile SecretKey mSecretKey;
@@ -81,6 +86,7 @@ public class JwtService
                 .claim(CLAIM_TYPE, TYPE_ACCESS)
                 .issuedAt(now)
                 .expiration(expiry)
+            .issuer(ISSUER)
                 .signWith(getSecretKey())
                 .compact();
     }
@@ -102,6 +108,29 @@ public class JwtService
                 .claim(CLAIM_TYPE, TYPE_REFRESH)
                 .issuedAt(now)
                 .expiration(expiry)
+                .issuer(ISSUER)
+                .signWith(getSecretKey())
+                .compact();
+    }
+
+    /**
+     * Generates a very short-lived token intended only for audio query-string fallback.
+     *
+     * <p>Query tokens are used only for environments where media playback cannot send
+     * Authorization headers. They are intentionally short-lived to limit exposure.
+     */
+    public String generateQueryToken(String username)
+    {
+        Objects.requireNonNull(username, "username must not be null");
+        Date now = new Date();
+        Date expiry = new Date(now.getTime() + QUERY_TOKEN_EXPIRY_MS);
+
+        return Jwts.builder()
+                .subject(username)
+                .claim(CLAIM_TYPE, TYPE_QUERY)
+                .issuedAt(now)
+                .expiration(expiry)
+                .issuer(ISSUER)
                 .signWith(getSecretKey())
                 .compact();
     }
@@ -163,6 +192,22 @@ public class JwtService
         {
             Claims claims = validateToken(token);
             return TYPE_REFRESH.equals(claims.get(CLAIM_TYPE, String.class));
+        }
+        catch(JwtException e)
+        {
+            return false;
+        }
+    }
+
+    /**
+     * Returns {@code true} if the token carries a {@code type=query} claim and is not expired.
+     */
+    public boolean isQueryToken(String token)
+    {
+        try
+        {
+            Claims claims = validateToken(token);
+            return TYPE_QUERY.equals(claims.get(CLAIM_TYPE, String.class));
         }
         catch(JwtException e)
         {

@@ -27,6 +27,7 @@ import io.github.dsheirer.properties.SystemProperties;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.dto.SystemInfoDTO;
 import io.github.dsheirer.web.dto.SystemPathsDTO;
+import io.github.dsheirer.web.dto.SystemResourcesDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
 import java.util.List;
 import java.util.Objects;
@@ -85,6 +86,17 @@ public class SystemService
         String jvm = System.getProperty("java.version");
         String jvmVendor = System.getProperty("java.vendor");
         return new SystemInfoDTO(appName, os, jvm, jvmVendor, START_TIME_MS);
+    }
+
+    /** Returns current CPU, heap, and thread usage metrics. */
+    public SystemResourcesDTO getResources()
+    {
+        double cpuPercent = mResourceMonitor.cpuPercentageProperty().get();
+        long heapUsedMb = mResourceMonitor.memoryUsedProperty().get() / (1024L * 1024L);
+        long heapTotalMb = mResourceMonitor.memoryAllocatedProperty().get() / (1024L * 1024L);
+        int threadCount = java.lang.management.ManagementFactory.getThreadMXBean().getThreadCount();
+
+        return new SystemResourcesDTO(cpuPercent, heapUsedMb, heapTotalMb, threadCount);
     }
 
     /** Schedules a playlist save to disk (debounced, fires within ~2 seconds). */

@@ -43,12 +43,15 @@ import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jdesktop.swingx.mapviewer.GeoPosition;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Service facade for the shared desktop/web map entity model and persisted map view state.
  */
 public class MapEntityService
 {
+    private static final Logger mLog = LoggerFactory.getLogger(MapEntityService.class);
     private static final String DEFAULT_VIEW_NAME = "Default";
     private static final GeoPosition DEFAULT_CENTER = new GeoPosition(43.048, -76.147);
     private static final int MIN_ZOOM = 1;
@@ -56,6 +59,7 @@ public class MapEntityService
     private static final int DEFAULT_ZOOM = 7;
     private static final String NO_ALIAS_LIST = "(no alias list)";
     private static final Base64.Encoder ENTITY_ID_ENCODER = Base64.getUrlEncoder().withoutPadding();
+    private static final Base64.Decoder ENTITY_ID_DECODER = Base64.getUrlDecoder();
     private static final String ENTITY_ID_SEPARATOR = ".";
 
     private final MapService mMapService;
@@ -108,17 +112,30 @@ public class MapEntityService
             throw new IllegalArgumentException("entityId must not be blank");
         }
 
-        return runOnEdt(() -> {
-            List<PlottableEntityHistory> matches = mMapService.getPlottableEntityModel().getAll().stream()
-                    .filter(history -> entityId.equals(createEntityId(history)))
-                    .toList();
+        EntityIdComponents components;
+        try
+        {
+            components = parseEntityId(entityId);
+        }
+        catch(IllegalArgumentException e)
+        {
+            mLog.warn("Failed to parse map entity id '{}': {}", entityId, e.getMessage());
+            return false;
+        }
 
-            if(matches.isEmpty())
+        String entityKey = components.aliasListName() + components.identifier();
+
+        return runOnEdt(() -> {
+            PlottableEntityHistory match = mMapService.getPlottableEntityModel().getByEntityKey(entityKey);
+
+            if(match == null)
             {
+                mLog.debug("Map entity delete miss for id='{}' (aliasList='{}', identifier='{}')",
+                        entityId, components.aliasListName(), components.identifier());
                 return false;
             }
 
-            mMapService.getPlottableEntityModel().delete(matches);
+            mMapService.getPlottableEntityModel().delete(List.of(match));
             return true;
         });
     }
@@ -198,6 +215,33 @@ public class MapEntityService
     private static String encodeEntityIdComponent(String value)
     {
         return ENTITY_ID_ENCODER.encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String decodeEntityIdComponent(String encodedValue)
+    {
+        try
+        {
+            return new String(ENTITY_ID_DECODER.decode(encodedValue), StandardCharsets.UTF_8);
+        }
+        catch(IllegalArgumentException e)
+        {
+            throw new IllegalArgumentException("entityId contains invalid Base64 URL component", e);
+        }
+    }
+
+    private static EntityIdComponents parseEntityId(String entityId)
+    {
+        int separatorIndex = entityId.indexOf(ENTITY_ID_SEPARATOR);
+
+        if(separatorIndex <= 0 || separatorIndex >= entityId.length() - 1
+                || entityId.indexOf(ENTITY_ID_SEPARATOR, separatorIndex + 1) != -1)
+        {
+            throw new IllegalArgumentException("entityId must contain exactly two encoded components");
+        }
+
+        String aliasListName = decodeEntityIdComponent(entityId.substring(0, separatorIndex));
+        String identifier = decodeEntityIdComponent(entityId.substring(separatorIndex + ENTITY_ID_SEPARATOR.length()));
+        return new EntityIdComponents(aliasListName, identifier);
     }
 
     private MapViewSettingsDTO toViewDTO(MapViewSetting setting)
@@ -293,5 +337,9 @@ public class MapEntityService
         }
 
         return result.get();
+    }
+
+    private record EntityIdComponents(String aliasListName, String identifier)
+    {
     }
 }

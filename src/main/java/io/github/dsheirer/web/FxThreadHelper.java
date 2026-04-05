@@ -86,6 +86,13 @@ public class FxThreadHelper
     /**
      * Execute the given runnable on the JavaFX Application Thread and block
      * until it completes.
+     * <p>
+     * The caller waits on {@code latch.await(sTimeoutSeconds.get(), TimeUnit.SECONDS)}.
+     * If the await times out, this method sets an internal {@code cancelled} flag and throws,
+     * but that timeout does <em>not</em> guarantee the dispatched FX task never executed.
+     * If the FX thread already started the task, it may still complete after timeout and mutate state.
+     * Callers must verify state before retrying and should consider increasing
+     * {@link #setTimeoutSeconds(long)} rather than blindly retrying mutations on timeout.
      *
      * @param task runnable to execute
      * @throws RuntimeException if the dispatch is interrupted or times out
@@ -165,6 +172,9 @@ public class FxThreadHelper
 
     /**
      * Alias for {@link #runOnFxThread(Runnable)} to make synchronous call sites explicit.
+     * <p>
+     * See {@link #runOnFxThread(Runnable)} for timeout semantics: a timeout indicates the
+     * caller stopped waiting, not that the FX-dispatched task definitely did not execute.
      */
     public static void runAndWait(Runnable task)
     {

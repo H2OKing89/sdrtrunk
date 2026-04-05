@@ -187,7 +187,8 @@ export function MessageRecordingViewer() {
               value={filter}
               onChange={e => setFilter(e.target.value)}
               aria-label="Filter messages"
-              placeholder="Filter messages…"
+              title="Matches message summary and protocol fields"
+              placeholder="Filter messages (summary or protocol)…"
               className="flex-1 max-w-xs bg-gray-800 border border-gray-700 text-gray-200 text-sm rounded px-3 py-1.5 focus:outline-none focus:border-blue-500"
             />
           </div>

@@ -24,6 +24,7 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
@@ -204,6 +205,8 @@ public class JwtSecurityConfig
 
         if(prefs.isAuthEnabled())
         {
+            warnIfWebSocketPermitAllOnNonLoopbackBind(prefs);
+
             http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -242,6 +245,35 @@ public class JwtSecurityConfig
         }
 
         return http.build();
+    }
+
+    private void warnIfWebSocketPermitAllOnNonLoopbackBind(WebServerPreference prefs)
+    {
+        String bindAddress = prefs.getBindAddress();
+        if(isLoopbackBindAddress(bindAddress))
+        {
+            return;
+        }
+
+        mLog.warn("Web security warning: auth is enabled, bind address '{}' is non-loopback, and '/ws/**' is permitAll. " +
+                "Do not expose this service directly to untrusted networks.", bindAddress);
+    }
+
+    private static boolean isLoopbackBindAddress(String bindAddress)
+    {
+        if(bindAddress == null || bindAddress.isBlank())
+        {
+            return false;
+        }
+
+        try
+        {
+            return InetAddress.getByName(bindAddress.trim()).isLoopbackAddress();
+        }
+        catch(Exception e)
+        {
+            return false;
+        }
     }
 
     // ── Package-private for test use ──────────────────────────────────────────

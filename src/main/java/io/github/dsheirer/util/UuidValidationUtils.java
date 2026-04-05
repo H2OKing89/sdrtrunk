@@ -1,0 +1,90 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * *****************************************************************************
+ */
+
+package io.github.dsheirer.util;
+
+import java.util.Locale;
+import java.util.UUID;
+import org.slf4j.Logger;
+
+/**
+ * Utility methods for validating and normalizing stable UUID identity fields.
+ */
+public final class UuidValidationUtils
+{
+    private UuidValidationUtils()
+    {
+    }
+
+    /**
+     * Validates a UUID string and returns the value to persist.
+     * <p>
+     * Behavior:
+     * <ul>
+     *   <li>If {@code uuid} is {@code null}, returns {@code null} (clear value).</li>
+     *   <li>If {@code uuid} parses as UUID, returns {@code uuid} unchanged.</li>
+     *   <li>If {@code uuid} is invalid and no existing value is present, generates and returns a random UUID.</li>
+     *   <li>If {@code uuid} is invalid and an existing value is present, keeps and returns the existing value.</li>
+     * </ul>
+     */
+    public static String validateAndSetUuid(String uuid, String existingUuid, Logger logger, String entityLabel)
+    {
+        if(uuid == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            UUID.fromString(uuid);
+            return uuid;
+        }
+        catch(IllegalArgumentException e)
+        {
+            String logEntityLabel = toLogEntityLabel(entityLabel);
+
+            if(existingUuid == null || existingUuid.isBlank())
+            {
+                String generatedUuid = UUID.randomUUID().toString();
+                logger.warn("Invalid {} UUID '{}' — no existing UUID, generated new '{}'.",
+                        logEntityLabel, uuid, generatedUuid);
+                return generatedUuid;
+            }
+
+            logger.warn("Ignoring invalid {} UUID '{}' — keeping existing '{}'.",
+                    logEntityLabel, uuid, existingUuid);
+            return existingUuid;
+        }
+    }
+
+    private static String toLogEntityLabel(String entityLabel)
+    {
+        if(entityLabel == null || entityLabel.isBlank())
+        {
+            return "entity";
+        }
+
+        if("ChannelMap".equals(entityLabel))
+        {
+            return "channel map";
+        }
+
+        return entityLabel.toLowerCase(Locale.ROOT);
+    }
+}

@@ -25,6 +25,8 @@ import io.github.dsheirer.web.service.CalibrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -60,7 +62,7 @@ public class CalibrationController
     private final MutationRateLimiter mMutationRateLimiter;
 
     /** Request body for the preferences endpoint. */
-    private record PreferencesRequest(Boolean vectorEnabled, Boolean hideDialog) {}
+    public record PreferencesRequest(Boolean vectorEnabled, Boolean hideDialog) {}
 
     public CalibrationController(CalibrationService calibrationService,
                                  SimpMessagingTemplate messaging,
@@ -123,7 +125,7 @@ public class CalibrationController
 
     @PutMapping("/preferences")
     @Operation(summary = "Update vectorEnabled and/or hideDialog preferences")
-    public ResponseEntity<CalibrationStatusDTO> updatePreferences(@RequestBody PreferencesRequest req,
+    public ResponseEntity<CalibrationStatusDTO> updatePreferences(@Valid @NotNull @RequestBody PreferencesRequest req,
                                                                   HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))
@@ -133,13 +135,13 @@ public class CalibrationController
 
         boolean changeRequested = false;
 
-        if(req != null && req.vectorEnabled() != null)
+        if(req.vectorEnabled() != null)
         {
             changeRequested = true;
             mCalibrationService.setVectorEnabled(req.vectorEnabled());
         }
 
-        if(req != null && req.hideDialog() != null)
+        if(req.hideDialog() != null)
         {
             changeRequested = true;
             mCalibrationService.setHideDialog(req.hideDialog());

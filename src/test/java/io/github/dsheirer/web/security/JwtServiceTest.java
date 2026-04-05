@@ -81,6 +81,7 @@ class JwtServiceTest
         String token = mJwtService.generateAccessToken("testuser");
         Claims claims = assertDoesNotThrow(() -> mJwtService.validateToken(token));
         assertEquals("testuser", claims.getSubject());
+        assertEquals("sdrtrunk", claims.getIssuer());
     }
 
     @Test
@@ -104,6 +105,17 @@ class JwtServiceTest
     {
         String token = mJwtService.generateRefreshToken("admin");
         assertEquals("admin", mJwtService.extractUsername(token));
+        Claims claims = assertDoesNotThrow(() -> mJwtService.validateToken(token));
+        assertEquals("sdrtrunk", claims.getIssuer());
+    }
+
+    @Test
+    void generateQueryToken_isRecognizedAsQueryTokenOnly()
+    {
+        String queryToken = mJwtService.generateQueryToken("admin");
+        assertTrue(mJwtService.isQueryToken(queryToken));
+        assertFalse(mJwtService.isAccessToken(queryToken));
+        assertFalse(mJwtService.isRefreshToken(queryToken));
     }
 
     @Test

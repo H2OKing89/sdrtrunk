@@ -59,16 +59,17 @@ class PlaylistControllerTest
     }
 
     @Test
-    void switchActivePlaylist_blankName_returns400ProblemDetail() throws Exception
+    void switchActivePlaylist_blankName_returns422ProblemDetail() throws Exception
     {
         mMvc.perform(post("/api/v1/playlists/active")
-                                                .accept(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"   "}
                                 """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("name must not be blank"));
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("Validation failed"))
+                .andExpect(jsonPath("$.errors[0].field").value("name"));
 
         verifyNoInteractions(mMockPlaylistService);
     }
@@ -95,7 +96,7 @@ class PlaylistControllerTest
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
         mMvc.perform(post("/api/v1/playlists/active")
-                                                .accept(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"default.xml"}
@@ -111,7 +112,7 @@ class PlaylistControllerTest
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
         mMvc.perform(post("/api/v1/playlists")
-                                                .accept(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"new-playlist"}
@@ -127,7 +128,7 @@ class PlaylistControllerTest
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
         mMvc.perform(post("/api/v1/playlists/clone")
-                                                .accept(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"copy","sourceName":"default.xml"}

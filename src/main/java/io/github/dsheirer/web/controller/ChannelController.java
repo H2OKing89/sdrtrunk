@@ -124,6 +124,7 @@ public class ChannelController
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new NoSuchElementException("Channel not found: " + id));
     }
+
     @GetMapping("/uuid/{uuid}")
     @Operation(summary = "Get a single channel by UUID")
     public ResponseEntity<ChannelDTO> getChannelByUuid(@PathVariable String uuid)

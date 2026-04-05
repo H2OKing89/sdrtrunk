@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,7 +78,7 @@ public class AliasService
     /** Returns all aliases across all alias lists. */
     public List<AliasDTO> getAllAliases()
     {
-        return List.copyOf(mPlaylistManager.getAliasModel().getAliases())
+        return snapshotAliases()
                 .stream()
                 .map(this::toDTO)
                 .collect(Collectors.toList());
@@ -97,7 +98,7 @@ public class AliasService
             return Optional.empty();
         }
 
-        return Optional.of(List.copyOf(mPlaylistManager.getAliasModel().getAliases())
+        return Optional.of(snapshotAliases()
                 .stream()
                 .filter(a -> Objects.equals(listName, a.getAliasListName()))
                 .map(this::toDTO)
@@ -178,10 +179,18 @@ public class AliasService
         {
             return Optional.empty();
         }
-        return List.copyOf(mPlaylistManager.getAliasModel().getAliases())
+        return snapshotAliases()
                 .stream()
                 .filter(a -> uuid.equals(a.getUuid()))
                 .findFirst();
+    }
+
+    private List<Alias> snapshotAliases()
+    {
+        AtomicReference<List<Alias>> snapshot = new AtomicReference<>(List.of());
+        FxThreadHelper.runAndWait(() ->
+                snapshot.set(new ArrayList<>(mPlaylistManager.getAliasModel().getAliases())));
+        return snapshot.get();
     }
 
     private void applyRequest(Alias alias, AliasRequestDTO req)

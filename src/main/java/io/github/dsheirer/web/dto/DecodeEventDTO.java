@@ -35,7 +35,7 @@ public class DecodeEventDTO
     private String from;
     private String to;
     private String details;
-    private int timeslot;
+    private Integer timeslot;
 
     public DecodeEventDTO() {}
 
@@ -72,6 +72,6 @@ public class DecodeEventDTO
     public String getDetails() { return details; }
     public void setDetails(String details) { this.details = details; }
 
-    public int getTimeslot() { return timeslot; }
-    public void setTimeslot(int timeslot) { this.timeslot = timeslot; }
+    public Integer getTimeslot() { return timeslot; }
+    public void setTimeslot(Integer timeslot) { this.timeslot = timeslot; }
 }

@@ -244,7 +244,7 @@ idea {
 // (developer has not installed Node/npm).
 
 def webDir = file("$projectDir/web")
-def npmExecutable = org.gradle.internal.os.OperatingSystem.current().isWindows() ? 'npm.cmd' : 'npm'
+def npmExecutable = os.isWindows() ? 'npm.cmd' : 'npm'
 
 tasks.register('npmInstall', Exec) {
     description = 'Install Node dependencies for the React frontend'
