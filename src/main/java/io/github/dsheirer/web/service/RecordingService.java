@@ -110,6 +110,10 @@ public class RecordingService
             {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file name");
             }
+            if(Files.isSymbolicLink(candidate))
+            {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Symbolic links not allowed");
+            }
             Path realPath = candidate.toRealPath(LinkOption.NOFOLLOW_LINKS);
             if(!realPath.startsWith(recordingDir))
             {

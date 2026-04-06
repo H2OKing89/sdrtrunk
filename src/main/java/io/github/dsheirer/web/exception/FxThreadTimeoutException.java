@@ -28,4 +28,14 @@ public class FxThreadTimeoutException extends RuntimeException
     {
         super(message);
     }
+
+    public FxThreadTimeoutException(String message, Throwable cause)
+    {
+        super(message, cause);
+    }
+
+    public FxThreadTimeoutException(Throwable cause)
+    {
+        super(cause);
+    }
 }

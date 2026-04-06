@@ -67,7 +67,9 @@ public class SystemService
         long uptimeSeconds = (System.currentTimeMillis() - mStartTimeMs) / 1000L;
 
         double rawLoad = java.lang.management.ManagementFactory.getOperatingSystemMXBean().getSystemLoadAverage();
-        double cpuPercent = rawLoad >= 0 ? rawLoad / Runtime.getRuntime().availableProcessors() : 0.0;
+        double cpuPercent = rawLoad >= 0
+                ? Math.max(0.0, Math.min(1.0, rawLoad / Runtime.getRuntime().availableProcessors()))
+                : 0.0;
         long heapTotalMb  = Runtime.getRuntime().totalMemory() / (1024L * 1024L);
         long heapUsedMb   = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024L * 1024L);
         int threadCount   = java.lang.management.ManagementFactory.getThreadMXBean().getThreadCount();
@@ -96,7 +98,9 @@ public class SystemService
     public SystemResourcesDTO getResources()
     {
         double rawLoad = java.lang.management.ManagementFactory.getOperatingSystemMXBean().getSystemLoadAverage();
-        double cpuPercent = rawLoad >= 0 ? rawLoad / Runtime.getRuntime().availableProcessors() : 0.0;
+        double cpuPercent = rawLoad >= 0
+                ? Math.max(0.0, Math.min(1.0, rawLoad / Runtime.getRuntime().availableProcessors()))
+                : 0.0;
         long heapTotalMb = Runtime.getRuntime().totalMemory() / (1024L * 1024L);
         long heapUsedMb = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024L * 1024L);
         int threadCount = java.lang.management.ManagementFactory.getThreadMXBean().getThreadCount();

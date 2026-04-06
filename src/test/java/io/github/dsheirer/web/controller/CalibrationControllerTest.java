@@ -151,7 +151,7 @@ class CalibrationControllerTest
         when(mMockCalibrationService.getStatus()).thenReturn(updated);
 
         mMvc.perform(put("/api/v1/calibration/preferences")
-                .accept(MediaType.APPLICATION_JSON_VALUE)
+                        .accept(MediaType.APPLICATION_JSON_VALUE)
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {

@@ -114,6 +114,7 @@ export function AudioPlayer() {
         className="w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-500 flex items-center justify-center text-white transition-colors"
         title={playing ? 'Stop' : 'Play'}
         aria-label={playing ? 'Stop playback' : 'Play'}
+        aria-pressed={playing}
       >
         {playing ? (
           // Stop icon (square)

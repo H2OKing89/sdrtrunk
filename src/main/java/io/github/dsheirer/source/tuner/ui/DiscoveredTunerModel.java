@@ -164,6 +164,22 @@ public class DiscoveredTunerModel extends AbstractTableModel implements Listener
         return discoveredTuner;
     }
 
+    /**
+     * Returns an immutable snapshot of all discovered tuners, protected by the internal lock.
+     */
+    public List<DiscoveredTuner> getDiscoveredTunerList()
+    {
+        mLock.lock();
+        try
+        {
+            return List.copyOf(mDiscoveredTuners);
+        }
+        finally
+        {
+            mLock.unlock();
+        }
+    }
+
 
     /**
      * Adds the Tuner to this model

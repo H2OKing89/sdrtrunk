@@ -41,6 +41,6 @@ public class SetAliasListsRequest
 
     public void setAliasListNames(List<String> aliasListNames)
     {
-        mAliasListNames = aliasListNames == null ? null : new ArrayList<>(aliasListNames);
+        mAliasListNames = aliasListNames == null ? new ArrayList<>() : new ArrayList<>(aliasListNames);
     }
 }

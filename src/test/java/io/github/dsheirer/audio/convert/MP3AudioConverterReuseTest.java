@@ -52,4 +52,43 @@ class MP3AudioConverterReuseTest
         assertTrue(totalSecond >= MIN_EXPECTED_MP3_BYTES,
                 "second conversion should produce plausible MP3 byte count");
     }
+
+    @Test
+    void reusesConverterAcrossMultipleConvertCalls_withNonSilentData()
+    {
+        MP3AudioConverter converter = new MP3AudioConverter(InputAudioFormat.SR_8000, MP3Setting.CBR_16, false);
+
+        // Non-silent sine wave at 440 Hz
+        float[] sine440 = new float[8_000];
+        for(int i = 0; i < sine440.length; i++)
+        {
+            sine440[i] = (float) Math.sin(2 * Math.PI * 440.0 * i / 8_000.0);
+        }
+
+        List<byte[]> first = new ArrayList<>(converter.convert(List.of(sine440)));
+        first.addAll(converter.flush());
+
+        // Different non-silent sine wave at 880 Hz
+        float[] sine880 = new float[8_000];
+        for(int i = 0; i < sine880.length; i++)
+        {
+            sine880[i] = (float) Math.sin(2 * Math.PI * 880.0 * i / 8_000.0);
+        }
+
+        List<byte[]> second = new ArrayList<>(converter.convert(List.of(sine880)));
+        second.addAll(converter.flush());
+
+        assertFalse(first.isEmpty(), "first conversion of non-silent data should produce MP3 output");
+        assertFalse(second.isEmpty(), "second conversion of non-silent data should produce MP3 output");
+
+        byte[] firstChunk = first.get(0);
+        byte[] secondChunk = second.get(0);
+
+        assertTrue(firstChunk.length > 0, "first chunk must be non-empty");
+        assertTrue(secondChunk.length > 0, "second chunk must be non-empty");
+        assertTrue((firstChunk[0] & 0xFF) == 0xFF && (firstChunk[1] & 0xE0) == 0xE0,
+                "first chunk should start with MP3 frame sync bits");
+        assertTrue((secondChunk[0] & 0xFF) == 0xFF && (secondChunk[1] & 0xE0) == 0xE0,
+                "second chunk should start with MP3 frame sync bits");
+    }
 }

@@ -1,0 +1,29 @@
+name: Docs Path Check
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'DESKTOP_GUI_DISSECTION.md'
+      - 'src/main/java/**'
+      - 'scripts/validate_doc_paths.py'
+  pull_request:
+    branches: [ master ]
+    paths:
+      - 'DESKTOP_GUI_DISSECTION.md'
+      - 'src/main/java/**'
+      - 'scripts/validate_doc_paths.py'
+
+jobs:
+  validate-doc-paths:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate DESKTOP_GUI_DISSECTION.md source paths
+        run: python3 scripts/validate_doc_paths.py

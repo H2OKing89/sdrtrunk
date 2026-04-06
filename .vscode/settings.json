@@ -3,12 +3,12 @@
 // "nullAnalysis: interactive" prompts before enabling heavy @Nullable/@NonNull analysis operations.
 {
     "java.configuration.updateBuildConfiguration": "interactive",
-    "java.compile.nullAnalysis.mode": "automatic",
+    "java.compile.nullAnalysis.mode": "interactive",
     "java.test.config": [
         {
             "name": "sdrtrunk-java25",
             "workingDirectory": "${workspaceFolder}",
-            "vmArgs": "--add-exports=javafx.base/com.sun.javafx.event=ALL-UNNAMED --add-modules=jdk.incubator.vector --add-modules=java.naming --enable-preview --sun-misc-unsafe-memory-access=allow -XX:+UseCompactObjectHeaders --enable-native-access=javafx.graphics --enable-native-access=ALL-UNNAMED -Dnet.bytebuddy.experimental=true"
+            "vmArgs": "--add-exports=javafx.base/com.sun.javafx.event=ALL-UNNAMED --add-modules=jdk.incubator.vector --add-modules=java.naming --enable-preview --sun-misc-unsafe-memory-access=allow -XX:+UseCompactObjectHeaders --enable-native-access=ALL-UNNAMED -Dnet.bytebuddy.experimental=true"
         }
     ],
     "java.test.defaultConfig": "sdrtrunk-java25"

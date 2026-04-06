@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { authApi } from '../api/client'
 
 interface AuthState {
   isAuthenticated: boolean
@@ -12,12 +13,21 @@ interface AuthState {
 }
 
 let authExpiryTimer: ReturnType<typeof setTimeout> | null = null
+let authRefreshTimer: ReturnType<typeof setTimeout> | null = null
+let proactiveRefreshInFlight = false
 const MAX_TIMEOUT_MS = 2_147_483_647
 
 function clearAuthExpiryTimer() {
   if (authExpiryTimer !== null) {
     clearTimeout(authExpiryTimer)
     authExpiryTimer = null
+  }
+}
+
+function clearAuthRefreshTimer() {
+  if (authRefreshTimer !== null) {
+    clearTimeout(authRefreshTimer)
+    authRefreshTimer = null
   }
 }
 
@@ -36,6 +46,33 @@ function scheduleAuthExpiry(expiresAt: number) {
   scheduleNext()
 }
 
+async function refreshAccessToken() {
+  if (proactiveRefreshInFlight) return
+  proactiveRefreshInFlight = true
+  try {
+    const { username } = useAuthStore.getState()
+    const { accessToken, expiresIn } = await authApi.refresh()
+    useAuthStore.getState().setAccessToken(accessToken, expiresIn, username ?? '')
+  } catch (err) {
+    console.warn('authStore: proactive token refresh failed; logging out', err)
+    clearAuthExpiryTimer()
+    clearAuthRefreshTimer()
+    useAuthStore.getState().logout()
+  } finally {
+    proactiveRefreshInFlight = false
+  }
+}
+
+function scheduleAuthRefresh(expiresInMs: number) {
+  clearAuthRefreshTimer()
+  // Refresh at 90% of token lifetime (10% window before expiry).
+  const delayMs = expiresInMs * 0.9
+  if (delayMs <= 0) return
+  authRefreshTimer = setTimeout(() => {
+    void refreshAccessToken()
+  }, Math.min(delayMs, MAX_TIMEOUT_MS))
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   isAuthenticated: false,
   username: null,
@@ -44,6 +81,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   setAccessToken: (token, expiresIn, username) => {
     clearAuthExpiryTimer()
+    clearAuthRefreshTimer()
 
     const expiresInSeconds = Number.isFinite(expiresIn) ? Math.max(0, expiresIn) : 0
     if (expiresInSeconds <= 0) {
@@ -53,14 +91,15 @@ export const useAuthStore = create<AuthState>((set) => ({
 
     const expiresAt = Date.now() + expiresInSeconds * 1_000
 
-    // TODO: replace auto-logout with proactive refresh before expiry once token lifecycle policy is finalized.
     scheduleAuthExpiry(expiresAt)
+    scheduleAuthRefresh(expiresInSeconds * 1_000)
 
     set({ isAuthenticated: true, username, accessToken: token, expiresAt })
   },
 
   logout: () => {
     clearAuthExpiryTimer()
+    clearAuthRefreshTimer()
     set({ isAuthenticated: false, username: null, accessToken: null, expiresAt: null })
   },
 }))

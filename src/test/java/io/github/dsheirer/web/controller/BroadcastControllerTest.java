@@ -67,14 +67,14 @@ class BroadcastControllerTest
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
         mMvc.perform(post("/api/v1/broadcasts")
-                                                                                                .contentType("application/json")
+                        .contentType("application/json")
                         .content("""
                                 {
                                   "name": "Icecast",
-                                                                                                                                        "type": "ICECAST_HTTP",
-                                                                                                                                        "host": "localhost",
-                                                                                                                                        "port": 8000,
-                                                                                                                                        "enabled": true
+                                  "type": "ICECAST_HTTP",
+                                  "host": "localhost",
+                                  "port": 8000,
+                                  "enabled": true
                                 }
                                 """))
                 .andExpect(status().isTooManyRequests());
@@ -88,14 +88,14 @@ class BroadcastControllerTest
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
         mMvc.perform(put("/api/v1/broadcasts/bc-001")
-                                                                                                .contentType("application/json")
+                        .contentType("application/json")
                         .content("""
                                 {
                                   "name": "Icecast",
-                                                                                                                                        "type": "ICECAST_HTTP",
-                                                                                                                                        "host": "localhost",
-                                                                                                                                        "port": 8000,
-                                                                                                                                        "enabled": true
+                                  "type": "ICECAST_HTTP",
+                                  "host": "localhost",
+                                  "port": 8000,
+                                  "enabled": true
                                 }
                                 """))
                 .andExpect(status().isTooManyRequests());
@@ -120,7 +120,7 @@ class BroadcastControllerTest
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
         mMvc.perform(put("/api/v1/broadcasts/bc-001/alias-lists")
-                                                                                                .contentType("application/json")
+                        .contentType("application/json")
                         .content("""
                                 {
                                   "aliasListNames": ["EMS"]
@@ -152,9 +152,45 @@ class BroadcastControllerTest
                                   "enabled": true
                                 }
                                 """))
-                                                                .andExpect(status().isOk());
+                .andExpect(status().isOk());
 
         verify(mMockBroadcastService, times(1)).updateBroadcastConfig(eq("bc-001"), any());
+    }
+
+    @Test
+    void createBroadcastConfig_returns201_whenAllowed() throws Exception
+    {
+        BroadcastConfigDTO created = new BroadcastConfigDTO();
+        created.setId("bc-new");
+        created.setName("Icecast");
+        created.setType("ICECAST_HTTP");
+        when(mMockBroadcastService.createBroadcastConfig(any())).thenReturn(created);
+
+        mMvc.perform(post("/api/v1/broadcasts")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "name": "Icecast",
+                                  "type": "ICECAST_HTTP",
+                                  "host": "localhost",
+                                  "port": 8000,
+                                  "enabled": true
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        verify(mMockBroadcastService, times(1)).createBroadcastConfig(any());
+    }
+
+    @Test
+    void deleteBroadcastConfig_returns204_whenAllowed() throws Exception
+    {
+        when(mMockBroadcastService.deleteBroadcastConfig("bc-001")).thenReturn(true);
+
+        mMvc.perform(delete("/api/v1/broadcasts/bc-001"))
+                .andExpect(status().isNoContent());
+
+        verify(mMockBroadcastService, times(1)).deleteBroadcastConfig(eq("bc-001"));
     }
 
     @Test

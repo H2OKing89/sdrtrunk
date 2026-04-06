@@ -12,7 +12,7 @@ import { useStompStore } from '../store/stompStore'
 const MAX_RECENT_EVENTS = 12
 
 function getOptionalChannelId(channel: ChannelStateDTO): string | number | null {
-  const maybeId = (channel as unknown as { id?: unknown }).id
+  const maybeId = channel.id
   if (typeof maybeId === 'string' || typeof maybeId === 'number') {
     return maybeId
   }

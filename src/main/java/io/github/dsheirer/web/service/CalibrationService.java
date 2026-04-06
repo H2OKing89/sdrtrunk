@@ -190,19 +190,15 @@ public class CalibrationService
             {
                 mRunning = false;
                 mCurrentCalibration = null;
+                mSuccessCount = 0;
+                mFailureCount = 0;
+                mTotalPending = 0;
 
                 finalSnapshot = new CalibrationProgressSnapshot(mRunning, mCurrentCalibration,
                         mSuccessCount, mFailureCount, mTotalPending);
             }
 
             publish(messaging, finalSnapshot);
-
-            synchronized(mStateLock)
-            {
-                mSuccessCount = 0;
-                mFailureCount = 0;
-                mTotalPending = 0;
-            }
         }
     }
 

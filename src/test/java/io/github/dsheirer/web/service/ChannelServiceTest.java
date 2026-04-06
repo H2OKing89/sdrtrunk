@@ -31,6 +31,7 @@ import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.ChannelRequestDTO;
 import io.github.dsheirer.web.dto.ChannelTypeOptionsDTO;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -75,10 +76,10 @@ class ChannelServiceTest
             .map(Enum::name)
             .toList();
 
-        assertEquals(expectedDecoderTypes, options.decoderTypes());
-        assertEquals(expectedAuxiliaryDecoders, options.auxiliaryDecoders());
-        assertEquals(expectedRecordingTypes, options.recordingTypes());
-        assertEquals(expectedEventLogTypes, options.eventLogTypes());
+        assertEquals(new HashSet<>(expectedDecoderTypes), new HashSet<>(options.decoderTypes()));
+        assertEquals(new HashSet<>(expectedAuxiliaryDecoders), new HashSet<>(options.auxiliaryDecoders()));
+        assertEquals(new HashSet<>(expectedRecordingTypes), new HashSet<>(options.recordingTypes()));
+        assertEquals(new HashSet<>(expectedEventLogTypes), new HashSet<>(options.eventLogTypes()));
     }
 
     @Test

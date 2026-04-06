@@ -574,6 +574,10 @@ public class ChannelService
                 {
                     invalidKeys.add(key + "=" + trimmed);
                 }
+                else
+                {
+                    mLog.warn("ChannelService: ignoring non-integer decoder config value key={} value={}", key, trimmed);
+                }
                 return def;
             }
         }

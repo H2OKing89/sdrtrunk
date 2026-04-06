@@ -3,6 +3,17 @@ import type { DecodeEventDTO } from '../api/client'
 import { stampEvents, type StableEvent } from '../utils/stableEvents'
 import { useStompSubscription } from './useStompSubscription'
 
+/** Duck-typing guard for DecodeEventDTO. Validates presence and types of required fields. */
+function isDecodeEventDTO(obj: unknown): obj is DecodeEventDTO {
+  if (typeof obj !== 'object' || obj === null) return false
+  const o = obj as Record<string, unknown>
+  return (
+    typeof o['timeStart'] === 'number' &&
+    typeof o['timeEnd'] === 'number' &&
+    typeof o['duration'] === 'number'
+  )
+}
+
 /**
  * Subscribes to a STOMP topic emitting DecodeEventDTO messages and accumulates
  * them into a stable, de-duplicated list (newest first).
@@ -27,9 +38,20 @@ export function useLiveEvents(
       let batch: DecodeEventDTO[]
       try {
         const parsed: unknown = JSON.parse(msg.body)
-        batch = Array.isArray(parsed)
-          ? (parsed as DecodeEventDTO[])
-          : [(parsed as DecodeEventDTO)]
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter(isDecodeEventDTO)
+          if (valid.length < parsed.length) {
+            console.warn(`useLiveEvents: ${parsed.length - valid.length} item(s) on ${topic} failed DTO validation and were dropped`)
+          }
+          if (valid.length === 0) return
+          batch = valid
+        } else {
+          if (!isDecodeEventDTO(parsed)) {
+            console.warn(`useLiveEvents: payload on ${topic} failed DTO validation`, parsed)
+            return
+          }
+          batch = [parsed]
+        }
       } catch {
         console.warn(`useLiveEvents: malformed payload on ${topic}`, msg.body)
         return

@@ -5,6 +5,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any, Dict, List, Mapping, Optional, Union
 
 RELEVANT_TOOLS = {"apply_patch", "create_file", "create_directory"}
 PROTECTED_PREFIXES = (
@@ -18,7 +19,7 @@ PROTECTED_FILES = {
 }
 
 
-def normalize_path(path_value, cwd):
+def normalize_path(path_value: Optional[Union[str, os.PathLike]], cwd: Union[str, Path]) -> Optional[str]:
     if not path_value:
         return None
 
@@ -43,10 +44,10 @@ def normalize_path(path_value, cwd):
         return resolved.as_posix()
 
 
-def parse_apply_patch_paths(patch_text, cwd):
-    paths = []
+def parse_apply_patch_paths(patch_text: str, cwd: Union[str, Path]) -> List[str]:
+    paths: List[str] = []
     for line in patch_text.splitlines():
-        match = re.match(r"^\*\*\* (?:Update|Add|Delete) File: (.+?)(?: -> .+)?$", line.strip())
+        match: Optional[re.Match] = re.match(r"^\*\*\* (?:Update|Add|Delete) File: (.+?)(?: -> .+)?$", line.strip())
         if not match:
             continue
 
@@ -57,10 +58,10 @@ def parse_apply_patch_paths(patch_text, cwd):
     return paths
 
 
-def extract_paths(payload):
-    tool_name = payload.get("tool_name")
-    tool_input = payload.get("tool_input") or {}
-    cwd = payload.get("cwd") or os.getcwd()
+def extract_paths(payload: Dict[str, Any]) -> List[str]:
+    tool_name: Optional[str] = payload.get("tool_name")
+    tool_input: Dict[str, Any] = payload.get("tool_input") or {}
+    cwd: str = payload.get("cwd") or os.getcwd()
 
     if tool_name == "create_file":
         normalized = normalize_path(tool_input.get("filePath"), cwd)
@@ -76,7 +77,7 @@ def extract_paths(payload):
     return []
 
 
-def is_protected(path_value):
+def is_protected(path_value: Optional[str]) -> bool:
     if not path_value:
         return False
 
@@ -88,13 +89,13 @@ def is_protected(path_value):
     return any(normalized == prefix[:-1] or normalized.startswith(prefix) for prefix in PROTECTED_PREFIXES)
 
 
-def emit(payload):
+def emit(payload: Mapping[str, Any]) -> None:
     sys.stdout.write(json.dumps(payload))
 
 
-def main():
+def main() -> None:
     try:
-        payload = json.load(sys.stdin)
+        payload: Any = json.load(sys.stdin)
     except json.JSONDecodeError:
         emit({
             "hookSpecificOutput": {

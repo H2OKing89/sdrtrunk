@@ -19,6 +19,8 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+
 /**
  * Server-side directory paths returned by {@code GET /api/v1/system/paths}.
  */
@@ -31,11 +33,11 @@ public record SystemPathsDTO(String applicationLogs,
 {
     public SystemPathsDTO
     {
-        java.util.Objects.requireNonNull(applicationLogs, "applicationLogs");
-        java.util.Objects.requireNonNull(recordings, "recordings");
-        java.util.Objects.requireNonNull(eventLogs, "eventLogs");
-        java.util.Objects.requireNonNull(screenCaptures, "screenCaptures");
-        java.util.Objects.requireNonNull(playlists, "playlists");
-        java.util.Objects.requireNonNull(streaming, "streaming");
+        Objects.requireNonNull(applicationLogs, "applicationLogs");
+        Objects.requireNonNull(recordings, "recordings");
+        Objects.requireNonNull(eventLogs, "eventLogs");
+        Objects.requireNonNull(screenCaptures, "screenCaptures");
+        Objects.requireNonNull(playlists, "playlists");
+        Objects.requireNonNull(streaming, "streaming");
     }
 }

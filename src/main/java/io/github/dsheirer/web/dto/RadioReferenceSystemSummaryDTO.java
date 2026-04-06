@@ -19,15 +19,22 @@
 
 package io.github.dsheirer.web.dto;
 
+import jakarta.annotation.Nullable;
+
 /**
  * RadioReference system summary for the browser list.
+ *
+ * <p>The {@code name}, {@code type}, {@code flavor}, and {@code voice} fields may be {@code null}
+ * when the RadioReference API does not return a value for that field.  Callers should treat
+ * {@code null} as "unknown" and avoid NPE-prone operations on these fields without guarding.
+ * Jackson serializes {@code null} String components as JSON {@code null}.
  */
 public record RadioReferenceSystemSummaryDTO(
         int systemId,
-        String name,
-        String type,
-        String flavor,
-        String voice,
+        @Nullable String name,
+        @Nullable String type,
+        @Nullable String flavor,
+        @Nullable String voice,
         boolean supported)
 {
 }

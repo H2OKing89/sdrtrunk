@@ -154,4 +154,25 @@ public class TunerDTO
                 ", centerFrequencyHz=" + centerFrequencyHz +
                 '}';
     }
+
+    /**
+     * Returns a verbose representation including all hardware-control fields, suitable for debug
+     * logging where detailed tuner state is required.
+     */
+    public String toDebugString()
+    {
+        return "TunerDTO{" +
+                "id='" + id + '\'' +
+                ", type='" + type + '\'' +
+                ", name='" + name + '\'' +
+                ", enabled=" + enabled +
+                ", status='" + status + '\'' +
+                ", centerFrequencyHz=" + centerFrequencyHz +
+                ", frequencyCorrection=" + frequencyCorrection +
+                ", biasTEnabled=" + biasTEnabled +
+                ", lnaGain=" + lnaGain +
+                ", ifGain=" + ifGain +
+                ", agcMode='" + agcMode + '\'' +
+                '}';
+    }
 }

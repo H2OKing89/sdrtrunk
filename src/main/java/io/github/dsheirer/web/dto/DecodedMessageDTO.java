@@ -34,5 +34,9 @@ public record DecodedMessageDTO(String protocol, long timestampMs, boolean valid
 	public DecodedMessageDTO
 	{
 		Objects.requireNonNull(protocol, "protocol must not be null");
+		if(timestampMs < 0)
+		{
+			throw new IllegalArgumentException("timestampMs must not be negative");
+		}
 	}
 }

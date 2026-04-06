@@ -18,9 +18,13 @@ Covered paths:
 
 ### Residual Constraints
 
-- The limiter is per IP and per process, not a distributed control.
-- Reverse-proxy deployments must preserve the correct client IP in `X-Forwarded-For` for useful attribution.
-- `/ws/**` remains unauthenticated by design for trusted-LAN deployments and is not covered by this throttling.
+- The limiter is per IP and per process, not a distributed control and is **NOT effective against distributed (multi-origin) attacks**.
+- Reverse-proxy deployments must preserve the correct client IP in `X-Forwarded-For` for accurate rate-limit attribution; a misconfigured proxy that obscures the real client IP renders the per-IP limiter ineffective.
+- `/ws/**` remains unauthenticated by design for trusted-LAN deployments and is not covered by this throttling. Operators running in exposed or multi-tenant environments **must** apply one or more of the following mitigations for `/ws/**`:
+  - Enforce firewall rules that restrict the WebSocket port to trusted subnets or IP ranges only.
+  - Use network segmentation or a VPN so `/ws/**` is only reachable by authorised clients.
+  - Bind the WebSocket listener to an internal or loopback interface (`web.server.bind.address = 127.0.0.1` is the secure default; change only with intent).
+  - In reverse-proxy deployments, configure the proxy to forward `X-Forwarded-For` correctly **and** validate the header server-side before trusting it; an attacker who can forge `X-Forwarded-For` can spoof origin IP addresses.
 
 ## JWT Query-Token Fallback
 
@@ -40,8 +44,7 @@ A limited query-parameter fallback (`POST /api/v1/auth/query-token` followed by 
 - Accept only short-lived access tokens (no refresh tokens).
 - Do not log raw token values.
 - Keep normal API authentication header-based.
-- Enforce HTTPS: require TLS for all token-bearing endpoints; reject/redirect plain HTTP.
-- Query-string tokens sent over HTTP are trivially intercepted in transit, so TLS is mandatory for this fallback.
+- Enforce HTTPS: require TLS for all token-bearing endpoints; reject or redirect plain HTTP. Query-string token usage (the `?token=...` fallback) is only acceptable over TLS — query-string tokens sent over plain HTTP are trivially intercepted in transit.
 
 ### Recommended Alternatives
 

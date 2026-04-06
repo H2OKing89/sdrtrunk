@@ -43,8 +43,8 @@ export function RecordingList() {
     try {
       const recording: RecordingDTO = JSON.parse(msg.body)
       queryClient.setQueryData<RecordingDTO[]>(['recordings'], existing => mergeRecordingList(existing, recording))
-    } catch (error) {
-      console.warn('RecordingList: malformed STOMP message on /topic/recordings:', msg.body, error)
+    } catch (err: unknown) {
+      console.warn('RecordingList: malformed STOMP message on /topic/recordings:', msg.body, err)
     }
   })
 

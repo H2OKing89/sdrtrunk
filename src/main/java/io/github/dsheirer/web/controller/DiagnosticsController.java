@@ -178,11 +178,7 @@ public class DiagnosticsController
         {
             try
             {
-                if(!Files.deleteIfExists(reportPath))
-                {
-                    registerCleanupFallback(reportPath, fileName,
-                            "file not present after response assembly", fallbackRegistered);
-                }
+                Files.deleteIfExists(reportPath);
             }
             catch(IOException deleteEx)
             {

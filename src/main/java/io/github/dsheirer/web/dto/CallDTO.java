@@ -88,8 +88,8 @@ public class CallDTO
                 ", event='" + event + '\'' +
                 ", eventType='" + eventType + '\'' +
                 ", protocol='" + protocol + '\'' +
-                ", from='" + from + '\'' +
-                ", to='" + to + '\'' +
+                ", from='[REDACTED]'" +
+                ", to='[REDACTED]'" +
                 ", details='" + details + '\'' +
                 ", frequencyHz=" + frequencyHz +
                 ", timeslot=" + timeslot +

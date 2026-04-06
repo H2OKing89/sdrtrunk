@@ -62,6 +62,7 @@ class DiagnosticsControllerTest
     void downloadProcessingReport_getRouteStreamsReport() throws Exception
     {
         Path report = Files.createTempFile("processing-report", ".log");
+        report.toFile().deleteOnExit();
         Files.writeString(report, "processing-report-body", StandardCharsets.UTF_8);
         when(mMockDiagnosticsService.generateProcessingReport()).thenReturn(report);
 
@@ -76,6 +77,7 @@ class DiagnosticsControllerTest
     void downloadThreadDumpReport_getRouteStreamsReport() throws Exception
     {
         Path report = Files.createTempFile("thread-dump-report", ".log");
+        report.toFile().deleteOnExit();
         Files.writeString(report, "thread-dump-body", StandardCharsets.UTF_8);
         when(mMockDiagnosticsService.generateThreadDumpReport()).thenReturn(report);
 
@@ -83,6 +85,7 @@ class DiagnosticsControllerTest
                 .andExpect(status().isOk())
             .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN_VALUE))
             .andExpect(header().exists("Content-Length"))
-            .andExpect(header().exists("Content-Disposition"));
+            .andExpect(header().exists("Content-Disposition"))
+            .andExpect(content().string("thread-dump-body"));
     }
 }

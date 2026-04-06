@@ -207,18 +207,6 @@ public class AliasService
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private Optional<Alias> findByUuid(String uuid)
-    {
-        if(uuid == null)
-        {
-            return Optional.empty();
-        }
-        return snapshotAliases()
-                .stream()
-                .filter(a -> uuid.equals(a.getUuid()))
-                .findFirst();
-    }
-
     private List<Alias> snapshotAliases()
     {
         AtomicReference<List<Alias>> snapshot = new AtomicReference<>(List.of());

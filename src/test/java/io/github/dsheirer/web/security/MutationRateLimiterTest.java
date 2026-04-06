@@ -47,19 +47,19 @@ class MutationRateLimiterTest
             assertTrue(limiter.tryAcquire("client-" + index));
         }
 
-        try
+        // Poll until the token bucket refills (max 5 s) instead of a fixed sleep.
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        boolean refilled = false;
+        while(System.nanoTime() < deadline)
         {
-            // Guava cache eviction is best-effort; waiting guarantees token refill even if
-            // client-0 is still present rather than evicted.
-            Thread.sleep(2_500L);
+            if(limiter.tryAcquire("client-0"))
+            {
+                refilled = true;
+                break;
+            }
+            Thread.yield();
         }
-        catch(InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-            throw new AssertionError("Interrupted while waiting for token refill", e);
-        }
-
-        assertTrue(limiter.tryAcquire("client-0"));
+        assertTrue(refilled, "Expected client-0 token bucket to refill within 5 seconds");
     }
 
     @Test

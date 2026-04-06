@@ -36,8 +36,19 @@ export class ErrorBoundary extends Component<Props, State> {
         return { hasError: false, error: null, retryCount: 0, prevResetKeys: props.resetKeys }
       }
     }
-    // Keep prevResetKeys in sync when not in error state.
+    // Keep prevResetKeys in sync when not in error state, but skip the update when the
+    // value is already identical to avoid unnecessary re-renders on every prop cycle.
     if (!state.hasError) {
+      const prev = state.prevResetKeys
+      if (prev === props.resetKeys) return null
+      if (
+        prev &&
+        props.resetKeys &&
+        prev.length === props.resetKeys.length &&
+        props.resetKeys.every((k, i) => k === prev[i])
+      ) {
+        return null
+      }
       return { prevResetKeys: props.resetKeys }
     }
     return null

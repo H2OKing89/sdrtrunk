@@ -100,15 +100,23 @@ public class IconService
         Path storedPath = writeManagedIconFile(normalizedName, originalFileName, imageBytes);
         Icon icon = new Icon(normalizedName, storedPath.toString());
 
-        FxThreadHelper.runAndWait(() ->
+        try
         {
-            mIconModel.addIcon(icon);
-
-            if(setAsDefault)
+            FxThreadHelper.runAndWait(() ->
             {
-                mIconModel.setDefaultIcon(icon);
-            }
-        });
+                mIconModel.addIcon(icon);
+
+                if(setAsDefault)
+                {
+                    mIconModel.setDefaultIcon(icon);
+                }
+            });
+        }
+        catch(Exception e)
+        {
+            Files.deleteIfExists(storedPath);
+            throw e;
+        }
 
         return toDTO(icon);
     }

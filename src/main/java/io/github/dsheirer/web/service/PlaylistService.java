@@ -24,9 +24,10 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.playlist.PlaylistPreference;
 import io.github.dsheirer.web.dto.PlaylistFileDTO;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.InvalidPathException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
@@ -123,38 +124,53 @@ public class PlaylistService
         }
         Path newPath = resolveContainedPath(dir, filename);
 
+        if(Files.exists(newPath))
+        {
+            throw new IllegalArgumentException("A playlist named '" + filename + "' already exists");
+        }
+
+        Path tmpPath = Files.createTempFile(newPath.getParent(), "." + filename, ".tmp");
+        boolean moved = false;
+
         try
         {
-            Files.createFile(newPath);
+            mPlaylistManager.createEmptyPlaylist(tmpPath);
+
+            try
+            {
+                Files.move(tmpPath, newPath, StandardCopyOption.ATOMIC_MOVE);
+            }
+            catch(AtomicMoveNotSupportedException e)
+            {
+                Files.move(tmpPath, newPath);
+            }
+
+            moved = true;
         }
         catch(FileAlreadyExistsException e)
         {
             throw new IllegalArgumentException("A playlist named '" + filename + "' already exists", e);
         }
-
-        try
+        finally
         {
-            mPlaylistManager.createEmptyPlaylist(newPath);
-        }
-        catch(IOException | RuntimeException e)
-        {
-            try
+            if(!moved)
             {
-                Files.deleteIfExists(newPath);
+                try
+                {
+                    Files.deleteIfExists(tmpPath);
+                }
+                catch(IOException cleanupException)
+                {
+                    mLog.warn("Failed to clean up temp playlist file after write failure: {}", tmpPath,
+                            cleanupException);
+                }
             }
-            catch(IOException cleanupException)
-            {
-                mLog.warn("Failed to clean up newly created playlist file after write failure: {}", newPath,
-                        cleanupException);
-            }
-
-            throw e;
         }
 
         // Register the new file in the playlist list
-        Path normalizedNew = newPath.normalize();
+        Path normalizedNew = newPath.toAbsolutePath().normalize();
         List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
-        if(list.stream().noneMatch(p -> p.normalize().equals(normalizedNew)))
+        if(list.stream().noneMatch(p -> p.toAbsolutePath().normalize().equals(normalizedNew)))
         {
             list.add(normalizedNew);
             mUserPreferences.getPlaylistPreference().setPlaylistList(list);
@@ -216,8 +232,8 @@ public class PlaylistService
         Files.copy(source, cloned, StandardCopyOption.COPY_ATTRIBUTES);
 
         List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
-        Path normalizedCloned = cloned.normalize();
-        if(list.stream().noneMatch(path -> path.normalize().equals(normalizedCloned)))
+        Path normalizedCloned = cloned.toAbsolutePath().normalize();
+        if(list.stream().noneMatch(path -> path.toAbsolutePath().normalize().equals(normalizedCloned)))
         {
             list.add(normalizedCloned);
             mUserPreferences.getPlaylistPreference().setPlaylistList(list);

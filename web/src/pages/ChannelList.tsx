@@ -56,10 +56,20 @@ export function ChannelList() {
       }
       generatedRouteId = `generated-${Math.abs(hash).toString(36)}`
       // Resolve hash collisions: if this hash is already used by a different signature, append a counter.
+      const MAX_SUFFIX = 1000
       let suffix = 1
-      while (usedGeneratedRouteIdsRef.current.has(generatedRouteId) && generatedRouteIdsRef.current.get(generatedRouteId) !== signature) {
+      while (
+        usedGeneratedRouteIdsRef.current.has(generatedRouteId) &&
+        generatedRouteIdsRef.current.get(generatedRouteId) !== signature &&
+        suffix <= MAX_SUFFIX
+      ) {
         generatedRouteId = `generated-${Math.abs(hash).toString(36)}-${suffix}`
         suffix += 1
+      }
+      if (suffix > MAX_SUFFIX) {
+        // Safety fallback: collision limit exceeded; use a random unique suffix.
+        console.warn('ChannelList: hash collision limit exceeded for signature, using random fallback id', { signature })
+        generatedRouteId = `generated-${Math.abs(hash).toString(36)}-${crypto.randomUUID()}`
       }
       usedGeneratedRouteIdsRef.current.add(generatedRouteId)
       generatedRouteIdsRef.current.set(signature, generatedRouteId)
@@ -294,6 +304,7 @@ function CreateChannelForm({
             id="channel-frequency-hz"
             type="number"
             step="1000"
+            min="0"
             value={form.frequencyHz ?? ''}
             onChange={e => { setForm(f => ({ ...f, frequencyHz: e.target.value === '' ? undefined : Number(e.target.value) })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"

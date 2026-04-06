@@ -54,7 +54,7 @@ class AuthControllerTest
 
     private JwtService mJwtService;
     private AuthenticationManager mMockAuthenticationManager;
-        private MutationRateLimiter mMockMutationRateLimiter;
+    private MutationRateLimiter mMockMutationRateLimiter;
     private MockMvc mMvc;
 
     @BeforeEach

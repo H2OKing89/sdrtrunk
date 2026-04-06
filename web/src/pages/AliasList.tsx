@@ -12,6 +12,19 @@ import {
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
 const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
+
+/** Lightweight recursive deep equality – handles plain objects and arrays only. */
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const aObj = a as Record<string, unknown>
+  const bObj = b as Record<string, unknown>
+  const aKeys = Object.keys(aObj)
+  const bKeys = Object.keys(bObj)
+  if (aKeys.length !== bKeys.length) return false
+  return aKeys.every(key => deepEqual(aObj[key], bObj[key]))
+}
 // Intentionally module-scoped warning dedupe state: non-critical if concurrent renders race,
 // and bounded by MAX_WARNED_ALIAS_FALLBACK_KEYS to avoid unbounded growth. Eviction is insertion-order only (not
 // true LRU); we intentionally do not reorder existing keys on access. NEW_ALIAS_KEY marks local draft rows.
@@ -255,6 +268,14 @@ function parseIntegerField(value: string, label: string): { value?: number; erro
     return { error: `${label} must be an integer.` }
   }
 
+  if (!Number.isSafeInteger(parsed)) {
+    return { error: `${label} is out of safe integer range.` }
+  }
+
+  if (parsed < -2147483648 || parsed > 2147483647) {
+    return { error: `${label} must be between -2147483648 and 2147483647.` }
+  }
+
   return { value: parsed }
 }
 
@@ -422,7 +443,7 @@ export function AliasList() {
   const [navigationConfirmOpen, setNavigationConfirmOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState<{ uuid: string; name: string; trigger: HTMLButtonElement | null } | null>(null)
   const editableIdentifierSequenceRef = useRef(0)
-  const savedDraftRef = useRef<string | null>(null)
+  const savedDraftRef = useRef<AliasDraft | null>(null)
   const isDirtyRef = useRef(false)
 
   const { data: listNames = [], isLoading: listsLoading } = useQuery({
@@ -477,7 +498,7 @@ export function AliasList() {
         void navigate(`/aliases/${encodeURIComponent(createdAlias.aliasListName)}`)
       }
       const newDraft = createAliasDraft(editableIdentifierSequenceRef, createdAlias, createdAlias.aliasListName, listNames)
-      savedDraftRef.current = JSON.stringify(newDraft)
+      savedDraftRef.current = newDraft
       setSelectedAliasKey(getAliasRowKey(createdAlias))
       setDraft(newDraft)
     },
@@ -496,7 +517,7 @@ export function AliasList() {
         void navigate(`/aliases/${encodeURIComponent(updatedAlias.aliasListName)}`)
       }
       const newDraft = createAliasDraft(editableIdentifierSequenceRef, updatedAlias, updatedAlias.aliasListName, listNames)
-      savedDraftRef.current = JSON.stringify(newDraft)
+      savedDraftRef.current = newDraft
       setSelectedAliasKey(getAliasRowKey(updatedAlias))
       setDraft(newDraft)
     },
@@ -522,7 +543,7 @@ export function AliasList() {
 
   function selectAlias(alias: AliasDTO) {
     const d = createAliasDraft(editableIdentifierSequenceRef, alias, selectedList, listNames)
-    savedDraftRef.current = JSON.stringify(d)
+    savedDraftRef.current = d
     setSelectedAliasKey(getAliasRowKey(alias))
     setDraft(d)
     setMutationError(null)
@@ -530,7 +551,7 @@ export function AliasList() {
 
   function startCreateAlias() {
     const d = createAliasDraft(editableIdentifierSequenceRef, null, selectedList, listNames)
-    savedDraftRef.current = JSON.stringify(d)
+    savedDraftRef.current = d
     setSelectedAliasKey(NEW_ALIAS_KEY)
     setDraft(d)
     setMutationError(null)
@@ -539,7 +560,7 @@ export function AliasList() {
   function resetDraft() {
     if (selectedAliasKey === NEW_ALIAS_KEY) {
       const d = createAliasDraft(editableIdentifierSequenceRef, null, selectedList, listNames)
-      savedDraftRef.current = JSON.stringify(d)
+      savedDraftRef.current = d
       setDraft(d)
       setMutationError(null)
       return
@@ -547,7 +568,7 @@ export function AliasList() {
 
     if (selectedAlias) {
       const d = createAliasDraft(editableIdentifierSequenceRef, selectedAlias, selectedList, listNames)
-      savedDraftRef.current = JSON.stringify(d)
+      savedDraftRef.current = d
       setDraft(d)
       setMutationError(null)
     }
@@ -595,8 +616,7 @@ export function AliasList() {
   const mutationPending = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending
 
   // Dirty detection for unsaved alias changes.
-  const serializedDraft = useMemo(() => (draft ? JSON.stringify(draft) : null), [draft])
-  const isDirty = serializedDraft !== null && serializedDraft !== savedDraftRef.current
+  const isDirty = draft !== null && !deepEqual(draft, savedDraftRef.current)
   useEffect(() => {
     isDirtyRef.current = isDirty
   }, [isDirty])

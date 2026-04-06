@@ -100,6 +100,10 @@ public class JwtService
     public String generateRefreshToken(String username)
     {
         Objects.requireNonNull(username, "username must not be null");
+        if(username.isBlank())
+        {
+            throw new IllegalArgumentException("username must not be blank");
+        }
         Date now = new Date();
         Date expiry = new Date(now.getTime() + REFRESH_TOKEN_EXPIRY_MS);
 

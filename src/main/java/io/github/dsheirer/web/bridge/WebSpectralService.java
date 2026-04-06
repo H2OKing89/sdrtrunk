@@ -422,7 +422,10 @@ public class WebSpectralService extends AbstractWebSocketHandler
                 return;
             }
 
-            BinaryMessage message = buildSpectrumFrame(centerHz, sampleRate, results);
+            BinaryMessage template = buildSpectrumFrame(centerHz, sampleRate, results);
+            java.nio.ByteBuffer payloadBuffer = template.getPayload();
+            byte[] payloadBytes = new byte[payloadBuffer.remaining()];
+            payloadBuffer.get(payloadBytes);
 
             for(WebSocketSession session : mSessions)
             {
@@ -430,6 +433,9 @@ public class WebSpectralService extends AbstractWebSocketHandler
                 {
                     continue;
                 }
+                // Create a fresh BinaryMessage per session so each task has an independent
+                // ByteBuffer state and concurrent sendMessage calls cannot race on shared state.
+                final BinaryMessage sessionMessage = new BinaryMessage(payloadBytes);
                 try
                 {
                     mSendExecutor.execute(() -> {
@@ -439,7 +445,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
                             {
                                 if(session.isOpen())
                                 {
-                                    session.sendMessage(message);
+                                    session.sendMessage(sessionMessage);
                                 }
                             }
                         }

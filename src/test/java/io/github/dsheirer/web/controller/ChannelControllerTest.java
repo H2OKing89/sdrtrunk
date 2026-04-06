@@ -67,20 +67,20 @@ class ChannelControllerTest
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
         mMvc.perform(post("/api/v1/channels")
-                                                .contentType("application/json")
+                        .contentType("application/json")
                         .content("""
                                 {
                                   "name": "Dispatch",
                                   "system": "Test System",
                                   "site": "Test Site",
                                   "aliasListName": "Aliases",
-                                                                    "frequencyHz": 851012500,
-                                                                    "decoderType": "P25_PHASE1",
-                                                                    "decoderConfig": {},
-                                                                    "auxiliaryDecoders": [],
-                                                                    "recordingTypes": [],
-                                                                    "eventLogTypes": [],
-                                                                    "autoStart": false
+                                  "frequencyHz": 851012500,
+                                  "decoderType": "P25_PHASE1",
+                                  "decoderConfig": {},
+                                  "auxiliaryDecoders": [],
+                                  "recordingTypes": [],
+                                  "eventLogTypes": [],
+                                  "autoStart": false
                                 }
                                 """))
                 .andExpect(status().isTooManyRequests());
@@ -94,20 +94,20 @@ class ChannelControllerTest
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
         mMvc.perform(put("/api/v1/channels/channel-1")
-                                                .contentType("application/json")
+                        .contentType("application/json")
                         .content("""
                                 {
                                   "name": "Dispatch",
                                   "system": "Test System",
                                   "site": "Test Site",
                                   "aliasListName": "Aliases",
-                                                                    "frequencyHz": 851012500,
-                                                                    "decoderType": "P25_PHASE1",
-                                                                    "decoderConfig": {},
-                                                                    "auxiliaryDecoders": [],
-                                                                    "recordingTypes": [],
-                                                                    "eventLogTypes": [],
-                                                                    "autoStart": false
+                                  "frequencyHz": 851012500,
+                                  "decoderType": "P25_PHASE1",
+                                  "decoderConfig": {},
+                                  "auxiliaryDecoders": [],
+                                  "recordingTypes": [],
+                                  "eventLogTypes": [],
+                                  "autoStart": false
                                 }
                                 """))
                 .andExpect(status().isTooManyRequests());
@@ -157,6 +157,17 @@ class ChannelControllerTest
 
         mMvc.perform(post("/api/v1/channels/channel-1/start"))
             .andExpect(status().isOk());
+
+        verify(mMockChannelService, times(1)).startChannel(eq("channel-1"));
+    }
+
+    @Test
+    void startChannel_returns404_whenNotFound() throws Exception
+    {
+        when(mMockChannelService.startChannel("channel-1")).thenReturn(Optional.empty());
+
+        mMvc.perform(post("/api/v1/channels/channel-1/start"))
+                .andExpect(status().isNotFound());
 
         verify(mMockChannelService, times(1)).startChannel(eq("channel-1"));
     }

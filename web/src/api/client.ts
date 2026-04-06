@@ -94,6 +94,11 @@ export const authApi = {
   },
 }
 
+// ── Silent refresh on 401 ─────────────────────────────────────────────────────
+
+// Tracks whether a refresh is already in flight to avoid parallel refresh races.
+let refreshPromise: Promise<string | null> | null = null
+
 // ── Bearer token request interceptor ─────────────────────────────────────────
 
 function applyAuthenticatedInterceptors(client: AxiosInstance) {
@@ -145,11 +150,6 @@ function applyAuthenticatedInterceptors(client: AxiosInstance) {
     },
   )
 }
-
-// ── Silent refresh on 401 ─────────────────────────────────────────────────────
-
-// Tracks whether a refresh is already in flight to avoid parallel refresh races.
-let refreshPromise: Promise<string | null> | null = null
 
 applyAuthenticatedInterceptors(apiClient)
 applyAuthenticatedInterceptors(generatedApiAxios)
@@ -788,6 +788,7 @@ export interface BroadcastStateDTO {
 
 /** Published to /topic/channels/state on every channel event. */
 export interface ChannelStateDTO {
+  id?: string | number
   uuid: string | null
   name: string
   processing: boolean

@@ -130,6 +130,8 @@ class MutationRateLimitedControllerTest
     @Test
     void setPath_blankPath_returns422_whenValidationFails() throws Exception
     {
+        // Intentionally overrides the class-level @BeforeEach stub (which returns false) so
+        // the request passes the rate-limit check and reaches the validation layer.
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
 
         mJmbeMvc.perform(put("/api/v1/jmbe/path")
@@ -197,17 +199,17 @@ class MutationRateLimitedControllerTest
         verifyNoInteractions(mMockRecordingService, mMockMessageRecordingService);
     }
 
-        @Test
-        void decodeRecording_returns429_whenRateLimited() throws Exception
-        {
-                MockMultipartFile file = new MockMultipartFile("file", "sample.bits",
-                                MediaType.APPLICATION_OCTET_STREAM_VALUE, new byte[] {1, 2, 3});
+    @Test
+    void decodeRecording_returns429_whenRateLimited() throws Exception
+    {
+        MockMultipartFile file = new MockMultipartFile("file", "sample.bits",
+                MediaType.APPLICATION_OCTET_STREAM_VALUE, new byte[] {1, 2, 3});
 
-                mRecordingMvc.perform(multipart("/api/v1/recordings/decode")
-                                                .file(file)
-                                                .param("protocol", "DMR"))
-                                .andExpect(status().isTooManyRequests());
+        mRecordingMvc.perform(multipart("/api/v1/recordings/decode")
+                        .file(file)
+                        .param("protocol", "DMR"))
+                .andExpect(status().isTooManyRequests());
 
-                verifyNoInteractions(mMockRecordingService, mMockMessageRecordingService);
-        }
+        verifyNoInteractions(mMockRecordingService, mMockMessageRecordingService);
+    }
 }

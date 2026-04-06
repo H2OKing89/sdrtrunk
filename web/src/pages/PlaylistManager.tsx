@@ -276,7 +276,7 @@ export function PlaylistManager() {
           title="Delete playlist?"
           description={deleteConfirm.name}
           confirmBusy={deleteMutation.isPending}
-          errorMessage={deleteConfirm ? (deleteErrors[deleteConfirm.name] ?? null) : null}
+          errorMessage={deleteErrors[deleteConfirm.name] ?? null}
           restoreFocusTo={deleteConfirm.trigger}
           onConfirm={() => deleteMutation.mutate(deleteConfirm.name)}
           onCancel={closeDeleteModal}

@@ -2,6 +2,13 @@
 # This file is intentionally kept as a template and should not contain secrets.
 
 web:
+  # web.bindAddress: "127.0.0.1" is intentionally restrictive for local/dev use.
+  # Change to "0.0.0.0" or a specific network interface address only for external deployments,
+  # and ensure firewall rules limit access to trusted hosts.
   bindAddress: 127.0.0.1
   port: 8080
+  # web.corsAllowedOrigins is currently set for the local Vite dev server.
+  # In production, replace with the origin(s) of your deployed frontend (e.g., "https://yourhost:8080").
+  # Avoid using "*" — it grants any origin access to the API, which is unsafe when auth is enabled.
+  # Use a comma-separated list of explicit trusted origins only.
   corsAllowedOrigins: "http://localhost:5173"

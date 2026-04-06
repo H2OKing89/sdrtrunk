@@ -24,6 +24,10 @@ function isMapTrackPoint(value: unknown): value is MapTrackPointDTO {
     && isFiniteNumber(point.longitude)
     && isFiniteNumber(timestampMs)
     && timestampMs >= 0
+    && (point.latitude as number) >= -90
+    && (point.latitude as number) <= 90
+    && (point.longitude as number) >= -180
+    && (point.longitude as number) <= 180
 }
 
 export function isMapEntityPayload(value: unknown): value is MapEntityDTO {

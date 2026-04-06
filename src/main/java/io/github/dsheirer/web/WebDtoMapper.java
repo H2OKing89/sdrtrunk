@@ -209,7 +209,7 @@ public final class WebDtoMapper
         dto.setTimeslot(message.getTimeslot());
         dto.setSummary(String.valueOf(message));
         List<?> ids = message.getIdentifiers();
-        dto.setIdentifiers(ids != null ? ids.stream().map(String::valueOf).toList() : Collections.emptyList());
+        dto.setIdentifiers(ids != null ? ids.stream().filter(Objects::nonNull).map(String::valueOf).toList() : Collections.emptyList());
         return dto;
     }
 

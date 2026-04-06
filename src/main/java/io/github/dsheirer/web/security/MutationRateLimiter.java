@@ -26,6 +26,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,6 +38,9 @@ public class MutationRateLimiter
     private static final Logger LOGGER = LoggerFactory.getLogger(MutationRateLimiter.class);
     private static final long BUCKET_EXPIRE_AFTER_ACCESS_MINUTES = 30L;
     private static final long BUCKET_MAX_SIZE = 10_000L;
+
+    /** Accepts bare IPv4, IPv6, and IPv6-scoped addresses up to 45 characters. */
+    private static final Pattern IP_PATTERN = Pattern.compile("^[0-9a-fA-F.:]{1,45}(%\\w+)?$");
 
     private final UserPreferences mUserPreferences;
     private final Cache<String, TokenBucket> mBuckets = CacheBuilder.newBuilder()
@@ -83,7 +87,13 @@ public class MutationRateLimiter
             if(forwardedFor != null && !forwardedFor.isBlank())
             {
                 int comma = forwardedFor.indexOf(',');
-                return (comma >= 0 ? forwardedFor.substring(0, comma) : forwardedFor).trim();
+                String candidate = (comma >= 0 ? forwardedFor.substring(0, comma) : forwardedFor).trim();
+                if(IP_PATTERN.matcher(candidate).matches())
+                {
+                    return candidate;
+                }
+                logUnknownBucketFallback(request, "trusted proxy mode enabled but X-Forwarded-For header invalid");
+                return "unknown";
             }
 
             logUnknownBucketFallback(request, "trusted proxy mode enabled but X-Forwarded-For header missing");

@@ -253,20 +253,32 @@ public class SDRTrunk implements Listener<TunerEvent>
 
         mPlaylistManager.init();
 
-        mWebServerManager = new WebServerManager(mPlaylistManager, mTunerManager, mUserPreferences,
-            mResourceMonitor, mIconModel, mapService, mSettingsManager);
-        ThreadPool.CACHED.execute(() -> {
-            mLog.info("Attempting asynchronous web server startup via mWebServerManager.start()");
-            try
-            {
-                mWebServerManager.start();
-            }
-            catch(Exception e)
-            {
-                mLog.warn("WebServerManager failed to start — sdrtrunk will continue without the web server: {}",
-                        e.getMessage(), e);
-            }
-        });
+        try
+        {
+            mWebServerManager = new WebServerManager(mPlaylistManager, mTunerManager, mUserPreferences,
+                mResourceMonitor, mIconModel, mapService, mSettingsManager);
+        }
+        catch(Exception e)
+        {
+            mLog.warn("WebServerManager construction failed — sdrtrunk will continue without the web server: {}",
+                    e.getMessage(), e);
+        }
+
+        if(mWebServerManager != null)
+        {
+            ThreadPool.CACHED.execute(() -> {
+                mLog.info("Attempting asynchronous web server startup via mWebServerManager.start()");
+                try
+                {
+                    mWebServerManager.start();
+                }
+                catch(Exception e)
+                {
+                    mLog.warn("WebServerManager failed to start — sdrtrunk will continue without the web server: {}",
+                            e.getMessage(), e);
+                }
+            });
+        }
 
         if(GraphicsEnvironment.isHeadless())
         {

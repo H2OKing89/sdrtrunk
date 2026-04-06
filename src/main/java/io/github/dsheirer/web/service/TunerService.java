@@ -230,23 +230,10 @@ public class TunerService
     private List<DiscoveredTuner> getAllDiscoveredTuners()
     {
         var model = mTunerManager.getDiscoveredTunerModel();
-        List<DiscoveredTuner> result;
-
         synchronized(model)
         {
-            int count = model.getRowCount();
-            result = new ArrayList<>(count);
-            for(int i = 0; i < count; i++)
-            {
-                DiscoveredTuner dt = model.getDiscoveredTuner(i);
-                if(dt != null)
-                {
-                    result.add(dt);
-                }
-            }
+            return new ArrayList<>(model.getDiscoveredTunerList());
         }
-
-        return result;
     }
 
     private void applyHardwareUpdates(DiscoveredTuner dt, TunerDTO req) throws SourceException

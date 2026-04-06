@@ -67,6 +67,13 @@ export function MessageRecordingViewer() {
       decodeMutation.reset()
       return
     }
+    const MAX_FILE_SIZE = 10 * 1024 * 1024
+    if (file.size > MAX_FILE_SIZE) {
+      resetFileInput()
+      decodeMutation.reset()
+      setFileError('File is too large; max 10 MB')
+      return
+    }
     resetFileInput()
     setFileError(null)
     decodeMutation.mutate({ file, proto: protocol })

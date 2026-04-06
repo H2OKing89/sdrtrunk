@@ -29,6 +29,7 @@ import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -90,7 +91,7 @@ public class AudioController
                 t.setDaemon(true);
                 return t;
             },
-            new ThreadPoolExecutor.CallerRunsPolicy());
+            new ThreadPoolExecutor.AbortPolicy());
 
     public AudioController(AudioService audioService, WebAudioService webAudioService)
     {
@@ -210,7 +211,17 @@ public class AudioController
             }
         };
 
-        mStreamExecutor.submit(streamTask);
+        try
+        {
+            mStreamExecutor.submit(streamTask);
+        }
+        catch(RejectedExecutionException e)
+        {
+            mLog.warn("Audio stream rejected: executor saturated, returning 503: channelUuid={}", channelUuid);
+            cleanup.run();
+            emitter.complete();
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, AUDIO_MPEG.toString())

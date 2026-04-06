@@ -504,7 +504,7 @@ export function IconManager() {
                 </Field>
 
                 <p className="text-xs text-gray-500">
-                  Supported formats: PNG, JPG, JPEG, and GIF.
+                  Supported formats: PNG, JPEG, and GIF.
                   {editorMode === 'edit' ? ' Leave the file picker blank to keep the existing image.' : ''}
                 </p>
 

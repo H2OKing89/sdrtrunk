@@ -19,7 +19,10 @@
 package io.github.dsheirer.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,10 +43,14 @@ public class ChannelRequestDTO
     @Positive(message = "frequencyHz must be > 0 when specified")
     private Long frequencyHz;
     private String decoderType;
-    private Map<String, Object> decoderConfig;
-    private List<String> auxiliaryDecoders;
-    private List<String> recordingTypes;
-    private List<String> eventLogTypes;
+    @NotNull
+    private Map<String, Object> decoderConfig = new HashMap<>();
+    @NotNull
+    private List<String> auxiliaryDecoders = new ArrayList<>();
+    @NotNull
+    private List<String> recordingTypes = new ArrayList<>();
+    @NotNull
+    private List<String> eventLogTypes = new ArrayList<>();
     private Boolean autoStart;
 
     // ── Getters / Setters ─────────────────────────────────────────────────────

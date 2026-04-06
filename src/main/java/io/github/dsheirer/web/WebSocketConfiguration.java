@@ -19,7 +19,7 @@
 
 package io.github.dsheirer.web;
 
-import java.util.Objects;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Bean;
@@ -46,6 +46,9 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     @Value("${web.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
     private String mCorsAllowedOrigins;
 
+    @Autowired
+    private TaskScheduler mHeartbeatScheduler;
+
     @Bean
     public ThreadPoolTaskScheduler stompHeartbeatScheduler()
     {
@@ -60,7 +63,7 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     public void registerStompEndpoints(@NonNull StompEndpointRegistry registry)
     {
         String[] allowedOrigins = CorsOriginParser.parseAllowedOrigins(mCorsAllowedOrigins);
-        TaskScheduler heartbeatScheduler = Objects.requireNonNull(stompHeartbeatScheduler(), "stompHeartbeatScheduler");
+        TaskScheduler heartbeatScheduler = mHeartbeatScheduler;
 
         var endpoint = registry.addEndpoint("/ws/stomp");
         if(allowedOrigins.length > 0)
@@ -82,7 +85,7 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     @Override
     public void configureMessageBroker(@NonNull MessageBrokerRegistry registry)
     {
-        TaskScheduler heartbeatScheduler = Objects.requireNonNull(stompHeartbeatScheduler(), "stompHeartbeatScheduler");
+        TaskScheduler heartbeatScheduler = mHeartbeatScheduler;
 
         // In-memory STOMP broker — all topics live under /topic.
         //

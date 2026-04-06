@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { cloneElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBlocker } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { aliasesApi, broadcastsApi, getApiErrorMessage, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
@@ -696,7 +696,8 @@ export function Broadcasts() {
   const activeTypeConfig = getBroadcastTypeConfig(draft?.type)
 
   // Dirty detection for unsaved broadcast configuration changes.
-  const isDirty = draft !== null && JSON.stringify(draft) !== savedDraftRef.current
+  const serializedDraft = useMemo(() => (draft !== null ? JSON.stringify(draft) : null), [draft])
+  const isDirty = serializedDraft !== null && serializedDraft !== savedDraftRef.current
   useEffect(() => {
     isDirtyRef.current = isDirty
   }, [isDirty])
@@ -1175,10 +1176,11 @@ function TypeSpecificFields({
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId()
   return (
-    <label className="block space-y-1">
+    <label htmlFor={id} className="block space-y-1">
       <span className="text-xs text-gray-400">{label}</span>
-      {children}
+      {cloneElement(children as React.ReactElement<{ id?: string }>, { id })}
     </label>
   )
 }

@@ -277,6 +277,10 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
     const request: Partial<TunerDTO> = {}
 
     if (tuner.frequencyCorrection != null) {
+      if (hardwareForm.frequencyCorrection.trim() === '') {
+        setErrorMessage('Frequency correction must be a valid number.')
+        return
+      }
       const value = Number(hardwareForm.frequencyCorrection)
       if (!Number.isFinite(value)) {
         setErrorMessage('Frequency correction must be a valid number.')

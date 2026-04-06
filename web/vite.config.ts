@@ -10,6 +10,9 @@ const wsProtocol = tlsEnabled ? 'wss' : 'ws'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [tailwindcss(), react()],
+  test: {
+    exclude: ['e2e/**', 'node_modules/**'],
+  },
   server: {
     proxy: {
       '/api': {

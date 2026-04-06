@@ -102,4 +102,15 @@ class WebDtoMapperTest
 
         assertEquals("call.started", dto.getEvent());
     }
+
+    @Test
+    void toCallDto_mapsCallEndTypeToEnded()
+    {
+        IDecodeEvent event = mock(IDecodeEvent.class);
+        when(event.getEventType()).thenReturn(DecodeEventType.CALL_END);
+
+        CallDTO dto = WebDtoMapper.toCallDTO(null, event);
+
+        assertEquals("call.ended", dto.getEvent());
+    }
 }

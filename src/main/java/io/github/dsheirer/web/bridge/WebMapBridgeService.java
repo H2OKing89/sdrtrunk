@@ -25,6 +25,7 @@ import io.github.dsheirer.map.PlottableEntityHistory;
 import io.github.dsheirer.web.service.MapEntityService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -123,7 +124,8 @@ public class WebMapBridgeService implements IPlottableUpdateListener
     {
         try
         {
-            Object payload = Objects.requireNonNull(mMapEntityService.getEntities());
+            Object entities = mMapEntityService.getEntities();
+            Object payload = entities != null ? entities : List.of();
             mMessaging.convertAndSend(TOPIC_MAP_ENTITIES, payload);
         }
         catch(Exception e)

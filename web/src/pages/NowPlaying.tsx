@@ -111,7 +111,7 @@ export function NowPlaying() {
         call.frequencyHz,
       ]),
     ),
-    [calls, deferredFilter, matchesFilter],
+    [calls, deferredFilter],
   )
 
   const filteredEvents = useMemo(() =>
@@ -128,7 +128,7 @@ export function NowPlaying() {
         event.frequencyHz,
       ])
     }),
-    [events, deferredFilter, scope, matchesFilter, eventBucket],
+    [events, deferredFilter, scope],
   )
 
   const keyedCalls = useMemo(() => {

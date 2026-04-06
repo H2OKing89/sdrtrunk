@@ -1123,7 +1123,7 @@ public class IntegrationService
         }
         catch(IllegalArgumentException e)
         {
-            throw new IllegalArgumentException("Unknown channelMode: " + value);
+            throw new BadRequestException("Unknown channelMode: " + value);
         }
     }
 
@@ -1142,7 +1142,7 @@ public class IntegrationService
         }
         catch(IllegalArgumentException e)
         {
-            throw new IllegalArgumentException("Unknown channelGrouping: " + value);
+            throw new BadRequestException("Unknown channelGrouping: " + value);
         }
     }
 

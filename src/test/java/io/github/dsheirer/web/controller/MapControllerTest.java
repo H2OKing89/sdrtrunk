@@ -89,7 +89,7 @@ class MapControllerTest
 
         mMvc.perform(get("/api/v1/map/entities").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
                 .andExpect(jsonPath("$[0].id").value("entity-1"))
                 .andExpect(jsonPath("$[0].label").value("Dispatch 12"))
                 .andExpect(jsonPath("$[0].latitude").value(43.12345))

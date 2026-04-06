@@ -91,7 +91,7 @@ export function ConfirmationModal({
             ref={confirmButtonRef}
             onClick={onConfirm}
             disabled={confirmBusy}
-            aria-busy={confirmBusy ? 'true' : undefined}
+            aria-busy={confirmBusy || undefined}
             className="flex-1 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-md text-sm font-medium"
           >
             {confirmBusy ? busyConfirmLabel : confirmLabel}
@@ -105,7 +105,7 @@ export function ConfirmationModal({
           </button>
         </div>
         {errorMessage && (
-          <p className="text-red-400 text-xs mt-2">{errorMessage}</p>
+          <p className="text-red-400 text-xs mt-2" role="alert">{errorMessage}</p>
         )}
       </div>
     </div>

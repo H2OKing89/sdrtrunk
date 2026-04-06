@@ -44,6 +44,11 @@ export function matchesEventTextFilter(
     return true
   }
 
+  const normalizedFilter = filter.trim().toLowerCase()
+  if (!normalizedFilter) {
+    return true
+  }
+
   return [
     event.channelName,
     event.channelUuid,
@@ -53,5 +58,5 @@ export function matchesEventTextFilter(
     event.to,
     event.details,
     event.frequencyHz,
-  ].some(value => String(value ?? '').toLowerCase().includes(filter))
+  ].some(value => String(value ?? '').toLowerCase().includes(normalizedFilter))
 }

@@ -24,6 +24,7 @@ import io.github.dsheirer.web.service.EventService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,6 +39,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Events", description = "Aggregated retained decode-event history")
 public class EventController
 {
+    private static final int DEFAULT_LIMIT = 500;
+    private static final int MAX_LIMIT = 5_000;
+
     private final EventService mEventService;
 
     public EventController(EventService eventService)
@@ -50,8 +54,25 @@ public class EventController
     public ResponseEntity<List<DecodeEventDTO>> getEvents(@RequestParam(required = false) String channel,
                                                           @RequestParam(required = false) String protocol,
                                                           @RequestParam(required = false, name = "type") String eventType,
-                                                          @RequestParam(required = false) Long since)
+                                                          @RequestParam(required = false) Long since,
+                                                          @RequestParam(defaultValue = "" + DEFAULT_LIMIT) int limit,
+                                                          @RequestParam(defaultValue = "0") int offset)
     {
-        return ResponseEntity.ok(mEventService.getEvents(channel, protocol, eventType, since));
+        if(since != null && since < 0)
+        {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+        if(limit <= 0)
+        {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+
+        int effectiveLimit = Math.min(limit, MAX_LIMIT);
+        int effectiveOffset = Math.max(0, offset);
+
+        List<DecodeEventDTO> all = mEventService.getEvents(channel, protocol, eventType, since);
+        int fromIndex = Math.min(effectiveOffset, all.size());
+        int toIndex = Math.min(fromIndex + effectiveLimit, all.size());
+        return ResponseEntity.ok(all.subList(fromIndex, toIndex));
     }
 }

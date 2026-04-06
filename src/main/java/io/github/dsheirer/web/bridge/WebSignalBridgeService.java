@@ -327,11 +327,12 @@ public class WebSignalBridgeService
 
     private static class ChannelSignalState
     {
+        // All mutable fields below must only be accessed while synchronized on this
+        // ChannelSignalState instance (i.e., synchronized(this)).
         double mPowerDb = -120.0;
         double mPeakPowerDb = -120.0;
         double mSquelchThresholdDb = -78.0;
         boolean mSquelchAutoTrack = false;
-        // Access only while synchronized on this ChannelSignalState instance.
         boolean mDirty = false;
     }
 

@@ -30,6 +30,7 @@ export function SpectrumControls({
   const maxDbMin = Math.min(maxCeiling, Math.max(minFloor + 1, minDb + 1))
   const safeMinDb = Math.max(minFloor, Math.min(minDb, minDbMax))
   const safeMaxDb = Math.min(maxCeiling, Math.max(maxDb, maxDbMin))
+  const clampedSmoothing = Math.max(0, Math.min(0.95, smoothing))
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-400">
@@ -71,11 +72,11 @@ export function SpectrumControls({
           min="0"
           max="0.95"
           step="0.05"
-          value={Math.max(0, Math.min(0.95, smoothing))}
+          value={clampedSmoothing}
           onChange={(e) => onSmoothingChange(Math.max(0, Math.min(0.95, Number(e.target.value))))}
           className="w-28 accent-cyan-400"
         />
-        <span className="w-12 tabular-nums">{Math.round(Math.max(0, Math.min(0.95, smoothing)) * 100)}%</span>
+        <span className="w-12 tabular-nums">{Math.round(clampedSmoothing * 100)}%</span>
       </label>
     </div>
   )

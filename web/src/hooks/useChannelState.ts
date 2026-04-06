@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import type { ChannelStateDTO } from '../api/client'
 import { useStompSubscription } from './useStompSubscription'
 
@@ -15,9 +15,12 @@ export function useChannelState(
   seed: ChannelStateDTO[] = [],
 ): Map<string, ChannelStateDTO> {
   const [activeChannels, setActiveChannels] = useState<Map<string, ChannelStateDTO>>(new Map())
+  // Prevents re-seeding on every render when callers pass an unmemoized seed array.
+  const seededRef = useRef(false)
 
   useEffect(() => {
-    if (seed.length === 0) return
+    if (seed.length === 0 || seededRef.current) return
+    seededRef.current = true
     setActiveChannels(prev => {
       if (prev.size > 0) return prev
       const seeded = new Map<string, ChannelStateDTO>()

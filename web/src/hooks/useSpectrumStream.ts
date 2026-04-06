@@ -74,9 +74,6 @@ export function useSpectrumStream(tunerId: string | null) {
       // not carry.  We merge the frame-derived fields on top of whatever is in the store so
       // neither source overwrites the other's exclusive fields.
       const currentMeta = useSpectrumStore.getState().meta
-      if (currentMeta) {
-        metaRef.current = currentMeta
-      }
       if (
         currentMeta === null ||
         currentMeta.centerFrequencyHz !== centerFrequencyHz ||
