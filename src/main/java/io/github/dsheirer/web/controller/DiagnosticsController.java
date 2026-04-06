@@ -25,8 +25,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -47,7 +45,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 /**
  * REST endpoints for diagnostic report generation and log access.
@@ -76,9 +73,9 @@ public class DiagnosticsController
         mMutationRateLimiter = mutationRateLimiter;
     }
 
-    @PostMapping("/reports/processing")
+    @GetMapping("/reports/processing")
     @Operation(summary = "Generate and download a processing-state diagnostic report")
-    public ResponseEntity<StreamingResponseBody> generateProcessingReport(HttpServletRequest request)
+    public ResponseEntity<byte[]> downloadProcessingReport(HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))
         {
@@ -99,9 +96,9 @@ public class DiagnosticsController
         return buildFileDownloadResponse(reportPath);
     }
 
-    @PostMapping("/reports/thread-dump")
+    @GetMapping("/reports/thread-dump")
     @Operation(summary = "Generate and download a thread-dump report")
-    public ResponseEntity<StreamingResponseBody> generateThreadDumpReport(HttpServletRequest request)
+    public ResponseEntity<byte[]> downloadThreadDumpReport(HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))
         {
@@ -122,6 +119,18 @@ public class DiagnosticsController
         return buildFileDownloadResponse(reportPath);
     }
 
+    @PostMapping("/reports/processing")
+    public ResponseEntity<byte[]> generateProcessingReport(HttpServletRequest request)
+    {
+        return downloadProcessingReport(request);
+    }
+
+    @PostMapping("/reports/thread-dump")
+    public ResponseEntity<byte[]> generateThreadDumpReport(HttpServletRequest request)
+    {
+        return downloadThreadDumpReport(request);
+    }
+
     @GetMapping("/logs")
     @Operation(summary = "Return recent in-memory log lines with optional substring filter")
     public List<String> getLogs(
@@ -138,47 +147,50 @@ public class DiagnosticsController
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private static ResponseEntity<StreamingResponseBody> buildFileDownloadResponse(Path reportPath)
+    private static ResponseEntity<byte[]> buildFileDownloadResponse(Path reportPath)
     {
         String fileName = reportPath.getFileName().toString();
+        byte[] reportBytes = readAndDeleteReport(reportPath, fileName);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.TEXT_PLAIN);
         headers.setContentDisposition(ContentDisposition.attachment().filename(fileName).build());
+        headers.setContentLength(reportBytes.length);
 
-        StreamingResponseBody body = (OutputStream out) -> {
-            AtomicBoolean fallbackRegistered = new AtomicBoolean(false);
+        return ResponseEntity.ok().headers(headers).body(reportBytes);
+    }
 
+    private static byte[] readAndDeleteReport(Path reportPath, String fileName)
+    {
+        AtomicBoolean fallbackRegistered = new AtomicBoolean(false);
+
+        try
+        {
+            return Files.readAllBytes(reportPath);
+        }
+        catch(IOException e)
+        {
+            LOGGER.error("Failed reading diagnostic report '{}': {}", fileName, e.getMessage(), e);
+            registerCleanupFallback(reportPath, fileName, "read failure", fallbackRegistered);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Failed to read diagnostic report");
+        }
+        finally
+        {
             try
             {
-                Files.copy(reportPath, out);
-            }
-            catch(IOException e)
-            {
-                LOGGER.error("Failed streaming diagnostic report '{}': {}", fileName, e.getMessage(), e);
-                registerCleanupFallback(reportPath, fileName,
-                        "streaming interruption or error", fallbackRegistered);
-                throw new UncheckedIOException("Failed streaming diagnostic report '" + fileName + "'", e);
-            }
-            finally
-            {
-                try
+                if(!Files.deleteIfExists(reportPath))
                 {
-                    if(!Files.deleteIfExists(reportPath))
-                    {
-                        registerCleanupFallback(reportPath, fileName,
-                                "file not present after stream completion", fallbackRegistered);
-                    }
-                }
-                catch(IOException deleteEx)
-                {
-                    LOGGER.warn("Failed to delete temp report '{}': {}", fileName, deleteEx.getMessage());
                     registerCleanupFallback(reportPath, fileName,
-                            "delete failure", fallbackRegistered);
+                            "file not present after response assembly", fallbackRegistered);
                 }
             }
-        };
-
-        return ResponseEntity.ok().headers(headers).body(body);
+            catch(IOException deleteEx)
+            {
+                LOGGER.warn("Failed to delete temp report '{}': {}", fileName, deleteEx.getMessage());
+                registerCleanupFallback(reportPath, fileName,
+                        "delete failure", fallbackRegistered);
+            }
+        }
     }
 
     private static void registerCleanupFallback(Path reportPath,

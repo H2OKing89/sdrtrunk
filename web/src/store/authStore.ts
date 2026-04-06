@@ -3,8 +3,8 @@ import { create } from 'zustand'
 interface AuthState {
   isAuthenticated: boolean
   username: string | null
-  // Phase 7: JWT Bearer token stored in module memory only — never written to
-  // sessionStorage or localStorage.  A page reload requires re-login.
+  // Access token is kept in module memory only and is never written to browser
+  // storage. A full page reload loses the token and returns the UI to login.
   accessToken: string | null
   expiresAt: number | null
   setAccessToken: (token: string, expiresIn: number, username: string) => void

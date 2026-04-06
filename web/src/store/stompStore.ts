@@ -3,6 +3,12 @@ import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import { useAuthStore } from './authStore'
 
+export const STOMP_HEARTBEAT_MS = 10_000
+
+function isCurrentClient(state: StompState, client: Client, generation: number) {
+  return state.client === client && state.generation === generation
+}
+
 interface StompState {
   client: Client | null
   connected: boolean
@@ -22,19 +28,31 @@ export const useStompStore = create<StompState>((set, get) => ({
     const client = new Client({
       webSocketFactory: () => new SockJS('/ws/stomp'),
       reconnectDelay: 5_000,
+      heartbeatIncoming: STOMP_HEARTBEAT_MS,
+      heartbeatOutgoing: STOMP_HEARTBEAT_MS,
       connectHeaders: {},
       onConnect: () => {
-        if (get().client === client && get().generation === generation) {
+        if (isCurrentClient(get(), client, generation)) {
           set({ connected: true })
         }
       },
       onDisconnect: () => {
-        if (get().client === client && get().generation === generation) {
+        if (isCurrentClient(get(), client, generation)) {
           set({ connected: false })
         }
       },
       onStompError: () => {
-        if (get().client === client && get().generation === generation) {
+        if (isCurrentClient(get(), client, generation)) {
+          set({ connected: false })
+        }
+      },
+      onWebSocketClose: () => {
+        if (isCurrentClient(get(), client, generation)) {
+          set({ connected: false })
+        }
+      },
+      onWebSocketError: () => {
+        if (isCurrentClient(get(), client, generation)) {
           set({ connected: false })
         }
       },

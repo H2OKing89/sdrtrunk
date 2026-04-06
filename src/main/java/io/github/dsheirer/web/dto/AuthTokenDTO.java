@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.dto;
 
 import java.util.Objects;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.lang.NonNull;
 
 /**
@@ -28,7 +29,15 @@ import org.springframework.lang.NonNull;
  * @param accessToken  the short-lived JWT access token
  * @param expiresIn    seconds until the access token expires
  */
-public record AuthTokenDTO(@NonNull String accessToken, long expiresIn)
+@Schema(name = "AuthTokenDTO", description = "Short-lived access or query token response")
+public record AuthTokenDTO(
+	@NonNull
+	@Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+		description = "JWT bearer or query token", example = "eyJhbGciOiJIUzI1NiJ9...")
+	String accessToken,
+	@Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+		description = "Seconds until the token expires", example = "900")
+	long expiresIn)
 {
 	public AuthTokenDTO
 	{

@@ -24,6 +24,7 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
 import io.github.dsheirer.web.security.JwtService;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import jakarta.servlet.http.Cookie;
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -53,6 +54,7 @@ class AuthControllerTest
 
     private JwtService mJwtService;
     private AuthenticationManager mMockAuthenticationManager;
+        private MutationRateLimiter mMockMutationRateLimiter;
     private MockMvc mMvc;
 
     @BeforeEach
@@ -71,11 +73,14 @@ class AuthControllerTest
 
         mJwtService = new JwtService(userPreferences);
         mMockAuthenticationManager = mock(AuthenticationManager.class);
+        mMockMutationRateLimiter = mock(MutationRateLimiter.class);
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
 
         GlobalExceptionHandler exceptionHandler = new GlobalExceptionHandler();
 
         mMvc = MockMvcBuilders
-                .standaloneSetup(new AuthController(mJwtService, mMockAuthenticationManager))
+                .standaloneSetup(new AuthController(mJwtService, mMockAuthenticationManager,
+                        mMockMutationRateLimiter))
                 .setControllerAdvice(exceptionHandler)
                 .build();
     }
@@ -89,7 +94,7 @@ class AuthControllerTest
                 .thenReturn(new UsernamePasswordAuthenticationToken("admin", null));
 
         mMvc.perform(post("/api/v1/auth/token")
-                .contentType(MediaType.APPLICATION_JSON)
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
                 .content("{\"username\":\"admin\",\"password\":\"secret\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isString())
@@ -109,7 +114,7 @@ class AuthControllerTest
                 .when(mMockAuthenticationManager).authenticate(any());
 
         mMvc.perform(post("/api/v1/auth/token")
-                .contentType(MediaType.APPLICATION_JSON)
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
                 .content("{\"username\":\"admin\",\"password\":\"wrong\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
@@ -120,7 +125,7 @@ class AuthControllerTest
     void login_missingUsername_returns400() throws Exception
     {
         mMvc.perform(post("/api/v1/auth/token")
-                .contentType(MediaType.APPLICATION_JSON)
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
                 .content("{\"username\":\"\",\"password\":\"secret\"}"))
                 .andExpect(status().isBadRequest());
     }
@@ -129,10 +134,22 @@ class AuthControllerTest
     void login_missingPassword_returns400() throws Exception
     {
         mMvc.perform(post("/api/v1/auth/token")
-                .contentType(MediaType.APPLICATION_JSON)
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
                 .content("{\"username\":\"admin\",\"password\":\"\"}"))
                 .andExpect(status().isBadRequest());
     }
+
+        @Test
+        void login_rateLimited_returns429ProblemDetail() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mMvc.perform(post("/api/v1/auth/token")
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
+                                .content("{\"username\":\"admin\",\"password\":\"secret\"}"))
+                                .andExpect(status().isTooManyRequests())
+                                .andExpect(jsonPath("$.detail").value("Authentication rate limit exceeded"));
+        }
 
     // ── POST /api/v1/auth/refresh ─────────────────────────────────────────────
 
@@ -165,6 +182,16 @@ class AuthControllerTest
                 .cookie(new Cookie(AuthController.REFRESH_COOKIE_NAME, accessToken)))
                 .andExpect(status().isUnauthorized());
     }
+
+        @Test
+        void refresh_rateLimited_returns429() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mMvc.perform(post("/api/v1/auth/refresh"))
+                                .andExpect(status().isTooManyRequests())
+                                .andExpect(jsonPath("$.detail").value("Authentication rate limit exceeded"));
+        }
 
     // ── POST /api/v1/auth/query-token ────────────────────────────────────────
 
@@ -217,6 +244,18 @@ class AuthControllerTest
                 .andExpect(jsonPath("$.detail").value("Invalid access token"));
     }
 
+        @Test
+        void queryToken_rateLimited_returns429() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mMvc.perform(post("/api/v1/auth/query-token")
+                                                .header("Authorization", "Bearer ignored")
+                                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isTooManyRequests())
+                                .andExpect(jsonPath("$.detail").value("Authentication rate limit exceeded"));
+        }
+
     // ── POST /api/v1/auth/logout ──────────────────────────────────────────────
 
     @Test
@@ -226,4 +265,13 @@ class AuthControllerTest
                 .andExpect(status().isNoContent())
                 .andExpect(cookie().maxAge(AuthController.REFRESH_COOKIE_NAME, 0));
     }
+
+        @Test
+        void logout_rateLimited_returns429() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mMvc.perform(post("/api/v1/auth/logout"))
+                                .andExpect(status().isTooManyRequests());
+        }
 }

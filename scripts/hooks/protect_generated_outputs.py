@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+RELEVANT_TOOLS = {"apply_patch", "create_file", "create_directory"}
+PROTECTED_PREFIXES = (
+    "build/",
+    "bin/default/",
+    "web/dist/",
+    "web/src/api/generated/",
+)
+PROTECTED_FILES = {
+    "web/specs/openapi.json",
+}
+
+
+def normalize_path(path_value, cwd):
+    if not path_value:
+        return None
+
+    raw_path = str(path_value).strip()
+    if not raw_path:
+        return None
+
+    candidate = Path(raw_path)
+
+    try:
+        if candidate.is_absolute():
+            resolved = candidate.resolve(strict=False)
+        else:
+            resolved = (Path(cwd) / candidate).resolve(strict=False)
+    except OSError:
+        return raw_path.replace("\\", "/")
+
+    try:
+        relative = resolved.relative_to(Path(cwd).resolve(strict=False))
+        return relative.as_posix()
+    except ValueError:
+        return resolved.as_posix()
+
+
+def parse_apply_patch_paths(patch_text, cwd):
+    paths = []
+    for line in patch_text.splitlines():
+        match = re.match(r"^\*\*\* (?:Update|Add|Delete) File: (.+?)(?: -> .+)?$", line.strip())
+        if not match:
+            continue
+
+        normalized = normalize_path(match.group(1), cwd)
+        if normalized:
+            paths.append(normalized)
+
+    return paths
+
+
+def extract_paths(payload):
+    tool_name = payload.get("tool_name")
+    tool_input = payload.get("tool_input") or {}
+    cwd = payload.get("cwd") or os.getcwd()
+
+    if tool_name == "create_file":
+        normalized = normalize_path(tool_input.get("filePath"), cwd)
+        return [normalized] if normalized else []
+
+    if tool_name == "create_directory":
+        normalized = normalize_path(tool_input.get("dirPath"), cwd)
+        return [normalized] if normalized else []
+
+    if tool_name == "apply_patch":
+        return parse_apply_patch_paths(tool_input.get("input", ""), cwd)
+
+    return []
+
+
+def is_protected(path_value):
+    if not path_value:
+        return False
+
+    normalized = path_value.lstrip("./")
+
+    if normalized in PROTECTED_FILES:
+        return True
+
+    return any(normalized == prefix[:-1] or normalized.startswith(prefix) for prefix in PROTECTED_PREFIXES)
+
+
+def emit(payload):
+    sys.stdout.write(json.dumps(payload))
+
+
+def main():
+    try:
+        payload = json.load(sys.stdin)
+    except json.JSONDecodeError:
+        emit({
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "allow",
+            }
+        })
+        return
+
+    tool_name = payload.get("tool_name")
+    if tool_name not in RELEVANT_TOOLS:
+        emit({
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "allow",
+            }
+        })
+        return
+
+    protected_paths = []
+    for candidate in extract_paths(payload):
+        if is_protected(candidate) and candidate not in protected_paths:
+            protected_paths.append(candidate)
+
+    if not protected_paths:
+        emit({
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "allow",
+            }
+        })
+        return
+
+    sample = ", ".join(protected_paths[:4])
+    if len(protected_paths) > 4:
+        sample += f" (+{len(protected_paths) - 4} more)"
+
+    emit({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": (
+                "This tool touches generated or build-output paths: "
+                f"{sample}. Prefer source files and regeneration commands. "
+                "Approve only when the task explicitly targets artifacts or generated outputs."
+            ),
+            "additionalContext": (
+                "Source of truth in this repo is src/main/java/io/github/dsheirer/web and web/src. "
+                "Avoid hand-editing build/, bin/default/, web/dist/, web/specs/openapi.json, or "
+                "web/src/api/generated/ unless the task is explicitly about those artifacts."
+            ),
+        }
+    })
+
+
+if __name__ == "__main__":
+    main()

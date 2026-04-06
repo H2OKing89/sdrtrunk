@@ -36,6 +36,8 @@ import io.github.dsheirer.web.dto.BroadcastStateDTO;
 import io.github.dsheirer.web.dto.CallDTO;
 import io.github.dsheirer.web.dto.ChannelStateDTO;
 import io.github.dsheirer.web.dto.DecodeEventDTO;
+import io.github.dsheirer.web.dto.RecordingDTO;
+import io.github.dsheirer.web.service.RecordingService;
 import io.github.dsheirer.web.service.SystemService;
 import io.github.dsheirer.web.service.TunerService;
 import jakarta.annotation.PostConstruct;
@@ -71,6 +73,7 @@ public class WebEventBridgeService
     private static final String TOPIC_TUNERS_STATE = "/topic/tuners/state";
     private static final String TOPIC_SYSTEM_STATUS = "/topic/system/status";
     private static final String TOPIC_STREAMS = "/topic/streams";
+    private static final String TOPIC_RECORDINGS = "/topic/recordings";
 
     private static final int MAX_BATCH_SIZE = 500;
     /** Maximum number of flush iterations per invocation to prevent an infinite loop if events arrive faster than they drain. */
@@ -89,6 +92,7 @@ public class WebEventBridgeService
     private final BroadcastModel mBroadcastModel;
     private final SystemService mSystemService;
     private final TunerService mTunerService;
+    private final RecordingService mRecordingService;
     private final SimpMessagingTemplate mMessaging;
     private final long mEventBatchMs;
 
@@ -98,6 +102,8 @@ public class WebEventBridgeService
     private final Object mSyncLock = new Object();
     private final AtomicLong mDelayedEventCount = new AtomicLong(0L);
     private final AtomicLong mDroppedEventCount = new AtomicLong(0L);
+    private Set<String> mKnownRecordingFiles = Set.of();
+    private boolean mRecordingSnapshotInitialized;
 
     private final ScheduledExecutorService mScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "web-event-bridge");
@@ -114,6 +120,7 @@ public class WebEventBridgeService
                                  TunerManager tunerManager,
                                  SystemService systemService,
                                  TunerService tunerService,
+                                 RecordingService recordingService,
                                  SimpMessagingTemplate messaging,
                                  long eventBatchMs)
     {
@@ -122,6 +129,7 @@ public class WebEventBridgeService
         mBroadcastModel = playlistManager.getBroadcastModel();
         mSystemService = systemService;
         mTunerService = tunerService;
+        mRecordingService = recordingService;
         mMessaging = messaging;
         mEventBatchMs = eventBatchMs;
     }
@@ -137,6 +145,7 @@ public class WebEventBridgeService
         publishSystemStatus();
         publishTunerSnapshot();
         publishStreamSnapshot();
+        initializeRecordingSnapshot();
 
         mScheduler.scheduleWithFixedDelay(this::publishPeriodicSnapshots,
                 SYSTEM_STATUS_INTERVAL_MS, SYSTEM_STATUS_INTERVAL_MS, TimeUnit.MILLISECONDS);
@@ -177,11 +186,67 @@ public class WebEventBridgeService
         LOGGER.info("WebEventBridgeService stopped");
     }
 
-    private void publishPeriodicSnapshots()
+    void publishPeriodicSnapshots()
     {
         syncProcessingChainListeners();
         publishSystemStatus();
         publishTunerSnapshot();
+        publishRecordingUpdates();
+    }
+
+    private void initializeRecordingSnapshot()
+    {
+        try
+        {
+            mKnownRecordingFiles = toRecordingFileNames(mRecordingService.listRecordings());
+            mRecordingSnapshotInitialized = true;
+        }
+        catch(Exception e)
+        {
+            LOGGER.warn("Error initializing recording snapshot", e);
+        }
+    }
+
+    private void publishRecordingUpdates()
+    {
+        try
+        {
+            List<RecordingDTO> snapshot = mRecordingService.listRecordings();
+            Set<String> currentFiles = toRecordingFileNames(snapshot);
+
+            if(!mRecordingSnapshotInitialized)
+            {
+                mKnownRecordingFiles = currentFiles;
+                mRecordingSnapshotInitialized = true;
+                return;
+            }
+
+            for(RecordingDTO recording : snapshot)
+            {
+                if(!mKnownRecordingFiles.contains(recording.fileName()))
+                {
+                    mMessaging.convertAndSend(TOPIC_RECORDINGS, recording);
+                }
+            }
+
+            mKnownRecordingFiles = currentFiles;
+        }
+        catch(Exception e)
+        {
+            LOGGER.warn("Error publishing recording updates", e);
+        }
+    }
+
+    private static Set<String> toRecordingFileNames(List<RecordingDTO> snapshot)
+    {
+        Set<String> fileNames = new HashSet<>();
+
+        for(RecordingDTO recording : snapshot)
+        {
+            fileNames.add(recording.fileName());
+        }
+
+        return fileNames;
     }
 
     private void onChannelEvent(ChannelEvent event)

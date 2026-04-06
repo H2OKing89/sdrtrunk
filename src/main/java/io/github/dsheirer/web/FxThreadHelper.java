@@ -18,6 +18,7 @@
  */
 package io.github.dsheirer.web;
 
+import io.github.dsheirer.web.exception.FxThreadTimeoutException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -177,7 +178,7 @@ public class FxThreadHelper
             {
                 timedOut.set(true);
                 cancelled.set(true);
-                throw new RuntimeException("Timed out waiting for FX thread dispatch");
+                throw new FxThreadTimeoutException("Timed out waiting for FX thread dispatch");
             }
         }
         catch(InterruptedException e)

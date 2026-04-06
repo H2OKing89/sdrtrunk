@@ -36,8 +36,8 @@ function createTypescriptConfig(files, project) {
 
 export default [
   {
-    ignores: ['dist/**', 'node_modules/**'],
+    ignores: ['dist/**', 'node_modules/**', 'src/api/generated/**'],
   },
   createTypescriptConfig(['src/**/*.{ts,tsx}'], ['./tsconfig.app.json']),
-  createTypescriptConfig(['vite.config.ts'], ['./tsconfig.node.json']),
+  createTypescriptConfig(['vite.config.ts', 'playwright.config.ts', 'e2e/**/*.ts'], ['./tsconfig.node.json']),
 ]

@@ -7,6 +7,7 @@ import { AudioPlayer } from './audio/AudioPlayer'
 interface NavItem {
   to: string
   label: string
+  end?: boolean
 }
 
 interface NavSection {
@@ -19,7 +20,8 @@ const navSections: NavSection[] = [
     title: 'Monitoring',
     items: [
       { to: '/dashboard', label: 'Dashboard' },
-      { to: '/monitoring', label: 'Monitoring' },
+      { to: '/monitoring', label: 'Monitoring', end: true },
+      { to: '/monitoring/events', label: 'Event History' },
       { to: '/tuners', label: 'Tuners' },
       { to: '/spectrum', label: 'Spectrum' },
       { to: '/map', label: 'Map' },
@@ -107,6 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <NavLink
                       key={item.to}
                       to={item.to}
+                      end={item.end}
                       className={({ isActive }) =>
                         `block rounded px-3 py-2 text-sm font-medium transition-colors ` +
                         (isActive

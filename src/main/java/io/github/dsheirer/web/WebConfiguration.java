@@ -22,7 +22,6 @@ package io.github.dsheirer.web;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
 import io.github.dsheirer.icon.IconModel;
 import io.github.dsheirer.map.MapService;
-import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.settings.SettingsManager;
@@ -37,6 +36,7 @@ import io.github.dsheirer.web.controller.AliasController;
 import io.github.dsheirer.web.controller.CalibrationController;
 import io.github.dsheirer.web.controller.AuthController;
 import io.github.dsheirer.web.controller.DiagnosticsController;
+import io.github.dsheirer.web.controller.EventController;
 import io.github.dsheirer.web.controller.MapController;
 import io.github.dsheirer.web.controller.RecordingController;
 import io.github.dsheirer.web.controller.SpectrumController;
@@ -57,6 +57,7 @@ import io.github.dsheirer.web.service.BroadcastService;
 import io.github.dsheirer.web.service.ChannelMapService;
 import io.github.dsheirer.web.service.ChannelService;
 import io.github.dsheirer.web.service.DiagnosticsService;
+import io.github.dsheirer.web.service.EventService;
 import io.github.dsheirer.web.service.IconService;
 import io.github.dsheirer.web.service.IntegrationService;
 import io.github.dsheirer.web.service.JmbeService;
@@ -115,12 +116,11 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public SystemService systemService(ResourceMonitor resourceMonitor,
-                                       PlaylistManager playlistManager,
+    public SystemService systemService(PlaylistManager playlistManager,
                                        TunerManager tunerManager,
                                        UserPreferences userPreferences)
     {
-        return new SystemService(resourceMonitor, playlistManager, tunerManager, userPreferences);
+        return new SystemService(playlistManager, tunerManager, userPreferences);
     }
 
     @Bean
@@ -134,6 +134,12 @@ public class WebConfiguration implements WebMvcConfigurer
     public TunerService tunerService(TunerManager tunerManager, UserPreferences userPreferences)
     {
         return new TunerService(tunerManager, userPreferences);
+    }
+
+    @Bean
+    public EventService eventService(ChannelProcessingManager channelProcessingManager)
+    {
+        return new EventService(channelProcessingManager);
     }
 
     @Bean
@@ -283,6 +289,12 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
+    public EventController eventController(EventService eventService)
+    {
+        return new EventController(eventService);
+    }
+
+    @Bean
     public MutationRateLimiter mutationRateLimiter(UserPreferences userPreferences)
     {
         return new MutationRateLimiter(userPreferences);
@@ -380,6 +392,7 @@ public class WebConfiguration implements WebMvcConfigurer
                                                        TunerManager tunerManager,
                                                        SystemService systemService,
                                                        TunerService tunerService,
+                                                       RecordingService recordingService,
                                                        SimpMessagingTemplate messaging,
                                                        UserPreferences userPreferences)
     {
@@ -410,7 +423,7 @@ public class WebConfiguration implements WebMvcConfigurer
         }
         LOGGER.debug("Using eventBatchMs={}ms", batchMs);
         return new WebEventBridgeService(channelProcessingManager, playlistManager, tunerManager,
-                systemService, tunerService, messaging, batchMs);
+            systemService, tunerService, recordingService, messaging, batchMs);
     }
 
     @Bean
@@ -471,9 +484,10 @@ public class WebConfiguration implements WebMvcConfigurer
 
     @Bean
     public AuthController authController(JwtService jwtService,
-                                          AuthenticationManager authenticationManager)
+                                         AuthenticationManager authenticationManager,
+                                         MutationRateLimiter mutationRateLimiter)
     {
-        return new AuthController(jwtService, authenticationManager);
+        return new AuthController(jwtService, authenticationManager, mutationRateLimiter);
     }
 
     // ── Tomcat connector — allow percent-encoded slashes in path variables ────

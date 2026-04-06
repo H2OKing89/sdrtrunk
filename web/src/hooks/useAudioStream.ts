@@ -15,8 +15,10 @@ const AUDIO_BUFFER_RETENTION_SEC = 10
  * Manages an authenticated chunked MP3 stream fed into a MediaSource for an <audio> element.
  *
  * Features:
- * - Uses fetch() with the Authorization header so Basic-auth credentials are sent correctly
- *   (browser <audio src> cannot send custom headers).
+ * - Uses fetch() with the Bearer access token in the Authorization header when
+ *   MediaSource is available.
+ * - Falls back to a short-lived query token on the URL when MediaSource is not
+ *   available, since browser <audio src> cannot send custom headers.
  * - Gates el.play() on a user-gesture flag to satisfy browser autoplay policy.
  * - Reconnects with exponential back-off when the fetch stream closes unexpectedly.
  *

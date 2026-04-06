@@ -1,11 +1,12 @@
-import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useDeferredValue, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { channelsApi } from '../api/client'
-import type { CallDTO, ChannelStateDTO, DecodeEventDTO } from '../api/client'
+import type { CallDTO, ChannelStateDTO } from '../api/client'
 import { CaptureViewButton } from '../components/common/CaptureViewButton'
+import { useChannelState } from '../hooks/useChannelState'
+import { useLiveEvents } from '../hooks/useLiveEvents'
 import { useStompSubscription } from '../hooks/useStompSubscription'
-import { stampEvents, type StableEvent } from '../utils/stableEvents'
 
 const MAX_CALLS = 80
 const MAX_EVENTS = 200
@@ -39,7 +40,6 @@ function eventBucket(eventType: string | null): 'calls' | 'data' | 'other' {
 export function NowPlaying() {
   const navigate = useNavigate()
   const captureRef = useRef<HTMLDivElement>(null)
-  const hasSeededRef = useRef(false)
   const missingUuidWarningKeysRef = useRef(new Set<string>())
   const { data: activeSeed = [] } = useQuery({
     queryKey: ['channels', 'active'],
@@ -47,30 +47,22 @@ export function NowPlaying() {
   })
 
   const [calls, setCalls] = useState<CallDTO[]>([])
-  const [events, setEvents] = useState<StableEvent[]>([])
-  const [activeChannels, setActiveChannels] = useState<Map<string, ChannelStateDTO>>(new Map())
   const [filterText, setFilterText] = useState('')
   const [scope, setScope] = useState<'all' | 'calls' | 'data' | 'other'>('calls')
   const deferredFilter = useDeferredValue(filterText.trim().toLowerCase())
 
-  useEffect(() => {
-    if (hasSeededRef.current || activeSeed.length === 0) {
-      return
-    }
+  const channelStateSeed = useMemo<ChannelStateDTO[]>(() =>
+    activeSeed.map(channel => ({
+      uuid: channel.uuid ?? String(channel.id),
+      name: channel.name,
+      processing: channel.processing,
+      event: 'SNAPSHOT',
+    })),
+    [activeSeed],
+  )
 
-    const seeded = new Map<string, ChannelStateDTO>()
-    for (const channel of activeSeed) {
-      const key = channel.uuid ?? String(channel.id)
-      seeded.set(key, {
-        uuid: key,
-        name: channel.name,
-        processing: channel.processing,
-        event: 'SNAPSHOT',
-      })
-    }
-    hasSeededRef.current = true
-    setActiveChannels((current) => current.size > 0 ? current : seeded)
-  }, [activeSeed])
+  const activeChannels = useChannelState(channelStateSeed)
+  const events = useLiveEvents('/topic/events', MAX_EVENTS)
 
   useStompSubscription('/topic/calls', msg => {
     let call: CallDTO
@@ -96,67 +88,17 @@ export function NowPlaying() {
     })
   })
 
-  useStompSubscription('/topic/events', msg => {
-    let batch: DecodeEventDTO[]
-    try {
-      batch = JSON.parse(msg.body)
-    } catch {
-      console.warn('NowPlaying: malformed STOMP message on /topic/events:', msg.body)
-      return
-    }
-
-    startTransition(() => {
-      setEvents(prev => {
-        const stamped = stampEvents(batch)
-        const next = [...stamped, ...prev]
-        return next.length > MAX_EVENTS ? next.slice(0, MAX_EVENTS) : next
-      })
-    })
-  })
-
-  useStompSubscription('/topic/channels/state', msg => {
-    let state: ChannelStateDTO
-    try {
-      state = JSON.parse(msg.body)
-    } catch {
-      console.warn('NowPlaying: malformed STOMP message on /topic/channels/state:', msg.body)
-      return
-    }
-
-    if (!state.uuid) {
-      console.warn('NowPlaying: channel state missing uuid on /topic/channels/state:', state)
-      return
-    }
-    const channelUuid = state.uuid
-
-    startTransition(() => {
-      setActiveChannels(prev => {
-        const next = new Map(prev)
-        if (state.processing) {
-          next.set(channelUuid, state)
-        } else {
-          next.delete(channelUuid)
-        }
-        return next
-      })
-    })
-  })
-
   const activeList = Array.from(activeChannels.values())
 
-  useEffect(() => {
-    for (const channel of activeList) {
-      if (channel.uuid) {
-        continue
-      }
-
-      const warningKey = channel.name
-      if (!missingUuidWarningKeysRef.current.has(warningKey)) {
-        missingUuidWarningKeysRef.current.add(warningKey)
-        console.warn('NowPlaying: active channel missing uuid', { name: channel.name })
-      }
+  for (const channel of activeList) {
+    if (channel.uuid) continue
+    const warningKey = channel.name
+    if (!missingUuidWarningKeysRef.current.has(warningKey)) {
+      missingUuidWarningKeysRef.current.add(warningKey)
+      console.warn('NowPlaying: active channel missing uuid', { name: channel.name })
     }
-  }, [activeList])
+  }
+
   const filteredCalls = useMemo(() =>
     calls.filter(call =>
       matchesFilter(deferredFilter, [

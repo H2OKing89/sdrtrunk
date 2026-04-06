@@ -3,7 +3,7 @@
 // "nullAnalysis: interactive" prompts before enabling heavy @Nullable/@NonNull analysis operations.
 {
     "java.configuration.updateBuildConfiguration": "interactive",
-    "java.compile.nullAnalysis.mode": "interactive",
+    "java.compile.nullAnalysis.mode": "automatic",
     "java.test.config": [
         {
             "name": "sdrtrunk-java25",

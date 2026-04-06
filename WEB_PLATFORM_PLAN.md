@@ -221,13 +221,14 @@ All endpoints return `application/json`. `401` if auth is enabled and token is m
 
 **Error envelope**: all error responses use Spring Boot's `ProblemDetail` (RFC 9457). A single `@ControllerAdvice` maps known exceptions: `FxThreadTimeoutException → 503`, `EntityNotFoundException → 404`, validation failures → `422`. Since `ProblemDetail` is declared in the OpenAPI spec, the generated TypeScript client gets fully typed error shapes for free.
 
-**Rate limiting**: mutation endpoints (`POST`, `PUT`, `DELETE`, tuner retune/gain) are protected by an in-process token bucket — configurable requests/second per IP address in `WebServerPreference.mutationRateLimitRps` (default: 10 req/s). Guards against accidental hammering on the `0.0.0.0` bind even with auth enabled. Read-only `GET` endpoints are not rate-limited.
+**Rate limiting**: mutation endpoints (`POST`, `PUT`, `DELETE`, tuner retune/gain) plus expensive on-demand auth and report-generation paths (`/auth/token`, `/auth/refresh`, `/auth/query-token`, `/auth/logout`, `/diagnostics/reports/*`, `POST /recordings/decode`) are protected by an in-process token bucket — configurable requests/second per IP address in `WebServerPreference.mutationRateLimitRps` (default: 10 req/s). Guards against accidental hammering on the `0.0.0.0` bind even with auth enabled. Most read-only `GET` endpoints remain unthrottled.
 
 ### Auth — `AuthController`
 | Method | Path | Description |
 |---|---|---|
-| POST | `/auth/login` | Username + password → JWT access token + httpOnly refresh cookie |
+| POST | `/auth/token` | Username + password → JWT access token + `httpOnly` refresh cookie |
 | POST | `/auth/refresh` | Refresh cookie → new access token |
+| POST | `/auth/query-token` | Short-lived query token for headerless media clients (for example native `<audio src>` fallback) |
 | POST | `/auth/logout` | Clears refresh cookie |
 
 ### Channels — `ChannelController`
@@ -359,12 +360,15 @@ AudioSegment (Broadcaster)
 > **Preference categories**: categories are explicit and route-stable: `application`, `audio`, `display`, `talkgroups`, `calls`, `jmbe`, `directories`, `recording`, `mp3`, `tuners`, `calibration`, and `web`. Examples: `application` carries channel auto-start timeout and automatic diagnostic monitoring; `display` carries decode-event timestamp format; `calls` carries duplicate-call detection enablement and duplicate-call timeout; `tuners` carries channelizer type and SDRPlay RSPduo selection mode.
 
 ### Diagnostics — `DiagnosticsController`
+Diagnostics page state is aggregated from `SystemController` (`/system/status`, `/system/resources`, `/system/info`) plus the log/report endpoints below.
+
 | Method | Path | Description |
 |---|---|---|
-| GET | `/diagnostics` | Current diagnostic state |
-| GET | `/logs` | Recent log entries (`?level=`, `?since=`, `?limit=`) |
+| GET | `/diagnostics/logs` | Recent log entries (`?lines=`, `?filter=`) |
 | GET | `/diagnostics/reports/processing` | Download processing diagnostic report as `.txt` — triggers `DiagnosticMonitor.generateProcessingDiagnosticReport()` |
-| GET | `/diagnostics/reports/threads` | Download thread dump report as `.txt` — triggers `DiagnosticMonitor.generateThreadDumpReport()` |
+| POST | `/diagnostics/reports/processing` | Legacy compatibility alias for existing POST-based download clients |
+| GET | `/diagnostics/reports/thread-dump` | Download thread dump report as `.txt` — triggers `DiagnosticMonitor.generateThreadDumpReport()` |
+| POST | `/diagnostics/reports/thread-dump` | Legacy compatibility alias for existing POST-based download clients |
 
 ### Integrations — `IntegrationController`
 | Method | Path | Description |
@@ -401,7 +405,7 @@ AudioSegment (Broadcaster)
 ### Calibration — `CalibrationController`
 | Method | Path | Description |
 |---|---|---|
-| GET | `/calibration` | Current vector calibration status: enabled flag, hide-dialog flag, pending/total counts, last run state |
+| GET | `/calibration/status` | Current vector calibration status: enabled flag, hide-dialog flag, pending/total counts, last run state |
 | POST | `/calibration/run` | Trigger async vector calibration run; returns `202 Accepted`; progress published on `/topic/calibration/status` |
 | POST | `/calibration/reset` | Reset stored calibration results so a fresh run can be started |
 
@@ -826,7 +830,8 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 | 7 | JWT login required with auth enabled; works behind reverse proxy with base path |
 
 **Unit tests**: DTO mappers, UUID backfill, service facade mutations against fixture XML  
-**Frontend E2E**: Login → dashboard updates → channel start/stop → live call playback → recording download
+**Frontend E2E target**: Login → dashboard updates → channel start/stop → live call playback → recording download
+Current baseline: Playwright covers login redirect, dashboard load, diagnostics rendering, and diagnostics report download against the live embedded app.
 
 ---
 
@@ -867,6 +872,7 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [x] Publish `/topic/channels/state`, `/topic/events`, `/topic/events/{channelId}`, `/topic/calls`, `/topic/tuners/state`, `/topic/system/status`, and `/topic/streams`
 - [x] Build live dashboard widgets for system status, active channels, and recent events
 - [x] Build the `NowPlaying` monitoring workflow with event filtering and click-to-listen handoff
+- [x] Build `EventController` (`GET /api/v1/events` with filters) and the `/monitoring/events` `EventTable` route with live `/topic/events` merges
 - [x] Surface channel event history and message history in channel detail views
 - [x] Verify live events arrive within 200 ms of radio activity
 
@@ -897,11 +903,14 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 ### Phase 6 — Recordings + Diagnostics + JMBE Download
 - [x] Implement recording list, metadata, download, and delete flows
 - [x] Build `RecordingList` and `RecordingPlayer`
+- [x] Publish newly completed recordings to `/topic/recordings` and merge them into `RecordingList` live while retaining periodic reconciliation polling
 - [x] Implement `POST /recordings/decode` and `MessageRecordingViewer` for `.bits` inspection
 - [x] Implement diagnostics status, filtered log viewing, and report downloads
 - [x] Build `DiagnosticsPage`, `LogViewer`, and `ReportDownload`
 - [x] Implement async JMBE download/build with `/topic/jmbe/status` progress
 - [ ] Verify recording playback, report downloads, and JMBE progress all work from the web UI
+
+Current runtime evidence: Playwright validates login redirect, dashboard load, diagnostics rendering, and processing-report download against a live headless server. Recording playback and JMBE progress still need browser automation.
 
 ### Phase 7 — Integrations + Polish + Map + Calibration
 - [x] Implement Leaflet-based `MapView` with marker popovers, side list, follow/unfollow, center-on-selection, track-history length, delete selected/all tracks, and persisted default center/zoom
@@ -911,6 +920,7 @@ RadioReference integration. Leaflet map with follow/unfollow, track history, cen
 - [x] Implement `CalibrationController`, `/topic/calibration/status`, and `CalibrationSettings` with run/reset/progress/hide-dialog controls
 - [x] Implement `CaptureViewButton` and client-side PNG export for key pages
 - [x] Replace HTTP Basic auth with JWT access-token plus `httpOnly` refresh-cookie auth
+- [x] Add baseline Playwright E2E coverage for login redirect, dashboard load, diagnostics rendering, and report download
 - [ ] Add reverse-proxy base-path support, browser notifications, keyboard shortcuts, responsive layouts, theme toggle, and E2E coverage
 - [ ] Verify every operator-facing Swing workflow has a web-accessible equivalent
 

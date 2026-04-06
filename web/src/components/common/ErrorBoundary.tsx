@@ -3,22 +3,44 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 interface Props {
   children: ReactNode
   fallback?: ReactNode | ((props: { error: Error | null; reset: () => void; retryCount: number }) => ReactNode)
+  /** When any element in this array changes, the boundary automatically clears its error state. */
+  resetKeys?: unknown[]
 }
 
 interface State {
   hasError: boolean
   error: Error | null
   retryCount: number
+  /** Snapshot of props.resetKeys taken when the error was captured (or at last reset). */
+  prevResetKeys: unknown[] | undefined
 }
 
 export class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props)
-    this.state = { hasError: false, error: null, retryCount: 0 }
+    this.state = { hasError: false, error: null, retryCount: 0, prevResetKeys: props.resetKeys }
   }
 
   static getDerivedStateFromError(error: Error): Partial<State> {
     return { hasError: true, error }
+  }
+
+  static getDerivedStateFromProps(props: Props, state: State): Partial<State> | null {
+    if (state.hasError && props.resetKeys) {
+      const prev = state.prevResetKeys
+      const keysChanged =
+        !prev ||
+        prev.length !== props.resetKeys.length ||
+        props.resetKeys.some((k, i) => k !== prev[i])
+      if (keysChanged) {
+        return { hasError: false, error: null, retryCount: 0, prevResetKeys: props.resetKeys }
+      }
+    }
+    // Keep prevResetKeys in sync when not in error state.
+    if (!state.hasError) {
+      return { prevResetKeys: props.resetKeys }
+    }
+    return null
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -30,6 +52,7 @@ export class ErrorBoundary extends Component<Props, State> {
       hasError: false,
       error: null,
       retryCount: previousState.retryCount + 1,
+      prevResetKeys: this.props.resetKeys,
     }))
   }
 
@@ -52,7 +75,7 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div role="alert" className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
           <div className="text-red-400 text-lg font-semibold">Something went wrong</div>
-          <div role="alert" className="max-w-md break-all font-mono text-sm text-gray-400">
+          <div className="max-w-md break-all font-mono text-sm text-gray-400">
             {!import.meta.env.PROD
               ? (this.state.error?.message ?? 'An unexpected error occurred.')
               : 'An unexpected error occurred.'}

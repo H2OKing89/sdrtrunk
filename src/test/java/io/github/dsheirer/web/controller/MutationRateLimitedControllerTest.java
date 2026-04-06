@@ -196,4 +196,18 @@ class MutationRateLimitedControllerTest
 
         verifyNoInteractions(mMockRecordingService, mMockMessageRecordingService);
     }
+
+        @Test
+        void decodeRecording_returns429_whenRateLimited() throws Exception
+        {
+                MockMultipartFile file = new MockMultipartFile("file", "sample.bits",
+                                MediaType.APPLICATION_OCTET_STREAM_VALUE, new byte[] {1, 2, 3});
+
+                mRecordingMvc.perform(multipart("/api/v1/recordings/decode")
+                                                .file(file)
+                                                .param("protocol", "DMR"))
+                                .andExpect(status().isTooManyRequests());
+
+                verifyNoInteractions(mMockRecordingService, mMockMessageRecordingService);
+        }
 }

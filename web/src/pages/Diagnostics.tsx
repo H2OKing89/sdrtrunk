@@ -18,9 +18,15 @@ interface Sample {
 export function Diagnostics() {
   const [history, setHistory] = useState<Sample[]>([])
 
-  const { data: status, isLoading, error } = useQuery({
+  const { data: status, isLoading: statusLoading, error: statusError } = useQuery({
     queryKey: ['system', 'status'],
     queryFn: systemApi.getStatus,
+    refetchInterval: 5_000,
+  })
+
+  const { data: resources, isLoading: resourcesLoading, error: resourcesError } = useQuery({
+    queryKey: ['system', 'resources'],
+    queryFn: systemApi.getResources,
     refetchInterval: 5_000,
   })
 
@@ -32,18 +38,18 @@ export function Diagnostics() {
 
   // append new sample whenever status updates
   useEffect(() => {
-    if (!status) return
+    if (!resources) return
     const sample: Sample = {
       t: Date.now(),
-      cpu: Number.isFinite(status.cpuPercent) ? status.cpuPercent : 0,
-      heapPct: status.heapTotalMb > 0 ? (status.heapUsedMb / status.heapTotalMb) * 100 : 0,
-      threads: status.threadCount,
+      cpu: Number.isFinite(resources.cpuPercent) ? resources.cpuPercent : 0,
+      heapPct: resources.heapTotalMb > 0 ? (resources.heapUsedMb / resources.heapTotalMb) * 100 : 0,
+      threads: resources.threadCount,
     }
     setHistory(prev => [...prev.slice(-(MAX_HISTORY - 1)), sample])
-  }, [status])
+  }, [resources])
 
-  if (isLoading) return <p className="text-gray-400">Loading…</p>
-  if (error) return <p className="text-red-400">Failed to load system status</p>
+  if (statusLoading || resourcesLoading) return <p className="text-gray-400">Loading…</p>
+  if (statusError || resourcesError) return <p className="text-red-400">Failed to load system diagnostics</p>
 
   const uptimeHours = status ? Math.floor(status.uptimeSeconds / 3600) : 0
   const uptimeMins  = status ? Math.floor((status.uptimeSeconds % 3600) / 60) : 0
@@ -54,12 +60,12 @@ export function Diagnostics() {
       <h1 className="text-xl font-bold text-white">Diagnostics</h1>
 
       {/* current snapshot */}
-      {status && (
+      {status && resources && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          <ValueCard label="CPU" value={formatPercent(status.cpuPercent)} accent="text-yellow-400" />
-          <ValueCard label="Heap Used" value={`${status.heapUsedMb} MB`} />
-          <ValueCard label="Heap Total" value={`${status.heapTotalMb} MB`} />
-          <ValueCard label="Threads" value={status.threadCount} />
+          <ValueCard label="CPU" value={formatPercent(resources.cpuPercent)} accent="text-yellow-400" />
+          <ValueCard label="Heap Used" value={`${resources.heapUsedMb} MB`} />
+          <ValueCard label="Heap Total" value={`${resources.heapTotalMb} MB`} />
+          <ValueCard label="Threads" value={resources.threadCount} />
           <ValueCard label="Active Channels" value={status.activeChannels} accent="text-green-400" />
           <ValueCard label="Active Tuners" value={status.activeTuners} accent="text-blue-400" />
           <ValueCard label="Uptime" value={`${uptimeHours}h ${uptimeMins}m ${uptimeSecs}s`} />

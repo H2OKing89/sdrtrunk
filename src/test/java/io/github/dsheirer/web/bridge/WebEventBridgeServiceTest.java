@@ -32,8 +32,11 @@ import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.source.tuner.ui.DiscoveredTunerModel;
 import io.github.dsheirer.audio.broadcast.BroadcastModel;
 import io.github.dsheirer.web.service.SystemService;
+import io.github.dsheirer.web.service.RecordingService;
 import io.github.dsheirer.web.service.TunerService;
+import io.github.dsheirer.web.dto.RecordingDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
@@ -68,6 +71,7 @@ class WebEventBridgeServiceTest
         BroadcastModel broadcastModel = mock(BroadcastModel.class);
         SystemService systemService = mock(SystemService.class);
         TunerService tunerService = mock(TunerService.class);
+        RecordingService recordingService = mock(RecordingService.class);
         SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
         ProcessingChain processingChain = mock(ProcessingChain.class);
 
@@ -79,6 +83,7 @@ class WebEventBridgeServiceTest
         when(channelProcessingManager.getProcessingChainsSnapshot()).thenReturn(Map.of(channel, processingChain));
         when(systemService.getStatus()).thenReturn(new SystemStatusDTO(1L, 1.0, 1L, 2L, 3, 1, 1));
         when(tunerService.getAllTuners()).thenReturn(java.util.List.of());
+        when(recordingService.listRecordings()).thenReturn(List.of());
         when(broadcastModel.getConfiguredBroadcasts()).thenReturn(FXCollections.observableArrayList());
 
         AtomicReference<Listener<IDecodeEvent>> decodeListener = new AtomicReference<>();
@@ -91,10 +96,11 @@ class WebEventBridgeServiceTest
         CountDownLatch channelLatch = new CountDownLatch(1);
         AtomicLong publishedAtNanos = new AtomicLong();
         AtomicLong channelPublishedAtNanos = new AtomicLong();
-        stubConvertAndSend(messagingTemplate, latch, channelLatch, publishedAtNanos, channelPublishedAtNanos);
+        stubConvertAndSend(messagingTemplate, latch, channelLatch, null, publishedAtNanos,
+            channelPublishedAtNanos, new AtomicReference<>());
 
         WebEventBridgeService service = new WebEventBridgeService(channelProcessingManager, playlistManager,
-                tunerManager, systemService, tunerService, messagingTemplate, 100L);
+            tunerManager, systemService, tunerService, recordingService, messagingTemplate, 100L);
 
         try
         {
@@ -137,6 +143,57 @@ class WebEventBridgeServiceTest
         }
     }
 
+    @Test
+    void publishPeriodicSnapshots_publishesNewCompletedRecording() throws Exception
+    {
+        ChannelProcessingManager channelProcessingManager = mock(ChannelProcessingManager.class);
+        PlaylistManager playlistManager = mock(PlaylistManager.class);
+        TunerManager tunerManager = mock(TunerManager.class);
+        DiscoveredTunerModel discoveredTunerModel = mock(DiscoveredTunerModel.class);
+        BroadcastModel broadcastModel = mock(BroadcastModel.class);
+        SystemService systemService = mock(SystemService.class);
+        TunerService tunerService = mock(TunerService.class);
+        RecordingService recordingService = mock(RecordingService.class);
+        SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
+
+        RecordingDTO existingRecording = new RecordingDTO("existing.mp3", 128L, 1_000L);
+        RecordingDTO newRecording = new RecordingDTO("new.mp3", 256L, 2_000L);
+
+        when(tunerManager.getDiscoveredTunerModel()).thenReturn(discoveredTunerModel);
+        when(playlistManager.getBroadcastModel()).thenReturn(broadcastModel);
+        when(channelProcessingManager.getProcessingChainsSnapshot()).thenReturn(Map.of());
+        when(systemService.getStatus()).thenReturn(new SystemStatusDTO(1L, 1.0, 1L, 2L, 3, 1, 1));
+        when(tunerService.getAllTuners()).thenReturn(List.of());
+        when(recordingService.listRecordings())
+            .thenReturn(List.of(existingRecording))
+            .thenReturn(List.of(newRecording, existingRecording));
+        when(broadcastModel.getConfiguredBroadcasts()).thenReturn(FXCollections.observableArrayList());
+
+        CountDownLatch recordingLatch = new CountDownLatch(1);
+        AtomicReference<RecordingDTO> publishedRecording = new AtomicReference<>();
+        stubConvertAndSend(messagingTemplate, new CountDownLatch(0), new CountDownLatch(0), recordingLatch,
+                new AtomicLong(), new AtomicLong(), publishedRecording);
+
+        WebEventBridgeService service = new WebEventBridgeService(channelProcessingManager, playlistManager,
+                tunerManager, systemService, tunerService, recordingService, messagingTemplate, 100L);
+
+        try
+        {
+            service.start();
+            service.publishPeriodicSnapshots();
+
+            assertTrue(recordingLatch.await(1, TimeUnit.SECONDS),
+                    "Expected the new completed recording to be published to /topic/recordings");
+            assertNotNull(publishedRecording.get());
+            assertTrue("new.mp3".equals(publishedRecording.get().fileName()),
+                    "Expected the newly discovered recording to be published");
+        }
+        finally
+        {
+            service.stop();
+        }
+    }
+
     private static Listener<IDecodeEvent> extractDecodeListener(org.mockito.invocation.InvocationOnMock invocation)
     {
         return Objects.requireNonNull(invocation.getArgument(0), "decode listener is null");
@@ -149,11 +206,19 @@ class WebEventBridgeServiceTest
     }
 
     @SuppressWarnings("null")
+    private static Object payload(org.mockito.invocation.InvocationOnMock invocation)
+    {
+        return invocation.getArgument(1);
+    }
+
+    @SuppressWarnings("null")
     private static void stubConvertAndSend(SimpMessagingTemplate messagingTemplate,
                                            CountDownLatch latch,
                                            CountDownLatch channelLatch,
+                                           CountDownLatch recordingLatch,
                                            AtomicLong publishedAtNanos,
-                                           AtomicLong channelPublishedAtNanos)
+                                           AtomicLong channelPublishedAtNanos,
+                                           AtomicReference<RecordingDTO> publishedRecording)
     {
         doAnswer(invocation -> {
             String destination = destination(invocation);
@@ -166,6 +231,14 @@ class WebEventBridgeServiceTest
             {
                 channelPublishedAtNanos.set(System.nanoTime());
                 channelLatch.countDown();
+            }
+            else if("/topic/recordings".equals(destination) && payload(invocation) instanceof RecordingDTO recording)
+            {
+                publishedRecording.set(recording);
+                if(recordingLatch != null)
+                {
+                    recordingLatch.countDown();
+                }
             }
             return null;
         }).when(messagingTemplate).convertAndSend(

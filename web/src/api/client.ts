@@ -1,8 +1,34 @@
-import axios from 'axios'
+import axios, { type AxiosInstance } from 'axios'
+import {
+  type AuthTokenDto,
+  getEvents as generatedGetEvents,
+  getInfo as generatedGetInfo,
+  getLatestRelease as generatedGetLatestRelease,
+  getLogs as generatedGetLogs,
+  getPaths as generatedGetPaths,
+  getResources as generatedGetResources,
+  getStatus as generatedGetSystemStatus,
+  getStatus1 as generatedGetJmbeStatus,
+  getStatus2 as generatedGetCalibrationStatus,
+  login1 as generatedLogin,
+  logout as generatedLogout,
+  queryToken as generatedQueryToken,
+  refresh as generatedRefresh,
+  reset as generatedCalibrationReset,
+  run as generatedCalibrationRun,
+  setPath as generatedSetPath,
+  startDownload as generatedJmbeStartDownload,
+  updateCalibrationPreferences as generatedUpdateCalibrationPreferences,
+} from './generated'
+import { createClient as createGeneratedClient } from './generated/client'
 import { useAuthStore } from '../store/authStore'
 
 export const apiClient = axios.create({
   baseURL: '/api/v1',
+  headers: { 'Content-Type': 'application/json' },
+})
+
+const generatedApiAxios = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
@@ -22,83 +48,111 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
 
 // ── Auth API — separate axios instance (no interceptors to avoid refresh loops) ──
 
-export interface AuthTokenDTO {
-  accessToken: string
-  expiresIn: number
-}
+export type AuthTokenDTO = AuthTokenDto
 
 const authClient = axios.create({
-  baseURL: '/api/v1/auth',
   headers: { 'Content-Type': 'application/json' },
 })
 
+const generatedApiClient = createGeneratedClient({ axios: generatedApiAxios, baseURL: '' })
+const generatedAuthClient = createGeneratedClient({ axios: authClient, baseURL: '' })
+
+const generatedApiOptions = {
+  client: generatedApiClient,
+  throwOnError: true as const,
+}
+
+const generatedAuthOptions = {
+  client: generatedAuthClient,
+  throwOnError: true as const,
+}
+
 export const authApi = {
-  login: (username: string, password: string) =>
-    authClient.post<AuthTokenDTO>('/token', { username, password }).then(r => r.data),
-  queryToken: (accessToken: string) =>
-    authClient.post<AuthTokenDTO>('/query-token', null, {
+  login: async (username: string, password: string) => {
+    const response = await generatedLogin({
+      ...generatedAuthOptions,
+      body: { username, password },
+    })
+
+    return response.data
+  },
+  queryToken: async (accessToken: string) => {
+    const response = await generatedQueryToken({
+      ...generatedAuthOptions,
       headers: { Authorization: `Bearer ${accessToken}` },
-    }).then(r => r.data),
-  refresh: () =>
-    authClient.post<AuthTokenDTO>('/refresh').then(r => r.data),
-  logout: () =>
-    authClient.post('/logout').then(() => undefined),
+    })
+
+    return response.data
+  },
+  refresh: async () => {
+    const response = await generatedRefresh(generatedAuthOptions)
+    return response.data
+  },
+  logout: async () => {
+    await generatedLogout(generatedAuthOptions)
+    return undefined
+  },
 }
 
 // ── Bearer token request interceptor ─────────────────────────────────────────
 
-apiClient.interceptors.request.use((config) => {
-  const accessToken = useAuthStore.getState().accessToken
-  if (accessToken) {
-    config.headers['Authorization'] = `Bearer ${accessToken}`
-  }
-  return config
-})
+function applyAuthenticatedInterceptors(client: AxiosInstance) {
+  client.interceptors.request.use((config) => {
+    const accessToken = useAuthStore.getState().accessToken
+    if (accessToken) {
+      config.headers['Authorization'] = `Bearer ${accessToken}`
+    }
+    return config
+  })
+
+  client.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const originalRequest = error?.config
+
+      if (!originalRequest) {
+        return Promise.reject(error)
+      }
+
+      if (error.response?.status === 401 && !originalRequest._retried) {
+        originalRequest._retried = true
+
+        if (!refreshPromise) {
+          const { username: refreshUsername } = useAuthStore.getState()
+          refreshPromise = authApi.refresh()
+            .then(({ accessToken, expiresIn }) => {
+              useAuthStore.getState().setAccessToken(accessToken, expiresIn, refreshUsername ?? '')
+              return accessToken
+            })
+            .catch(() => {
+              useAuthStore.getState().logout()
+              return null
+            })
+            .finally(() => {
+              refreshPromise = null
+            })
+        }
+
+        const newToken = await refreshPromise
+        if (newToken) {
+          originalRequest.headers = originalRequest.headers ?? {}
+          originalRequest.headers['Authorization'] = `Bearer ${newToken}`
+          return client(originalRequest)
+        }
+      }
+
+      return Promise.reject(error)
+    },
+  )
+}
 
 // ── Silent refresh on 401 ─────────────────────────────────────────────────────
 
 // Tracks whether a refresh is already in flight to avoid parallel refresh races.
 let refreshPromise: Promise<string | null> | null = null
 
-apiClient.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error?.config
-
-    if (!originalRequest) {
-      return Promise.reject(error)
-    }
-
-    if (error.response?.status === 401 && !originalRequest._retried) {
-      originalRequest._retried = true
-
-      if (!refreshPromise) {
-        const { username: refreshUsername } = useAuthStore.getState()
-        refreshPromise = authApi.refresh()
-          .then(({ accessToken, expiresIn }) => {
-            useAuthStore.getState().setAccessToken(accessToken, expiresIn, refreshUsername ?? '')
-            return accessToken
-          })
-          .catch(() => {
-            useAuthStore.getState().logout()
-            return null
-          })
-          .finally(() => {
-            refreshPromise = null
-          })
-      }
-
-      const newToken = await refreshPromise
-      if (newToken) {
-        originalRequest.headers = originalRequest.headers ?? {}
-        originalRequest.headers['Authorization'] = `Bearer ${newToken}`
-        return apiClient(originalRequest)
-      }
-    }
-
-    return Promise.reject(error)
-  },
-)
+applyAuthenticatedInterceptors(apiClient)
+applyAuthenticatedInterceptors(generatedApiAxios)
 
 // ── Typed API helpers ─────────────────────────────────────────────────────────
 
@@ -118,6 +172,13 @@ export interface SystemInfoDTO {
   jvm: string
   jvmVendor: string
   startTimeEpochMs: number
+}
+
+export interface SystemResourcesDTO {
+  cpuPercent: number
+  heapUsedMb: number
+  heapTotalMb: number
+  threadCount: number
 }
 
 export interface SystemPathsDTO {
@@ -214,9 +275,22 @@ export interface TunerDTO {
 }
 
 export const systemApi = {
-  getStatus: () => apiClient.get<SystemStatusDTO>('/system/status').then(r => r.data),
-  getInfo: () => apiClient.get<SystemInfoDTO>('/system/info').then(r => r.data),
-  getPaths: () => apiClient.get<SystemPathsDTO>('/system/paths').then(r => r.data),
+  getStatus: async () => {
+    const response = await generatedGetSystemStatus(generatedApiOptions)
+    return response.data as SystemStatusDTO
+  },
+  getInfo: async () => {
+    const response = await generatedGetInfo(generatedApiOptions)
+    return response.data as SystemInfoDTO
+  },
+  getResources: async () => {
+    const response = await generatedGetResources(generatedApiOptions)
+    return response.data as SystemResourcesDTO
+  },
+  getPaths: async () => {
+    const response = await generatedGetPaths(generatedApiOptions)
+    return response.data as SystemPathsDTO
+  },
 }
 
 export const mapApi = {
@@ -247,6 +321,30 @@ export const channelsApi = {
   delete: (uuid: string) => apiClient.delete(`/channels/${encodeURIComponent(uuid)}`),
   start: (uuid: string) => apiClient.post<ChannelDTO>(`/channels/${encodeURIComponent(uuid)}/start`).then(r => r.data),
   stop: (uuid: string) => apiClient.post<ChannelDTO>(`/channels/${encodeURIComponent(uuid)}/stop`).then(r => r.data),
+}
+
+// ── Events ───────────────────────────────────────────────────────────────────
+
+export interface EventHistoryQuery {
+  channel?: string
+  protocol?: string
+  type?: string
+  since?: number
+}
+
+export const eventsApi = {
+  getAll: async (query: EventHistoryQuery = {}) => {
+    const response = await generatedGetEvents({
+      ...generatedApiOptions,
+      query: {
+        ...(query.channel !== undefined ? { channel: query.channel } : {}),
+        ...(query.protocol !== undefined ? { protocol: query.protocol } : {}),
+        ...(query.type !== undefined ? { type: query.type } : {}),
+        ...(query.since !== undefined ? { since: query.since } : {}),
+      },
+    })
+    return response.data as DecodeEventDTO[]
+  },
 }
 
 export const tunersApi = {
@@ -770,17 +868,18 @@ export const recordingsApi = {
 // ── Diagnostics ───────────────────────────────────────────────────────────────
 
 export const diagnosticsApi = {
-  /** POST triggers report generation; response is the file download stream. */
   downloadProcessingReport: () =>
-    apiClient.post('/diagnostics/reports/processing', null, { responseType: 'blob' })
-      .then(r => r.data as Blob),
+    apiClient.get<Blob>('/diagnostics/reports/processing', { responseType: 'blob' }).then(r => r.data),
   downloadThreadDump: () =>
-    apiClient.post('/diagnostics/reports/thread-dump', null, { responseType: 'blob' })
-      .then(r => r.data as Blob),
-  getLogs: (lines = 200, filter?: string) =>
-    apiClient.get<string[]>('/diagnostics/logs', {
-      params: { lines, ...(filter ? { filter } : {}) },
-    }).then(r => r.data),
+    apiClient.get<Blob>('/diagnostics/reports/thread-dump', { responseType: 'blob' }).then(r => r.data),
+  getLogs: async (lines = 200, filter?: string) => {
+    const response = await generatedGetLogs({
+      ...generatedApiOptions,
+      query: { lines, ...(filter ? { filter } : {}) },
+    })
+
+    return response.data as string[]
+  },
 }
 
 // ── JMBE (extended) ───────────────────────────────────────────────────────────
@@ -801,13 +900,25 @@ export interface JmbeReleaseDTO {
 }
 
 export const jmbeApi = {
-  getStatus: () => apiClient.get<JmbeStatusDTO>('/jmbe').then(r => r.data),
-  setPath: (path: string) =>
-    apiClient.put<JmbeStatusDTO>('/jmbe/path', { path }).then(r => r.data),
-  getLatestRelease: () =>
-    apiClient.get<JmbeReleaseDTO>('/jmbe/releases/latest').then(r => r.data),
-  startDownload: () =>
-    apiClient.post<JmbeStatusDTO>('/jmbe/download').then(r => r.data),
+  getStatus: async () => {
+    const response = await generatedGetJmbeStatus(generatedApiOptions)
+    return response.data as JmbeStatusDTO
+  },
+  setPath: async (path: string) => {
+    const response = await generatedSetPath({
+      ...generatedApiOptions,
+      body: { path },
+    })
+    return response.data as JmbeStatusDTO
+  },
+  getLatestRelease: async () => {
+    const response = await generatedGetLatestRelease(generatedApiOptions)
+    return response.data as unknown as JmbeReleaseDTO
+  },
+  startDownload: async () => {
+    const response = await generatedJmbeStartDownload(generatedApiOptions)
+    return response.data as JmbeStatusDTO
+  },
 }
 
 // ── Calibration ───────────────────────────────────────────────────────────────
@@ -823,14 +934,26 @@ export interface CalibrationStatusDTO {
 }
 
 export const calibrationApi = {
-  getStatus: () =>
-    apiClient.get<CalibrationStatusDTO>('/calibration/status').then(r => r.data),
-  run: () =>
-    apiClient.post<CalibrationStatusDTO>('/calibration/run').then(r => r.data),
-  reset: () =>
-    apiClient.post<CalibrationStatusDTO>('/calibration/reset').then(r => r.data),
-  updatePreferences: (prefs: { vectorEnabled?: boolean; hideDialog?: boolean }) =>
-    apiClient.put<CalibrationStatusDTO>('/calibration/preferences', prefs).then(r => r.data),
+  getStatus: async () => {
+    const response = await generatedGetCalibrationStatus(generatedApiOptions)
+    return response.data as CalibrationStatusDTO
+  },
+  run: async () => {
+    const response = await generatedCalibrationRun(generatedApiOptions)
+    return response.data as CalibrationStatusDTO
+  },
+  reset: async () => {
+    const response = await generatedCalibrationReset(generatedApiOptions)
+    return response.data as CalibrationStatusDTO
+  },
+  updatePreferences: async (prefs: { vectorEnabled?: boolean; hideDialog?: boolean }) => {
+    const response = await generatedUpdateCalibrationPreferences({
+      ...generatedApiOptions,
+      body: prefs,
+    })
+
+    return response.data as CalibrationStatusDTO
+  },
 }
 
 // ── Spectrum ───────────────────────────────────────────────────────────────────

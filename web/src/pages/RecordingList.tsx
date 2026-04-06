@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { recordingsApi, RecordingDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
+import { useStompSubscription } from '../hooks/useStompSubscription'
+import { mergeRecordingList } from '../utils/recordings'
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -35,6 +37,15 @@ export function RecordingList() {
       queryClient.invalidateQueries({ queryKey: ['recordings'] })
       setDeleteConfirm(null)
     },
+  })
+
+  useStompSubscription('/topic/recordings', msg => {
+    try {
+      const recording: RecordingDTO = JSON.parse(msg.body)
+      queryClient.setQueryData<RecordingDTO[]>(['recordings'], existing => mergeRecordingList(existing, recording))
+    } catch (error) {
+      console.warn('RecordingList: malformed STOMP message on /topic/recordings:', msg.body, error)
+    }
   })
 
   function closeDeleteModal() {

@@ -13,7 +13,10 @@
     "generate-api": "npm run openapi:pretty && openapi-ts",
     "openapi:pretty": "node scripts/openapi-spec.mjs",
     "openapi:minify:dist": "node scripts/openapi-spec.mjs --minify --output dist/specs/openapi.json",
-    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+    "e2e": "playwright test",
+    "e2e:headed": "playwright test --headed",
+    "e2e:install": "playwright install chromium"
   },
   "dependencies": {
     "@stomp/stompjs": "^7.0.0",
@@ -29,6 +32,7 @@
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "^0.95.0",
+    "@playwright/test": "^1.59.1",
     "@tailwindcss/vite": "^4.2.2",
     "@types/leaflet": "^1.9.21",
     "@types/react": "^19.0.0",

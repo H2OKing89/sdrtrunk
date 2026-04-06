@@ -1,8 +1,11 @@
-import { useState, useEffect, useRef, Fragment, type ReactNode, type ChangeEvent } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, Fragment, type ReactNode, type ChangeEvent } from 'react'
 import { NavLink, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { preferencesApi, jmbeApi, systemApi, audioApi, calibrationApi, type JmbeStatusDTO, type CalibrationStatusDTO } from '../api/client'
+import { ConfirmationModal } from '../components/common/ConfirmationModal'
+import { useDirtyGuard } from '../hooks/useDirtyGuard'
 import { useStompSubscription } from '../hooks/useStompSubscription'
+import { cloneDirtyValue, serializeDirtyValue } from '../utils/settingsDirty'
 
 // ── Section registry ──────────────────────────────────────────────────────────
 
@@ -26,6 +29,8 @@ const SECTIONS = [
 export function Settings() {
   const { section } = useParams<{ section?: string }>()
   const active = SECTIONS.some(s => s.key === section) ? section! : 'application'
+  const [sectionDirty, setSectionDirty] = useState(false)
+  const { navigationConfirmOpen, confirmNavigation, cancelNavigation } = useDirtyGuard(sectionDirty)
 
   return (
     <div className="flex gap-6">
@@ -50,19 +55,29 @@ export function Settings() {
       </aside>
 
       <div className="flex-1 min-w-0">
-        {active === 'application' && <ApplicationSection />}
-        {active === 'web'         && <WebSection />}
-        {active === 'directories' && <DirectoriesSection />}
-        {active === 'display'     && <DisplaySection />}
-        {active === 'calls'       && <CallsSection />}
-        {active === 'recording'   && <RecordingSection />}
-        {active === 'mp3'         && <Mp3Section />}
-        {active === 'tuners'      && <TunersSection />}
-        {active === 'audio'       && <AudioSection />}
-        {active === 'talkgroups'  && <TalkgroupsSection />}
-        {active === 'jmbe'        && <JmbeSection />}
+        {active === 'application' && <ApplicationSection onDirtyChange={setSectionDirty} />}
+        {active === 'web'         && <WebSection onDirtyChange={setSectionDirty} />}
+        {active === 'directories' && <DirectoriesSection onDirtyChange={setSectionDirty} />}
+        {active === 'display'     && <DisplaySection onDirtyChange={setSectionDirty} />}
+        {active === 'calls'       && <CallsSection onDirtyChange={setSectionDirty} />}
+        {active === 'recording'   && <RecordingSection onDirtyChange={setSectionDirty} />}
+        {active === 'mp3'         && <Mp3Section onDirtyChange={setSectionDirty} />}
+        {active === 'tuners'      && <TunersSection onDirtyChange={setSectionDirty} />}
+        {active === 'audio'       && <AudioSection onDirtyChange={setSectionDirty} />}
+        {active === 'talkgroups'  && <TalkgroupsSection onDirtyChange={setSectionDirty} />}
+        {active === 'jmbe'        && <JmbeSection onDirtyChange={setSectionDirty} />}
         {active === 'calibration' && <CalibrationSection />}
       </div>
+
+      {navigationConfirmOpen && (
+        <ConfirmationModal
+          title="Discard unsaved settings changes?"
+          description="You have unsaved settings changes. If you navigate away, those changes will be lost."
+          confirmLabel="Discard"
+          onConfirm={confirmNavigation}
+          onCancel={cancelNavigation}
+        />
+      )}
     </div>
   )
 }
@@ -113,6 +128,34 @@ function useSaveState() {
   }
 
   return { saveError, saved, onSuccess, onError, reset }
+}
+
+type DirtyChangeHandler = (dirty: boolean) => void
+
+interface DirtyAwareSectionProps {
+  onDirtyChange: DirtyChangeHandler
+}
+
+function useSectionDirtyState(currentValue: unknown, onDirtyChange: DirtyChangeHandler) {
+  const savedValueRef = useRef<string | null>(null)
+  const serializedCurrent = useMemo(() => serializeDirtyValue(currentValue), [currentValue])
+
+  const syncSaved = useCallback((value: unknown) => {
+    savedValueRef.current = serializeDirtyValue(value)
+    onDirtyChange(false)
+  }, [onDirtyChange])
+
+  const isDirty = savedValueRef.current !== null && serializedCurrent !== null && serializedCurrent !== savedValueRef.current
+
+  useEffect(() => {
+    onDirtyChange(isDirty)
+
+    return () => {
+      onDirtyChange(false)
+    }
+  }, [isDirty, onDirtyChange])
+
+  return { syncSaved }
 }
 
 // ── Shared presentational components ─────────────────────────────────────────
@@ -184,17 +227,22 @@ interface AppForm {
   automaticDiagnosticMonitoring: boolean
 }
 
-function ApplicationSection() {
+function ApplicationSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const { data, isLoading, error, mutation } = usePrefSection('application')
   const [form, setForm] = useState<AppForm | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const { syncSaved } = useSectionDirtyState(form, onDirtyChange)
 
   useEffect(() => {
-    if (data) setForm({
-      channelAutoStartTimeout:       (data.channelAutoStartTimeout as number)  ?? 0,
-      automaticDiagnosticMonitoring: (data.automaticDiagnosticMonitoring as boolean) ?? false,
-    })
-  }, [data])
+    if (data) {
+      const initialForm: AppForm = {
+        channelAutoStartTimeout:       (data.channelAutoStartTimeout as number)  ?? 0,
+        automaticDiagnosticMonitoring: (data.automaticDiagnosticMonitoring as boolean) ?? false,
+      }
+      setForm(initialForm)
+      syncSaved(initialForm)
+    }
+  }, [data, syncSaved])
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -221,7 +269,17 @@ function ApplicationSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => {
+          const nextForm = cloneDirtyValue(form)
+          reset()
+          mutation.mutate(nextForm as unknown as Record<string, unknown>, {
+            onSuccess: () => {
+              syncSaved(nextForm)
+              onSuccess()
+            },
+            onError,
+          })
+        }}
       />
     </div>
   )
@@ -241,24 +299,29 @@ interface WebForm {
   eventBatchMs: number | ''
 }
 
-function WebSection() {
+function WebSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const { data, isLoading, error, mutation } = usePrefSection('web')
   const [form, setForm] = useState<WebForm | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const { syncSaved } = useSectionDirtyState(form, onDirtyChange)
 
   useEffect(() => {
-    if (data) setForm({
-      enabled:              (data.enabled as boolean)       ?? true,
-      port:                 (data.port as number)           ?? 8080,
-      bindAddress:          (data.bindAddress as string)    ?? '',
-      authEnabled:          (data.authEnabled as boolean)   ?? false,
-      username:             (data.username as string)       ?? '',
-      httpsEnabled:         (data.httpsEnabled as boolean)  ?? false,
-      keystorePath:         (data.keystorePath as string)   ?? '',
-      mutationRateLimitRps: (data.mutationRateLimitRps as number) ?? 10,
-      eventBatchMs:         (data.eventBatchMs as number)   ?? 1000,
-    })
-  }, [data])
+    if (data) {
+      const initialForm: WebForm = {
+        enabled:              (data.enabled as boolean)       ?? true,
+        port:                 (data.port as number)           ?? 8080,
+        bindAddress:          (data.bindAddress as string)    ?? '',
+        authEnabled:          (data.authEnabled as boolean)   ?? false,
+        username:             (data.username as string)       ?? '',
+        httpsEnabled:         (data.httpsEnabled as boolean)  ?? false,
+        keystorePath:         (data.keystorePath as string)   ?? '',
+        mutationRateLimitRps: (data.mutationRateLimitRps as number) ?? 10,
+        eventBatchMs:         (data.eventBatchMs as number)   ?? 1000,
+      }
+      setForm(initialForm)
+      syncSaved(initialForm)
+    }
+  }, [data, syncSaved])
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -317,14 +380,20 @@ function WebSection() {
       <SaveBtn
         isPending={mutation.isPending}
         onClick={() => {
-          reset()
-          const cleaned = {
-            ...form,
+          const nextForm: WebForm = {
+            ...cloneDirtyValue(form),
             port: form.port === '' ? 8080 : form.port,
             mutationRateLimitRps: form.mutationRateLimitRps === '' ? 10 : form.mutationRateLimitRps,
             eventBatchMs: form.eventBatchMs === '' ? 1000 : form.eventBatchMs,
           }
-          mutation.mutate(cleaned as unknown as Record<string, unknown>, { onSuccess, onError })
+          reset()
+          mutation.mutate(nextForm as unknown as Record<string, unknown>, {
+            onSuccess: () => {
+              syncSaved(nextForm)
+              onSuccess()
+            },
+            onError,
+          })
         }}
       />
     </div>
@@ -351,7 +420,7 @@ const DIR_FIELDS: { key: keyof DirsForm; label: string }[] = [
   { key: 'streaming',       label: 'Streaming' },
 ]
 
-function DirectoriesSection() {
+function DirectoriesSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const { data, isLoading, error, mutation } = usePrefSection('directories')
   const { data: sysPaths } = useQuery({
     queryKey: ['system', 'paths'],
@@ -360,17 +429,22 @@ function DirectoriesSection() {
   })
   const [form, setForm] = useState<DirsForm | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const { syncSaved } = useSectionDirtyState(form, onDirtyChange)
 
   useEffect(() => {
-    if (data) setForm({
-      applicationLogs: (data.applicationLogs as string) ?? '',
-      recordings:      (data.recordings as string)      ?? '',
-      eventLogs:       (data.eventLogs as string)       ?? '',
-      screenCaptures:  (data.screenCaptures as string)  ?? '',
-      playlists:       (data.playlists as string)       ?? '',
-      streaming:       (data.streaming as string)       ?? '',
-    })
-  }, [data])
+    if (data) {
+      const initialForm: DirsForm = {
+        applicationLogs: (data.applicationLogs as string) ?? '',
+        recordings:      (data.recordings as string)      ?? '',
+        eventLogs:       (data.eventLogs as string)       ?? '',
+        screenCaptures:  (data.screenCaptures as string)  ?? '',
+        playlists:       (data.playlists as string)       ?? '',
+        streaming:       (data.streaming as string)       ?? '',
+      }
+      setForm(initialForm)
+      syncSaved(initialForm)
+    }
+  }, [data, syncSaved])
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -392,7 +466,17 @@ function DirectoriesSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => {
+          const nextForm = cloneDirtyValue(form)
+          reset()
+          mutation.mutate(nextForm as unknown as Record<string, unknown>, {
+            onSuccess: () => {
+              syncSaved(nextForm)
+              onSuccess()
+            },
+            onError,
+          })
+        }}
       />
       {sysPaths && (
         <details className="text-xs text-gray-500">
@@ -421,14 +505,19 @@ const TIMESTAMP_FORMATS = [
   'TIME_COMPACT', 'TIME_COLONS', 'TIME_MILLIS', 'TIME_SECONDS',
 ]
 
-function DisplaySection() {
+function DisplaySection({ onDirtyChange }: DirtyAwareSectionProps) {
   const { data, isLoading, error, mutation } = usePrefSection('display')
   const [timestampFormat, setTimestampFormat] = useState('TIMESTAMP_DEFAULT')
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const { syncSaved } = useSectionDirtyState(timestampFormat, onDirtyChange)
 
   useEffect(() => {
-    if (data) setTimestampFormat((data.timestampFormat as string) ?? 'TIMESTAMP_DEFAULT')
-  }, [data])
+    if (data) {
+      const initialValue = (data.timestampFormat as string) ?? 'TIMESTAMP_DEFAULT'
+      setTimestampFormat(initialValue)
+      syncSaved(initialValue)
+    }
+  }, [data, syncSaved])
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -451,8 +540,15 @@ function DisplaySection() {
       <SaveBtn
         isPending={mutation.isPending}
         onClick={() => {
+          const nextValue = cloneDirtyValue(timestampFormat)
           reset()
-          mutation.mutate({ timestampFormat }, { onSuccess, onError })
+          mutation.mutate({ timestampFormat: nextValue }, {
+            onSuccess: () => {
+              syncSaved(nextValue)
+              onSuccess()
+            },
+            onError,
+          })
         }}
       />
     </div>
@@ -469,20 +565,25 @@ interface CallsForm {
   duplicateStreamingSuppressionEnabled: boolean
 }
 
-function CallsSection() {
+function CallsSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const { data, isLoading, error, mutation } = usePrefSection('calls')
   const [form, setForm] = useState<CallsForm | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const { syncSaved } = useSectionDirtyState(form, onDirtyChange)
 
   useEffect(() => {
-    if (data) setForm({
-      duplicateCallDetectionByTalkgroupEnabled: (data.duplicateCallDetectionByTalkgroupEnabled as boolean) ?? false,
-      duplicateCallDetectionByRadioEnabled:     (data.duplicateCallDetectionByRadioEnabled as boolean)     ?? false,
-      duplicatePlaybackSuppressionEnabled:      (data.duplicatePlaybackSuppressionEnabled as boolean)      ?? false,
-      duplicateRecordingSuppressionEnabled:     (data.duplicateRecordingSuppressionEnabled as boolean)     ?? false,
-      duplicateStreamingSuppressionEnabled:     (data.duplicateStreamingSuppressionEnabled as boolean)     ?? false,
-    })
-  }, [data])
+    if (data) {
+      const initialForm: CallsForm = {
+        duplicateCallDetectionByTalkgroupEnabled: (data.duplicateCallDetectionByTalkgroupEnabled as boolean) ?? false,
+        duplicateCallDetectionByRadioEnabled:     (data.duplicateCallDetectionByRadioEnabled as boolean)     ?? false,
+        duplicatePlaybackSuppressionEnabled:      (data.duplicatePlaybackSuppressionEnabled as boolean)      ?? false,
+        duplicateRecordingSuppressionEnabled:     (data.duplicateRecordingSuppressionEnabled as boolean)     ?? false,
+        duplicateStreamingSuppressionEnabled:     (data.duplicateStreamingSuppressionEnabled as boolean)     ?? false,
+      }
+      setForm(initialForm)
+      syncSaved(initialForm)
+    }
+  }, [data, syncSaved])
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -527,7 +628,17 @@ function CallsSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => {
+          const nextForm = cloneDirtyValue(form)
+          reset()
+          mutation.mutate(nextForm as unknown as Record<string, unknown>, {
+            onSuccess: () => {
+              syncSaved(nextForm)
+              onSuccess()
+            },
+            onError,
+          })
+        }}
       />
     </div>
   )
@@ -535,14 +646,19 @@ function CallsSection() {
 
 // ── Recording section ─────────────────────────────────────────────────────────
 
-function RecordingSection() {
+function RecordingSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const { data, isLoading, error, mutation } = usePrefSection('recording')
   const [audioRecordFormat, setAudioRecordFormat] = useState('WAVE')
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const { syncSaved } = useSectionDirtyState(audioRecordFormat, onDirtyChange)
 
   useEffect(() => {
-    if (data) setAudioRecordFormat((data.audioRecordFormat as string) ?? 'WAVE')
-  }, [data])
+    if (data) {
+      const initialValue = (data.audioRecordFormat as string) ?? 'WAVE'
+      setAudioRecordFormat(initialValue)
+      syncSaved(initialValue)
+    }
+  }, [data, syncSaved])
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -566,8 +682,15 @@ function RecordingSection() {
       <SaveBtn
         isPending={mutation.isPending}
         onClick={() => {
+          const nextValue = cloneDirtyValue(audioRecordFormat)
           reset()
-          mutation.mutate({ audioRecordFormat }, { onSuccess, onError })
+          mutation.mutate({ audioRecordFormat: nextValue }, {
+            onSuccess: () => {
+              syncSaved(nextValue)
+              onSuccess()
+            },
+            onError,
+          })
         }}
       />
     </div>
@@ -582,17 +705,22 @@ const SAMPLE_RATES = [
   'SR_32_8000', 'SR_32_16000', 'SR_32_22050', 'SR_32_44100',
 ]
 
-function Mp3Section() {
+function Mp3Section({ onDirtyChange }: DirtyAwareSectionProps) {
   const { data, isLoading, error, mutation } = usePrefSection('mp3')
   const [form, setForm] = useState<{ mp3Setting: string; audioSampleRate: string } | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const { syncSaved } = useSectionDirtyState(form, onDirtyChange)
 
   useEffect(() => {
-    if (data) setForm({
-      mp3Setting:      (data.mp3Setting as string)      ?? 'CBR_32',
-      audioSampleRate: (data.audioSampleRate as string) ?? 'SR_8000',
-    })
-  }, [data])
+    if (data) {
+      const initialForm = {
+        mp3Setting:      (data.mp3Setting as string)      ?? 'CBR_32',
+        audioSampleRate: (data.audioSampleRate as string) ?? 'SR_8000',
+      }
+      setForm(initialForm)
+      syncSaved(initialForm)
+    }
+  }, [data, syncSaved])
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -624,7 +752,17 @@ function Mp3Section() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => {
+          const nextForm = cloneDirtyValue(form)
+          reset()
+          mutation.mutate(nextForm as unknown as Record<string, unknown>, {
+            onSuccess: () => {
+              syncSaved(nextForm)
+              onSuccess()
+            },
+            onError,
+          })
+        }}
       />
     </div>
   )
@@ -632,17 +770,22 @@ function Mp3Section() {
 
 // ── Tuners section ────────────────────────────────────────────────────────────
 
-function TunersSection() {
+function TunersSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const { data, isLoading, error, mutation } = usePrefSection('tuners')
   const [form, setForm] = useState<{ channelizerType: string; rspDuoSelectionMode: string } | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const { syncSaved } = useSectionDirtyState(form, onDirtyChange)
 
   useEffect(() => {
-    if (data) setForm({
-      channelizerType:     (data.channelizerType as string)     ?? 'POLYPHASE',
-      rspDuoSelectionMode: (data.rspDuoSelectionMode as string) ?? 'DUAL',
-    })
-  }, [data])
+    if (data) {
+      const initialForm = {
+        channelizerType:     (data.channelizerType as string)     ?? 'POLYPHASE',
+        rspDuoSelectionMode: (data.rspDuoSelectionMode as string) ?? 'DUAL',
+      }
+      setForm(initialForm)
+      syncSaved(initialForm)
+    }
+  }, [data, syncSaved])
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -677,7 +820,17 @@ function TunersSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => {
+          const nextForm = cloneDirtyValue(form)
+          reset()
+          mutation.mutate(nextForm as unknown as Record<string, unknown>, {
+            onSuccess: () => {
+              syncSaved(nextForm)
+              onSuccess()
+            },
+            onError,
+          })
+        }}
       />
     </div>
   )
@@ -690,12 +843,13 @@ interface AudioForm {
   useAudioSegmentDropTone:  boolean
 }
 
-function AudioSection() {
+function AudioSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const queryClient = useQueryClient()
   const { data, isLoading, error, mutation } = usePrefSection('audio')
   const [form, setForm] = useState<AudioForm | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
   const [deviceError, setDeviceError] = useState<string | null>(null)
+  const { syncSaved } = useSectionDirtyState(form, onDirtyChange)
 
   // Device management
   const { data: devices } = useQuery({
@@ -716,11 +870,15 @@ function AudioSection() {
   })
 
   useEffect(() => {
-    if (data) setForm({
-      useAudioSegmentStartTone: (data.useAudioSegmentStartTone as boolean) ?? false,
-      useAudioSegmentDropTone:  (data.useAudioSegmentDropTone as boolean)  ?? false,
-    })
-  }, [data])
+    if (data) {
+      const initialForm: AudioForm = {
+        useAudioSegmentStartTone: (data.useAudioSegmentStartTone as boolean) ?? false,
+        useAudioSegmentDropTone:  (data.useAudioSegmentDropTone as boolean)  ?? false,
+      }
+      setForm(initialForm)
+      syncSaved(initialForm)
+    }
+  }, [data, syncSaved])
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -745,7 +903,17 @@ function AudioSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => {
+          const nextForm = cloneDirtyValue(form)
+          reset()
+          mutation.mutate(nextForm as unknown as Record<string, unknown>, {
+            onSuccess: () => {
+              syncSaved(nextForm)
+              onSuccess()
+            },
+            onError,
+          })
+        }}
       />
 
       {/* Output device picker */}
@@ -798,10 +966,11 @@ interface ProtocolEntry {
 
 type TalkgroupsForm = Record<string, ProtocolEntry>
 
-function TalkgroupsSection() {
+function TalkgroupsSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const { data, isLoading, error, mutation } = usePrefSection('talkgroups')
   const [form, setForm] = useState<TalkgroupsForm | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const { syncSaved } = useSectionDirtyState(form, onDirtyChange)
 
   useEffect(() => {
     if (!data) return
@@ -817,7 +986,8 @@ function TalkgroupsSection() {
       }
     }
     setForm(next)
-  }, [data])
+    syncSaved(next)
+  }, [data, syncSaved])
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
@@ -865,7 +1035,17 @@ function TalkgroupsSection() {
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
-        onClick={() => { reset(); mutation.mutate(form as unknown as Record<string, unknown>, { onSuccess, onError }) }}
+        onClick={() => {
+          const nextForm = cloneDirtyValue(form)
+          reset()
+          mutation.mutate(nextForm as unknown as Record<string, unknown>, {
+            onSuccess: () => {
+              syncSaved(nextForm)
+              onSuccess()
+            },
+            onError,
+          })
+        }}
       />
     </div>
   )
@@ -873,7 +1053,7 @@ function TalkgroupsSection() {
 
 // ── JMBE section ──────────────────────────────────────────────────────────────
 
-function JmbeSection() {
+function JmbeSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const queryClient = useQueryClient()
   const { data, isLoading, error } = useQuery({
     queryKey: ['jmbe'],
@@ -885,10 +1065,15 @@ function JmbeSection() {
   const [releaseChecking, setReleaseChecking] = useState(false)
   const [buildStatus, setBuildStatus] = useState<JmbeStatusDTO | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const { syncSaved } = useSectionDirtyState(libraryPath, onDirtyChange)
 
   useEffect(() => {
-    if (data) setLibraryPath(data.libraryPath ?? '')
-  }, [data])
+    if (data) {
+      const initialPath = data.libraryPath ?? ''
+      setLibraryPath(initialPath)
+      syncSaved(initialPath)
+    }
+  }, [data, syncSaved])
 
   // Sync build status from initial query data
   useEffect(() => {
@@ -966,7 +1151,17 @@ function JmbeSection() {
       </Card>
       <SaveBtn
         isPending={saveMutation.isPending}
-        onClick={() => { reset(); saveMutation.mutate(libraryPath) }}
+        onClick={() => {
+          const nextPath = cloneDirtyValue(libraryPath)
+          reset()
+          saveMutation.mutate(nextPath, {
+            onSuccess: () => {
+              syncSaved(nextPath)
+              onSuccess()
+            },
+            onError,
+          })
+        }}
       />
 
       {/* Download & Build */}

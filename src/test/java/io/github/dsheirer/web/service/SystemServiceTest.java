@@ -19,14 +19,15 @@
 
 package io.github.dsheirer.web.service;
 
-import io.github.dsheirer.monitor.ResourceMonitor;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.source.tuner.manager.TunerManager;
+import io.github.dsheirer.web.dto.SystemResourcesDTO;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 class SystemServiceTest
@@ -34,29 +35,38 @@ class SystemServiceTest
     @Test
     void constructor_rejectsNullDependencies()
     {
-        ResourceMonitor resourceMonitor = mock(ResourceMonitor.class);
         PlaylistManager playlistManager = mock(PlaylistManager.class);
         TunerManager tunerManager = mock(TunerManager.class);
         UserPreferences userPreferences = mock(UserPreferences.class);
 
-        assertConstructorThrowsNull(null, playlistManager, tunerManager, userPreferences,
-                "resourceMonitor must not be null");
-        assertConstructorThrowsNull(resourceMonitor, null, tunerManager, userPreferences,
+        assertConstructorThrowsNull(null, tunerManager, userPreferences,
                 "playlistManager must not be null");
-        assertConstructorThrowsNull(resourceMonitor, playlistManager, null, userPreferences,
+        assertConstructorThrowsNull(playlistManager, null, userPreferences,
                 "tunerManager must not be null");
-        assertConstructorThrowsNull(resourceMonitor, playlistManager, tunerManager, null,
+        assertConstructorThrowsNull(playlistManager, tunerManager, null,
                 "userPreferences must not be null");
     }
 
-    private static void assertConstructorThrowsNull(ResourceMonitor resourceMonitor,
-                                                    PlaylistManager playlistManager,
+    @Test
+    void getResources_heapMetricsAreNonZero()
+    {
+        SystemService service = new SystemService(
+                mock(PlaylistManager.class), mock(TunerManager.class), mock(UserPreferences.class));
+
+        SystemResourcesDTO dto = service.getResources();
+
+        assertTrue(dto.getHeapTotalMb() > 0, "heapTotalMb should be positive");
+        assertTrue(dto.getHeapUsedMb() >= 0, "heapUsedMb should be non-negative");
+        assertTrue(dto.getHeapUsedMb() <= dto.getHeapTotalMb(), "heapUsedMb must not exceed heapTotalMb");
+    }
+
+    private static void assertConstructorThrowsNull(PlaylistManager playlistManager,
                                                     TunerManager tunerManager,
                                                     UserPreferences userPreferences,
                                                     String expectedMessage)
     {
         NullPointerException exception = assertThrows(NullPointerException.class,
-                () -> new SystemService(resourceMonitor, playlistManager, tunerManager, userPreferences));
+                () -> new SystemService(playlistManager, tunerManager, userPreferences));
         assertEquals(expectedMessage, exception.getMessage());
     }
 }

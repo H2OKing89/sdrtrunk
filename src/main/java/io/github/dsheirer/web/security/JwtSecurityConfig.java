@@ -79,7 +79,12 @@ public class JwtSecurityConfig
      *   <li>{@code connect-src 'self' ws: wss:} — permits same-origin REST <em>and</em> WebSocket
      *       (STOMP/SockJS, spectrum) regardless of host IP, which is required for LAN deployments
      *       where the browser connects via a local IP address rather than {@code localhost}.</li>
-     *   <li>{@code img-src 'self' data: blob:} — allows inline icons (data URIs) and map tile blobs.</li>
+    *   <li>{@code img-src 'self' data: blob: https://*.tile.openstreetmap.org} — allows inline
+    *       icons (data URIs), blob-backed images, and the OpenStreetMap tiles used by
+    *       {@code MapView}.</li>
+     *   <li>{@code media-src 'self' blob:} — allows the audio player to load audio from
+     *       same-origin REST endpoints and from {@code blob:} object URLs created by the
+     *       frontend when buffering audio chunks.</li>
      *   <li>{@code style-src 'self' 'unsafe-inline'} — required by Tailwind CSS 4 inline styles until
      *       nonce-based style injection is threaded through the build pipeline.</li>
      *   <li>{@code font-src 'self'} — self-hosted fonts only.</li>
@@ -90,7 +95,8 @@ public class JwtSecurityConfig
     static final String CSP_POLICY =
         "default-src 'self'; " +
         "connect-src 'self' ws: wss:; " +
-        "img-src 'self' data: blob:; " +
+        "img-src 'self' data: blob: https://*.tile.openstreetmap.org; " +
+        "media-src 'self' blob:; " +
         "script-src 'self'; " +
         "style-src 'self' 'unsafe-inline'; " +
         "font-src 'self'; " +

@@ -25,12 +25,15 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockFilterChain;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.header.HeaderWriterFilter;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -153,9 +156,27 @@ class JwtSecurityConfigTest
 
         assertTrue(policy.contains("default-src 'self'"), "CSP must set default-src 'self'");
         assertTrue(policy.contains("connect-src 'self' ws: wss:"), "CSP must permit ws: and wss: for WebSocket");
+        assertTrue(policy.contains("img-src 'self' data: blob: https://*.tile.openstreetmap.org"),
+                "CSP must permit OpenStreetMap tile images used by MapView");
+        assertTrue(policy.contains("media-src 'self' blob:"), "CSP must permit blob: media for audio player");
         assertTrue(policy.contains("script-src 'self'"), "CSP must restrict scripts to same-origin");
         assertTrue(policy.contains("object-src 'none'"), "CSP must block plugin objects");
         assertTrue(policy.contains("frame-ancestors 'none'"), "CSP must block framing");
+    }
+
+    @Test
+    void cspHeaderWriter_emitsConfiguredPolicy() throws Exception
+    {
+        ContentSecurityPolicyHeaderWriter cspWriter =
+                new ContentSecurityPolicyHeaderWriter(JwtSecurityConfig.CSP_POLICY);
+        HeaderWriterFilter filter = new HeaderWriterFilter(java.util.List.of(cspWriter));
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/dashboard");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, new MockFilterChain());
+
+        assertEquals(JwtSecurityConfig.CSP_POLICY, response.getHeader("Content-Security-Policy"));
     }
 
     private static JwtSecurityConfig newConfig(UserPreferences userPreferences, String passwordOverride)

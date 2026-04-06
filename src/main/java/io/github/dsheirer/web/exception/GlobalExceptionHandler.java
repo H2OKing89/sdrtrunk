@@ -95,6 +95,14 @@ public class GlobalExceptionHandler
         return pd;
     }
 
+    @ExceptionHandler(FxThreadTimeoutException.class)
+    public ProblemDetail handleFxThreadTimeout(FxThreadTimeoutException ex)
+    {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+        pd.setType(errorType("urn:sdrtrunk:error:fx-timeout"));
+        return pd;
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidation(MethodArgumentNotValidException ex)
     {

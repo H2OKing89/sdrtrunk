@@ -1,7 +1,7 @@
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type DecodeEventDTO, type MessageHistoryDTO, type SignalQualityDTO } from '../api/client'
+import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type ChannelStateDTO, type DecodeEventDTO, type MessageHistoryDTO, type SignalQualityDTO } from '../api/client'
 import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { stampEvents, type StableEvent } from '../utils/stableEvents'
@@ -166,6 +166,7 @@ export function ChannelDetail() {
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [liveEvents, setLiveEvents] = useState<StableEvent[]>([])
   const [signal, setSignal] = useState<SignalQualityDTO | null>(null)
+  const [processingOverride, setProcessingOverride] = useState<boolean | null>(null)
   const [historySeeded, setHistorySeeded] = useState(false)
   // Shared ref so ChannelEditor can advertise dirty state and the delete mutation
   // can clear it before programmatic navigation, preventing a spurious blocker dialog.
@@ -192,7 +193,6 @@ export function ChannelDetail() {
       return channelsApi.getById(numericId)
     },
     enabled: !!channelIdentifier,
-    refetchInterval: 5_000,
   })
 
   const channelUuid = channel?.uuid ?? (routeUsesUuid ? channelIdentifier : null)
@@ -219,6 +219,7 @@ export function ChannelDetail() {
   useEffect(() => {
     setLiveEvents([])
     setSignal(null)
+    setProcessingOverride(null)
     setHistorySeeded(false)
   }, [channelIdentifier])
 
@@ -268,7 +269,22 @@ export function ChannelDetail() {
     }
   }, [channelUuid])
 
-  useStompSubscription('/topic/channels/signal', onSignalMessage, !!channelUuid && !!channel?.processing)
+  useStompSubscription('/topic/channels/state', (msg) => {
+    let state: ChannelStateDTO
+    try {
+      state = JSON.parse(msg.body)
+    } catch {
+      console.warn('ChannelDetail: malformed ChannelStateDTO payload', msg.body)
+      return
+    }
+    if (state.uuid === channelUuid) {
+      setProcessingOverride(state.processing)
+    }
+  }, !!channelUuid)
+
+  const isProcessing = processingOverride ?? channel?.processing ?? false
+
+  useStompSubscription('/topic/channels/signal', onSignalMessage, !!channelUuid && isProcessing)
 
   const startMutation = useMutation({
     mutationFn: (uuid: string) => channelsApi.start(uuid),
@@ -332,7 +348,7 @@ export function ChannelDetail() {
           <h1 className="text-xl font-bold text-white">{channel.name}</h1>
         </div>
         <div className="flex gap-2">
-          {channel.processing ? (
+          {isProcessing ? (
             <button
               onClick={() => {
                 if (supportsUuidActions) {
@@ -403,7 +419,7 @@ export function ChannelDetail() {
 
       <div className="rounded-lg border border-gray-800 bg-gray-900 divide-y divide-gray-800">
         <Row label="Status">
-          {channel.processing ? (
+          {isProcessing ? (
             <span className="inline-flex items-center gap-1.5 text-green-400">
               <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
               Active
@@ -440,7 +456,7 @@ export function ChannelDetail() {
         <Row label="UUID">{uuid || '—'}</Row>
       </div>
 
-      {channel.processing && signal && (
+      {isProcessing && signal && (
         <SignalQualityPanel signal={signal} />
       )}
 

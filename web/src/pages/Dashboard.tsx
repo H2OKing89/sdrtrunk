@@ -1,12 +1,13 @@
-import { startTransition, useEffect, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { channelsApi, systemApi } from '../api/client'
-import type { ChannelStateDTO, DecodeEventDTO, SystemStatusDTO } from '../api/client'
+import type { ChannelStateDTO } from '../api/client'
 import { CaptureViewButton } from '../components/common/CaptureViewButton'
-import { useStompSubscription } from '../hooks/useStompSubscription'
+import { useChannelState } from '../hooks/useChannelState'
+import { useLiveEvents } from '../hooks/useLiveEvents'
+import { useSystemStatus } from '../hooks/useSystemStatus'
 import { useStompStore } from '../store/stompStore'
-import { stampEvents, type StableEvent } from '../utils/stableEvents'
 
 const MAX_RECENT_EVENTS = 12
 
@@ -43,97 +44,23 @@ export function Dashboard() {
     staleTime: Infinity,
   })
 
-  const [liveStatus, setLiveStatus] = useState<SystemStatusDTO | null>(null)
-  const [recentEvents, setRecentEvents] = useState<StableEvent[]>([])
-  const [activeChannels, setActiveChannels] = useState<Map<string, ChannelStateDTO>>(new Map())
+  const channelStateSeed = useMemo<ChannelStateDTO[]>(() =>
+    activeSeed.map((channel, index) => ({
+      uuid: channel.uuid ?? (channel.id != null ? String(channel.id) : `missing-${index}`),
+      name: channel.name,
+      processing: channel.processing,
+      event: 'SNAPSHOT',
+    })),
+    [activeSeed],
+  )
 
-  useEffect(() => {
-    if (!statusSeed || connected) {
-      return
-    }
-
-    setLiveStatus(statusSeed)
-  }, [connected, statusSeed])
-
-  useEffect(() => {
-    if (connected) {
-      return
-    }
-
-    const seeded = new Map<string, ChannelStateDTO>()
-    activeSeed.forEach((channel, index) => {
-      const key = channel.uuid
-        ?? (channel.id != null ? String(channel.id) : `missing-${index}`)
-      seeded.set(key, {
-        uuid: key,
-        name: channel.name,
-        processing: channel.processing,
-        event: 'SNAPSHOT',
-      })
-    })
-    setActiveChannels(seeded)
-  }, [activeSeed, connected])
-
-  useStompSubscription('/topic/system/status', msg => {
-    try {
-      startTransition(() => {
-        setLiveStatus(JSON.parse(msg.body) as SystemStatusDTO)
-      })
-    } catch {
-      console.warn('Dashboard: malformed STOMP message on /topic/system/status:', msg.body)
-    }
-  })
-
-  useStompSubscription('/topic/events', msg => {
-    let batch: DecodeEventDTO[]
-    try {
-      batch = JSON.parse(msg.body)
-    } catch {
-      console.warn('Dashboard: malformed STOMP message on /topic/events:', msg.body)
-      return
-    }
-
-    startTransition(() => {
-      setRecentEvents(prev => {
-        const stamped = stampEvents(batch)
-        const next = [...stamped, ...prev]
-        return next.length > MAX_RECENT_EVENTS ? next.slice(0, MAX_RECENT_EVENTS) : next
-      })
-    })
-  })
-
-  useStompSubscription('/topic/channels/state', msg => {
-    let state: ChannelStateDTO
-    try {
-      state = JSON.parse(msg.body)
-    } catch {
-      console.warn('Dashboard: malformed STOMP message on /topic/channels/state:', msg.body)
-      return
-    }
-
-    if (!state.uuid) {
-      console.warn('Dashboard: received channel state without uuid; ignoring payload', state)
-      return
-    }
-    const channelUuid = state.uuid
-
-    startTransition(() => {
-      setActiveChannels(prev => {
-        const next = new Map(prev)
-        if (state.processing) {
-          next.set(channelUuid, state)
-        } else {
-          next.delete(channelUuid)
-        }
-        return next
-      })
-    })
-  })
+  const status = useSystemStatus(statusSeed ?? null)
+  const recentEvents = useLiveEvents('/topic/events', MAX_RECENT_EVENTS)
+  const activeChannels = useChannelState(channelStateSeed)
 
   if (isLoading) return <p className="text-gray-400">Loading…</p>
   if (error) return <p className="text-red-400">Failed to load system status</p>
 
-  const status = liveStatus ?? statusSeed
   const activeEntries = Array.from(activeChannels.entries())
   const activeList = activeEntries.map(([, channel]) => channel)
   const uptimeHours = status && Number.isFinite(status.uptimeSeconds)

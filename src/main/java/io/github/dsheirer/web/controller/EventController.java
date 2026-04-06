@@ -1,0 +1,57 @@
+/*
+ * *****************************************************************************
+ * Copyright (C) 2014-2026 Dennis Sheirer
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ * ****************************************************************************
+ */
+
+package io.github.dsheirer.web.controller;
+
+import io.github.dsheirer.web.dto.DecodeEventDTO;
+import io.github.dsheirer.web.service.EventService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * REST controller for aggregated retained decode-event history.
+ */
+@RestController
+@RequestMapping("/api/v1/events")
+@Tag(name = "Events", description = "Aggregated retained decode-event history")
+public class EventController
+{
+    private final EventService mEventService;
+
+    public EventController(EventService eventService)
+    {
+        mEventService = eventService;
+    }
+
+    @GetMapping
+    @Operation(summary = "Get aggregated retained decode events")
+    public ResponseEntity<List<DecodeEventDTO>> getEvents(@RequestParam(required = false) String channel,
+                                                          @RequestParam(required = false) String protocol,
+                                                          @RequestParam(required = false, name = "type") String eventType,
+                                                          @RequestParam(required = false) Long since)
+    {
+        return ResponseEntity.ok(mEventService.getEvents(channel, protocol, eventType, since));
+    }
+}

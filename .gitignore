@@ -33,6 +33,8 @@ hs_err_pid*
 ### React / Vite frontend
 web/node_modules/
 web/dist/
+web/playwright-report/
+web/test-results/
 web/.env.local
 web/.env.*.local
 

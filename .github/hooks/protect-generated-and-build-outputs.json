@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "type": "command",
+        "linux": "python3 scripts/hooks/protect_generated_outputs.py",
+        "osx": "python3 scripts/hooks/protect_generated_outputs.py",
+        "windows": "py -3 scripts\\hooks\\protect_generated_outputs.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

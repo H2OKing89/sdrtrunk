@@ -2,6 +2,8 @@ import { cloneElement, isValidElement, useEffect, useMemo, useRef, useState, typ
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, tunersApi, type TunerDTO } from '../api/client'
+import { ConfirmationModal } from '../components/common/ConfirmationModal'
+import { useDirtyGuard } from '../hooks/useDirtyGuard'
 
 const STATUS_COLOR: Record<string, string> = {
   ENABLED: 'text-green-400',
@@ -141,6 +143,8 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
   const [isDirty, setIsDirty] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const wasControlsOpenRef = useRef(showControls)
+
+  const { navigationConfirmOpen, confirmNavigation, cancelNavigation } = useDirtyGuard(isDirty)
 
   const statusColor = STATUS_COLOR[tuner.status] ?? 'text-gray-400'
   const canMutate = tuner.status !== 'REMOVED'
@@ -590,6 +594,15 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
             )}
           </div>
         </div>
+      )}
+      {navigationConfirmOpen && (
+        <ConfirmationModal
+          title="Discard unsaved changes?"
+          description="You have unsaved tuner settings. If you navigate away, your changes will be lost."
+          confirmLabel="Discard"
+          onConfirm={confirmNavigation}
+          onCancel={cancelNavigation}
+        />
       )}
     </div>
   )

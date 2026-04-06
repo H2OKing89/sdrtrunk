@@ -76,6 +76,12 @@ export function AudioPlayer() {
     const targetError = event.currentTarget.error
     const elementError = audioRef.current?.error
     const mediaError = targetError ?? elementError
+    const currentSrc = audioRef.current?.currentSrc ?? event.currentTarget.currentSrc
+
+    if (!playing || !currentSrc || mediaError?.code === 1) {
+      return
+    }
+
     const errorMessage = mediaError
       ? `Audio playback error${mediaError.code ? ` (code ${mediaError.code})` : ''}${mediaError.message ? `: ${mediaError.message}` : ''}`
       : 'Audio playback error.'
@@ -83,7 +89,7 @@ export function AudioPlayer() {
     console.warn('AudioPlayer: native audio element error', {
       code: mediaError?.code,
       message: mediaError?.message,
-      currentSrc: audioRef.current?.currentSrc,
+      currentSrc,
     })
 
     setStreamState('error', errorMessage)

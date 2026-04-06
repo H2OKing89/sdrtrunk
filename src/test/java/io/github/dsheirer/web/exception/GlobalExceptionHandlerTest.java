@@ -40,6 +40,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GlobalExceptionHandlerTest
 {
     @Test
+    void handleFxThreadTimeout_returns503ProblemDetail()
+    {
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+
+        ProblemDetail detail = handler.handleFxThreadTimeout(
+                new FxThreadTimeoutException("Timed out waiting for FX thread dispatch"));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), detail.getStatus());
+        assertEquals("Timed out waiting for FX thread dispatch", detail.getDetail());
+        assertEquals("urn:sdrtrunk:error:fx-timeout", detail.getType().toString());
+    }
+
+    @Test
     void handleValidation_redactsSensitiveRejectedValues() throws Exception
     {
         GlobalExceptionHandler handler = new GlobalExceptionHandler();
