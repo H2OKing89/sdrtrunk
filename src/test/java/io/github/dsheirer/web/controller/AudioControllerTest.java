@@ -22,6 +22,7 @@ package io.github.dsheirer.web.controller;
 import io.github.dsheirer.web.bridge.WebAudioService;
 import io.github.dsheirer.web.dto.AudioDeviceDTO;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.AudioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -41,6 +43,7 @@ class AudioControllerTest
 {
     private AudioService mMockAudioService;
     private WebAudioService mMockWebAudioService;
+    private MutationRateLimiter mMockMutationRateLimiter;
     private MockMvc mMvc;
 
     @BeforeEach
@@ -48,9 +51,11 @@ class AudioControllerTest
     {
         mMockAudioService = mock(AudioService.class);
         mMockWebAudioService = mock(WebAudioService.class);
+        mMockMutationRateLimiter = mock(MutationRateLimiter.class);
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(true);
 
         mMvc = MockMvcBuilders
-                .standaloneSetup(new AudioController(mMockAudioService, mMockWebAudioService))
+                .standaloneSetup(new AudioController(mMockAudioService, mMockWebAudioService, mMockMutationRateLimiter))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -93,5 +98,20 @@ class AudioControllerTest
             .andExpect(status().isOk());
 
         verify(mMockAudioService).setActiveDevice("Desk Speakers");
+    }
+
+    @Test
+    void setActiveDevice_rateLimitExceeded_returns429() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+        mMvc.perform(put("/api/v1/audio/devices/active")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Desk Speakers"}
+                                """))
+                .andExpect(status().isTooManyRequests());
+
+        verify(mMockAudioService, never()).setActiveDevice(anyString());
     }
 }

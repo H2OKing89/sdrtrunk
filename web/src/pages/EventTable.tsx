@@ -71,7 +71,8 @@ export function EventTable() {
 
   useStompSubscription('/topic/events', msg => {
     try {
-      const batch: DecodeEventDTO[] = JSON.parse(msg.body)
+      const parsed: unknown = JSON.parse(msg.body)
+      const batch = (Array.isArray(parsed) ? parsed : [parsed]) as DecodeEventDTO[]
       queryClient.setQueryData<DecodeEventDTO[]>(['events', 'history'], existing =>
         mergeDecodeEventBatch(existing, batch, RETAINED_EVENTS),
       )

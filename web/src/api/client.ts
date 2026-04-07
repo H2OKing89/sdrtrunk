@@ -1,24 +1,75 @@
 import axios, { type AxiosInstance } from 'axios'
 import {
+  type AddRecordingRequest,
+  type AliasRequestDto,
   type AuthTokenDto,
+  type BroadcastConfigDtoWritable,
+  type ChannelRequestDto,
+  type TunerDto,
+  createAlias as generatedCreateAlias,
+  createAliasList as generatedCreateAliasList,
+  createBroadcastConfig as generatedCreateBroadcastConfig,
+  createChannel as generatedCreateChannel,
+  createPlaylist as generatedCreatePlaylist,
+  clonePlaylist as generatedClonePlaylist,
+  decode as generatedDecode,
+  deleteAlias as generatedDeleteAlias,
+  deleteAliasList as generatedDeleteAliasList,
+  deleteBroadcastConfig as generatedDeleteBroadcastConfig,
+  deleteChannel as generatedDeleteChannel,
+  deletePlaylist as generatedDeletePlaylist,
+  deleteRecording as generatedDeleteRecording,
+  getAliasesByList as generatedGetAliasesByList,
+  getAliasLists as generatedGetBroadcastAliasLists,
+  getAliasListNames as generatedGetAliasListNames,
+  getActiveChannels as generatedGetActiveChannels,
+  getActivePlaylist as generatedGetActivePlaylist,
+  getAllAliases as generatedGetAllAliases,
+  getAllBroadcastConfigs as generatedGetAllBroadcastConfigs,
+  getAllChannels as generatedGetAllChannels,
+  getAllTuners as generatedGetAllTuners,
+  getBroadcastConfig as generatedGetBroadcastConfig,
+  getBroadcastTypes as generatedGetBroadcastTypes,
+  getChannel as generatedGetChannel,
+  getChannelByUuid as generatedGetChannelByUuid,
+  getChannelTypeOptions as generatedGetChannelTypeOptions,
+  getDecoderDefaults as generatedGetDecoderDefaults,
+  getDecodeEventHistory as generatedGetDecodeEventHistory,
   getEvents as generatedGetEvents,
   getInfo as generatedGetInfo,
   getLatestRelease as generatedGetLatestRelease,
   getLogs as generatedGetLogs,
+  getMessageHistory as generatedGetMessageHistory,
   getPaths as generatedGetPaths,
+  getPlaylists as generatedGetPlaylists,
   getResources as generatedGetResources,
   getStatus as generatedGetSystemStatus,
   getStatus1 as generatedGetJmbeStatus,
   getStatus2 as generatedGetCalibrationStatus,
+  getTuner as generatedGetTuner,
+  listRecordings as generatedListRecordings,
   login1 as generatedLogin,
   logout as generatedLogout,
   queryToken as generatedQueryToken,
   refresh as generatedRefresh,
+  removeRecordingTuner as generatedRemoveRecordingTuner,
+  renameAliasList as generatedRenameAliasList,
   reset as generatedCalibrationReset,
   run as generatedCalibrationRun,
+  addRecordingTuner as generatedAddRecordingTuner,
+  setAliasLists as generatedSetAliasLists,
+  setEnabled as generatedSetEnabled,
+  setFrequencyByName as generatedSetFrequency,
   setPath as generatedSetPath,
+  startChannel as generatedStartChannel,
   startDownload as generatedJmbeStartDownload,
+  stopChannel as generatedStopChannel,
+  switchActivePlaylist as generatedSwitchActivePlaylist,
+  updateAlias as generatedUpdateAlias,
+  updateBroadcastConfig as generatedUpdateBroadcastConfig,
+  updateChannel as generatedUpdateChannel,
   updateCalibrationPreferences as generatedUpdateCalibrationPreferences,
+  updateTuner as generatedUpdateTuner,
 } from './generated'
 import { createClient as createGeneratedClient } from './generated/client'
 import { useAuthStore } from '../store/authStore'
@@ -291,6 +342,8 @@ export const systemApi = {
     const response = await generatedGetPaths(generatedApiOptions)
     return response.data as SystemPathsDTO
   },
+  savePlaylist: () => apiClient.post('/system/playlist/save'),
+  reloadPlaylist: () => apiClient.post('/system/playlist/reload'),
 }
 
 export const mapApi = {
@@ -303,24 +356,57 @@ export const mapApi = {
 }
 
 export const channelsApi = {
-  getAll: () => apiClient.get<ChannelDTO[]>('/channels').then(r => r.data),
-  getActive: () => apiClient.get<ChannelDTO[]>('/channels/active').then(r => r.data),
-  getTypeOptions: () => apiClient.get<ChannelTypeOptionsDTO>('/channels/type-options').then(r => r.data),
-  getById: (id: number) => apiClient.get<ChannelDTO>(`/channels/${encodeURIComponent(String(id))}`).then(r => r.data),
-  getByUuid: (uuid: string) => apiClient.get<ChannelDTO>(`/channels/uuid/${encodeURIComponent(uuid)}`).then(r => r.data),
-  getDecoderDefaults: (decoderType: string) =>
-    apiClient.get<Record<string, unknown>>(`/channels/decoder-defaults/${encodeURIComponent(decoderType)}`).then(r => r.data),
-  getEventHistory: (uuid: string) =>
-    apiClient.get<DecodeEventDTO[]>(`/channels/uuid/${encodeURIComponent(uuid)}/events`).then(r => r.data),
-  getMessageHistory: (uuid: string) =>
-    apiClient.get<MessageHistoryDTO[]>(`/channels/uuid/${encodeURIComponent(uuid)}/messages`).then(r => r.data),
-  create: (req: ChannelRequest) =>
-    apiClient.post<ChannelDTO>('/channels', req).then(r => r.data),
-  update: (uuid: string, req: ChannelRequest) =>
-    apiClient.put<ChannelDTO>(`/channels/${encodeURIComponent(uuid)}`, req).then(r => r.data),
-  delete: (uuid: string) => apiClient.delete(`/channels/${encodeURIComponent(uuid)}`),
-  start: (uuid: string) => apiClient.post<ChannelDTO>(`/channels/${encodeURIComponent(uuid)}/start`).then(r => r.data),
-  stop: (uuid: string) => apiClient.post<ChannelDTO>(`/channels/${encodeURIComponent(uuid)}/stop`).then(r => r.data),
+  getAll: async () => {
+    const response = await generatedGetAllChannels({ ...generatedApiOptions })
+    return response.data as ChannelDTO[]
+  },
+  getActive: async () => {
+    const response = await generatedGetActiveChannels({ ...generatedApiOptions })
+    return response.data as ChannelDTO[]
+  },
+  getTypeOptions: async () => {
+    const response = await generatedGetChannelTypeOptions({ ...generatedApiOptions })
+    return response.data as ChannelTypeOptionsDTO
+  },
+  getById: async (id: number) => {
+    const response = await generatedGetChannel({ ...generatedApiOptions, path: { id } })
+    return response.data as ChannelDTO
+  },
+  getByUuid: async (uuid: string) => {
+    const response = await generatedGetChannelByUuid({ ...generatedApiOptions, path: { uuid } })
+    return response.data as ChannelDTO
+  },
+  getDecoderDefaults: async (decoderType: string) => {
+    const response = await generatedGetDecoderDefaults({ ...generatedApiOptions, path: { decoderType } })
+    return response.data as Record<string, unknown>
+  },
+  getEventHistory: async (uuid: string) => {
+    const response = await generatedGetDecodeEventHistory({ ...generatedApiOptions, path: { uuid } })
+    return response.data as DecodeEventDTO[]
+  },
+  getMessageHistory: async (uuid: string) => {
+    const response = await generatedGetMessageHistory({ ...generatedApiOptions, path: { uuid } })
+    return response.data as MessageHistoryDTO[]
+  },
+  create: async (req: ChannelRequest) => {
+    const response = await generatedCreateChannel({ ...generatedApiOptions, body: req as unknown as ChannelRequestDto })
+    return response.data as unknown as ChannelDTO
+  },
+  update: async (uuid: string, req: ChannelRequest) => {
+    const response = await generatedUpdateChannel({ ...generatedApiOptions, path: { uuid }, body: req as unknown as ChannelRequestDto })
+    return response.data as unknown as ChannelDTO
+  },
+  delete: async (uuid: string) => {
+    await generatedDeleteChannel({ ...generatedApiOptions, path: { uuid } })
+  },
+  start: async (uuid: string) => {
+    const response = await generatedStartChannel({ ...generatedApiOptions, path: { uuid } })
+    return response.data as unknown as ChannelDTO
+  },
+  stop: async (uuid: string) => {
+    const response = await generatedStopChannel({ ...generatedApiOptions, path: { uuid } })
+    return response.data as unknown as ChannelDTO
+  },
 }
 
 // ── Events ───────────────────────────────────────────────────────────────────
@@ -348,14 +434,36 @@ export const eventsApi = {
 }
 
 export const tunersApi = {
-  getAll: () => apiClient.get<TunerDTO[]>('/tuners').then(r => r.data),
-  getById: (id: string) => apiClient.get<TunerDTO>(`/tuners/${encodeURIComponent(id)}`).then(r => r.data),
-  setFrequency: (id: string, frequencyHz: number) =>
-    apiClient.put<TunerDTO>('/tuners/frequency', { tunerId: id, frequencyHz }).then(r => r.data),
-  setEnabled: (id: string, enabled: boolean) =>
-    apiClient.put<TunerDTO>(`/tuners/${encodeURIComponent(id)}/enabled`, { enabled }).then(r => r.data),
-  update: (id: string, req: Partial<TunerDTO>) =>
-    apiClient.put<TunerDTO>(`/tuners/${encodeURIComponent(id)}`, req).then(r => r.data),
+  getAll: async () => {
+    const response = await generatedGetAllTuners({ ...generatedApiOptions })
+    return response.data as TunerDTO[]
+  },
+  getById: async (id: string) => {
+    const response = await generatedGetTuner({ ...generatedApiOptions, path: { id } })
+    return response.data as TunerDTO
+  },
+  setFrequency: async (id: string, frequencyHz: number) => {
+    const response = await generatedSetFrequency({ ...generatedApiOptions, body: { tunerId: id, frequencyHz } })
+    return response.data as TunerDTO
+  },
+  setEnabled: async (id: string, enabled: boolean) => {
+    const response = await generatedSetEnabled({ ...generatedApiOptions, path: { id }, body: { enabled } })
+    return response.data as TunerDTO
+  },
+  update: async (id: string, req: Partial<TunerDTO>) => {
+    const response = await generatedUpdateTuner({ ...generatedApiOptions, path: { id }, body: req as unknown as TunerDto })
+    return response.data as TunerDTO
+  },
+  addRecordingTuner: async (recordingPath: string, centerFrequencyHz?: number) => {
+    const response = await generatedAddRecordingTuner({
+      ...generatedApiOptions,
+      body: { recordingPath, centerFrequencyHz } as unknown as AddRecordingRequest,
+    })
+    return response.data as TunerDTO
+  },
+  removeRecordingTuner: async (id: string) => {
+    await generatedRemoveRecordingTuner({ ...generatedApiOptions, path: { id } })
+  },
 }
 
 // ── Channel Maps ──────────────────────────────────────────────────────────────
@@ -396,6 +504,19 @@ export const preferencesApi = {
 }
 
 // ── Broadcasts ────────────────────────────────────────────────────────────────
+
+export interface BroadcastStateDTO {
+  id: string
+  name: string
+  type: string
+  enabled: boolean
+  state: string
+  lastBadState: string | null
+  queueSize: number
+  streamedCount: number
+  agedOffCount: number
+  errorCount: number
+}
 
 export interface BroadcastConfigDTO {
   id: string
@@ -438,18 +559,37 @@ export interface BroadcastRequest {
 }
 
 export const broadcastsApi = {
-  getAll: () => apiClient.get<BroadcastConfigDTO[]>('/broadcasts').then(r => r.data),
-  getTypes: () => apiClient.get<string[]>('/broadcasts/types').then(r => r.data),
-  getById: (id: string) => apiClient.get<BroadcastConfigDTO>(`/broadcasts/${encodeURIComponent(id)}`).then(r => r.data),
-  create: (req: BroadcastRequest) =>
-    apiClient.post<BroadcastConfigDTO>('/broadcasts', req).then(r => r.data),
-  update: (id: string, req: BroadcastRequest) =>
-    apiClient.put<BroadcastConfigDTO>(`/broadcasts/${encodeURIComponent(id)}`, req).then(r => r.data),
-  delete: (id: string) => apiClient.delete(`/broadcasts/${encodeURIComponent(id)}`),
-  getAliasLists: (id: string) =>
-    apiClient.get<string[]>(`/broadcasts/${encodeURIComponent(id)}/alias-lists`).then(r => r.data),
-  setAliasLists: (id: string, aliasListNames: string[]) =>
-    apiClient.put<string[]>(`/broadcasts/${encodeURIComponent(id)}/alias-lists`, { aliasListNames }).then(r => r.data),
+  getAll: async () => {
+    const response = await generatedGetAllBroadcastConfigs({ ...generatedApiOptions })
+    return response.data as BroadcastConfigDTO[]
+  },
+  getTypes: async () => {
+    const response = await generatedGetBroadcastTypes({ ...generatedApiOptions })
+    return response.data as string[]
+  },
+  getById: async (id: string) => {
+    const response = await generatedGetBroadcastConfig({ ...generatedApiOptions, path: { id } })
+    return response.data as BroadcastConfigDTO
+  },
+  create: async (req: BroadcastRequest) => {
+    const response = await generatedCreateBroadcastConfig({ ...generatedApiOptions, body: req as unknown as BroadcastConfigDtoWritable })
+    return response.data as BroadcastConfigDTO
+  },
+  update: async (id: string, req: BroadcastRequest) => {
+    const response = await generatedUpdateBroadcastConfig({ ...generatedApiOptions, path: { id }, body: req as unknown as BroadcastConfigDtoWritable })
+    return response.data as BroadcastConfigDTO
+  },
+  delete: async (id: string) => {
+    await generatedDeleteBroadcastConfig({ ...generatedApiOptions, path: { id } })
+  },
+  getAliasLists: async (id: string) => {
+    const response = await generatedGetBroadcastAliasLists({ ...generatedApiOptions, path: { id } })
+    return response.data as string[]
+  },
+  setAliasLists: async (id: string, aliasListNames: string[]) => {
+    const response = await generatedSetAliasLists({ ...generatedApiOptions, path: { id }, body: { aliasListNames } })
+    return response.data as string[]
+  },
 }
 
 export interface PlaylistFileDTO {
@@ -459,16 +599,29 @@ export interface PlaylistFileDTO {
 }
 
 export const playlistsApi = {
-  getAll: () => apiClient.get<PlaylistFileDTO[]>('/playlists').then(r => r.data),
-  getActive: () => apiClient.get<PlaylistFileDTO>('/playlists/active').then(r => r.data),
-  switchActive: (name: string) =>
-    apiClient.post<PlaylistFileDTO>('/playlists/active', { name }).then(r => r.data),
-  create: (name: string) =>
-    apiClient.post<PlaylistFileDTO>('/playlists', { name }).then(r => r.data),
-  clone: (name: string, sourceName?: string) =>
-    apiClient.post<PlaylistFileDTO>('/playlists/clone', sourceName ? { name, sourceName } : { name }).then(r => r.data),
-  delete: (name: string) =>
-    apiClient.delete(`/playlists/${encodeURIComponent(name)}`),
+  getAll: async () => {
+    const response = await generatedGetPlaylists({ ...generatedApiOptions })
+    return response.data as PlaylistFileDTO[]
+  },
+  getActive: async () => {
+    const response = await generatedGetActivePlaylist({ ...generatedApiOptions })
+    return response.data as PlaylistFileDTO
+  },
+  switchActive: async (name: string) => {
+    const response = await generatedSwitchActivePlaylist({ ...generatedApiOptions, body: { name } })
+    return response.data as PlaylistFileDTO
+  },
+  create: async (name: string) => {
+    const response = await generatedCreatePlaylist({ ...generatedApiOptions, body: { name } })
+    return response.data as PlaylistFileDTO
+  },
+  clone: async (name: string, sourceName?: string) => {
+    const response = await generatedClonePlaylist({ ...generatedApiOptions, body: sourceName ? { name, sourceName } : { name } })
+    return response.data as PlaylistFileDTO
+  },
+  delete: async (name: string) => {
+    await generatedDeletePlaylist({ ...generatedApiOptions, path: { name } })
+  },
 }
 
 export interface IconDTO {
@@ -571,15 +724,38 @@ export interface AliasRequest {
 }
 
 export const aliasesApi = {
-  getAll: () => apiClient.get<AliasDTO[]>('/aliases').then(r => r.data),
-  getLists: () => apiClient.get<string[]>('/aliases/lists').then(r => r.data),
-  getByList: (name: string) =>
-    apiClient.get<AliasDTO[]>(`/aliases/lists/${encodeURIComponent(name)}`).then(r => r.data),
-  create: (req: AliasRequest) =>
-    apiClient.post<AliasDTO>('/aliases', req).then(r => r.data),
-  update: (uuid: string, req: AliasRequest) =>
-    apiClient.put<AliasDTO>(`/aliases/${encodeURIComponent(uuid)}`, req).then(r => r.data),
-  delete: (uuid: string) => apiClient.delete(`/aliases/${encodeURIComponent(uuid)}`),
+  getAll: async () => {
+    const response = await generatedGetAllAliases({ ...generatedApiOptions })
+    return response.data as AliasDTO[]
+  },
+  getLists: async () => {
+    const response = await generatedGetAliasListNames({ ...generatedApiOptions })
+    return response.data as string[]
+  },
+  getByList: async (name: string) => {
+    const response = await generatedGetAliasesByList({ ...generatedApiOptions, path: { name } })
+    return response.data as AliasDTO[]
+  },
+  create: async (req: AliasRequest) => {
+    const response = await generatedCreateAlias({ ...generatedApiOptions, body: req as unknown as AliasRequestDto })
+    return response.data as AliasDTO
+  },
+  update: async (uuid: string, req: AliasRequest) => {
+    const response = await generatedUpdateAlias({ ...generatedApiOptions, path: { uuid }, body: req as unknown as AliasRequestDto })
+    return response.data as AliasDTO
+  },
+  delete: async (uuid: string) => {
+    await generatedDeleteAlias({ ...generatedApiOptions, path: { uuid } })
+  },
+  createList: async (name: string) => {
+    await generatedCreateAliasList({ ...generatedApiOptions, body: { name } })
+  },
+  renameList: async (oldName: string, newName: string) => {
+    await generatedRenameAliasList({ ...generatedApiOptions, path: { name: oldName }, body: { name: newName } })
+  },
+  deleteList: async (name: string) => {
+    await generatedDeleteAliasList({ ...generatedApiOptions, path: { name } })
+  },
 }
 
 export interface RadioReferenceLoginStatusDTO {
@@ -773,19 +949,6 @@ export interface SignalQualityDTO {
   timestampMs: number
 }
 
-export interface BroadcastStateDTO {
-  id: string
-  name: string
-  type: string
-  enabled: boolean
-  state: string | null
-  lastBadState: string | null
-  queueSize: number
-  streamedCount: number
-  agedOffCount: number
-  errorCount: number
-}
-
 /** Published to /topic/channels/state on every channel event. */
 export interface ChannelStateDTO {
   id?: string | number
@@ -833,7 +996,10 @@ export interface DecodedMessageDTO {
 }
 
 export const recordingsApi = {
-  getAll: () => apiClient.get<RecordingDTO[]>('/recordings').then(r => r.data),
+  getAll: async () => {
+    const response = await generatedListRecordings({ ...generatedApiOptions })
+    return response.data as RecordingDTO[]
+  },
   downloadUrl: (fileName: string) => `/api/v1/recordings/${encodeURIComponent(fileName)}`,
   download: async (fileName: string): Promise<void> => {
     const response = await apiClient.get<Blob>(`/recordings/${encodeURIComponent(fileName)}`, { responseType: 'blob' })
@@ -857,12 +1023,12 @@ export const recordingsApi = {
     document.body.removeChild(a)
     revokeTimer = window.setTimeout(cleanup, 30_000)
   },
-  delete: (fileName: string) => apiClient.delete(`/recordings/${encodeURIComponent(fileName)}`),
-  decode: (file: File, protocol: string) => {
-    const form = new FormData()
-    form.append('file', file)
-    form.append('protocol', protocol)
-    return apiClient.post<DecodedMessageDTO[]>('/recordings/decode', form).then(r => r.data)
+  delete: async (fileName: string) => {
+    await generatedDeleteRecording({ ...generatedApiOptions, path: { fileName } })
+  },
+  decode: async (file: File, protocol: string) => {
+    const response = await generatedDecode({ ...generatedApiOptions, query: { protocol }, body: { file } })
+    return response.data as DecodedMessageDTO[]
   },
 }
 

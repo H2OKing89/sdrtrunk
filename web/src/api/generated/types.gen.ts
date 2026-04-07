@@ -2318,6 +2318,50 @@ export type GetAliasListNamesResponses = {
 
 export type GetAliasListNamesResponse = GetAliasListNamesResponses[keyof GetAliasListNamesResponses];
 
+export type CreateAliasListData = {
+    body: NameRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/aliases/lists';
+};
+
+export type CreateAliasListErrors = {
+    /**
+     * Alias list already exists
+     */
+    409: unknown;
+};
+
+export type CreateAliasListResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type DeleteAliasListData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/api/v1/aliases/lists/{name}';
+};
+
+export type DeleteAliasListErrors = {
+    /**
+     * Alias list not found
+     */
+    404: unknown;
+};
+
+export type DeleteAliasListResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
 export type GetAliasesByListData = {
     body?: never;
     path: {
@@ -2378,6 +2422,33 @@ export type DeleteEntityData = {
 };
 
 export type DeleteEntityResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type RenameAliasListData = {
+    body: NameRequest;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/api/v1/aliases/lists/{name}/rename';
+};
+
+export type RenameAliasListErrors = {
+    /**
+     * Source alias list not found
+     */
+    404: unknown;
+    /**
+     * Target alias list name already exists
+     */
+    409: unknown;
+};
+
+export type RenameAliasListResponses = {
     /**
      * OK
      */

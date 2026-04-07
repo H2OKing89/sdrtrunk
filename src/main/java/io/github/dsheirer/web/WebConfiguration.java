@@ -371,9 +371,10 @@ public class WebConfiguration implements WebMvcConfigurer
     }
 
     @Bean
-    public AudioController audioController(AudioService audioService, WebAudioService webAudioService)
+    public AudioController audioController(AudioService audioService, WebAudioService webAudioService,
+                                            MutationRateLimiter mutationRateLimiter)
     {
-        return new AudioController(audioService, webAudioService);
+        return new AudioController(audioService, webAudioService, mutationRateLimiter);
     }
 
     @Bean

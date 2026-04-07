@@ -1,7 +1,10 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { useStompStore } from '../store/stompStore'
+import { useNotificationsStore } from '../store/notificationsStore'
+import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
+import { useCallNotifications } from '../hooks/useCallNotifications'
 import { AudioPlayer } from './audio/AudioPlayer'
 
 interface NavItem {
@@ -65,81 +68,142 @@ export function AppShell({ children }: { children: ReactNode }) {
   const connect = useStompStore(s => s.connect)
   const disconnect = useStompStore(s => s.disconnect)
   const connected = useStompStore(s => s.connected)
+  const notificationsEnabled = useNotificationsStore(s => s.enabled)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
 
   useEffect(() => {
     connect()
     return () => disconnect()
   }, [connect, disconnect])
 
+  useKeyboardShortcuts()
+  useCallNotifications(notificationsEnabled)
+
   return (
     <div className="flex h-screen flex-col">
       <div className="flex flex-1 min-h-0">
         {/* Sidebar */}
-        <aside className="w-52 shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
-        <div className="p-4 border-b border-gray-800">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <span className="font-bold text-lg text-blue-400">sdrtrunk</span>
-              <span className="text-xs text-gray-500 block">Web Console</span>
+        <aside
+          className={`shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col transition-all duration-200 ${
+            sidebarOpen ? 'w-52' : 'w-12'
+          }`}
+        >
+        <div className={`p-3 border-b border-gray-800 ${sidebarOpen ? 'px-4' : 'px-2'}`}>
+          <div className="flex items-center justify-between gap-2">
+            {sidebarOpen && (
+              <div>
+                <span className="font-bold text-lg text-blue-400">sdrtrunk</span>
+                <span className="text-xs text-gray-500 block">Web Console</span>
+              </div>
+            )}
+            <div className={`flex items-center gap-2 ${sidebarOpen ? '' : 'flex-col w-full'}`}>
+              {sidebarOpen && (
+                <span
+                  aria-live="polite"
+                  aria-atomic="true"
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium uppercase tracking-wide ${
+                    connected
+                      ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                      : 'bg-amber-950 text-amber-300 border border-amber-800'
+                  }`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                  {connected ? 'Live' : 'Reconnecting'}
+                </span>
+              )}
+              <button
+                onClick={() => setSidebarOpen(o => !o)}
+                aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                className="p-1 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+              >
+                {sidebarOpen ? (
+                  <svg viewBox="0 0 20 20" className="w-4 h-4 fill-current">
+                    <path d="M12.293 4.293a1 1 0 011.414 1.414L9.414 10l4.293 4.293a1 1 0 01-1.414 1.414l-5-5a1 1 0 010-1.414l5-5z" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 20 20" className="w-4 h-4 fill-current">
+                    <path d="M7.707 4.293a1 1 0 00-1.414 1.414L10.586 10l-4.293 4.293a1 1 0 001.414 1.414l5-5a1 1 0 000-1.414l-5-5z" />
+                  </svg>
+                )}
+              </button>
             </div>
-            <span
-              aria-live="polite"
-              aria-atomic="true"
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium uppercase tracking-wide ${
-                connected
-                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                  : 'bg-amber-950 text-amber-300 border border-amber-800'
-              }`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-              {connected ? 'Live' : 'Reconnecting'}
-            </span>
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3">
-          <div className="space-y-5">
-            {navSections.map(section => (
-              <div key={section.title}>
-                <div className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">
-                  {section.title}
+        <nav className="flex-1 overflow-y-auto p-2">
+          {sidebarOpen ? (
+            <div className="space-y-5">
+              {navSections.map(section => (
+                <div key={section.title}>
+                  <div className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">
+                    {section.title}
+                  </div>
+                  <div className="space-y-1">
+                    {section.items.map(item => (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.end}
+                        className={({ isActive }) =>
+                          `block rounded px-3 py-2 text-sm font-medium transition-colors ` +
+                          (isActive
+                            ? 'bg-blue-600 text-white'
+                            : 'text-gray-400 hover:bg-gray-800 hover:text-white')
+                        }
+                      >
+                        {item.label}
+                      </NavLink>
+                    ))}
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  {section.items.map(item => (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.end}
-                      className={({ isActive }) =>
-                        `block rounded px-3 py-2 text-sm font-medium transition-colors ` +
-                        (isActive
-                          ? 'bg-blue-600 text-white'
-                          : 'text-gray-400 hover:bg-gray-800 hover:text-white')
-                      }
-                    >
-                      {item.label}
-                    </NavLink>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            // Collapsed: show only the first letter of each item as a nav dot
+            <div className="space-y-1 flex flex-col items-center pt-1">
+              {navSections.flatMap(section =>
+                section.items.map(item => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={({ isActive }) =>
+                      `w-8 h-8 rounded flex items-center justify-center text-xs font-bold transition-colors ` +
+                      (isActive
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-500 hover:bg-gray-800 hover:text-white')
+                    }
+                  >
+                    {item.label[0]}
+                  </NavLink>
+                )),
+              )}
+            </div>
+          )}
         </nav>
 
-        <div className="p-4 border-t border-gray-800 text-xs text-gray-500">
-          <div className="mb-1">{username ?? 'Guest'}</div>
+        <div className={`border-t border-gray-800 text-xs text-gray-500 ${sidebarOpen ? 'p-4' : 'p-2 flex flex-col items-center'}`}>
+          {sidebarOpen && <div className="mb-1">{username ?? 'Guest'}</div>}
           <button
             onClick={logout}
             disabled={!username}
             aria-label="Sign out"
             aria-disabled={!username}
+            title="Sign out"
             className={`transition-colors ${
               username
                 ? 'text-gray-400 hover:text-white'
                 : 'text-gray-600 cursor-not-allowed'
             }`}
           >
-            Sign out
+            {sidebarOpen ? 'Sign out' : (
+              <svg viewBox="0 0 20 20" className="w-4 h-4 fill-current">
+                <path d="M3 3a1 1 0 011-1h6a1 1 0 010 2H5v12h5a1 1 0 010 2H4a1 1 0 01-1-1V3zm11.293 3.293a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 01-1.414-1.414L15.586 11H9a1 1 0 010-2h6.586l-1.293-1.293a1 1 0 010-1.414z" />
+              </svg>
+            )}
           </button>
         </div>
       </aside>

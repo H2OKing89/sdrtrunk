@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getApiErrorMessage, playlistsApi, type PlaylistFileDTO } from '../api/client'
+import { getApiErrorMessage, playlistsApi, systemApi, type PlaylistFileDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
-type PlaylistErrorKey = 'create' | 'clone' | 'query'
+type PlaylistErrorKey = 'create' | 'clone' | 'query' | 'save' | 'reload'
 
 export function PlaylistManager() {
   const queryClient = useQueryClient()
@@ -11,10 +11,13 @@ export function PlaylistManager() {
   const [showCreate, setShowCreate] = useState(false)
   const [cloneTarget, setCloneTarget] = useState<PlaylistFileDTO | null>(null)
   const [cloneName, setCloneName] = useState('')
+  const [reloadConfirmOpen, setReloadConfirmOpen] = useState(false)
   const [errors, setErrors] = useState<Record<PlaylistErrorKey, string | null>>({
     create: null,
     clone: null,
     query: null,
+    save: null,
+    reload: null,
   })
   const [switchErrors, setSwitchErrors] = useState<Record<string, string>>({})
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({})
@@ -92,6 +95,27 @@ export function PlaylistManager() {
     },
   })
 
+  const saveMutation = useMutation({
+    mutationFn: () => systemApi.savePlaylist(),
+    onMutate: () => setErrors((current) => ({ ...current, save: null })),
+    onError: (err: unknown) => {
+      setErrors((current) => ({ ...current, save: getApiErrorMessage(err, 'Save failed.') }))
+    },
+  })
+
+  const reloadMutation = useMutation({
+    mutationFn: () => systemApi.reloadPlaylist(),
+    onMutate: () => setErrors((current) => ({ ...current, reload: null })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      setReloadConfirmOpen(false)
+    },
+    onError: (err: unknown) => {
+      setErrors((current) => ({ ...current, reload: getApiErrorMessage(err, 'Reload failed.') }))
+      setReloadConfirmOpen(false)
+    },
+  })
+
   const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables : null
 
   function closeDeleteModal() {
@@ -112,6 +136,22 @@ export function PlaylistManager() {
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-400">{playlists.length} playlists</span>
           <button
+            onClick={() => saveMutation.mutate()}
+            disabled={saveMutation.isPending}
+            className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded disabled:opacity-50"
+            title="Write the active playlist to disk immediately"
+          >
+            {saveMutation.isPending ? 'Saving…' : 'Save to Disk'}
+          </button>
+          <button
+            onClick={() => setReloadConfirmOpen(true)}
+            disabled={reloadMutation.isPending}
+            className="px-3 py-1.5 bg-yellow-700 hover:bg-yellow-600 text-white text-sm rounded disabled:opacity-50"
+            title="Reload the playlist from disk, stopping all active channel processing"
+          >
+            Reload from Disk
+          </button>
+          <button
             onClick={() => {
               setShowCreate(v => !v)
               setErrors((current) => ({ ...current, create: null }))
@@ -122,6 +162,10 @@ export function PlaylistManager() {
           </button>
         </div>
       </div>
+
+      {errors.save && <p className="text-red-400 text-sm">{errors.save}</p>}
+      {errors.reload && <p className="text-red-400 text-sm">{errors.reload}</p>}
+      {saveMutation.isSuccess && <p className="text-green-400 text-sm">Playlist saved to disk.</p>}
 
       {showCreate && (
         <div className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-3">
@@ -280,6 +324,18 @@ export function PlaylistManager() {
           restoreFocusTo={deleteConfirm.trigger}
           onConfirm={() => deleteMutation.mutate(deleteConfirm.name)}
           onCancel={closeDeleteModal}
+        />
+      )}
+
+      {reloadConfirmOpen && (
+        <ConfirmationModal
+          title="Reload playlist from disk?"
+          description="This will stop all active channel processing and reload the playlist from its last saved state on disk. Any unsaved changes will be lost."
+          confirmLabel="Reload"
+          confirmBusy={reloadMutation.isPending}
+          errorMessage={errors.reload}
+          onConfirm={() => reloadMutation.mutate()}
+          onCancel={() => setReloadConfirmOpen(false)}
         />
       )}
     </div>

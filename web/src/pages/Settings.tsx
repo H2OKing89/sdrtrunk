@@ -6,18 +6,20 @@ import { ConfirmationModal } from '../components/common/ConfirmationModal'
 import { useDirtyGuard } from '../hooks/useDirtyGuard'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { cloneDirtyValue, serializeDirtyValue } from '../utils/settingsDirty'
+import { useNotificationsStore } from '../store/notificationsStore'
 
 // ── Section registry ──────────────────────────────────────────────────────────
 
 const SECTIONS = [
-  { key: 'application', label: 'Application' },
-  { key: 'web',         label: 'Web Server' },
-  { key: 'directories', label: 'Directories' },
-  { key: 'display',     label: 'Display' },
-  { key: 'calls',       label: 'Calls' },
-  { key: 'recording',   label: 'Recording' },
-  { key: 'mp3',         label: 'MP3' },
-  { key: 'tuners',      label: 'Tuners' },
+  { key: 'application',   label: 'Application' },
+  { key: 'web',           label: 'Web Server' },
+  { key: 'directories',   label: 'Directories' },
+  { key: 'display',       label: 'Display' },
+  { key: 'calls',         label: 'Calls' },
+  { key: 'recording',     label: 'Recording' },
+  { key: 'mp3',           label: 'MP3' },
+  { key: 'tuners',        label: 'Tuners' },
+  { key: 'notifications', label: 'Notifications' },
   { key: 'audio',       label: 'Audio' },
   { key: 'talkgroups',  label: 'Talkgroups' },
   { key: 'jmbe',        label: 'JMBE' },
@@ -66,7 +68,8 @@ export function Settings() {
         {active === 'audio'       && <AudioSection onDirtyChange={setSectionDirty} />}
         {active === 'talkgroups'  && <TalkgroupsSection onDirtyChange={setSectionDirty} />}
         {active === 'jmbe'        && <JmbeSection onDirtyChange={setSectionDirty} />}
-        {active === 'calibration' && <CalibrationSection />}
+        {active === 'calibration'   && <CalibrationSection />}
+        {active === 'notifications' && <NotificationsSection />}
       </div>
 
       {navigationConfirmOpen && (
@@ -1391,6 +1394,98 @@ function CalibrationSection() {
         {!isRunning && liveStatus && liveStatus.pendingCount === 0 && (
           <p className="mt-3 text-xs text-green-400">Calibration complete. Restart sdrtrunk to apply new settings.</p>
         )}
+      </Card>
+    </div>
+  )
+}
+
+// ── Notifications section ─────────────────────────────────────────────────────
+
+function NotificationsSection() {
+  const enabled    = useNotificationsStore(s => s.enabled)
+  const setEnabled = useNotificationsStore(s => s.setEnabled)
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
+    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
+  )
+
+  async function requestPermission() {
+    if (typeof Notification === 'undefined') return
+    const result = await Notification.requestPermission()
+    setPermission(result)
+    if (result === 'granted') {
+      setEnabled(true)
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold text-white">Notifications</h1>
+      <Card>
+        <p className="text-xs text-gray-500 uppercase tracking-wide">Desktop Notifications</p>
+        <p className="text-sm text-gray-400">
+          Show a desktop notification when a channel becomes active (new call begins). Requires
+          browser permission.
+        </p>
+
+        {permission === 'unsupported' && (
+          <p className="text-xs text-amber-400">Your browser does not support the Notification API.</p>
+        )}
+
+        {permission === 'denied' && (
+          <p className="text-xs text-red-400">
+            Notification permission was denied. Enable it in your browser site settings and reload
+            the page.
+          </p>
+        )}
+
+        {permission === 'default' && (
+          <button
+            onClick={requestPermission}
+            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded transition-colors"
+          >
+            Grant notification permission
+          </button>
+        )}
+
+        {permission === 'granted' && (
+          <CheckboxField
+            label="Notify when a channel becomes active"
+            checked={enabled}
+            onChange={setEnabled}
+            hint="A silent desktop notification appears each time a channel starts processing."
+          />
+        )}
+      </Card>
+
+      <Card>
+        <p className="text-xs text-gray-500 uppercase tracking-wide">Keyboard Shortcuts</p>
+        <div className="text-sm text-gray-400 space-y-2">
+          <p>
+            Shortcuts are active whenever focus is not in a text field.
+          </p>
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr>
+                <th className="py-1 pr-4 text-xs text-gray-500 font-medium w-20">Key</th>
+                <th className="py-1 text-xs text-gray-500 font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-t border-gray-800">
+                <td className="py-1.5 pr-4">
+                  <kbd className="px-1.5 py-0.5 bg-gray-800 border border-gray-700 rounded text-xs font-mono text-gray-300">k</kbd>
+                </td>
+                <td className="py-1.5 text-gray-300">Toggle audio play / stop</td>
+              </tr>
+              <tr className="border-t border-gray-800">
+                <td className="py-1.5 pr-4">
+                  <kbd className="px-1.5 py-0.5 bg-gray-800 border border-gray-700 rounded text-xs font-mono text-gray-300">m</kbd>
+                </td>
+                <td className="py-1.5 text-gray-300">Toggle mute</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   )

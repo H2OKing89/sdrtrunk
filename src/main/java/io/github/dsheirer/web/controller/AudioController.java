@@ -23,9 +23,11 @@ import io.github.dsheirer.web.bridge.WebAudioService;
 import io.github.dsheirer.web.bridge.WebAudioService.StreamConsumer;
 import io.github.dsheirer.web.dto.AudioDeviceDTO;
 import io.github.dsheirer.web.dto.SetActiveDeviceRequest;
+import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.AudioService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.PreDestroy;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -81,6 +83,7 @@ public class AudioController
 
     private final AudioService mAudioService;
     private final WebAudioService mWebAudioService;
+    private final MutationRateLimiter mMutationRateLimiter;
     private final ExecutorService mStreamExecutor = new ThreadPoolExecutor(
             0, MAX_STREAM_THREADS,
             60L, TimeUnit.SECONDS,
@@ -93,10 +96,12 @@ public class AudioController
             },
             new ThreadPoolExecutor.AbortPolicy());
 
-    public AudioController(AudioService audioService, WebAudioService webAudioService)
+    public AudioController(AudioService audioService, WebAudioService webAudioService,
+                            MutationRateLimiter mutationRateLimiter)
     {
         mAudioService = audioService;
         mWebAudioService = webAudioService;
+        mMutationRateLimiter = mutationRateLimiter;
     }
 
     @PreDestroy
@@ -258,8 +263,13 @@ public class AudioController
      * @return the newly activated device
      */
     @PutMapping(value = "/devices/active", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<AudioDeviceDTO> setActiveDevice(@RequestBody SetActiveDeviceRequest request)
+    public ResponseEntity<AudioDeviceDTO> setActiveDevice(@RequestBody SetActiveDeviceRequest request,
+                                                          HttpServletRequest servletRequest)
     {
+        if(!mMutationRateLimiter.tryAcquire(servletRequest))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         String name = request.getName();
         if(name == null || name.isBlank())
         {

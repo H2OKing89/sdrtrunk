@@ -47,6 +47,10 @@ public class JmbeService
 {
     private static final Logger mLog = LoggerFactory.getLogger(JmbeService.class);
     private static final String JMBE_STATUS_TOPIC = "/topic/jmbe/status";
+    private static final long RELEASE_CACHE_TTL_MS = 15L * 60 * 1_000; // 15 minutes
+
+    private volatile Release mCachedRelease = null;
+    private volatile long mReleaseCacheExpiryMs = 0;
 
     private final UserPreferences mUserPreferences;
     private final SimpMessagingTemplate mMessaging;
@@ -110,12 +114,21 @@ public class JmbeService
 
     /**
      * Fetches the latest JMBE release metadata from GitHub.
+     * Results are cached for {@value RELEASE_CACHE_TTL_MS} ms to avoid blocking
+     * request threads on slow or unreachable GitHub responses.
      *
      * @return the release, or {@code null} if unreachable
      */
     public Release getLatestRelease()
     {
-        return GitHub.getLatestRelease(JmbeCreator.GITHUB_JMBE_RELEASES_URL);
+        if(System.currentTimeMillis() < mReleaseCacheExpiryMs)
+        {
+            return mCachedRelease;
+        }
+        Release release = GitHub.getLatestRelease(JmbeCreator.GITHUB_JMBE_RELEASES_URL);
+        mCachedRelease = release;
+        mReleaseCacheExpiryMs = System.currentTimeMillis() + RELEASE_CACHE_TTL_MS;
+        return release;
     }
 
     /**

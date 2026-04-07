@@ -3005,6 +3005,31 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "createAliasList",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "409": {
+            "description": "Alias list already exists"
+          }
+        },
+        "summary": "Create a new alias list",
+        "tags": [
+          "Aliases"
+        ]
       }
     },
     "/api/v1/aliases/lists/{name}": {
@@ -3039,6 +3064,31 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteAliasList",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Alias list not found"
+          }
+        },
+        "summary": "Delete an alias list and all of its aliases",
+        "tags": [
+          "Aliases"
+        ]
       }
     },
     "/api/v1/tuners/recordings/{id}": {
@@ -3111,6 +3161,46 @@
             "description": "OK"
           }
         }
+      }
+    },
+    "/api/v1/aliases/lists/{name}/rename": {
+      "post": {
+        "operationId": "renameAliasList",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Source alias list not found"
+          },
+          "409": {
+            "description": "Target alias list name already exists"
+          }
+        },
+        "summary": "Rename an alias list",
+        "tags": [
+          "Aliases"
+        ]
       }
     }
   },

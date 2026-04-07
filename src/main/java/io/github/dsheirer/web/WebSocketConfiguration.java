@@ -19,13 +19,11 @@
 
 package io.github.dsheirer.web;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.lang.NonNull;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
-import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
@@ -46,9 +44,6 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     @Value("${web.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
     private String mCorsAllowedOrigins;
 
-    @Autowired
-    private TaskScheduler mHeartbeatScheduler;
-
     @Bean
     public ThreadPoolTaskScheduler stompHeartbeatScheduler()
     {
@@ -63,7 +58,6 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     public void registerStompEndpoints(@NonNull StompEndpointRegistry registry)
     {
         String[] allowedOrigins = CorsOriginParser.parseAllowedOrigins(mCorsAllowedOrigins);
-        TaskScheduler heartbeatScheduler = mHeartbeatScheduler;
 
         var endpoint = registry.addEndpoint("/ws/stomp");
         if(allowedOrigins.length > 0)
@@ -79,14 +73,12 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
 
         endpoint.withSockJS()
             .setHeartbeatTime(STOMP_HEARTBEAT_MS)
-            .setTaskScheduler(heartbeatScheduler);
+            .setTaskScheduler(stompHeartbeatScheduler());
     }
 
     @Override
     public void configureMessageBroker(@NonNull MessageBrokerRegistry registry)
     {
-        TaskScheduler heartbeatScheduler = mHeartbeatScheduler;
-
         // In-memory STOMP broker — all topics live under /topic.
         //
         // Single-node restriction: the simple broker holds all topic subscriptions in the local
@@ -105,7 +97,7 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
         // See WEB_PLATFORM_PLAN.md §Deployment for guidance on when to make this migration.
         registry.enableSimpleBroker("/topic")
             .setHeartbeatValue(new long[]{STOMP_HEARTBEAT_MS, STOMP_HEARTBEAT_MS})
-            .setTaskScheduler(heartbeatScheduler);
+            .setTaskScheduler(stompHeartbeatScheduler());
         // Application-destination prefix for client-to-server @MessageMapping methods
         registry.setApplicationDestinationPrefixes("/app");
     }

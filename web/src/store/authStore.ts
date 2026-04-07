@@ -100,6 +100,8 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: () => {
     clearAuthExpiryTimer()
     clearAuthRefreshTimer()
+    // Revoke the httpOnly refresh cookie server-side; ignore failures (already expired, network error, etc.)
+    void authApi.logout().catch(() => {})
     set({ isAuthenticated: false, username: null, accessToken: null, expiresAt: null })
   },
 }))

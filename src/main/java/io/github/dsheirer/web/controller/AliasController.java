@@ -21,6 +21,7 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.AliasDTO;
 import io.github.dsheirer.web.dto.AliasRequestDTO;
+import io.github.dsheirer.web.dto.NameRequest;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.AliasService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -85,6 +86,55 @@ public class AliasController
     }
 
     // ── Writes ────────────────────────────────────────────────────────────────
+
+    @PostMapping("/lists")
+    @Operation(summary = "Create a new empty alias list")
+    public ResponseEntity<Void> createAliasList(@Valid @RequestBody NameRequest req,
+                                                 HttpServletRequest request)
+    {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+        if(!mAliasService.createAliasList(req.getName()))
+        {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @PostMapping("/lists/{name}/rename")
+    @Operation(summary = "Rename an alias list (also re-assigns all aliases in it)")
+    public ResponseEntity<Void> renameAliasList(@PathVariable String name,
+                                                 @Valid @RequestBody NameRequest req,
+                                                 HttpServletRequest request)
+    {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+        if(!mAliasService.renameAliasList(name, req.getName()))
+        {
+            throw new NoSuchElementException("Alias list not found or target name already exists: " + name);
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/lists/{name}")
+    @Operation(summary = "Delete an alias list and all aliases in it")
+    public ResponseEntity<Void> deleteAliasList(@PathVariable String name,
+                                                 HttpServletRequest request)
+    {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+        if(!mAliasService.deleteAliasList(name))
+        {
+            throw new NoSuchElementException("Alias list not found: " + name);
+        }
+        return ResponseEntity.noContent().build();
+    }
 
     @PostMapping
     @Operation(summary = "Create a new alias")

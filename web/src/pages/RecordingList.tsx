@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { recordingsApi, RecordingDTO } from '../api/client'
+import { apiClient, recordingsApi, RecordingDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { mergeRecordingList } from '../utils/recordings'
@@ -19,6 +19,7 @@ function formatDate(ms: number): string {
 export function RecordingList() {
   const queryClient = useQueryClient()
   const [playingFile, setPlayingFile] = useState<string | null>(null)
+  const [audioSrc, setAudioSrc] = useState<string | null>(null)
   const [audioError, setAudioError] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<{
     fileName: string
@@ -47,6 +48,36 @@ export function RecordingList() {
       console.warn('RecordingList: malformed STOMP message on /topic/recordings:', msg.body, err)
     }
   })
+
+  // Fetch audio as an authenticated blob so the Bearer token is included.
+  // A plain <audio src> URL would be rejected with 401 when auth is enabled.
+  useEffect(() => {
+    if (!playingFile) {
+      setAudioSrc(null)
+      return
+    }
+    let objectUrl: string | null = null
+    let cancelled = false
+    apiClient
+      .get<Blob>(`/recordings/${encodeURIComponent(playingFile)}`, { responseType: 'blob' })
+      .then(response => {
+        if (!cancelled) {
+          objectUrl = URL.createObjectURL(response.data)
+          setAudioSrc(objectUrl)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPlayingFile(null)
+          setAudioError(`Failed to load audio playback for ${playingFile}`)
+        }
+      })
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      setAudioSrc(null)
+    }
+  }, [playingFile])
 
   function closeDeleteModal() {
     deleteMutation.reset()
@@ -115,18 +146,22 @@ export function RecordingList() {
           {playingFile && (
             <div className="mt-3 bg-gray-900 border border-gray-800 rounded-lg p-3">
               <p className="text-xs text-gray-500 mb-2">Playing: {playingFile}</p>
-              <audio
-                key={playingFile}
-                src={recordingsApi.downloadUrl(playingFile)}
-                controls
-                autoPlay
-                className="w-full"
-                onEnded={() => setPlayingFile(null)}
-                onError={() => {
-                  setPlayingFile(null)
-                  setAudioError(`Failed to load audio playback for ${playingFile}`)
-                }}
-              />
+              {audioSrc ? (
+                <audio
+                  key={playingFile}
+                  src={audioSrc}
+                  controls
+                  autoPlay
+                  className="w-full"
+                  onEnded={() => setPlayingFile(null)}
+                  onError={() => {
+                    setPlayingFile(null)
+                    setAudioError(`Failed to load audio playback for ${playingFile}`)
+                  }}
+                />
+              ) : (
+                <p className="text-xs text-gray-500">Loading…</p>
+              )}
             </div>
           )}
           {audioError && <p className="mt-2 text-xs text-red-400">{audioError}</p>}

@@ -416,17 +416,15 @@ function buildAliasRequest(draft: AliasDraft, existingAlias: AliasDTO | null): {
     colorHex: colorHex ? normalizeColorHex(colorHex) : undefined,
   }
 
-  if (!existingAlias || draft.unsupportedIdentifiers.length === 0) {
-    const identifiers: AliasIdentifierDTO[] = []
-    for (const [index, identifier] of draft.identifiers.entries()) {
-      const result = buildIdentifierDTO(identifier, index)
-      if (result.error) {
-        return { error: result.error }
-      }
-      identifiers.push(result.dto as AliasIdentifierDTO)
+  const identifiers: AliasIdentifierDTO[] = []
+  for (const [index, identifier] of draft.identifiers.entries()) {
+    const result = buildIdentifierDTO(identifier, index)
+    if (result.error) {
+      return { error: result.error }
     }
-    request.identifiers = identifiers
+    identifiers.push(result.dto as AliasIdentifierDTO)
   }
+  request.identifiers = identifiers
 
   return { request }
 }
@@ -442,6 +440,12 @@ export function AliasList() {
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [navigationConfirmOpen, setNavigationConfirmOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState<{ uuid: string; name: string; trigger: HTMLButtonElement | null } | null>(null)
+  const [listDeleteConfirm, setListDeleteConfirm] = useState<{ name: string; trigger: HTMLButtonElement | null } | null>(null)
+  const [listRenameTarget, setListRenameTarget] = useState<string | null>(null)
+  const [listRenameValue, setListRenameValue] = useState('')
+  const [listCreateOpen, setListCreateOpen] = useState(false)
+  const [listCreateValue, setListCreateValue] = useState('')
+  const [listMutationError, setListMutationError] = useState<string | null>(null)
   const editableIdentifierSequenceRef = useRef(0)
   const savedDraftRef = useRef<AliasDraft | null>(null)
   const isDirtyRef = useRef(false)
@@ -538,6 +542,52 @@ export function AliasList() {
     },
     onError: (error: unknown) => {
       setMutationError(getApiErrorMessage(error, 'Failed to delete alias.'))
+    },
+  })
+
+  const createListMutation = useMutation({
+    mutationFn: (name: string) => aliasesApi.createList(name),
+    onMutate: () => setListMutationError(null),
+    onSuccess: (_data, name) => {
+      void queryClient.invalidateQueries({ queryKey: ['aliases', 'lists'] })
+      setListCreateOpen(false)
+      setListCreateValue('')
+      void navigate(`/aliases/${encodeURIComponent(name)}`)
+    },
+    onError: (error: unknown) => {
+      setListMutationError(getApiErrorMessage(error, 'Failed to create alias list.'))
+    },
+  })
+
+  const renameListMutation = useMutation({
+    mutationFn: ({ oldName, newName }: { oldName: string; newName: string }) =>
+      aliasesApi.renameList(oldName, newName),
+    onMutate: () => setListMutationError(null),
+    onSuccess: (_data, { oldName, newName }) => {
+      void queryClient.invalidateQueries({ queryKey: ['aliases'] })
+      setListRenameTarget(null)
+      setListRenameValue('')
+      if (selectedList === oldName) {
+        void navigate(`/aliases/${encodeURIComponent(newName)}`)
+      }
+    },
+    onError: (error: unknown) => {
+      setListMutationError(getApiErrorMessage(error, 'Failed to rename alias list.'))
+    },
+  })
+
+  const deleteListMutation = useMutation({
+    mutationFn: (name: string) => aliasesApi.deleteList(name),
+    onMutate: () => setListMutationError(null),
+    onSuccess: (_data, name) => {
+      void queryClient.invalidateQueries({ queryKey: ['aliases'] })
+      setListDeleteConfirm(null)
+      if (selectedList === name) {
+        void navigate('/aliases')
+      }
+    },
+    onError: (error: unknown) => {
+      setListMutationError(getApiErrorMessage(error, 'Failed to delete alias list.'))
     },
   })
 
@@ -649,7 +699,55 @@ export function AliasList() {
     <div className="flex gap-4 h-full min-h-0">
       {/* Sidebar – alias list names */}
       <aside className="w-52 shrink-0 space-y-1">
-        <p className="text-xs uppercase tracking-wider text-gray-500 px-2 mb-2">Alias Lists</p>
+        <div className="flex items-center justify-between px-2 mb-2">
+          <p className="text-xs uppercase tracking-wider text-gray-500">Alias Lists</p>
+          <button
+            onClick={() => { setListCreateOpen(true); setListCreateValue(''); setListMutationError(null) }}
+            title="New alias list"
+            className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
+          >
+            + New
+          </button>
+        </div>
+
+        {/* New list inline form */}
+        {listCreateOpen && (
+          <div className="px-2 pb-2 space-y-1">
+            <input
+              autoFocus
+              value={listCreateValue}
+              onChange={e => setListCreateValue(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && listCreateValue.trim()) {
+                  createListMutation.mutate(listCreateValue.trim())
+                } else if (e.key === 'Escape') {
+                  setListCreateOpen(false)
+                }
+              }}
+              placeholder="List name…"
+              className="w-full rounded border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-white"
+            />
+            <div className="flex gap-1">
+              <button
+                disabled={!listCreateValue.trim() || createListMutation.isPending}
+                onClick={() => createListMutation.mutate(listCreateValue.trim())}
+                className="flex-1 rounded bg-blue-700 px-2 py-1 text-xs text-white hover:bg-blue-600 disabled:opacity-50"
+              >
+                Create
+              </button>
+              <button
+                onClick={() => { setListCreateOpen(false); setListMutationError(null) }}
+                className="rounded border border-gray-700 px-2 py-1 text-xs text-gray-400 hover:text-white"
+              >
+                Cancel
+              </button>
+            </div>
+            {listMutationError && (
+              <p className="text-xs text-red-400">{listMutationError}</p>
+            )}
+          </div>
+        )}
+
         <button
           onClick={() => navigate('/aliases')}
           className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${
@@ -662,17 +760,81 @@ export function AliasList() {
         </button>
         {listsLoading && <p className="text-xs text-gray-500 px-3">Loading…</p>}
         {listNames.map(name => (
-          <button
-            key={name}
-            onClick={() => navigate(`/aliases/${encodeURIComponent(name)}`)}
-            className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${
-              selectedList === name
-                ? 'bg-blue-700 text-white'
-                : 'text-gray-300 hover:bg-gray-800'
-            }`}
-          >
-            {name}
-          </button>
+          <div key={name} className="group relative">
+            {listRenameTarget === name ? (
+              <div className="px-2 py-1 space-y-1">
+                <input
+                  autoFocus
+                  value={listRenameValue}
+                  onChange={e => setListRenameValue(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && listRenameValue.trim() && listRenameValue.trim() !== name) {
+                      renameListMutation.mutate({ oldName: name, newName: listRenameValue.trim() })
+                    } else if (e.key === 'Escape') {
+                      setListRenameTarget(null)
+                    }
+                  }}
+                  className="w-full rounded border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-white"
+                />
+                <div className="flex gap-1">
+                  <button
+                    disabled={!listRenameValue.trim() || listRenameValue.trim() === name || renameListMutation.isPending}
+                    onClick={() => renameListMutation.mutate({ oldName: name, newName: listRenameValue.trim() })}
+                    className="flex-1 rounded bg-blue-700 px-2 py-1 text-xs text-white hover:bg-blue-600 disabled:opacity-50"
+                  >
+                    Rename
+                  </button>
+                  <button
+                    onClick={() => { setListRenameTarget(null); setListMutationError(null) }}
+                    className="rounded border border-gray-700 px-2 py-1 text-xs text-gray-400 hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                {listMutationError && listRenameTarget === name && (
+                  <p className="text-xs text-red-400">{listMutationError}</p>
+                )}
+              </div>
+            ) : (
+              <button
+                onClick={() => navigate(`/aliases/${encodeURIComponent(name)}`)}
+                className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${
+                  selectedList === name
+                    ? 'bg-blue-700 text-white'
+                    : 'text-gray-300 hover:bg-gray-800'
+                }`}
+              >
+                {name}
+              </button>
+            )}
+            {/* Per-list actions (shown on hover) */}
+            {listRenameTarget !== name && (
+              <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden group-hover:flex gap-0.5">
+                <button
+                  title="Rename list"
+                  onClick={e => {
+                    e.stopPropagation()
+                    setListRenameTarget(name)
+                    setListRenameValue(name)
+                    setListMutationError(null)
+                  }}
+                  className="rounded px-1 py-0.5 text-xs text-gray-400 hover:bg-gray-700 hover:text-white"
+                >
+                  ✎
+                </button>
+                <button
+                  title="Delete list and all its aliases"
+                  onClick={e => {
+                    e.stopPropagation()
+                    setListDeleteConfirm({ name, trigger: e.currentTarget })
+                  }}
+                  className="rounded px-1 py-0.5 text-xs text-red-400 hover:bg-gray-700 hover:text-red-300"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+          </div>
         ))}
       </aside>
 
@@ -719,6 +881,7 @@ export function AliasList() {
                       <th className="px-4 py-3 text-left">List</th>
                       <th className="px-4 py-3 text-left">Identifiers</th>
                       <th className="px-4 py-3 text-left">Flags</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-800">
@@ -728,11 +891,17 @@ export function AliasList() {
                         alias={alias}
                         selected={getAliasRowKey(alias) === selectedAliasKey}
                         onClick={() => selectAlias(alias)}
+                        onDelete={(trigger) => {
+                          selectAlias(alias)
+                          if (alias.uuid) {
+                            setDeleteConfirm({ uuid: alias.uuid, name: alias.name ?? '', trigger })
+                          }
+                        }}
                       />
                     ))}
                     {filteredAliases.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
+                        <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
                           No aliases match the current filter.
                         </td>
                       </tr>
@@ -756,7 +925,7 @@ export function AliasList() {
                       {selectedAliasKey === NEW_ALIAS_KEY ? 'New Alias' : draft.name || 'Edit Alias'}
                     </h2>
                     <p className="mt-1 text-sm text-gray-500">
-                      Metadata edits are always supported. Identifier editing currently supports talkgroups, radio IDs, P25 fully-qualified IDs, ESNs, and broadcast channels.
+                      Metadata edits are always supported. Identifier editing supports talkgroups, radio IDs, P25 fully-qualified IDs, ESNs, and broadcast channels. Other identifier types (DCS, LoJack, Unit Status, etc.) are shown read-only and are preserved on save.
                     </p>
                   </div>
                   <span className="rounded-full bg-gray-800 px-2 py-1 text-xs text-gray-300">
@@ -850,8 +1019,7 @@ export function AliasList() {
                             identifiers: [...current.identifiers, createEditableIdentifier(editableIdentifierSequenceRef)],
                           }
                         : current)}
-                      disabled={draft.unsupportedIdentifiers.length > 0}
-                      className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white hover:bg-gray-700 disabled:opacity-50 transition-colors"
+                      className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white hover:bg-gray-700 transition-colors"
                     >
                       + Add Identifier
                     </button>
@@ -859,7 +1027,7 @@ export function AliasList() {
 
                   {draft.unsupportedIdentifiers.length > 0 && (
                     <div className="rounded border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-200">
-                      This alias includes identifier types the current write API cannot persist safely. You can still edit basic alias metadata, but identifier editing is locked to avoid data loss.
+                      This alias includes read-only identifier types (e.g. DCS, LoJack, Unit Status). They are preserved automatically and shown below.
                     </div>
                   )}
 
@@ -872,7 +1040,7 @@ export function AliasList() {
                           key={identifier.id}
                           identifier={identifier}
                           index={index}
-                          disabled={draft.unsupportedIdentifiers.length > 0}
+                          disabled={false}
                           createIdentifier={(type) => createEditableIdentifier(editableIdentifierSequenceRef, type)}
                           onChange={(nextIdentifier) => setDraft((current) => {
                             if (!current) {
@@ -970,6 +1138,18 @@ export function AliasList() {
           onCancel={closeDeleteModal}
         />
       )}
+
+      {listDeleteConfirm && (
+        <ConfirmationModal
+          title="Delete alias list?"
+          description={`Delete list "${listDeleteConfirm.name}" and all ${aliases.length} alias${aliases.length === 1 ? '' : 'es'} in it? This cannot be undone.`}
+          confirmBusy={deleteListMutation.isPending}
+          errorMessage={deleteListMutation.isError ? (listMutationError ?? 'Failed to delete alias list.') : null}
+          restoreFocusTo={listDeleteConfirm.trigger}
+          onConfirm={() => deleteListMutation.mutate(listDeleteConfirm.name)}
+          onCancel={() => setListDeleteConfirm(null)}
+        />
+      )}
     </div>
   )
 }
@@ -978,10 +1158,12 @@ function AliasRow({
   alias,
   selected,
   onClick,
+  onDelete,
 }: {
   alias: AliasDTO
   selected: boolean
   onClick: () => void
+  onDelete: (trigger: HTMLButtonElement | null) => void
 }) {
   const colorStyle = alias.colorHex && COLOR_HEX_RE.test(alias.colorHex)
     ? { borderLeft: `4px solid ${alias.colorHex}` }
@@ -1034,6 +1216,24 @@ function AliasRow({
           <span className={`rounded-full px-2 py-1 text-xs ${alias.streamable ? 'bg-blue-950 text-blue-300' : 'bg-gray-800 text-gray-500'}`}>
             Stream {alias.streamable ? 'On' : 'Off'}
           </span>
+        </div>
+      </td>
+      <td className="px-4 py-2 whitespace-nowrap text-right">
+        <div className="flex items-center justify-end gap-1.5">
+          <button
+            onClick={(e) => { e.stopPropagation(); onClick() }}
+            className="rounded bg-gray-800 px-2 py-1 text-xs text-white hover:bg-gray-700 transition-colors"
+          >
+            Edit
+          </button>
+          {alias.uuid && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onDelete(e.currentTarget) }}
+              className="rounded bg-red-950 px-2 py-1 text-xs text-red-200 hover:bg-red-900 transition-colors"
+            >
+              Delete
+            </button>
+          )}
         </div>
       </td>
     </tr>

@@ -921,7 +921,8 @@ Current runtime evidence: Playwright validates login redirect, dashboard load, d
 - [x] Implement `CaptureViewButton` and client-side PNG export for key pages
 - [x] Replace HTTP Basic auth with JWT access-token plus `httpOnly` refresh-cookie auth
 - [x] Add baseline Playwright E2E coverage for login redirect, dashboard load, diagnostics rendering, and report download
-- [ ] Add reverse-proxy base-path support, browser notifications, keyboard shortcuts, responsive layouts, theme toggle, and E2E coverage
+- [x] Add browser notifications (opt-in via Settings → Notifications), keyboard shortcuts (`k` audio toggle, `m` mute), collapsible sidebar (responsive layout), and expanded E2E coverage (`e2e/ui-features.spec.ts`)
+- [ ] Add reverse-proxy base-path support and theme toggle
 - [ ] Verify every operator-facing Swing workflow has a web-accessible equivalent
 
 ### Internal / Developer-Only Tools

@@ -47,9 +47,11 @@ import io.github.dsheirer.web.dto.AliasDTO;
 import io.github.dsheirer.web.dto.AliasIdentifierDTO;
 import io.github.dsheirer.web.dto.AliasRequestDTO;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -67,6 +69,24 @@ import org.slf4j.LoggerFactory;
 public class AliasService
 {
     private static final Logger mLog = LoggerFactory.getLogger(AliasService.class);
+
+    /**
+     * Identifier types that the write API can fully reconstruct from a DTO.
+     * When applying an identifier update only these types are removed and
+     * replaced; all other types (DCS, LOJACK, UNIT_STATUS, STATUS, etc.) are
+     * left untouched so they are not silently lost.
+     */
+    private static final Set<AliasIDType> WRITABLE_ID_TYPES = EnumSet.of(
+            AliasIDType.TALKGROUP,
+            AliasIDType.TALKGROUP_RANGE,
+            AliasIDType.RADIO_ID,
+            AliasIDType.RADIO_ID_RANGE,
+            AliasIDType.P25_FULLY_QUALIFIED_TALKGROUP,
+            AliasIDType.P25_FULLY_QUALIFIED_RADIO_ID,
+            AliasIDType.ESN,
+            AliasIDType.BROADCAST_CHANNEL
+    );
+
     private final PlaylistManager mPlaylistManager;
 
     public AliasService(PlaylistManager playlistManager)
@@ -178,6 +198,101 @@ public class AliasService
     }
 
     /**
+     * Creates an empty alias list with the given name.
+     *
+     * @param name list name; must not be null or blank
+     * @return true if created, false if a list with that name already exists
+     */
+    public boolean createAliasList(String name)
+    {
+        if(name == null || name.isBlank())
+        {
+            return false;
+        }
+        AtomicBoolean created = new AtomicBoolean(false);
+        FxThreadHelper.runAndWait(() ->
+        {
+            List<String> existing = new ArrayList<>(mPlaylistManager.getAliasModel().aliasListNames());
+            if(!existing.contains(name))
+            {
+                mPlaylistManager.getAliasModel().addAliasList(name);
+                mPlaylistManager.schedulePlaylistSave();
+                created.set(true);
+            }
+        });
+        return created.get();
+    }
+
+    /**
+     * Deletes an alias list and all aliases it contains.
+     *
+     * @param name list name
+     * @return true if found and removed, false if the list did not exist
+     */
+    public boolean deleteAliasList(String name)
+    {
+        if(name == null || name.isBlank())
+        {
+            return false;
+        }
+        AtomicBoolean removed = new AtomicBoolean(false);
+        FxThreadHelper.runAndWait(() ->
+        {
+            List<String> existing = new ArrayList<>(mPlaylistManager.getAliasModel().aliasListNames());
+            if(existing.contains(name))
+            {
+                mPlaylistManager.getAliasModel().deleteAliasList(name);
+                mPlaylistManager.getAliasModel().aliasListNames().remove(name);
+                mPlaylistManager.schedulePlaylistSave();
+                removed.set(true);
+            }
+        });
+        return removed.get();
+    }
+
+    /**
+     * Renames an alias list and re-assigns all aliases in it to the new name.
+     *
+     * @param oldName current list name
+     * @param newName desired new name; must not be null, blank, or identical to oldName
+     * @return true if renamed, false if the source list was not found or the target name is already taken
+     */
+    public boolean renameAliasList(String oldName, String newName)
+    {
+        if(oldName == null || newName == null || oldName.isBlank() || newName.isBlank()
+                || oldName.equals(newName))
+        {
+            return false;
+        }
+        AtomicBoolean renamed = new AtomicBoolean(false);
+        FxThreadHelper.runAndWait(() ->
+        {
+            List<String> existing = new ArrayList<>(mPlaylistManager.getAliasModel().aliasListNames());
+            if(!existing.contains(oldName) || existing.contains(newName))
+            {
+                return;
+            }
+            // Re-assign all aliases in the old list to the new name
+            for(Alias alias : mPlaylistManager.getAliasModel().getAliases())
+            {
+                if(oldName.equals(alias.getAliasListName()))
+                {
+                    alias.setAliasListName(newName);
+                }
+            }
+            // Add new list name, then remove old one (deleteAliasList clears the map entry
+            // and removes any remaining aliases, but does not remove from mAliasListNames,
+            // so we remove it explicitly here).
+            mPlaylistManager.getAliasModel().addAliasList(newName);
+            mPlaylistManager.getAliasModel().aliasListNames().remove(oldName);
+            mPlaylistManager.getAliasModel().deleteAliasList(oldName);
+            mPlaylistManager.schedulePlaylistSave();
+            renamed.set(true);
+        });
+        return renamed.get();
+    }
+
+    /**
      * Deletes the alias identified by UUID.
      *
      * @param uuid UUID of the alias to delete
@@ -246,12 +361,13 @@ public class AliasService
         }
         if(req.getIdentifiers() != null)
         {
-            // Remove all existing user identifiers (keep PRIORITY and RECORD which are managed via other fields)
+            // Only remove identifier types that the API can fully reconstruct.
+            // Types outside WRITABLE_ID_TYPES (DCS, LOJACK, UNIT_STATUS, STATUS, etc.)
+            // are preserved in place so they are never silently dropped.
             List<AliasID> toRemove = new ArrayList<>();
             for(AliasID id : alias.getAliasIdentifiers())
             {
-                AliasIDType t = id.getType();
-                if(t != AliasIDType.PRIORITY && t != AliasIDType.RECORD && t != AliasIDType.NON_RECORDABLE)
+                if(WRITABLE_ID_TYPES.contains(id.getType()))
                 {
                     toRemove.add(id);
                 }

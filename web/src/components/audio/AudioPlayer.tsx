@@ -112,7 +112,7 @@ export function AudioPlayer() {
           }
         }}
         className="w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-500 flex items-center justify-center text-white transition-colors"
-        title={playing ? 'Stop' : 'Play'}
+        title={playing ? 'Stop (k)' : 'Play (k)'}
         aria-label={playing ? 'Stop playback' : 'Play'}
         aria-pressed={playing}
       >
@@ -149,7 +149,7 @@ export function AudioPlayer() {
       <button
         onClick={() => setMuted(!muted)}
         className="text-gray-400 hover:text-white transition-colors"
-        title={muted ? 'Unmute' : 'Mute'}
+        title={muted ? 'Unmute (m)' : 'Mute (m)'}
       >
         {muted ? (
           <svg viewBox="0 0 20 20" className="w-5 h-5 fill-current">

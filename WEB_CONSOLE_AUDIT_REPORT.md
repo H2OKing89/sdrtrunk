@@ -1,8 +1,19 @@
-# sdrtrunk Web Console — Audit Report
+> **ARCHIVED — 2026-04-06 (pass 3 final)**  
+> This document covers the audit cycle that ran from 2025-07-16 through 2026-04-06.  
+> 22 of 24 findings are resolved. Two items carry forward:  
+> — **F-11** (Low) TypeScript generated-client migration incomplete  
+> — **F-17** (Info) Phase 7 planned work (not a defect)  
+> Current audit work is in **WEB_CONSOLE_AUDIT_REPORT_2.md**.
+
+---
+
+# sdrtrunk Web Console — Audit Report (Archived)
 
 **Branch:** `feat/web-console`  
 **Audit Date:** 2025-07-16  
-**Status Refresh:** 2026-04-06 (hook extraction, client migration, F-15/F-16 resolution)  
+**Status Refresh:** 2026-04-06 (pass 1 — hook extraction, client migration, F-15/F-16 resolution)  
+**Status Refresh:** 2026-04-06 (pass 2 — F-20 through F-24 added; AudioControllerTest/EventControllerTest/service-test inventory update; sign-out cookie gap, RecordingList audio 401, EventTable parse-guard, decode upload-size cap, JMBE blocking GitHub call)  
+**Status Refresh:** 2026-04-06 (pass 3 — F-20 through F-24 resolved: authStore logout now calls authApi.logout(); RecordingList audio uses authenticated blob-URL via Axios; EventTable STOMP handler normalises single-object payloads; RecordingController decode adds 50 MiB size cap; JmbeService.getLatestRelease adds 15-min TTL cache)  
 **Auditor:** GitHub Copilot (source review)  
 **Canonical Reference:** `WEB_PLATFORM_PLAN.md`  
 
@@ -452,6 +463,91 @@ Findings are ordered by severity (Critical → High → Medium → Low → Info)
 `Dashboard.tsx` and `NowPlaying.tsx` now import and use the three new hooks. The duplicated STOMP subscription blocks, seeding `useEffect` calls, and related `useState` declarations have been removed. TypeScript compiles cleanly after the refactor.
 
 **Residual:** `ChannelDetail.tsx` inlines its own `/topic/events/{uuid}` subscription (single-event variant with REST-history seeding and deduplication logic) — this is distinct enough from the global-events hook to justify keeping it inlined.
+
+---
+
+### F-20 — Sign Out Does Not Revoke the Server-Side Refresh Cookie
+**Severity:** Medium  
+**Category:** Security / Auth gap  
+**Regression risk:** Low  
+**Security dimension:** Yes
+
+**Problem:** `useAuthStore.logout()` in `authStore.ts` clears client-side state (access token, timers, authenticated flag) but never calls `authApi.logout()`. As a result, `POST /api/v1/auth/logout` is never invoked when the user clicks Sign Out via `AppShell.tsx`. The `httpOnly; SameSite=Strict` refresh cookie on the server is never revoked and remains valid until the server-side 7-day expiry. Any process that holds the refresh cookie can still obtain fresh access tokens after the user has signed out in the browser.
+
+**Evidence:** `AppShell.tsx` L132 calls only `const logout = useAuthStore(s => s.logout)`. `authStore.ts` L100–105 `logout()` method clears local state without an `authApi.logout()` call. `client.ts` L91 confirms `authApi.logout()` exists (`generatedLogout`) and calls `POST /api/v1/auth/logout`.
+
+**Fix:** Add `await authApi.logout().catch(() => {})` at the start of `authStore.logout()` before clearing local state. The `.catch` suppresses network failures so a logout always completes locally even if the server is unreachable.
+
+**Status:** Resolved. `authStore.ts` `logout()` now fires `void authApi.logout().catch(() => {})` before clearing local state.
+
+---
+
+### F-21 — `RecordingList` Audio Player Sends No Auth Token
+**Severity:** Medium  
+**Category:** Bug / Functional regression  
+**Regression risk:** None (additive fix required)  
+**Security dimension:** No
+
+**Problem:** `RecordingList.tsx` L116–131 plays recordings using a native `<audio>` element with `src={recordingsApi.downloadUrl(playingFile)}`. `recordingsApi.downloadUrl` returns a plain URL string. The browser makes the HTTP request for that URL without any `Authorization` header. When auth is enabled, the server returns HTTP 401, the `onError` handler fires, `playingFile` is cleared, and the user sees `"Failed to load audio playback for …"` with no explanation that auth is the cause.
+
+The **Download** button works correctly because it uses Axios via `recordingsApi.download()` which injects the Bearer token via the Axios interceptor.
+
+**Fix:** Use the same query-token pattern that `useAudioStream.ts` already implements for non-MediaSource audio: before setting `src`, call `authApi.queryToken()` to obtain a short-lived token, then append it as a `?token=` query parameter. Alternatively, fetch the blob via Axios and create a `blob:` URL, cleaning up with `URL.revokeObjectURL` on unmount.
+
+**Status:** Resolved. `RecordingList.tsx` now fetches audio via `apiClient.get<Blob>` (with Bearer token) inside a `useEffect`, creates an authenticated `blob:` URL, and revokes it on cleanup. A "Loading…" placeholder is shown until the blob is ready.
+
+---
+
+### F-22 — `EventTable` STOMP Handler Lacks Array-vs-Object Guard
+**Severity:** Low  
+**Category:** Robustness gap  
+**Regression risk:** None  
+**Security dimension:** No
+
+**Problem:** `EventTable.tsx` STOMP subscription handler for `/topic/events` casts directly to `DecodeEventDTO[]` without checking whether the parsed value is an array:
+
+```ts
+const batch: DecodeEventDTO[] = JSON.parse(msg.body)
+queryClient.setQueryData(..., existing => mergeDecodeEventBatch(existing, batch, ...))
+```
+
+`useLiveEvents.ts` handles the same topic defensively: it normalises a single-object payload to `[payload]` before merging, and filters each element through `isDecodeEventDTO`. If the server emits a single object instead of an array on this topic, `EventTable` will spread a non-array into `mergeDecodeEventBatch` and throw a runtime `TypeError`.
+
+**Fix:** Apply the same normalisation as `useLiveEvents`:
+```ts
+const parsed: unknown = JSON.parse(msg.body)
+const batch = Array.isArray(parsed) ? parsed as DecodeEventDTO[] : [parsed as DecodeEventDTO]
+```
+
+**Status:** Resolved. `EventTable.tsx` STOMP handler now parses into `unknown`, then wraps a non-array in `[parsed]` before passing to `mergeDecodeEventBatch`.
+
+---
+
+### F-23 — `POST /recordings/decode` Has No Explicit Upload Size Cap
+**Severity:** Low  
+**Category:** Resource / Operational risk  
+**Regression risk:** None  
+**Security dimension:** Yes (denial of service)
+
+**Problem:** `RecordingController.decode()` accepts a multipart `.bits` file without an explicit byte-range check. `IconController` sets `MAX_ICON_UPLOAD_BYTES = 1_048_576L` and enforces it before invoking the service. The decode endpoint has no equivalent guard. An authenticated operator can upload an arbitrarily large `.bits` file; the temporary file, memory allocation during decode, and resulting JSON array are all unbounded.
+
+**Fix:** Add a `MAX_DECODE_UPLOAD_BYTES` constant (e.g. 50 MiB) and check `file.getSize()` before calling the service, returning `400` if exceeded. This mirrors the existing `IconController` pattern.
+
+**Status:** Resolved. `RecordingController` now declares `MAX_DECODE_UPLOAD_BYTES = 50L * 1024 * 1024` and returns HTTP 413 (Payload Too Large) before `transferTo()` if the upload exceeds the cap.
+
+---
+
+### F-24 — `JmbeController.getLatestRelease()` Blocks the Request Thread on Outbound GitHub HTTP
+**Severity:** Info / Operational risk  
+**Category:** Reliability / Latency risk  
+**Regression risk:** None  
+**Security dimension:** No
+
+**Problem:** `GET /api/v1/jmbe` status endpoint triggers a synchronous outbound HTTP call to GitHub Releases to resolve `latestVersion`. This call happens on the request thread. If GitHub is slow, rate-limiting, or unreachable (common in LAN-isolated deployments), the thread blocks for the full HTTP timeout. Under concurrent Settings page loads, this can exhaust the embedded Tomcat thread pool.
+
+**Fix options:** (a) Cache the result with a short TTL (e.g. 15 minutes) — subsequent calls within the window return the cached value; (b) make the GitHub fetch async and return `"latestVersion": null` immediately if no cached value is available; (c) limit the blocking call to the dedicated `GET /api/v1/jmbe/releases/latest` endpoint and omit `latestVersion` from the general status response.
+
+**Status:** Resolved. `JmbeService.getLatestRelease()` now caches the last GitHub response in `volatile Release mCachedRelease` with a 15-minute TTL (`RELEASE_CACHE_TTL_MS`). Requests within the window return the cached value without a blocking outbound call.
 
 ---
 
@@ -923,19 +1019,22 @@ No load testing was possible with source-only review. Observations:
 | `JwtSecurityConfig` | `JwtSecurityConfigTest` | ✅ Auth + CSP behavior |
 | `ChannelController` | `ChannelControllerTest` | ✅ Rate-limit regression coverage |
 | `BroadcastController` | `BroadcastControllerTest` | ✅ Rate-limit regression coverage |
-| `AudioController` | None | ❌ |
+| `AudioController` | `AudioControllerTest` | ✅ Null/blank name → 400; valid name → 200 (added since F-14 refresh) |
 | `DiagnosticsController` | `DiagnosticsControllerTest` | ✅ GET/POST report-download contract coverage |
-| `RecordingController` | `MutationRateLimitedControllerTest` | ⚠ Decode rate-limit slice only |
+| `RecordingController` | `MutationRateLimitedControllerTest` | ⚠ Decode rate-limit slice only; no upload-size-cap coverage (see F-23) |
 | `TunerController` | None | ❌ |
 | `SystemController` | `WebControllerTest` | ✅ System status/info/resources coverage |
 | `IconController` | None | ❌ |
 | `JmbeController` | None | ❌ |
 | `PreferenceController` | None | ❌ |
 | `SpectrumController` | None | ❌ |
-| Frontend unit tests | `useChannelTypeOptions.test.ts`, `stableEvents.test.ts`, `ChannelDetail.test.ts`, `settingsDirty.test.ts`, `recordings.test.ts`, `stompStore.test.ts`, `authRouting.test.ts`, `ErrorBoundary.test.ts` | ⚠ Utility/store/class-state coverage present; component coverage still thin |
+| Service facades | `IconServiceTest`, `TunerServiceTest`, `SystemServiceTest`, `CalibrationServiceTest`, `ChannelServiceTest`, `EventServiceTest`, `IntegrationServiceTest`, `JmbeServiceTest`, `MapEntityServiceTest`, `PlaylistServiceTest`, `PreferenceServiceTest`, `RecordingServiceTest`, `ServicePersistenceTest` | ✅ Service-level coverage added across all domains; `TunerServiceTest` covers only Bias-T path; `SystemServiceTest` covers only constructor/`getResources` |
+| Frontend unit tests | `useChannelTypeOptions.test.ts`, `stableEvents.test.ts`, `ChannelDetail.test.ts`, `settingsDirty.test.ts`, `recordings.test.ts`, `stompStore.test.ts`, `authRouting.test.ts`, `ErrorBoundary.test.ts`, `useLiveEvents.test.ts`, `useSystemStatus.test.ts`, `ErrorBoundary.integration.test.tsx` | ⚠ 43 tests across 11 files; utility/store/hook/class-state coverage present; page/component integration coverage still thin |
 | E2E tests | `auth-and-diagnostics.spec.ts` | ✅ Baseline auth/diagnostics browser coverage |
 
-The `MutationRateLimitedControllerTest`, `JwtSecurityConfigTest`, auth/diagnostics/channel/broadcast controller tests, and the current frontend utility/store tests provide meaningful coverage for several higher-risk paths. Frontend regression coverage now also exercises auth redirect sanitization/bootstrap helpers and `ErrorBoundary` reset behavior, while Playwright covers the first live auth/diagnostics browser flows. Coverage is still thin for Audio, full Recording workflows, Tuner, Icon, Jmbe, Preference, Spectrum, and broader end-to-end user journeys.
+The `MutationRateLimitedControllerTest`, `JwtSecurityConfigTest`, auth/diagnostics/channel/broadcast/audio/event controller tests, 13 service-level test classes, and 43 frontend utility/hook/store tests now provide meaningful coverage across a wider portion of the stack. Frontend regression coverage includes auth redirect sanitization, `ErrorBoundary` reset behavior, STOMP heartbeat wiring, and DTO guard predicates. Playwright covers the first live auth/diagnostics browser flows.
+
+Coverage remains thin for: Tuner, Icon, Jmbe, Preference, and Spectrum controllers (no dedicated controller test class); the RecordingList in-browser audio playback path under auth; the sign-out refresh-cookie revocation flow; and broader end-to-end user journeys beyond auth/diagnostics.
 
 ---
 
@@ -966,9 +1065,9 @@ Focused live validation was performed against the embedded app at `http://127.0.
 
 ## 9. Risk Summary
 
-### Release Risk: **LOW-MEDIUM** (for public beta), **LOW** (for trusted-LAN internal use)
+### Release Risk: **LOW** (for trusted-LAN internal use and public beta)
 
-The original release-blocking gap around a missing global `ErrorBoundary` is closed, and the most concrete follow-up risks from the prior audit pass have been reduced by auth/decode rate limiting, diagnostics contract cleanup, generated-client adoption on key surfaces, and baseline Playwright coverage. Remaining beta risk now comes from partial generated-client migration, limited live browser coverage outside auth/diagnostics, and a few lower-severity operational gaps rather than from a single catastrophic failure mode.
+All medium-severity findings (F-20, F-21) are now resolved, reducing the beta release risk profile. The sign-out refresh-cookie gap (F-20) and the RecordingList audio player auth failure (F-21) are both closed. The remaining lower-priority findings (F-22, F-23, F-24) are also resolved. Residual beta risk is now concentrated in partial generated-client migration (F-11), limited live browser E2E coverage, and the remaining Phase 7 items (reverse proxy, notifications, shortcuts, theme) that are planned but not yet started.
 
 ### Data-Loss Risk: **LOW**
 
@@ -988,11 +1087,15 @@ FX-thread serialization via `FxThreadHelper` is sound. Double-submit is possible
 
 ### Security Risk: **MEDIUM** (for internet-facing), **LOW-MEDIUM** (for LAN)
 
-Relative to the original audit state:
+Relative to the prior audit state:
 - CSP is now present
 - Browser auth secrets are no longer stored in Web Storage
-- Channel and broadcast mutations are rate-limited
+- Channel, broadcast, audio, preference, JMBE, tuner, and icon mutations are rate-limited
 - Auth issuance, diagnostics report generation, and recording decode paths are now rate-limited
+
+New exposure identified in pass 2 (all now resolved):
+- ~~F-20: sign-out does not revoke the `httpOnly` refresh cookie on the server — a process holding the cookie can still obtain access tokens after the user signs out~~ ✓
+- ~~F-23: unbounded `.bits` upload on the decode endpoint (authenticated, but resource risk)~~ ✓
 
 Remaining exposure is concentrated in the intentionally `permitAll` `/ws/**` model, the query-token fallback's dependence on TLS and careful logging hygiene, and any future XSS sink that would still execute within the constrained CSP.
 
@@ -1006,14 +1109,19 @@ For any internet-facing deployment (not the stated design intent), the risk esca
 
 | Priority | Action | Finding |
 |---|---|---|
+| ~~P1~~ | ~~Fix sign-out flow: call `authApi.logout()` from `authStore.logout()` before clearing local state~~ | ~~F-20~~ ✓ |
+| ~~P1~~ | ~~Fix `RecordingList` audio player: use query-token or blob-URL approach instead of plain `<audio src>`~~ | ~~F-21~~ ✓ |
 | P1 | Expand Playwright coverage beyond auth/diagnostics to the remaining P0 operator flows (channel control, tuner control, recordings, settings save, and at least one live transport path) | §7.14, §8 |
 
 ### Near-Term (current phase completion)
 
 | Priority | Action | Finding |
 |---|---|---|
+| ~~P2~~ | ~~Add upload size cap on `POST /recordings/decode` (derive pattern from `IconController.MAX_ICON_UPLOAD_BYTES`)~~ | ~~F-23~~ ✓ |
+| ~~P2~~ | ~~Harden `EventTable` STOMP handler with array-vs-object normalisation matching `useLiveEvents`~~ | ~~F-22~~ ✓ |
+| ~~P2~~ | ~~Address JMBE `getLatestRelease` blocking: cache with TTL or move GitHub call to the dedicated releases endpoint only~~ | ~~F-24~~ ✓ |
 | P2 | Continue migrating remaining `client.ts` domains to the generated SDK and keep regeneration coupled to backend API changes | F-11 |
-| P2 | Add focused controller coverage for still-uncovered web controllers (Audio, Tuner, Icon, Jmbe, Preference, Spectrum) and broader recording workflows | §7.14 |
+| P2 | Add focused controller coverage for still-uncovered web controllers (Tuner, Icon, Jmbe, Preference, Spectrum) and broader recording workflows | §7.14 |
 
 ### Structural / Architectural Follow-Ups
 

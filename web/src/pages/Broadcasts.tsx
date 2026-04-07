@@ -1,8 +1,9 @@
 import { cloneElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBlocker } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { aliasesApi, broadcastsApi, getApiErrorMessage, type BroadcastConfigDTO, type BroadcastRequest } from '../api/client'
+import { aliasesApi, broadcastsApi, getApiErrorMessage, type BroadcastConfigDTO, type BroadcastRequest, type BroadcastStateDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
+import { useStompSubscription } from '../hooks/useStompSubscription'
 
 const NEW_BROADCAST_KEY = '__new_broadcast__'
 
@@ -492,9 +493,24 @@ export function Broadcasts() {
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
   const [navigationConfirmOpen, setNavigationConfirmOpen] = useState(false)
+  const [streamStates, setStreamStates] = useState<Record<string, BroadcastStateDTO>>({})
   // Tracks the draft as it was last loaded/saved so we can detect unsaved changes.
   const savedDraftRef = useRef<string | null>(null)
   const isDirtyRef = useRef(false)
+
+  // Live broadcast state pushed every ~5 s
+  useStompSubscription('/topic/streams', msg => {
+    try {
+      const snapshot = JSON.parse(msg.body) as BroadcastStateDTO[]
+      const map: Record<string, BroadcastStateDTO> = {}
+      for (const s of snapshot) {
+        map[s.id] = s
+      }
+      setStreamStates(map)
+    } catch {
+      // ignore malformed snapshots
+    }
+  })
 
   const { data: configs = [], isLoading, error } = useQuery({
     queryKey: ['broadcasts'],
@@ -790,6 +806,7 @@ export function Broadcasts() {
                     <BroadcastRow
                       key={config.id}
                       config={config}
+                      streamState={streamStates[config.id] ?? null}
                       selected={config.id === selectedConfigKey}
                       onClick={() => selectConfig(config)}
                     />
@@ -996,17 +1013,27 @@ export function Broadcasts() {
   )
 }
 
+const STREAM_STATE_STYLE: Record<string, string> = {
+  CONNECTED: 'bg-emerald-950 text-emerald-300',
+  CONNECTING: 'bg-yellow-950 text-yellow-300',
+  DISCONNECTED: 'bg-gray-800 text-gray-400',
+  ERROR: 'bg-red-950 text-red-400',
+}
+
 function BroadcastRow({
   config,
+  streamState,
   selected,
   onClick,
 }: {
   config: BroadcastConfigDTO
+  streamState: BroadcastStateDTO | null
   selected: boolean
   onClick: () => void
 }) {
   const typeConfig = getBroadcastTypeConfig(config.type)
   const aliasListNames = config.aliasListNames ?? []
+  const stateStyle = streamState ? (STREAM_STATE_STYLE[streamState.state] ?? 'bg-gray-800 text-gray-400') : null
 
   return (
     <tr
@@ -1029,9 +1056,22 @@ function BroadcastRow({
       </td>
       <td className="px-4 py-3 text-sm text-gray-400">{summarizeBroadcast(config)}</td>
       <td className="px-4 py-3">
-        <span className={`rounded-full px-2 py-1 text-xs ${config.enabled ? 'bg-emerald-950 text-emerald-300' : 'bg-gray-800 text-gray-500'}`}>
-          {config.enabled ? 'Enabled' : 'Disabled'}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`rounded-full px-2 py-1 text-xs ${config.enabled ? 'bg-emerald-950 text-emerald-300' : 'bg-gray-800 text-gray-500'}`}>
+            {config.enabled ? 'Enabled' : 'Disabled'}
+          </span>
+          {stateStyle && (
+            <span className={`rounded-full px-2 py-1 text-xs ${stateStyle}`} title={streamState?.lastBadState ?? undefined}>
+              {streamState!.state}
+            </span>
+          )}
+          {streamState && streamState.streamedCount > 0 && (
+            <span className="text-xs text-gray-500">{streamState.streamedCount.toLocaleString()} streamed</span>
+          )}
+          {streamState && streamState.errorCount > 0 && (
+            <span className="text-xs text-red-400">{streamState.errorCount} err</span>
+          )}
+        </div>
       </td>
     </tr>
   )

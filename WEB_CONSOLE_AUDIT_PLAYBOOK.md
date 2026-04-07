@@ -374,6 +374,7 @@ These are not route-specific. A complete audit should always include them.
 - save scheduling happens when required
 - alias, broadcast, playlist, and channel cross-model side effects are handled
 - concurrent mutation scenarios are tested because the web layer is proxying into a singleton in-process model
+- write paths do not silently discard data they do not understand: verify that update operations only remove or replace the fields they are responsible for, and preserve fields whose types are not handled by the current write implementation — a write path that removes all existing data before writing a new subset will silently destroy data for any field type it does not recognise
 
 ### 4. Live Transport Lifecycle
 
@@ -430,6 +431,9 @@ These are not route-specific. A complete audit should always include them.
 - CSRF posture is documented
 - CSP, frame, and other browser security headers are verified, especially if absent
 - unsupported operations fail clearly instead of silently corrupting data
+- **browser storage audit**: identify exactly what the frontend persists in `localStorage`, `sessionStorage`, and cookies — auth tokens in `localStorage` are accessible to any same-origin script and are a stored-XSS risk; session tokens in `localStorage` do not benefit from `HttpOnly`; verify each persisted item is necessary, minimal, and cleared on logout
+- **token lifetime and expiry handling**: verify the frontend handles 401 responses correctly after token expiry — does it redirect to login, silently retry with a refresh token, or silently fail with a broken UI?
+- **logout completeness**: verify that logout clears all client-side auth state (localStorage, sessionStorage, in-memory stores) and that a refreshed tab does not re-authenticate automatically from stale storage
 
 ### 11. Accessibility and Responsiveness
 
@@ -475,10 +479,10 @@ This area explicitly hunts for things that look implemented but are actually dis
 
 **Implementation versus plan deviations**
 
-- Record any deliberate deviations from the plan that are visible in the implementation. The most important current deviation to document is the auth model: the plan specifies JWT access tokens with `/auth/login`, `/auth/refresh`, and `/auth/logout` endpoints, but the current implementation uses HTTP Basic auth. Confirm this, record it, and evaluate whether the frontend auth state machine is correctly wired to the actual auth mechanism.
+- Record any deliberate deviations from the plan that are visible in the implementation. For auth specifically: the plan described HTTP Basic auth as the target, but the current implementation uses JWT bearer tokens issued by `POST /api/v1/auth/token`. Confirm the actual mechanism in use, record it, and evaluate whether the frontend auth state machine is correctly wired to it — look for mismatches between what the login page submits, what the interceptor attaches on each request, and what the backend enforces.
 - Record any preference categories, settings sections, or feature flags that are listed in the plan but have no corresponding UI section or backend endpoint.
 - Confirm whether rate limiting on mutation endpoints, as described in the plan, is enforced in the current code and whether it behaves correctly.
-- Confirm whether the virtual tuner via recording file (`POST /tuners/recording`) is surfaced anywhere in the frontend.
+- Confirm whether the virtual recording tuner (`POST /tuners/recordings`, `DELETE /tuners/recordings/{id}`) is surfaced in the frontend and that add/remove flows are correctly wired.
 
 **Dead UI and orphaned endpoints — finding types to call out explicitly**
 
@@ -487,6 +491,44 @@ This area explicitly hunts for things that look implemented but are actually dis
 - *Skipped STOMP topic*: a topic the backend publishes but the frontend has no subscription for, resulting in real-time updates that are silently discarded.
 - *Plan stub*: a route, component file, or API client method that exists structurally but has no meaningful implementation — a placeholder that was never fleshed out.
 - *Auth model drift*: the frontend client is wired for one authentication mechanism while the backend enforces a different one, creating a mismatch that may not fail visibly but silently degrades security or usability.
+- *Defensive frontend lock*: a UI control, form field, or save action that is disabled, locked, or replaced by a warning because the underlying backend write path cannot safely handle the data. These patterns indicate a backend correctness gap rather than an intentional feature reduction. Hunt for `disabled`, `locked`, `read-only`, or warning banners that mention the API or the backend's inability to persist something — then verify whether the backend limitation is real or whether the lock is an unnecessary workaround for a bug that was never fixed.
+
+**OpenAPI spec drift procedure**
+
+Run this check after any backend endpoint change or before a release to confirm the tracked spec and generated client are current.
+
+1. Start the backend with `./gradlew run -Psdrtrunk.web.enabled=true`.
+2. Regenerate the tracked spec from the live server: `OPENAPI_INPUT=http://127.0.0.1:18080/api/v1/openapi.json npm run generate-api` (from the `web/` directory).
+3. Run `git diff web/specs/openapi.json` to see whether the tracked spec has drifted from the live server's current contract.
+4. If there is drift, inspect whether it is additive (new endpoints not yet in the client), breaking (changed paths or payloads), or editorial (description changes only).
+5. Additive drift means new backend endpoints have no generated client methods — record as orphaned endpoints and run the gap sweep to check whether the hand-written `client.ts` already covers them.
+6. Breaking drift means the generated client and hand-written DTO types may be misaligned with the actual response shapes — check each changed path individually against the corresponding `client.ts` interface.
+7. Commit an updated `web/specs/openapi.json` and re-run `npm run generate-api` to regenerate `web/src/api/generated/` if drift is real and not just a server state artifact.
+
+**Gap sweep procedure**
+
+Run this sweep whenever a new surface ships or when the backend and frontend have diverged significantly.
+
+1. **Extract the full backend endpoint list.**
+   Grep all `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, and `@PatchMapping` annotations from every controller under `web/controller/`, capturing the class-level `@RequestMapping` prefix and the method-level path.  This is the ground truth for what the server accepts.
+
+2. **Extract the full frontend API surface.**
+   Grep all `apiClient.get`, `apiClient.post`, `apiClient.put`, `apiClient.delete`, and `apiClient.patch` calls in `web/src/api/client.ts` (the hand-written wrapper) and in `web/src/api/generated/sdk.gen.ts` (the generated client).  Normalize both lists to the path strings only.
+
+3. **Cross-reference: backend → frontend.**
+   For every backend path from step 1, verify whether it appears in the frontend API surface from step 2.  Any backend path that is absent in the frontend and is not intentionally server-internal is an *orphaned endpoint* — record it.
+
+4. **Cross-reference: frontend → backend.**
+   For every frontend API call from step 2, verify the corresponding backend path and HTTP method exists.  Any frontend call with no backend counterpart indicates a drift or a stale stub — record it.
+
+5. **Check page-level call counts.**
+   For each file under `web/src/pages/`, count how many times it imports or calls API client functions or STOMP hooks.  Pages with zero or one call are candidates for *dead UI* and deserve closer inspection.
+
+6. **STOMP topic cross-reference.**
+   Extract all `convertAndSend` target strings from `WebEventBridgeService.java` (and any other bridge services that publish to topics).  Extract all `useStompSubscription` topic arguments from frontend hooks and page components.  Subtract the subscribed set from the published set: the remainder is *skipped STOMP topics* — topics whose data is silently discarded by the current frontend.
+
+7. **Categorize and triage.**
+   For each gap found, classify it as one of the finding types above, assess severity (data invisible to user, missing feature, stale polling where live is available, or truly dark endpoint), and decide whether to fix immediately, defer, or document as a known limitation in the audit report.
 
 ## Surface Audit Checklist
 
@@ -598,9 +640,23 @@ Apply the reusable surface template above to every domain below. The bullets her
 - delete restrictions for built-in or default icons are enforced
 - icon file and model state stay consistent
 
+### Audio Playback
+
+Audio playback is embedded in NowPlaying and ChannelDetail rather than a standalone route, but it has its own transport layer and must be explicitly checked.
+
+- "Listen" or play button correctly starts the audio stream for all active channels or a specific channel
+- stream URL construction uses the correct `/api/v1/audio/stream/all` or `/api/v1/audio/stream/{channelUuid}` path
+- silent keepalive behavior keeps the browser audio pipeline alive during quiet periods
+- navigating away from the page that started the stream stops the stream cleanly — no orphaned HTTP stream
+- multiple simultaneous audio streams from different tabs or sessions are handled without server-side resource leak
+- audio stream reconnect behavior after network interruption is handled
+- queue overflow and dropped-audio behavior is not visible to the user in a confusing way
+- audio playback controls that reference a channel that has since stopped are handled gracefully
+
 ### Recordings
 
 - list loads
+- `/topic/recordings` STOMP subscription is wired so newly completed recordings appear without a manual refresh
 - download works
 - delete works
 - decode or viewer flows work where supported
@@ -629,6 +685,8 @@ Apply the reusable surface template above to every domain below. The bullets her
 - settings reflect backend state
 - destructive or high-impact settings are clear and safe
 - changing settings with long-lived pages open does not leave stale UI state behind
+- JMBE library install triggers a download and surfaces `/topic/jmbe/status` progress correctly; partial download, failure, and already-installed states are handled
+- calibration flow starts, publishes progress via `/topic/calibration/status`, and surfaces completion or failure clearly; a second calibration attempt while one is in progress is handled
 
 ### Diagnostics
 
@@ -703,6 +761,16 @@ A complete audit should include the following E2E scenarios.
 4. Rename or replace it.
 5. Reload and confirm the new icon state persists.
 6. Delete it if it is not default.
+
+### Audio Playback Workflow
+
+1. Open NowPlaying or a Channel Detail page for an active channel.
+2. Start audio playback.
+3. Confirm audio stream starts and audio is heard or metered.
+4. Navigate to a different route while audio is playing.
+5. Confirm the stream stops cleanly — verify no orphaned request in browser dev tools.
+6. Return and restart playback.
+7. Simulate a brief network interruption if feasible and confirm reconnect or clear failure.
 
 ### Recording Workflow
 
@@ -783,6 +851,33 @@ Required evidence types:
 - actual API response payloads versus expected payload shapes when contract issues are involved
 - STOMP frame captures, WebSocket close behavior, or stream traces for live-data issues
 - security-response headers when origin-policy or browser-security behavior is in scope
+
+## Finding Lifecycle
+
+Findings discovered during an audit should follow a consistent workflow.
+
+### Triage Decision
+
+When a gap or defect is found, immediately decide:
+
+- **Fix as you go** — the fix is small, low-risk, and self-contained. Fix it, verify it, and record it in the audit as "found and resolved" with the fix commit SHA. Do not defer fixable one-liners.
+- **Record and defer** — the fix requires larger refactoring, a design decision, or cross-cutting changes that would expand the audit scope. Record the finding fully and defer the fix to a follow-up PR.
+- **Record as known limitation** — the gap is intentional, out-of-scope for the current phase, or acceptable given the deployment model. Record it explicitly so it does not resurface as a surprise in the next audit.
+
+### Fix-and-Verify Loop
+
+For every finding that is fixed during the audit:
+
+1. Confirm the fix is correct by re-exercising the exact reproduction path.
+2. Confirm no regression was introduced: re-run the test suite (`./gradlew test` and `npx vitest`) and confirm the TypeScript build is clean (`npx tsc -p tsconfig.app.json --noEmit`).
+3. In the audit report, change the finding status from **Open** to **Resolved** and record the commit SHA that contains the fix.
+4. If the finding touched a service facade, persistence path, or live transport, confirm the fix survives a full cycle: browser refresh, app restart, or reconnect as appropriate.
+
+### Keeping the Audit Report Current
+
+- Update finding status in the report as fixes land, rather than waiting until the audit is complete.
+- Do not leave a finding as **Open** if the fix has already been committed — a stale status misleads future readers.
+- After all fixes are applied, re-run the minimum completion bar checklist before declaring the audit complete.
 
 ## Finding Format
 

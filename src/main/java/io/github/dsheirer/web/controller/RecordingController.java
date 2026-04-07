@@ -56,6 +56,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 @Tag(name = "Recordings", description = "Audio recording file management and binary decode")
 public class RecordingController
 {
+    private static final long MAX_DECODE_UPLOAD_BYTES = 50L * 1024 * 1024;
     private final RecordingService mRecordingService;
     private final MessageRecordingService mMessageRecordingService;
     private final MutationRateLimiter mMutationRateLimiter;
@@ -131,6 +132,11 @@ public class RecordingController
         if(file.isEmpty())
         {
             return ResponseEntity.badRequest().build();
+        }
+
+        if(file.getSize() > MAX_DECODE_UPLOAD_BYTES)
+        {
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
         }
 
         Path tempFile = Files.createTempFile("sdrtrunk-decode-", ".bits");

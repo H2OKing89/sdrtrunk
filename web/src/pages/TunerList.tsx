@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, tunersApi, type TunerDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
 import { useDirtyGuard } from '../hooks/useDirtyGuard'
+import { useStompSubscription } from '../hooks/useStompSubscription'
 
 const STATUS_COLOR: Record<string, string> = {
   ENABLED: 'text-green-400',
@@ -102,10 +103,48 @@ function patchTunerList(existing: TunerDTO[] | undefined, updated: TunerDTO): Tu
 }
 
 export function TunerList() {
+  const queryClient = useQueryClient()
   const { data: tuners = [], isPending, error } = useQuery({
     queryKey: ['tuners'],
     queryFn: tunersApi.getAll,
     refetchInterval: 10_000,
+  })
+
+  const [showAddRecording, setShowAddRecording] = useState(false)
+  const [recordingPath, setRecordingPath] = useState('')
+  const [recordingFreq, setRecordingFreq] = useState('')
+  const [addRecordingError, setAddRecordingError] = useState<string | null>(null)
+
+  // Live tuner state pushed every ~5 s
+  useStompSubscription('/topic/tuners/state', msg => {
+    try {
+      const snapshot = JSON.parse(msg.body) as TunerDTO[]
+      queryClient.setQueryData<TunerDTO[]>(['tuners'], snapshot)
+    } catch {
+      // ignore malformed snapshots
+    }
+  })
+
+  const addRecordingMutation = useMutation({
+    mutationFn: () => {
+      const freqHz = recordingFreq.trim()
+        ? parseFrequencyMhzInput(recordingFreq)
+        : undefined
+      if (recordingFreq.trim() && freqHz == null) {
+        return Promise.reject(new Error('Invalid center frequency — enter a value in MHz (e.g. 856.1875)'))
+      }
+      return tunersApi.addRecordingTuner(recordingPath.trim(), freqHz ?? undefined)
+    },
+    onMutate: () => setAddRecordingError(null),
+    onSuccess: (newTuner) => {
+      queryClient.setQueryData<TunerDTO[]>(['tuners'], (existing = []) => [...existing, newTuner])
+      setRecordingPath('')
+      setRecordingFreq('')
+      setShowAddRecording(false)
+    },
+    onError: (err: unknown) => {
+      setAddRecordingError(err instanceof Error ? err.message : getApiErrorMessage(err, 'Failed to add recording tuner.'))
+    },
   })
 
   if (isPending) return <p className="text-gray-400">Loading…</p>
@@ -120,8 +159,65 @@ export function TunerList() {
             Retune, enable, and adjust supported device controls without leaving the tuner surface.
           </p>
         </div>
-        <span className="text-sm text-gray-400">{tuners.length} discovered</span>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-400">{tuners.length} discovered</span>
+          <button
+            onClick={() => {
+              setShowAddRecording(v => !v)
+              setAddRecordingError(null)
+            }}
+            className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded"
+          >
+            {showAddRecording ? 'Cancel' : '+ Recording Tuner'}
+          </button>
+        </div>
       </div>
+
+      {showAddRecording && (
+        <div className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-3">
+          <h2 className="text-white font-semibold text-sm">Add Recording Tuner (WAV file)</h2>
+          {addRecordingError && <p className="text-red-400 text-sm">{addRecordingError}</p>}
+          <div>
+            <label className="block text-xs text-gray-400 mb-1">WAV File Path *</label>
+            <input
+              value={recordingPath}
+              onChange={e => setRecordingPath(e.target.value)}
+              placeholder="/path/to/recording.wav"
+              className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-400 mb-1">Center Frequency (MHz, optional)</label>
+            <input
+              value={recordingFreq}
+              onChange={e => setRecordingFreq(e.target.value)}
+              placeholder="856.1875"
+              className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+            />
+            <p className="text-xs text-gray-500 mt-1">Leave blank to use the frequency embedded in the WAV file header.</p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => addRecordingMutation.mutate()}
+              disabled={addRecordingMutation.isPending || !recordingPath.trim()}
+              className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded disabled:opacity-50"
+            >
+              {addRecordingMutation.isPending ? 'Adding…' : 'Add'}
+            </button>
+            <button
+              onClick={() => {
+                setShowAddRecording(false)
+                setRecordingPath('')
+                setRecordingFreq('')
+                setAddRecordingError(null)
+              }}
+              className="px-4 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-4">
         {tuners.map((tuner) => (
@@ -240,6 +336,21 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
     onSuccess: syncUpdatedTuner,
     onError: (error: unknown) => {
       setErrorMessage(getApiErrorMessage(error, 'Failed to update tuner controls.'))
+    },
+  })
+
+  const isRecordingTuner = tuner.recordingPath != null
+
+  const removeRecordingMutation = useMutation({
+    mutationFn: () => tunersApi.removeRecordingTuner(tuner.id),
+    onMutate: () => setErrorMessage(null),
+    onSuccess: () => {
+      queryClient.setQueryData<TunerDTO[]>(['tuners'], (existing = []) =>
+        existing.filter(t => t.id !== tuner.id)
+      )
+    },
+    onError: (error: unknown) => {
+      setErrorMessage(getApiErrorMessage(error, 'Failed to remove recording tuner.'))
     },
   })
 
@@ -390,6 +501,15 @@ function TunerCard({ tuner }: { tuner: TunerDTO }) {
           >
             {enabledMutation.isPending ? 'Updating…' : tuner.enabled ? 'Disable' : 'Enable'}
           </button>
+          {isRecordingTuner && (
+            <button
+              onClick={() => removeRecordingMutation.mutate()}
+              disabled={removeRecordingMutation.isPending}
+              className="px-3 py-1.5 rounded bg-red-800 text-white text-sm hover:bg-red-700 disabled:opacity-50 transition-colors"
+            >
+              {removeRecordingMutation.isPending ? 'Removing…' : 'Remove'}
+            </button>
+          )}
         </div>
       </div>
 
