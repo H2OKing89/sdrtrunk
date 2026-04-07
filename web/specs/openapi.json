@@ -110,7 +110,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TunerDTO"
                 }
@@ -149,7 +149,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TunerDTO"
                 }
@@ -190,7 +190,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TunerDTO"
                 }
@@ -231,7 +231,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TunerDTO"
                 }
@@ -262,7 +262,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TunerDTO"
                 }
@@ -294,7 +294,7 @@
           "200": {
             "description": "Preferences for the category",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
@@ -305,7 +305,7 @@
           "404": {
             "description": "Unknown preference category",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
@@ -346,7 +346,7 @@
           "200": {
             "description": "Updated preferences for the category",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
@@ -357,7 +357,7 @@
           "404": {
             "description": "Unknown preference category",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
@@ -368,7 +368,7 @@
           "429": {
             "description": "Mutation rate limit exceeded",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
@@ -390,7 +390,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MapViewSettingsDTO"
                 }
@@ -419,7 +419,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MapViewSettingsDTO"
                 }
@@ -450,7 +450,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JmbeStatusDTO"
                 }
@@ -504,7 +504,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IconDTO"
                 }
@@ -563,7 +563,7 @@
           "200": {
             "description": "Icon set as default",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IconDTO"
                 }
@@ -573,7 +573,7 @@
           "404": {
             "description": "Icon not found",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IconDTO"
                 }
@@ -583,7 +583,7 @@
           "409": {
             "description": "Icon cannot be set as default",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IconDTO"
                 }
@@ -624,7 +624,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object"
                 }
@@ -653,7 +653,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object"
                 }
@@ -684,7 +684,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChannelMapDTO"
                 }
@@ -723,7 +723,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChannelMapDTO"
                 }
@@ -776,7 +776,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CalibrationStatusDTO"
                 }
@@ -807,7 +807,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BroadcastConfigDTO"
                 }
@@ -846,7 +846,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BroadcastConfigDTO"
                 }
@@ -900,7 +900,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -943,7 +943,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -966,7 +966,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AudioDeviceDTO"
                 }
@@ -994,7 +994,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AudioDeviceDTO"
                 }
@@ -1035,7 +1035,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AliasDTO"
                 }
@@ -1088,7 +1088,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TunerDTO"
                 }
@@ -1180,7 +1180,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -1204,7 +1204,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -1236,7 +1236,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlaylistFileDTO"
                 }
@@ -1267,7 +1267,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlaylistFileDTO"
                 }
@@ -1288,7 +1288,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlaylistFileDTO"
                 }
@@ -1317,7 +1317,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlaylistFileDTO"
                 }
@@ -1338,7 +1338,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JmbeStatusDTO"
                 }
@@ -1369,7 +1369,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RadioReferenceLoginStatusDTO"
                 }
@@ -1400,7 +1400,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RadioReferenceImportResultDTO"
                 }
@@ -1421,7 +1421,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -1480,7 +1480,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IconDTO"
                 }
@@ -1501,7 +1501,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "text/plain": {
                 "schema": {
                   "type": "string",
                   "format": "byte"
@@ -1520,7 +1520,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "text/plain": {
                 "schema": {
                   "type": "string",
                   "format": "byte"
@@ -1542,7 +1542,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "text/plain": {
                 "schema": {
                   "type": "string",
                   "format": "byte"
@@ -1561,7 +1561,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "text/plain": {
                 "schema": {
                   "type": "string",
                   "format": "byte"
@@ -1583,7 +1583,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -1615,7 +1615,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object"
                 }
@@ -1646,7 +1646,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object"
                 }
@@ -1677,7 +1677,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object"
                 }
@@ -1698,7 +1698,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -1730,7 +1730,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChannelMapDTO"
                 }
@@ -1751,7 +1751,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CalibrationStatusDTO"
                 }
@@ -1772,7 +1772,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CalibrationStatusDTO"
                 }
@@ -1793,7 +1793,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -1825,7 +1825,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BroadcastConfigDTO"
                 }
@@ -2013,7 +2013,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2045,12 +2045,92 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AliasDTO"
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/aliases/lists": {
+      "get": {
+        "tags": [
+          "Aliases"
+        ],
+        "summary": "List all alias list names",
+        "operationId": "getAliasListNames",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Aliases"
+        ],
+        "summary": "Create a new empty alias list",
+        "operationId": "createAliasList",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/aliases/lists/{name}/rename": {
+      "post": {
+        "tags": [
+          "Aliases"
+        ],
+        "summary": "Rename an alias list (also re-assigns all aliases in it)",
+        "operationId": "renameAliasList",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -2066,7 +2146,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2090,7 +2170,7 @@
           "200": {
             "description": "Success",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SystemStatusDTO"
                 }
@@ -2100,7 +2180,7 @@
           "500": {
             "description": "Internal server error",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SystemStatusDTO"
                 }
@@ -2121,7 +2201,7 @@
           "200": {
             "description": "Success",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SystemResourcesDTO"
                 }
@@ -2131,7 +2211,7 @@
           "500": {
             "description": "Internal server error",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SystemResourcesDTO"
                 }
@@ -2152,7 +2232,7 @@
           "200": {
             "description": "Success",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SystemPathsDTO"
                 }
@@ -2162,7 +2242,7 @@
           "500": {
             "description": "Internal Server Error",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SystemPathsDTO"
                 }
@@ -2183,7 +2263,7 @@
           "200": {
             "description": "Success",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SystemInfoDTO"
                 }
@@ -2193,7 +2273,7 @@
           "500": {
             "description": "Internal server error",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SystemInfoDTO"
                 }
@@ -2214,7 +2294,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2248,7 +2328,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TunerSpectralInfoDTO"
                 }
@@ -2269,7 +2349,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2303,7 +2383,17 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "audio/mpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              },
+              "application/octet-stream": {
                 "schema": {
                   "$ref": "#/components/schemas/StreamingResponseBody"
                 }
@@ -2347,7 +2437,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2372,7 +2462,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2408,7 +2498,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JmbeStatusDTO"
                 }
@@ -2429,7 +2519,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object",
                   "additionalProperties": {
@@ -2491,7 +2581,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RadioReferenceBrowserDTO"
                 }
@@ -2522,7 +2612,25 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              },
+              "application/octet-stream": {
                 "schema": {
                   "type": "string",
                   "format": "byte"
@@ -2544,7 +2652,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IconDTO"
                 }
@@ -2594,13 +2702,33 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2644,7 +2772,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2679,7 +2807,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChannelDTO"
                 }
@@ -2710,7 +2838,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChannelDTO"
                 }
@@ -2741,7 +2869,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2775,7 +2903,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2799,7 +2927,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChannelTypeOptionsDTO"
                 }
@@ -2830,7 +2958,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
@@ -2852,7 +2980,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2876,7 +3004,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CalibrationStatusDTO"
                 }
@@ -2897,7 +3025,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2970,7 +3098,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -2981,55 +3109,6 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/aliases/lists": {
-      "get": {
-        "tags": [
-          "Aliases"
-        ],
-        "summary": "List all alias list names",
-        "operationId": "getAliasListNames",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "createAliasList",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NameRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "409": {
-            "description": "Alias list already exists"
-          }
-        },
-        "summary": "Create a new alias list",
-        "tags": [
-          "Aliases"
-        ]
       }
     },
     "/api/v1/aliases/lists/{name}": {
@@ -3053,7 +3132,7 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
@@ -3066,11 +3145,15 @@
         }
       },
       "delete": {
+        "tags": [
+          "Aliases"
+        ],
+        "summary": "Delete an alias list and all aliases in it",
         "operationId": "deleteAliasList",
         "parameters": [
           {
-            "in": "path",
             "name": "name",
+            "in": "path",
             "required": true,
             "schema": {
               "type": "string"
@@ -3080,15 +3163,8 @@
         "responses": {
           "200": {
             "description": "OK"
-          },
-          "404": {
-            "description": "Alias list not found"
           }
-        },
-        "summary": "Delete an alias list and all of its aliases",
-        "tags": [
-          "Aliases"
-        ]
+        }
       }
     },
     "/api/v1/tuners/recordings/{id}": {
@@ -3161,46 +3237,6 @@
             "description": "OK"
           }
         }
-      }
-    },
-    "/api/v1/aliases/lists/{name}/rename": {
-      "post": {
-        "operationId": "renameAliasList",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NameRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "404": {
-            "description": "Source alias list not found"
-          },
-          "409": {
-            "description": "Target alias list name already exists"
-          }
-        },
-        "summary": "Rename an alias list",
-        "tags": [
-          "Aliases"
-        ]
       }
     }
   },
@@ -3435,7 +3471,8 @@
             "format": "int64"
           },
           "decoderType": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "decoderConfig": {
             "type": "object",
@@ -3464,7 +3501,12 @@
           }
         },
         "required": [
-          "name"
+          "auxiliaryDecoders",
+          "decoderConfig",
+          "decoderType",
+          "eventLogTypes",
+          "name",
+          "recordingTypes"
         ]
       },
       "ChannelMapDTO": {
@@ -3887,23 +3929,21 @@
       "RadioReferenceLoginRequestDTO": {
         "type": "object",
         "properties": {
-          "mPassword": {
-            "type": "string",
-            "minLength": 1,
-            "writeOnly": true
-          },
           "storeCredentials": {
             "type": "boolean"
           },
           "password": {
-            "type": "string"
+            "type": "string",
+            "writeOnly": true
           },
           "username": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
-          "mPassword"
+          "password",
+          "username"
         ]
       },
       "RadioReferenceLoginStatusDTO": {
@@ -4179,7 +4219,13 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "jvm",
+          "jvmVendor",
+          "os",
+          "version"
+        ]
       },
       "TunerSpectralInfoDTO": {
         "type": "object",

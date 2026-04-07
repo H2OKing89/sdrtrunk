@@ -1,7 +1,7 @@
 ---
 description: "Use when updating sdrtrunk web audit docs, security notes, release-readiness reports, or WEB_PLATFORM_PLAN status. Covers evidence standards, source-of-truth files, and how to keep audit findings aligned with implementation."
 name: "Audit And Plan Docs"
-applyTo: ["WEB_PLATFORM_PLAN.md", "WEB_SECURITY_NOTES.md", "WEB_CONSOLE_AUDIT_PLAYBOOK.md", "WEB_CONSOLE_AUDIT_REPORT.md"]
+applyTo: ["WEB_PLATFORM_PLAN.md", "WEB_SECURITY_NOTES.md", "WEB_CONSOLE_AUDIT_PLAYBOOK.md", "WEB_CONSOLE_AUDIT_REPORT*.md"]
 ---
 
 # sdrtrunk Audit And Plan Documentation

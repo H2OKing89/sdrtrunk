@@ -126,6 +126,11 @@ export function PlaylistManager() {
     setDeleteConfirm(null)
   }
 
+  function handleSave() {
+    saveMutation.reset()
+    saveMutation.mutate()
+  }
+
   if (isLoading) return <p className="text-gray-400">Loading…</p>
   if (errors.query) return <p className="text-red-400">{errors.query}</p>
 
@@ -136,7 +141,7 @@ export function PlaylistManager() {
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-400">{playlists.length} playlists</span>
           <button
-            onClick={() => saveMutation.mutate()}
+            onClick={handleSave}
             disabled={saveMutation.isPending}
             className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded disabled:opacity-50"
             title="Write the active playlist to disk immediately"

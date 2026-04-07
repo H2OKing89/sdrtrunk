@@ -58,6 +58,9 @@ repositories {
 //Version is defined in gradle.properties so that we can CLI override it for nightly builds.
 version = project.findProperty('projectVersion')
 
+def springBootVersion = '4.0.5'
+def springDocVersion = '3.0.2'
+
 //Java 24 is required for this version of the Project Panama preview/incubator feature
 java {
     toolchain {
@@ -83,12 +86,15 @@ test {
 
 dependencies {
 
+    implementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}")
+    testImplementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}")
+
     // Spring Boot embedded web server (library only — no bootJar/bootRun, preserves org.beryx.runtime)
-    implementation 'org.springframework.boot:spring-boot-starter-web:3.4.3'
-    implementation 'org.springframework.boot:spring-boot-starter-validation:3.4.3'
-    implementation 'org.springframework.boot:spring-boot-starter-websocket:3.4.3'
-    implementation 'org.springframework.boot:spring-boot-starter-security:3.4.3'
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.16'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-websocket'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springDocVersion}"
     // JWT for future token auth (Phase 7)
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
     runtimeOnly    'io.jsonwebtoken:jjwt-impl:0.12.6'
@@ -102,7 +108,7 @@ dependencies {
     testRuntimeOnly("org.junit.vintage:junit-vintage-engine:6.0.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     // Spring MockMvc + Mockito for web-tier unit tests
-    testImplementation 'org.springframework:spring-test:6.2.3'
+    testImplementation 'org.springframework:spring-test'
     testImplementation 'org.mockito:mockito-core:5.17.0'
     testImplementation 'org.hamcrest:hamcrest:2.2'
     testImplementation 'com.jayway.jsonpath:json-path:2.9.0'

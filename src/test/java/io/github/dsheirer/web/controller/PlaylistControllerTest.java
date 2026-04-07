@@ -64,7 +64,7 @@ class PlaylistControllerTest
     {
         mMvc.perform(post("/api/v1/playlists/active")
                         .accept(MediaType.APPLICATION_JSON)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":"   "}
                                 """))
@@ -83,9 +83,25 @@ class PlaylistControllerTest
 
         mMvc.perform(post("/api/v1/playlists/clone")
                         .accept(MediaType.APPLICATION_JSON)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":"copy","sourceName":"   "}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("copy.xml"));
+    }
+
+    @Test
+    void clonePlaylist_success_returns201() throws Exception
+    {
+        when(mMockPlaylistService.clonePlaylist("default.xml", "copy"))
+                .thenReturn(new PlaylistFileDTO("copy.xml", "/tmp/copy.xml", false));
+
+        mMvc.perform(post("/api/v1/playlists/clone")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
+                        .content("""
+                                {"name":"copy","sourceName":"default.xml"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("copy.xml"));
@@ -99,7 +115,7 @@ class PlaylistControllerTest
 
         mMvc.perform(post("/api/v1/playlists/active")
                         .accept(MediaType.APPLICATION_JSON)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":"default.xml"}
                                 """))
@@ -117,7 +133,7 @@ class PlaylistControllerTest
 
         mMvc.perform(post("/api/v1/playlists/active")
                         .accept(MediaType.APPLICATION_JSON)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":"default.xml"}
                                 """))
@@ -133,7 +149,7 @@ class PlaylistControllerTest
 
         mMvc.perform(post("/api/v1/playlists")
                         .accept(MediaType.APPLICATION_JSON)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":"new-playlist"}
                                 """))
@@ -149,7 +165,7 @@ class PlaylistControllerTest
 
         mMvc.perform(post("/api/v1/playlists/clone")
                         .accept(MediaType.APPLICATION_JSON)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":"copy","sourceName":"default.xml"}
                                 """))
@@ -178,7 +194,7 @@ class PlaylistControllerTest
 
         mMvc.perform(post("/api/v1/playlists/active")
                         .accept(MediaType.APPLICATION_JSON)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":" default.xml "}
                                 """))
@@ -205,7 +221,7 @@ class PlaylistControllerTest
 
         mMvc.perform(post("/api/v1/playlists")
                         .accept(MediaType.APPLICATION_JSON)
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":"new-playlist"}
                                 """))

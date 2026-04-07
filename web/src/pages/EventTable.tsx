@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { eventsApi, type DecodeEventDTO } from '../api/client'
 import { CaptureViewButton } from '../components/common/CaptureViewButton'
+import { isDecodeEventDTO } from '../hooks/useLiveEvents'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { mergeDecodeEventBatch, matchesEventTextFilter, type EventScope } from '../utils/eventHistory'
 import { stampEvents } from '../utils/stableEvents'
@@ -72,7 +73,19 @@ export function EventTable() {
   useStompSubscription('/topic/events', msg => {
     try {
       const parsed: unknown = JSON.parse(msg.body)
-      const batch = (Array.isArray(parsed) ? parsed : [parsed]) as DecodeEventDTO[]
+      const batch = Array.isArray(parsed)
+        ? parsed.filter(isDecodeEventDTO)
+        : isDecodeEventDTO(parsed)
+          ? [parsed]
+          : []
+
+      if (batch.length === 0) {
+        if (import.meta.env.DEV) {
+          console.warn('EventTable: payload on /topic/events failed DTO validation', parsed)
+        }
+        return
+      }
+
       queryClient.setQueryData<DecodeEventDTO[]>(['events', 'history'], existing =>
         mergeDecodeEventBatch(existing, batch, RETAINED_EVENTS),
       )
@@ -91,7 +104,7 @@ export function EventTable() {
     [retainedEvents],
   )
 
-  const sinceMs = resolveSinceMs(sinceWindow)
+  const sinceMs = useMemo(() => resolveSinceMs(sinceWindow), [sinceWindow])
   const filteredEvents = useMemo(() => retainedEvents.filter(event =>
     matchesEventTextFilter(event, deferredFilter, scope, protocol, eventType, sinceMs),
   ), [deferredFilter, eventType, protocol, retainedEvents, scope, sinceMs])
@@ -227,9 +240,21 @@ export function EventTable() {
                   return (
                     <tr
                       key={event._stableId}
+                      role={clickable ? 'button' : undefined}
+                      tabIndex={clickable ? 0 : undefined}
                       className={`bg-gray-950 text-gray-300 transition hover:bg-gray-900/80 ${clickable ? 'cursor-pointer' : ''}`}
                       onClick={() => {
                         if (event.channelUuid) {
+                          void navigate(`/channels/${event.channelUuid}`)
+                        }
+                      }}
+                      onKeyDown={(keyboardEvent) => {
+                        if (!clickable || !event.channelUuid) {
+                          return
+                        }
+
+                        if (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ') {
+                          keyboardEvent.preventDefault()
                           void navigate(`/channels/${event.channelUuid}`)
                         }
                       }}

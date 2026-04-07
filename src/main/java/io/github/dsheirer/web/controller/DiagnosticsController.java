@@ -57,7 +57,7 @@ public class DiagnosticsController
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(DiagnosticsController.class);
     private static final long DELETE_RETRY_DELAY_SECONDS = 5L;
-    private static final ScheduledExecutorService CLEANUP_EXECUTOR =
+    private final ScheduledExecutorService mCleanupExecutor =
             Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "diagnostics-temp-cleanup");
                 t.setDaemon(true);
@@ -77,10 +77,10 @@ public class DiagnosticsController
     @PreDestroy
     public void shutdownCleanupExecutor()
     {
-        CLEANUP_EXECUTOR.shutdownNow();
+        mCleanupExecutor.shutdownNow();
     }
 
-    @GetMapping("/reports/processing")
+    @GetMapping(value = "/reports/processing", produces = MediaType.TEXT_PLAIN_VALUE)
     @Operation(summary = "Generate and download a processing-state diagnostic report")
     public ResponseEntity<byte[]> downloadProcessingReport(HttpServletRequest request)
     {
@@ -103,7 +103,7 @@ public class DiagnosticsController
         return buildFileDownloadResponse(reportPath);
     }
 
-    @GetMapping("/reports/thread-dump")
+    @GetMapping(value = "/reports/thread-dump", produces = MediaType.TEXT_PLAIN_VALUE)
     @Operation(summary = "Generate and download a thread-dump report")
     public ResponseEntity<byte[]> downloadThreadDumpReport(HttpServletRequest request)
     {
@@ -126,13 +126,13 @@ public class DiagnosticsController
         return buildFileDownloadResponse(reportPath);
     }
 
-    @PostMapping("/reports/processing")
+    @PostMapping(value = "/reports/processing", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<byte[]> generateProcessingReport(HttpServletRequest request)
     {
         return downloadProcessingReport(request);
     }
 
-    @PostMapping("/reports/thread-dump")
+    @PostMapping(value = "/reports/thread-dump", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<byte[]> generateThreadDumpReport(HttpServletRequest request)
     {
         return downloadThreadDumpReport(request);
@@ -154,7 +154,7 @@ public class DiagnosticsController
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private static ResponseEntity<byte[]> buildFileDownloadResponse(Path reportPath)
+    private ResponseEntity<byte[]> buildFileDownloadResponse(Path reportPath)
     {
         String fileName = reportPath.getFileName().toString();
         byte[] reportBytes = readAndDeleteReport(reportPath, fileName);
@@ -166,7 +166,7 @@ public class DiagnosticsController
         return ResponseEntity.ok().headers(headers).body(reportBytes);
     }
 
-    private static byte[] readAndDeleteReport(Path reportPath, String fileName)
+    private byte[] readAndDeleteReport(Path reportPath, String fileName)
     {
         AtomicBoolean fallbackRegistered = new AtomicBoolean(false);
 
@@ -196,10 +196,10 @@ public class DiagnosticsController
         }
     }
 
-    private static void registerCleanupFallback(Path reportPath,
-                                                String fileName,
-                                                String reason,
-                                                AtomicBoolean fallbackRegistered)
+    private void registerCleanupFallback(Path reportPath,
+                                         String fileName,
+                                         String reason,
+                                         AtomicBoolean fallbackRegistered)
     {
         if(!fallbackRegistered.compareAndSet(false, true))
         {
@@ -211,7 +211,7 @@ public class DiagnosticsController
 
         try
         {
-            CLEANUP_EXECUTOR.schedule(() -> {
+            mCleanupExecutor.schedule(() -> {
                 try
                 {
                     if(Files.deleteIfExists(reportPath))

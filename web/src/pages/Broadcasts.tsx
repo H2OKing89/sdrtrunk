@@ -1,4 +1,4 @@
-import { cloneElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBlocker } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { aliasesApi, broadcastsApi, getApiErrorMessage, type BroadcastConfigDTO, type BroadcastRequest, type BroadcastStateDTO } from '../api/client'
@@ -226,6 +226,17 @@ function switchDraftType(draft: BroadcastDraft, nextType: string): BroadcastDraf
     enabled: draft.enabled,
     aliasListNames: draft.aliasListNames,
   }
+}
+
+function serializeBroadcastDraft(draft: BroadcastDraft | null) {
+  if (draft === null) {
+    return null
+  }
+
+  return JSON.stringify({
+    ...draft,
+    aliasListNames: [...draft.aliasListNames].sort(),
+  })
 }
 
 function formatEndpoint(config: Pick<BroadcastConfigDTO, 'host' | 'port'>): string {
@@ -507,8 +518,10 @@ export function Broadcasts() {
         map[s.id] = s
       }
       setStreamStates(map)
-    } catch {
-      // ignore malformed snapshots
+    } catch (error) {
+      if (import.meta.env.DEV) {
+        console.warn('Broadcasts: malformed STOMP message on /topic/streams', msg.body, error)
+      }
     }
   })
 
@@ -593,7 +606,7 @@ export function Broadcasts() {
       void queryClient.invalidateQueries({ queryKey: ['broadcasts'] })
       void queryClient.invalidateQueries({ queryKey: ['aliases'] })
       const newDraft = createBroadcastDraft(savedConfig, savedConfig.type)
-      savedDraftRef.current = JSON.stringify(newDraft)
+      savedDraftRef.current = serializeBroadcastDraft(newDraft)
       setSelectedConfigKey(savedConfig.id)
       setDraft(newDraft)
     },
@@ -634,7 +647,7 @@ export function Broadcasts() {
 
   function selectConfig(config: BroadcastConfigDTO) {
     const d = createBroadcastDraft(config, config.type)
-    savedDraftRef.current = JSON.stringify(d)
+    savedDraftRef.current = serializeBroadcastDraft(d)
     setSelectedConfigKey(config.id)
     setDraft(d)
     setMutationError(null)
@@ -643,7 +656,7 @@ export function Broadcasts() {
   function startCreateConfig() {
     const defaultType = types[0] ?? ''
     const d = createBroadcastDraft(null, defaultType)
-    savedDraftRef.current = JSON.stringify(d)
+    savedDraftRef.current = serializeBroadcastDraft(d)
     setSelectedConfigKey(NEW_BROADCAST_KEY)
     setDraft(d)
     setMutationError(null)
@@ -652,7 +665,7 @@ export function Broadcasts() {
   function resetDraft() {
     if (selectedConfigKey === NEW_BROADCAST_KEY) {
       const d = createBroadcastDraft(null, draft?.type ?? types[0] ?? '')
-      savedDraftRef.current = JSON.stringify(d)
+      savedDraftRef.current = serializeBroadcastDraft(d)
       setDraft(d)
       setMutationError(null)
       return
@@ -660,7 +673,7 @@ export function Broadcasts() {
 
     if (selectedConfig) {
       const d = createBroadcastDraft(selectedConfig, selectedConfig.type)
-      savedDraftRef.current = JSON.stringify(d)
+      savedDraftRef.current = serializeBroadcastDraft(d)
       setDraft(d)
       setMutationError(null)
     }
@@ -712,7 +725,7 @@ export function Broadcasts() {
   const activeTypeConfig = getBroadcastTypeConfig(draft?.type)
 
   // Dirty detection for unsaved broadcast configuration changes.
-  const serializedDraft = useMemo(() => (draft !== null ? JSON.stringify(draft) : null), [draft])
+  const serializedDraft = useMemo(() => serializeBroadcastDraft(draft), [draft])
   const isDirty = serializedDraft !== null && serializedDraft !== savedDraftRef.current
   useEffect(() => {
     isDirtyRef.current = isDirty
@@ -1060,9 +1073,9 @@ function BroadcastRow({
           <span className={`rounded-full px-2 py-1 text-xs ${config.enabled ? 'bg-emerald-950 text-emerald-300' : 'bg-gray-800 text-gray-500'}`}>
             {config.enabled ? 'Enabled' : 'Disabled'}
           </span>
-          {stateStyle && (
+          {stateStyle && streamState && (
             <span className={`rounded-full px-2 py-1 text-xs ${stateStyle}`} title={streamState?.lastBadState ?? undefined}>
-              {streamState!.state}
+              {streamState.state}
             </span>
           )}
           {streamState && streamState.streamedCount > 0 && (
@@ -1220,7 +1233,9 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label htmlFor={id} className="block space-y-1">
       <span className="text-xs text-gray-400">{label}</span>
-      {cloneElement(children as React.ReactElement<{ id?: string }>, { id })}
+      {isValidElement<{ id?: string }>(children)
+        ? cloneElement(children, { id })
+        : children}
     </label>
   )
 }

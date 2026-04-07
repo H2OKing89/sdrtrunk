@@ -37,6 +37,18 @@ function eventBucket(eventType: string | null): 'calls' | 'data' | 'other' {
   return 'other'
 }
 
+function prependBounded<T>(item: T, previous: T[], maxLength: number): T[] {
+  const nextLength = Math.min(maxLength, previous.length + 1)
+  const next = new Array<T>(nextLength)
+  next[0] = item
+
+  for (let index = 1; index < nextLength; index += 1) {
+    next[index] = previous[index - 1]
+  }
+
+  return next
+}
+
 export function NowPlaying() {
   const navigate = useNavigate()
   const captureRef = useRef<HTMLDivElement>(null)
@@ -74,17 +86,7 @@ export function NowPlaying() {
     }
 
     startTransition(() => {
-      setCalls(prev => {
-        const nextLength = Math.min(MAX_CALLS, prev.length + 1)
-        const next = new Array<CallDTO>(nextLength)
-        next[0] = call
-
-        for (let i = 1; i < nextLength; i += 1) {
-          next[i] = prev[i - 1]
-        }
-
-        return next
-      })
+      setCalls(prev => prependBounded(call, prev, MAX_CALLS))
     })
   })
 
@@ -201,8 +203,18 @@ export function NowPlaying() {
               return (
               <button
                 key={channel.uuid ?? channel.name}
-                onClick={() => channel.uuid && navigate(`/channels/${channel.uuid}`)}
-                className="inline-flex items-center gap-2 rounded-full border border-emerald-800 bg-emerald-950/60 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:border-emerald-700 hover:bg-emerald-950"
+                type="button"
+                disabled={!channel.uuid}
+                onClick={() => {
+                  if (channel.uuid) {
+                    void navigate(`/channels/${channel.uuid}`)
+                  }
+                }}
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                  channel.uuid
+                    ? 'border-emerald-800 bg-emerald-950/60 text-emerald-300 hover:border-emerald-700 hover:bg-emerald-950'
+                    : 'cursor-not-allowed border-gray-800 bg-gray-900/60 text-gray-500 opacity-70'
+                }`}
               >
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 {channel.name}

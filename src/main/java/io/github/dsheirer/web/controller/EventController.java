@@ -69,6 +69,9 @@ public class EventController
         int effectiveLimit = Math.min(limit, MAX_LIMIT);
         int effectiveOffset = Math.max(0, offset);
 
+        // EventService.getEvents() returns an in-memory list bounded by the active decode event
+        // history window (a fixed-size deque capped at a few thousand entries), so loading the
+        // full list here and slicing with subList is safe and avoids added DB infrastructure.
         List<DecodeEventDTO> all = mEventService.getEvents(channel, protocol, eventType, since);
         int fromIndex = Math.min(effectiveOffset, all.size());
         int toIndex = Math.min(fromIndex + effectiveLimit, all.size());

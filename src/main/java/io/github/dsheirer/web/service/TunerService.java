@@ -112,6 +112,10 @@ public class TunerService
             return Optional.empty();
         }
         DiscoveredTuner dt = match.get();
+        if(!dt.hasTuner() || dt.getTuner() == null || dt.getTuner().getTunerController() == null)
+        {
+            return Optional.empty();
+        }
         dt.getTuner().getTunerController().setFrequency(frequencyHz);
         return Optional.of(toDTO(dt));
     }
@@ -464,9 +468,22 @@ public class TunerService
         }
         else if(dt.getTuner().getTunerController() instanceof RspTunerController rsp)
         {
-            dto.setLnaGain(rsp.getControlRsp().getLNA());
-            dto.setBasebandGainReduction(rsp.getControlRsp().getBasebandGainReduction());
-            dto.setAgcMode(rsp.getControlRsp().getAgcMode().name());
+            try
+            {
+                dto.setLnaGain(rsp.getControlRsp().getLNA());
+                dto.setBasebandGainReduction(rsp.getControlRsp().getBasebandGainReduction());
+                dto.setAgcMode(rsp.getControlRsp().getAgcMode().name());
+            }
+            catch(Exception e)
+            {
+                dto.setLnaGain(null);
+                dto.setBasebandGainReduction(null);
+                dto.setAgcMode(null);
+                dto.setControlReadError(true);
+                dto.setControlReadErrorMessage(e.getMessage());
+                LOGGER.warn("Transient RSP control read error ({}): {}",
+                        e.getClass().getSimpleName(), e.getMessage(), e);
+            }
 
             // RSP2-specific: biasT and antenna port
             if(rsp instanceof Rsp2TunerController rsp2)

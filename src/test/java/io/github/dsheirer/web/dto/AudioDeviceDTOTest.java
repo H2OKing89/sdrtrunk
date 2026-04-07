@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AudioDeviceDTOTest
 {
-    private final ObjectMapper mObjectMapper = new ObjectMapper();
+    private static final ObjectMapper mObjectMapper = new ObjectMapper();
 
     @Test
     void record_serializesAndDeserializesWithJackson() throws Exception

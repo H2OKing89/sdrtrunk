@@ -43,9 +43,11 @@ class SystemStatusDTOTest
     @Test
     void constructor_acceptsBoundaryValues()
     {
+        SystemStatusDTO zeroUptime = new SystemStatusDTO(0L, 1.0, 10L, 10L, 1, 0, 0);
         SystemStatusDTO minCpu = new SystemStatusDTO(1L, 0.0, 10L, 10L, 1, 0, 0);
         SystemStatusDTO maxCpu = new SystemStatusDTO(1L, 100.0, 10L, 10L, 1, 0, 0);
 
+        assertEquals(0L, zeroUptime.uptimeSeconds());
         assertEquals(1L, minCpu.uptimeSeconds());
         assertEquals(0.0, minCpu.cpuPercent());
         assertEquals(10L, minCpu.heapUsedMb());

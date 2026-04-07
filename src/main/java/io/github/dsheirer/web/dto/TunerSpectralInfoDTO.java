@@ -41,10 +41,10 @@ public class TunerSpectralInfoDTO
     {
         this.tunerId = tunerId;
         this.tunerName = tunerName;
-        this.centerFrequencyHz = centerFrequencyHz;
-        this.sampleRateHz = sampleRateHz;
-        this.binCount = binCount;
-        this.frameRate = frameRate;
+        setCenterFrequencyHz(centerFrequencyHz);
+        setSampleRateHz(sampleRateHz);
+        setBinCount(binCount);
+        setFrameRate(frameRate);
     }
 
     public String getTunerId()
@@ -74,6 +74,10 @@ public class TunerSpectralInfoDTO
 
     public void setCenterFrequencyHz(Long centerFrequencyHz)
     {
+        if(centerFrequencyHz != null && centerFrequencyHz < 0)
+        {
+            throw new IllegalArgumentException("centerFrequencyHz must be >= 0");
+        }
         this.centerFrequencyHz = centerFrequencyHz;
     }
 
@@ -84,6 +88,10 @@ public class TunerSpectralInfoDTO
 
     public void setSampleRateHz(Double sampleRateHz)
     {
+        if(sampleRateHz != null && sampleRateHz <= 0)
+        {
+            throw new IllegalArgumentException("sampleRateHz must be > 0");
+        }
         this.sampleRateHz = sampleRateHz;
     }
 
@@ -94,6 +102,10 @@ public class TunerSpectralInfoDTO
 
     public void setBinCount(Integer binCount)
     {
+        if(binCount != null && binCount <= 0)
+        {
+            throw new IllegalArgumentException("binCount must be > 0");
+        }
         this.binCount = binCount;
     }
 
@@ -104,6 +116,10 @@ public class TunerSpectralInfoDTO
 
     public void setFrameRate(Integer frameRate)
     {
+        if(frameRate != null && frameRate <= 0)
+        {
+            throw new IllegalArgumentException("frameRate must be > 0");
+        }
         this.frameRate = frameRate;
     }
 

@@ -79,13 +79,13 @@ export type ChannelRequestDto = {
     site?: string;
     aliasListName?: string;
     frequencyHz?: number;
-    decoderType?: string;
-    decoderConfig?: {
+    decoderType: string;
+    decoderConfig: {
         [key: string]: unknown;
     };
-    auxiliaryDecoders?: Array<string>;
-    recordingTypes?: Array<string>;
-    eventLogTypes?: Array<string>;
+    auxiliaryDecoders: Array<string>;
+    recordingTypes: Array<string>;
+    eventLogTypes: Array<string>;
     autoStart?: boolean;
 };
 
@@ -222,8 +222,7 @@ export type PlaylistFileDto = {
 
 export type RadioReferenceLoginRequestDto = {
     storeCredentials?: boolean;
-    password?: string;
-    username?: string;
+    username: string;
 };
 
 export type RadioReferenceLoginStatusDto = {
@@ -326,10 +325,10 @@ export type SystemPathsDto = {
 };
 
 export type SystemInfoDto = {
-    version?: string;
-    os?: string;
-    jvm?: string;
-    jvmVendor?: string;
+    version: string;
+    os: string;
+    jvm: string;
+    jvmVendor: string;
     startTimeEpochMs?: number;
 };
 
@@ -526,10 +525,9 @@ export type BroadcastConfigDtoWritable = {
 };
 
 export type RadioReferenceLoginRequestDtoWritable = {
-    mPassword: string;
     storeCredentials?: boolean;
-    password?: string;
-    username?: string;
+    password: string;
+    username: string;
 };
 
 export type GetTunerData = {
@@ -1721,6 +1719,52 @@ export type CreateAliasResponses = {
 
 export type CreateAliasResponse = CreateAliasResponses[keyof CreateAliasResponses];
 
+export type GetAliasListNamesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/aliases/lists';
+};
+
+export type GetAliasListNamesResponses = {
+    /**
+     * OK
+     */
+    200: Array<string>;
+};
+
+export type GetAliasListNamesResponse = GetAliasListNamesResponses[keyof GetAliasListNamesResponses];
+
+export type CreateAliasListData = {
+    body: NameRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/aliases/lists';
+};
+
+export type CreateAliasListResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type RenameAliasListData = {
+    body: NameRequest;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/api/v1/aliases/lists/{name}/rename';
+};
+
+export type RenameAliasListResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
 export type GetAllTunersData = {
     body?: never;
     path?: never;
@@ -2064,6 +2108,8 @@ export type GetEventsData = {
         protocol?: string;
         type?: string;
         since?: number;
+        limit?: number;
+        offset?: number;
     };
     url: '/api/v1/events';
 };
@@ -2302,43 +2348,6 @@ export type GetDevicesResponses = {
 
 export type GetDevicesResponse = GetDevicesResponses[keyof GetDevicesResponses];
 
-export type GetAliasListNamesData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/aliases/lists';
-};
-
-export type GetAliasListNamesResponses = {
-    /**
-     * OK
-     */
-    200: Array<string>;
-};
-
-export type GetAliasListNamesResponse = GetAliasListNamesResponses[keyof GetAliasListNamesResponses];
-
-export type CreateAliasListData = {
-    body: NameRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/aliases/lists';
-};
-
-export type CreateAliasListErrors = {
-    /**
-     * Alias list already exists
-     */
-    409: unknown;
-};
-
-export type CreateAliasListResponses = {
-    /**
-     * OK
-     */
-    200: unknown;
-};
-
 export type DeleteAliasListData = {
     body?: never;
     path: {
@@ -2346,13 +2355,6 @@ export type DeleteAliasListData = {
     };
     query?: never;
     url: '/api/v1/aliases/lists/{name}';
-};
-
-export type DeleteAliasListErrors = {
-    /**
-     * Alias list not found
-     */
-    404: unknown;
 };
 
 export type DeleteAliasListResponses = {
@@ -2422,33 +2424,6 @@ export type DeleteEntityData = {
 };
 
 export type DeleteEntityResponses = {
-    /**
-     * OK
-     */
-    200: unknown;
-};
-
-export type RenameAliasListData = {
-    body: NameRequest;
-    path: {
-        name: string;
-    };
-    query?: never;
-    url: '/api/v1/aliases/lists/{name}/rename';
-};
-
-export type RenameAliasListErrors = {
-    /**
-     * Source alias list not found
-     */
-    404: unknown;
-    /**
-     * Target alias list name already exists
-     */
-    409: unknown;
-};
-
-export type RenameAliasListResponses = {
     /**
      * OK
      */

@@ -13,7 +13,7 @@ function normalizeDirtyValue(value: unknown): unknown {
 
   if (value && typeof value === 'object') {
     return Object.keys(value as Record<string, unknown>)
-      .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
+      .sort()
       .reduce<Record<string, unknown>>((normalized, key) => {
         normalized[key] = normalizeDirtyValue((value as Record<string, unknown>)[key])
         return normalized

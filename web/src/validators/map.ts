@@ -12,6 +12,16 @@ function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === 'string'
 }
 
+/** Returns true when lat is a finite number within the valid geographic range [-90, 90]. */
+function isLatitudeInRange(lat: number): boolean {
+  return Number.isFinite(lat) && lat >= -90 && lat <= 90
+}
+
+/** Returns true when lon is a finite number within the valid geographic range [-180, 180]. */
+function isLongitudeInRange(lon: number): boolean {
+  return Number.isFinite(lon) && lon >= -180 && lon <= 180
+}
+
 function isMapTrackPoint(value: unknown): value is MapTrackPointDTO {
   if (!value || typeof value !== 'object') {
     return false
@@ -21,13 +31,11 @@ function isMapTrackPoint(value: unknown): value is MapTrackPointDTO {
   const timestampMs = point.timestampMs
 
   return isFiniteNumber(point.latitude)
+    && isLatitudeInRange(point.latitude as number)
     && isFiniteNumber(point.longitude)
+    && isLongitudeInRange(point.longitude as number)
     && isFiniteNumber(timestampMs)
     && timestampMs >= 0
-    && (point.latitude as number) >= -90
-    && (point.latitude as number) <= 90
-    && (point.longitude as number) >= -180
-    && (point.longitude as number) <= 180
 }
 
 export function isMapEntityPayload(value: unknown): value is MapEntityDTO {
@@ -41,9 +49,9 @@ export function isMapEntityPayload(value: unknown): value is MapEntityDTO {
     && entity.id.length > 0
     && typeof entity.label === 'string'
     && isNullableFiniteNumber(entity.latitude)
-    && (entity.latitude === null || ((entity.latitude as number) >= -90 && (entity.latitude as number) <= 90))
+    && (entity.latitude === null || isLatitudeInRange(entity.latitude as number))
     && isNullableFiniteNumber(entity.longitude)
-    && (entity.longitude === null || ((entity.longitude as number) >= -180 && (entity.longitude as number) <= 180))
+    && (entity.longitude === null || isLongitudeInRange(entity.longitude as number))
     && isFiniteNumber(entity.lastSeen)
     && isNullableString(entity.protocol)
     && isNullableString(entity.aliasColor)

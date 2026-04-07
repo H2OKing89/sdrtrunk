@@ -25,6 +25,7 @@ import io.github.dsheirer.source.tuner.manager.TunerManager;
 import io.github.dsheirer.web.dto.SystemResourcesDTO;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -55,6 +56,7 @@ class SystemServiceTest
 
         SystemResourcesDTO dto = service.getResources();
 
+        assertNotNull(dto);
         assertTrue(dto.getHeapTotalMb() > 0, "heapTotalMb should be positive");
         assertTrue(dto.getHeapUsedMb() >= 0, "heapUsedMb should be non-negative");
         assertTrue(dto.getHeapUsedMb() <= dto.getHeapTotalMb(), "heapUsedMb must not exceed heapTotalMb");

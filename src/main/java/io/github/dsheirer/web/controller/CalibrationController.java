@@ -25,8 +25,8 @@ import io.github.dsheirer.web.service.CalibrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -68,9 +68,9 @@ public class CalibrationController
                                  SimpMessagingTemplate messaging,
                                  MutationRateLimiter mutationRateLimiter)
     {
-        mCalibrationService = calibrationService;
-        mMessaging = messaging;
-        mMutationRateLimiter = mutationRateLimiter;
+        mCalibrationService = Objects.requireNonNull(calibrationService, "calibrationService");
+        mMessaging = Objects.requireNonNull(messaging, "messaging");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter");
     }
 
     @GetMapping("/status")
@@ -127,7 +127,7 @@ public class CalibrationController
     @Operation(summary = "Update vectorEnabled and/or hideDialog preferences",
             operationId = "updateCalibrationPreferences")
     public ResponseEntity<CalibrationStatusDTO> updateCalibrationPreferences(
-            @Valid @NotNull @RequestBody PreferencesRequest req,
+            @NotNull @RequestBody PreferencesRequest req,
             HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))

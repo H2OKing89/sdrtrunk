@@ -15,20 +15,41 @@ export function useChannelState(
   seed: ChannelStateDTO[] = [],
 ): Map<string, ChannelStateDTO> {
   const [activeChannels, setActiveChannels] = useState<Map<string, ChannelStateDTO>>(new Map())
+  const activeChannelsRef = useRef<Map<string, ChannelStateDTO>>(new Map())
+  const flushQueuedRef = useRef(false)
   // Prevents re-seeding on every render when callers pass an unmemoized seed array.
   const seededRef = useRef(false)
+
+  function scheduleFlush() {
+    if (flushQueuedRef.current) {
+      return
+    }
+
+    flushQueuedRef.current = true
+    queueMicrotask(() => {
+      flushQueuedRef.current = false
+      const snapshot = new Map(activeChannelsRef.current)
+      startTransition(() => {
+        setActiveChannels(snapshot)
+      })
+    })
+  }
 
   useEffect(() => {
     if (seed.length === 0 || seededRef.current) return
     seededRef.current = true
-    setActiveChannels(prev => {
-      if (prev.size > 0) return prev
-      const seeded = new Map<string, ChannelStateDTO>()
-      for (const ch of seed) {
-        if (ch.uuid) seeded.set(ch.uuid, ch)
-      }
-      return seeded
-    })
+
+    if (activeChannelsRef.current.size > 0) {
+      return
+    }
+
+    const seeded = new Map<string, ChannelStateDTO>()
+    for (const ch of seed) {
+      if (ch.uuid) seeded.set(ch.uuid, ch)
+    }
+
+    activeChannelsRef.current = seeded
+    setActiveChannels(new Map(seeded))
   }, [seed])
 
   useStompSubscription('/topic/channels/state', msg => {
@@ -43,17 +64,14 @@ export function useChannelState(
     if (!state.uuid) return
 
     const uuid = state.uuid
-    startTransition(() => {
-      setActiveChannels(prev => {
-        const next = new Map(prev)
-        if (state.processing) {
-          next.set(uuid, state)
-        } else {
-          next.delete(uuid)
-        }
-        return next
-      })
-    })
+
+    if (state.processing) {
+      activeChannelsRef.current.set(uuid, state)
+    } else {
+      activeChannelsRef.current.delete(uuid)
+    }
+
+    scheduleFlush()
   })
 
   return activeChannels

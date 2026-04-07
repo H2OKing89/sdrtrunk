@@ -1188,7 +1188,7 @@ public class IntegrationService
             return "";
         }
 
-        String trimmed = value.trim();
+        String trimmed = value.replace('\u00A0', ' ').strip();
         return trimmed.isEmpty() ? "" : trimmed;
     }
 

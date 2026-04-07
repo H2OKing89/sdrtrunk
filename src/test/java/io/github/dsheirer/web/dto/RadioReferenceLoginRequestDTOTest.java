@@ -21,6 +21,7 @@ package io.github.dsheirer.web.dto;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,5 +40,25 @@ class RadioReferenceLoginRequestDTOTest
         assertFalse(rendered.contains("demo"), "full username must not appear in toString output");
         assertTrue(rendered.contains("[REDACTED]"), "password must be redacted");
         assertFalse(rendered.contains("super-secret"), "raw password must not appear in toString output");
+    }
+
+    @Test
+    void toString_handlesNullAndEmptyCredentials()
+    {
+        RadioReferenceLoginRequestDTO dto = new RadioReferenceLoginRequestDTO();
+
+        String nullRendered = dto.toString();
+
+        assertNotNull(nullRendered);
+        assertTrue(nullRendered.contains("[REDACTED]"));
+
+        dto.setUsername("");
+        dto.setPassword("");
+
+        String emptyRendered = dto.toString();
+
+        assertNotNull(emptyRendered);
+        assertTrue(emptyRendered.contains("[REDACTED]"));
+        assertFalse(emptyRendered.contains("mPassword=''"));
     }
 }

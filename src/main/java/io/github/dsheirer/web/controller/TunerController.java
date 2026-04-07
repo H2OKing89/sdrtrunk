@@ -32,6 +32,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -79,8 +80,8 @@ public class TunerController
 
     public TunerController(TunerService tunerService, MutationRateLimiter mutationRateLimiter)
     {
-        mTunerService = tunerService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mTunerService = Objects.requireNonNull(tunerService, "tunerService");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter");
     }
 
     @GetMapping

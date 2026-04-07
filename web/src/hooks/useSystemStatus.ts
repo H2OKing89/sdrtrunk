@@ -3,7 +3,7 @@ import type { SystemStatusDTO } from '../api/client'
 import { useStompSubscription } from './useStompSubscription'
 
 /** Duck-typing guard for SystemStatusDTO — validates required numeric fields. */
-function isSystemStatusDTO(obj: unknown): obj is SystemStatusDTO {
+export function isSystemStatusDTO(obj: unknown): obj is SystemStatusDTO {
   if (typeof obj !== 'object' || obj === null) return false
   const o = obj as Record<string, unknown>
   return (

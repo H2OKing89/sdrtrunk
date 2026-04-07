@@ -275,7 +275,7 @@ public class PlaylistManager implements Listener<ChannelEvent>
         if(needsUuidSave)
         {
             mLog.info("PlaylistManager - saving playlist after UUID backfill");
-            save();
+            saveNow();
         }
     }
 

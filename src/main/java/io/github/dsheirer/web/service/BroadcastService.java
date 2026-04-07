@@ -37,6 +37,7 @@ import io.github.dsheirer.alias.id.broadcast.BroadcastChannel;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.BroadcastConfigDTO;
+import javafx.application.Platform;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -45,6 +46,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
@@ -63,10 +65,13 @@ public class BroadcastService
 
     public List<BroadcastConfigDTO> getAllBroadcastConfigs()
     {
-        return List.copyOf(mPlaylistManager.getBroadcastModel().getBroadcastConfigurations())
-                .stream()
-                .map(this::toDTO)
-                .toList();
+        AtomicReference<List<BroadcastConfigDTO>> result = new AtomicReference<>(List.of());
+        FxThreadHelper.runAndWait(() ->
+            result.set(List.copyOf(mPlaylistManager.getBroadcastModel().getBroadcastConfigurations())
+                        .stream()
+                        .map(this::toDTO)
+                .toList()));
+        return result.get();
     }
 
     public Optional<BroadcastConfigDTO> getBroadcastConfig(String uuid)
@@ -115,8 +120,11 @@ public class BroadcastService
         }
         config.setEnabled(req.isEnabled());
         applyTypeSpecificUpdates(config, req);
-        mPlaylistManager.getBroadcastModel().addBroadcastConfiguration(config);
-        mPlaylistManager.schedulePlaylistSave();
+        FxThreadHelper.runAndWait(() ->
+        {
+            mPlaylistManager.getBroadcastModel().addBroadcastConfiguration(config);
+            mPlaylistManager.schedulePlaylistSave();
+        });
         return toDTO(config);
     }
 
@@ -155,12 +163,15 @@ public class BroadcastService
         config.setEnabled(req.isEnabled());
         applyTypeSpecificUpdates(config, req);
 
-        if(previousName != null && !previousName.equals(config.getName()))
+        final String previousNameFinal = previousName;
+        FxThreadHelper.runAndWait(() ->
         {
-            migrateBroadcastChannelAssignments(previousName, config.getName());
-        }
-
-        mPlaylistManager.schedulePlaylistSave();
+            if(previousNameFinal != null && !previousNameFinal.equals(config.getName()))
+            {
+                migrateBroadcastChannelAssignments(previousNameFinal, config.getName());
+            }
+            mPlaylistManager.schedulePlaylistSave();
+        });
         return Optional.of(toDTO(config));
     }
 
@@ -283,7 +294,7 @@ public class BroadcastService
             return;
         }
 
-        FxThreadHelper.runAndWait(() ->
+        Runnable migration = () ->
         {
             for(Alias alias : List.copyOf(mPlaylistManager.getAliasModel().getAliases()))
             {
@@ -295,7 +306,16 @@ public class BroadcastService
                     }
                 }
             }
-        });
+        };
+
+        if(Platform.isFxApplicationThread())
+        {
+            migration.run();
+        }
+        else
+        {
+            FxThreadHelper.runAndWait(migration);
+        }
     }
 
     /**

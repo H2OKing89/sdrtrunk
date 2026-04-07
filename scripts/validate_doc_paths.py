@@ -26,7 +26,12 @@ def collect_doc_paths(doc_path: Path) -> list[str]:
     seen: set[str] = set()
     paths: list[str] = []
 
-    for line in doc_path.read_text(encoding="utf-8").splitlines():
+    try:
+        contents = doc_path.read_text(encoding="utf-8")
+    except (PermissionError, OSError) as e:
+        raise RuntimeError(f"Cannot read {doc_path}: {e}") from e
+
+    for line in contents.splitlines():
         for pattern in (_LINK_PATTERN, _BACKTICK_PATTERN):
             for match in pattern.finditer(line):
                 candidate = match.group(1).strip()

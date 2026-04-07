@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.DecodeEventDTO;
+import io.github.dsheirer.web.exception.GlobalExceptionHandler;
 import io.github.dsheirer.web.service.EventService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,7 @@ class EventControllerTest
         mMockEventService = mock(EventService.class);
         mMvc = MockMvcBuilders
                 .standaloneSetup(new EventController(mMockEventService))
+            .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 

@@ -19,6 +19,8 @@
 
 package io.github.dsheirer.web;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
 import io.github.dsheirer.icon.IconModel;
 import io.github.dsheirer.map.MapService;
@@ -78,7 +80,7 @@ import org.apache.catalina.connector.Connector;
 import org.springframework.lang.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -97,6 +99,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfiguration implements WebMvcConfigurer
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(WebConfiguration.class);
+    private static final String WEB_LOG_BUFFER_NAME = "WebLogBuffer";
     // 1 000 ms is an intentionally conservative recovery value — 10× the WebServerPreference
     // default of 100 ms — so that preference corruption results in lower event throughput
     // rather than a configuration error that goes unnoticed.  In normal operation the 100 ms
@@ -205,7 +208,7 @@ public class WebConfiguration implements WebMvcConfigurer
     public WebLogBuffer webLogBuffer()
     {
         WebLogBuffer buffer = new WebLogBuffer();
-        buffer.setName("WebLogBuffer");
+        buffer.setName(WEB_LOG_BUFFER_NAME);
         buffer.start();
         // Attach to root logger so all application log output is captured.
         ch.qos.logback.classic.Logger rootLogger =
@@ -225,11 +228,15 @@ public class WebConfiguration implements WebMvcConfigurer
         // Look up the bean if the field is not directly accessible here
         ch.qos.logback.classic.Logger rootLogger =
                 (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-        ch.qos.logback.core.Appender<?> appender = rootLogger.getAppender("WebLogBuffer");
+        ch.qos.logback.core.Appender<?> appender = rootLogger.getAppender(WEB_LOG_BUFFER_NAME);
         if(appender != null)
         {
-            rootLogger.detachAppender("WebLogBuffer");
+            rootLogger.detachAppender(WEB_LOG_BUFFER_NAME);
             appender.stop();
+        }
+        else
+        {
+            LOGGER.warn("Expected Logback appender '{}' was not attached during shutdown", WEB_LOG_BUFFER_NAME);
         }
     }
 
@@ -503,6 +510,14 @@ public class WebConfiguration implements WebMvcConfigurer
         );
     }
 
+    @Bean
+    public ObjectMapper objectMapper()
+    {
+        return JsonMapper.builder()
+                .findAndAddModules()
+                .build();
+    }
+
     // ── CORS ──────────────────────────────────────────────────────────────────
 
     @Override
@@ -557,9 +572,11 @@ public class WebConfiguration implements WebMvcConfigurer
     public void addViewControllers(@NonNull ViewControllerRegistry registry)
     {
         registry.addViewController("/").setViewName("forward:/index.html");
-        // Regex: not api/assets/ws/swagger-ui AND no file extension (max 12 chars, excludes *.js, *.css, etc.)
+        // Regex: not any path starting with api/assets/ws/swagger-ui AND no file extension
+        // Uses prefix-based negative lookaheads so routes like "api-docs" or "api/v1/..." are
+        // also excluded, not just the exact segment "api".
         final String noApiNoFile =
-                "^(?!api$|assets$|ws$|swagger-ui$)(?!.*\\.[a-zA-Z0-9]{1,12}$).+";
+            "^(?!api(/|$)|assets(/|$)|ws(/|$)|swagger-ui(/|$))(?!.*\\.[^/]+$).+";
         registry.addViewController("/{path:" + noApiNoFile + "}")
                 .setViewName("forward:/index.html");
         registry.addViewController("/{path:" + noApiNoFile + "}/**")

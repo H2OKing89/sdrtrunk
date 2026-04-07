@@ -31,6 +31,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -92,7 +94,12 @@ public class IconController
                 .orElseThrow(() -> new NoSuchElementException("No default icon configured"));
     }
 
-    @GetMapping("/{name}/image")
+        @GetMapping(value = "/{name}/image", produces = {
+            MediaType.IMAGE_PNG_VALUE,
+            MediaType.IMAGE_GIF_VALUE,
+            MediaType.IMAGE_JPEG_VALUE,
+            MediaType.APPLICATION_OCTET_STREAM_VALUE
+        })
     @Operation(summary = "Get the raw image content for an icon preview")
     public ResponseEntity<byte[]> getIconImage(@PathVariable String name,
                                                HttpServletRequest request) throws IOException
@@ -100,7 +107,23 @@ public class IconController
         IconService.IconImage image = mIconService.getIconImage(decodeAndValidateName(name));
         String contentType = image.contentType();
         MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
-        String etag = '"' + Integer.toHexString(java.util.Arrays.hashCode(image.bytes())) + '"';
+        final String etag;
+        try
+        {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(image.bytes());
+            StringBuilder hex = new StringBuilder(hash.length * 2);
+            for(byte b : hash)
+            {
+                hex.append(String.format("%02x", b));
+            }
+            etag = '"' + hex.toString() + '"';
+        }
+        catch(NoSuchAlgorithmException e)
+        {
+            // SHA-256 is guaranteed present in every JDK; fall back to hashCode only if absent
+            throw new IllegalStateException("SHA-256 MessageDigest not available", e);
+        }
         String ifNoneMatch = request.getHeader(HttpHeaders.IF_NONE_MATCH);
         String cacheControl = CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic().getHeaderValue();
 
@@ -231,12 +254,12 @@ public class IconController
 
     private static String validateName(String rawName)
     {
-        String decoded = Objects.requireNonNull(rawName).trim();
-        if(decoded.isBlank() || decoded.contains("..")
-                || !SAFE_ICON_NAME.matcher(decoded).matches())
+        String trimmed = Objects.requireNonNull(rawName).trim();
+        if(trimmed.isBlank() || trimmed.contains("..")
+                || !SAFE_ICON_NAME.matcher(trimmed).matches())
         {
             throw new IllegalArgumentException("Invalid icon name");
         }
-        return decoded;
+        return trimmed;
     }
 }

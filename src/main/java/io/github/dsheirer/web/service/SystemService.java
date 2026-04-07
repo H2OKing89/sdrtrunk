@@ -45,7 +45,7 @@ public class SystemService
     private final TunerManager mTunerManager;
     private final UserPreferences mUserPreferences;
     private final ReentrantLock mReloadLock = new ReentrantLock();
-    private volatile long mStartTimeMs;
+    private volatile long mStartTimeMs = System.currentTimeMillis();
 
     public SystemService(PlaylistManager playlistManager,
                          TunerManager tunerManager,
@@ -64,15 +64,9 @@ public class SystemService
 
     public SystemStatusDTO getStatus()
     {
+        ensureStartTimeInitialized();
         long uptimeSeconds = (System.currentTimeMillis() - mStartTimeMs) / 1000L;
-
-        double rawLoad = java.lang.management.ManagementFactory.getOperatingSystemMXBean().getSystemLoadAverage();
-        double cpuPercent = rawLoad >= 0
-                ? Math.max(0.0, Math.min(1.0, rawLoad / Runtime.getRuntime().availableProcessors()))
-                : 0.0;
-        long heapTotalMb  = Runtime.getRuntime().totalMemory() / (1024L * 1024L);
-        long heapUsedMb   = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024L * 1024L);
-        int threadCount   = java.lang.management.ManagementFactory.getThreadMXBean().getThreadCount();
+        ResourceMetrics metrics = computeResourceMetrics();
 
         int activeChannels = (int) List.copyOf(mPlaylistManager.getChannelModel().channelList())
                 .stream()
@@ -81,12 +75,13 @@ public class SystemService
 
         int activeTuners = mTunerManager.getDiscoveredTunerModel().getAvailableTuners().size();
 
-        return new SystemStatusDTO(uptimeSeconds, cpuPercent, heapUsedMb, heapTotalMb,
-                threadCount, activeChannels, activeTuners);
+        return new SystemStatusDTO(uptimeSeconds, metrics.cpuPercent(), metrics.heapUsedMb(), metrics.heapTotalMb(),
+            metrics.threadCount(), activeChannels, activeTuners);
     }
 
     public SystemInfoDTO getInfo()
     {
+        ensureStartTimeInitialized();
         String appName = SystemProperties.getInstance().getApplicationName();
         String os = System.getProperty("os.name") + " " + System.getProperty("os.version");
         String jvm = System.getProperty("java.version");
@@ -97,6 +92,21 @@ public class SystemService
     /** Returns current CPU, heap, and thread usage metrics. */
     public SystemResourcesDTO getResources()
     {
+        ResourceMetrics metrics = computeResourceMetrics();
+        return new SystemResourcesDTO(metrics.cpuPercent(), metrics.heapUsedMb(), metrics.heapTotalMb(),
+                metrics.threadCount());
+    }
+
+    private void ensureStartTimeInitialized()
+    {
+        if(mStartTimeMs == 0)
+        {
+            mStartTimeMs = System.currentTimeMillis();
+        }
+    }
+
+    private ResourceMetrics computeResourceMetrics()
+    {
         double rawLoad = java.lang.management.ManagementFactory.getOperatingSystemMXBean().getSystemLoadAverage();
         double cpuPercent = rawLoad >= 0
                 ? Math.max(0.0, Math.min(1.0, rawLoad / Runtime.getRuntime().availableProcessors()))
@@ -104,8 +114,11 @@ public class SystemService
         long heapTotalMb = Runtime.getRuntime().totalMemory() / (1024L * 1024L);
         long heapUsedMb = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024L * 1024L);
         int threadCount = java.lang.management.ManagementFactory.getThreadMXBean().getThreadCount();
+        return new ResourceMetrics(cpuPercent, heapUsedMb, heapTotalMb, threadCount);
+    }
 
-        return new SystemResourcesDTO(cpuPercent, heapUsedMb, heapTotalMb, threadCount);
+    private record ResourceMetrics(double cpuPercent, long heapUsedMb, long heapTotalMb, int threadCount)
+    {
     }
 
     /** Schedules a playlist save to disk (debounced, fires within ~2 seconds). */

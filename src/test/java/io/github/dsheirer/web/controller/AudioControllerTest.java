@@ -66,10 +66,10 @@ class AudioControllerTest
     }
 
     @Test
-    void setActiveDevice_nullName_returns400() throws Exception
+    void setActiveDevice_nullName_returns422() throws Exception
     {
         mMvc.perform(put("/api/v1/audio/devices/active")
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("{}"))
                 .andExpect(status().isUnprocessableEntity());
 
@@ -77,10 +77,10 @@ class AudioControllerTest
     }
 
     @Test
-    void setActiveDevice_blankName_returns400() throws Exception
+    void setActiveDevice_blankName_returns422() throws Exception
     {
         mMvc.perform(put("/api/v1/audio/devices/active")
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":"   "}
                                 """))
@@ -96,7 +96,7 @@ class AudioControllerTest
                 .thenReturn(new AudioDeviceDTO("desk-speakers", "Desk Speakers", "USB", true));
 
         mMvc.perform(put("/api/v1/audio/devices/active")
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":"Desk Speakers"}
                                 """))
@@ -111,7 +111,7 @@ class AudioControllerTest
         when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
         mMvc.perform(put("/api/v1/audio/devices/active")
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
                                 {"name":"Desk Speakers"}
                                 """))

@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const username = process.env.SDRTRUNK_WEB_USERNAME ?? 'tester'
-const password = process.env.SDRTRUNK_WEB_PASSWORD ?? 'test-pass'
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+const username = env?.SDRTRUNK_WEB_USERNAME ?? 'tester'
+const password = env?.SDRTRUNK_WEB_PASSWORD ?? 'test-pass'
 
 async function signIn(page: Page, redirectTo: string) {
   await page.goto(redirectTo)
@@ -10,6 +11,7 @@ async function signIn(page: Page, redirectTo: string) {
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign In' }).click()
+  await expect(page).toHaveURL(new RegExp(`${redirectTo}$`))
 }
 
 test('redirects to login and resumes the requested diagnostics route', async ({ page }) => {

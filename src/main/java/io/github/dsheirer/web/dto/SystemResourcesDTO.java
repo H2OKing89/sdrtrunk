@@ -80,4 +80,15 @@ public class SystemResourcesDTO
     {
         this.threadCount = threadCount;
     }
+
+    @Override
+    public String toString()
+    {
+        return "SystemResourcesDTO{" +
+                "cpuPercent=" + cpuPercent +
+                ", heapUsedMb=" + heapUsedMb +
+                ", heapTotalMb=" + heapTotalMb +
+                ", threadCount=" + threadCount +
+                '}';
+    }
 }

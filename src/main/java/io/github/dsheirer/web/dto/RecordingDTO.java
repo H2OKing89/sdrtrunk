@@ -30,6 +30,10 @@ public record RecordingDTO(@NonNull String fileName, long sizeBytes, long lastMo
 	public RecordingDTO
 	{
 		fileName = Objects.requireNonNull(fileName, "fileName");
+		if(fileName.isBlank())
+		{
+			throw new IllegalArgumentException("fileName must not be blank");
+		}
 
 		if(sizeBytes < 0)
 		{

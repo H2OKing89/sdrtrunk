@@ -62,6 +62,16 @@ const navSections: NavSection[] = [
   },
 ]
 
+function getCollapsedNavLabel(label: string) {
+  const initials = label
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(segment => segment[0])
+    .join('')
+
+  return (initials || label.slice(0, 2)).slice(0, 2).toUpperCase()
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const logout = useAuthStore(s => s.logout)
   const username = useAuthStore(s => s.username)
@@ -177,7 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         : 'text-gray-500 hover:bg-gray-800 hover:text-white')
                     }
                   >
-                    {item.label[0]}
+                    {getCollapsedNavLabel(item.label)}
                   </NavLink>
                 )),
               )}

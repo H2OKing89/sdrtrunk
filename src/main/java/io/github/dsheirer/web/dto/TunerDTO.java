@@ -168,11 +168,20 @@ public class TunerDTO
                 ", enabled=" + enabled +
                 ", status='" + status + '\'' +
                 ", centerFrequencyHz=" + centerFrequencyHz +
+                ", sampleRate=" + sampleRate +
                 ", frequencyCorrection=" + frequencyCorrection +
                 ", biasTEnabled=" + biasTEnabled +
                 ", lnaGain=" + lnaGain +
                 ", ifGain=" + ifGain +
+                ", mixerGain=" + mixerGain +
+                ", lnaAgc=" + lnaAgc +
+                ", mixerAgc=" + mixerAgc +
                 ", agcMode='" + agcMode + '\'' +
+                ", basebandGainReduction=" + basebandGainReduction +
+                ", antennaSelection='" + antennaSelection + '\'' +
+                ", controlReadError=" + controlReadError +
+                ", controlReadErrorMessage='" + controlReadErrorMessage + '\'' +
+                ", recordingPath='" + recordingPath + '\'' +
                 '}';
     }
 }

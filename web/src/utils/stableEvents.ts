@@ -9,7 +9,7 @@ const stampedEventIds = new WeakMap<DecodeEventDTO, string>()
  * when crypto.randomUUID() is unavailable (non-secure / HTTP contexts).
  */
 function generateUUID(): string {
-  if (globalThis.isSecureContext && typeof globalThis.crypto?.randomUUID === 'function') {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
     return globalThis.crypto.randomUUID()
   }
   // RFC4122 v4 fallback for non-secure contexts.

@@ -87,6 +87,7 @@ class ChannelRequestDTOTest
     {
         ChannelRequestDTO dto = new ChannelRequestDTO();
         dto.setName("Test Channel");
+        dto.setDecoderType("P25_PHASE1");
         dto.setFrequencyHz(100L);
 
         Set<ConstraintViolation<ChannelRequestDTO>> violations = sValidator.validate(dto);
@@ -99,6 +100,7 @@ class ChannelRequestDTOTest
     {
         ChannelRequestDTO dto = new ChannelRequestDTO();
         dto.setName("Test Channel");
+        dto.setDecoderType("P25_PHASE1");
         dto.setFrequencyHz(null);
 
         Set<ConstraintViolation<ChannelRequestDTO>> violations = sValidator.validate(dto);

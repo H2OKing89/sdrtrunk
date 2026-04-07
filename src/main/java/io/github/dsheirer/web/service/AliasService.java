@@ -242,6 +242,8 @@ public class AliasService
             if(existing.contains(name))
             {
                 mPlaylistManager.getAliasModel().deleteAliasList(name);
+                // AliasModel.deleteAliasList() removes aliases and cached map entries, but not the
+                // tracked alias-list name collection used by the playlist editor.
                 mPlaylistManager.getAliasModel().aliasListNames().remove(name);
                 mPlaylistManager.schedulePlaylistSave();
                 removed.set(true);

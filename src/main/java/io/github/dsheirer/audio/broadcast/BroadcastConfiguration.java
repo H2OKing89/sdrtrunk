@@ -190,6 +190,7 @@ public abstract class BroadcastConfiguration
         if(mUuid == null || mUuid.isBlank())
         {
             mUuid = UUID.randomUUID().toString();
+            mLog.debug("BroadcastConfiguration: auto-generated UUID '{}'", mUuid);
         }
 
         return mUuid;

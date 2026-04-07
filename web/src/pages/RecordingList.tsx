@@ -34,8 +34,8 @@ export function RecordingList() {
 
   const deleteMutation = useMutation({
     mutationFn: (fileName: string) => recordingsApi.delete(fileName),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recordings'] })
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['recordings'] })
       setDeleteConfirm(null)
     },
   })

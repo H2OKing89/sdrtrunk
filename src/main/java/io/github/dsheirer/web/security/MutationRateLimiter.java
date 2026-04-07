@@ -93,11 +93,11 @@ public class MutationRateLimiter
                     return candidate;
                 }
                 logUnknownBucketFallback(request, "trusted proxy mode enabled but X-Forwarded-For header invalid");
-                return "unknown";
+                return request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
             }
 
             logUnknownBucketFallback(request, "trusted proxy mode enabled but X-Forwarded-For header missing");
-            return "unknown";
+            return request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
         }
 
         String remoteAddr = request.getRemoteAddr();

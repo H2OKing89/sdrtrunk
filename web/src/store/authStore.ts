@@ -8,7 +8,7 @@ interface AuthState {
   // storage. A full page reload loses the token and returns the UI to login.
   accessToken: string | null
   expiresAt: number | null
-  setAccessToken: (token: string, expiresIn: number, username: string) => void
+  setAccessToken: (token: string, expiresIn: number, username?: string | null) => void
   logout: () => void
 }
 
@@ -52,7 +52,7 @@ async function refreshAccessToken() {
   try {
     const { username } = useAuthStore.getState()
     const { accessToken, expiresIn } = await authApi.refresh()
-    useAuthStore.getState().setAccessToken(accessToken, expiresIn, username ?? '')
+    useAuthStore.getState().setAccessToken(accessToken, expiresIn, username)
   } catch (err) {
     console.warn('authStore: proactive token refresh failed; logging out', err)
     clearAuthExpiryTimer()
@@ -94,7 +94,14 @@ export const useAuthStore = create<AuthState>((set) => ({
     scheduleAuthExpiry(expiresAt)
     scheduleAuthRefresh(expiresInSeconds * 1_000)
 
-    set({ isAuthenticated: true, username, accessToken: token, expiresAt })
+    const normalizedUsername = typeof username === 'string' && username.trim() ? username : null
+
+    set((state) => ({
+      isAuthenticated: true,
+      username: normalizedUsername ?? state.username,
+      accessToken: token,
+      expiresAt,
+    }))
   },
 
   logout: () => {

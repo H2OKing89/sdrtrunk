@@ -112,7 +112,7 @@ public class ChannelMap
      * Stable UUID for REST API identity.  Auto-assigned on first load if absent.
      */
     @JacksonXmlProperty(isAttribute = true, localName = "uuid")
-    public String getUuid()
+    public synchronized String getUuid()
     {
         if(mUuid == null || mUuid.isBlank())
         {

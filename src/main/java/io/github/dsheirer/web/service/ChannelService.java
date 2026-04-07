@@ -552,6 +552,19 @@ public class ChannelService
 
         if(v instanceof Number n)
         {
+            long longVal = n.longValue();
+            if(longVal < Integer.MIN_VALUE || longVal > Integer.MAX_VALUE)
+            {
+                if(invalidKeys != null)
+                {
+                    invalidKeys.add(key + "=" + longVal);
+                }
+                else
+                {
+                    mLog.warn("ChannelService: integer overflow for decoder config key={} value={}", key, longVal);
+                }
+                return def;
+            }
             return n.intValue();
         }
 

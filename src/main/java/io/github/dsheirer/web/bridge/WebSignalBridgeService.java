@@ -246,10 +246,27 @@ public class WebSignalBridgeService
                     break;
                 }
 
-                synchronized(state)
+                int autoTrackValue = event.getValue().intValue();
+                if(autoTrackValue == 1)
                 {
-                    state.mSquelchAutoTrack = event.getValue().intValue() == 1;
-                    state.mDirty = true;
+                    synchronized(state)
+                    {
+                        state.mSquelchAutoTrack = true;
+                        state.mDirty = true;
+                    }
+                }
+                else if(autoTrackValue == 0)
+                {
+                    synchronized(state)
+                    {
+                        state.mSquelchAutoTrack = false;
+                        state.mDirty = true;
+                    }
+                }
+                else
+                {
+                    LOGGER.warn("Unexpected squelch auto-track value {} for channel {} from source {}; ignoring",
+                            autoTrackValue, channelUuid, event.getSource());
                 }
             }
             default -> { /* ignore other source events */ }

@@ -81,9 +81,10 @@ export function useSpectrumStream(tunerId: string | null) {
         currentMeta.binCount !== binCount
       ) {
         const partial: Partial<SpectrumMeta> = { centerFrequencyHz, sampleRateHz, binCount }
+        const latestMeta = useSpectrumStore.getState().meta
         const base: SpectrumMeta =
-          metaRef.current
-          ?? currentMeta
+          latestMeta
+          ?? metaRef.current
           ?? { tunerId: '', tunerName: '', centerFrequencyHz: 0, sampleRateHz: 0, binCount: 0, frameRate: 0 }
         const nextMeta = { ...base, ...partial }
         metaRef.current = nextMeta

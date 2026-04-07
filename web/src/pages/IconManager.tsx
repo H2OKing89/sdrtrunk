@@ -32,10 +32,11 @@ function createEditDraft(icon: IconDTO): IconDraft {
 }
 
 /**
- * Returns true only for user-editable custom icons.
- * IconDTO.standardIcon marks built-in assets and IconDTO.defaultIcon marks the active default icon.
+ * Returns true only for non-default custom icons.
+ * Built-in icons are never editable and the active default custom icon stays locked until
+ * another icon is made default.
  */
-function isEditableIcon(icon: IconDTO) {
+function isEditableNonDefaultCustomIcon(icon: IconDTO) {
   return !icon.standardIcon && !icon.defaultIcon
 }
 
@@ -588,7 +589,7 @@ export function IconManager() {
                 </div>
               ) : selectedIcon.defaultIcon ? (
                 <div className="rounded border border-blue-900 bg-blue-950/40 p-3 text-sm text-blue-200">
-                  This custom icon is currently the default. Set a different default icon before replacing or deleting it.
+                  This custom icon is currently the default. Set a different default icon before editing or deleting it.
                 </div>
               ) : (
                 <div className="rounded border border-emerald-900 bg-emerald-950/30 p-3 text-sm text-emerald-200">
@@ -603,13 +604,18 @@ export function IconManager() {
                 >
                   Upload Another Icon
                 </button>
-                {isEditableIcon(selectedIcon) && (
+                {isEditableNonDefaultCustomIcon(selectedIcon) && (
                   <button
                     onClick={() => startEdit(selectedIcon)}
                     className="rounded bg-gray-800 px-4 py-2 text-sm text-white transition-colors hover:bg-gray-700"
                   >
                     Edit Icon
                   </button>
+                )}
+                {selectedIcon.defaultIcon && !selectedIcon.standardIcon && (
+                  <span className="self-center text-xs text-blue-300">
+                    Select another default icon to unlock editing for this custom icon.
+                  </span>
                 )}
                 <button
                   onClick={() => setDefaultMutation.mutate(selectedIcon.name)}

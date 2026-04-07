@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.service;
 
 import io.github.dsheirer.preference.application.ApplicationPreference;
+import io.github.dsheirer.preference.TimestampFormat;
 import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.event.DecodeEventPreference;
 import io.github.dsheirer.preference.web.WebServerPreference;
@@ -111,5 +112,20 @@ class PreferenceServiceTest
 
         assertTrue(exception.getMessage().contains("timestampFormat"));
         verify(decodeEventPreference, never()).setTimestampFormat(any());
+    }
+
+    @Test
+    void updatePreferences_acceptsValidTimestampFormat()
+    {
+        UserPreferences userPreferences = mock(UserPreferences.class);
+        DecodeEventPreference decodeEventPreference = mock(DecodeEventPreference.class);
+        when(userPreferences.getDecodeEventPreference()).thenReturn(decodeEventPreference);
+        when(decodeEventPreference.getTimestampFormat()).thenReturn(TimestampFormat.TIMESTAMP_DEFAULT);
+
+        PreferenceService service = new PreferenceService(userPreferences);
+
+        service.updatePreferences("display", Map.of("timestampFormat", TimestampFormat.TIMESTAMP_DEFAULT.name()));
+
+        verify(decodeEventPreference).setTimestampFormat(TimestampFormat.TIMESTAMP_DEFAULT);
     }
 }

@@ -68,6 +68,7 @@ export function Settings() {
         {active === 'audio'       && <AudioSection onDirtyChange={setSectionDirty} />}
         {active === 'talkgroups'  && <TalkgroupsSection onDirtyChange={setSectionDirty} />}
         {active === 'jmbe'        && <JmbeSection onDirtyChange={setSectionDirty} />}
+        {/* These sections persist changes immediately and intentionally bypass form-style dirty tracking. */}
         {active === 'calibration'   && <CalibrationSection />}
         {active === 'notifications' && <NotificationsSection />}
       </div>
@@ -1407,13 +1408,19 @@ function NotificationsSection() {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
   )
+  const [permissionLoading, setPermissionLoading] = useState(false)
 
   async function requestPermission() {
     if (typeof Notification === 'undefined') return
-    const result = await Notification.requestPermission()
-    setPermission(result)
-    if (result === 'granted') {
-      setEnabled(true)
+    setPermissionLoading(true)
+    try {
+      const result = await Notification.requestPermission()
+      setPermission(result)
+      if (result === 'granted') {
+        setEnabled(true)
+      }
+    } finally {
+      setPermissionLoading(false)
     }
   }
 
@@ -1441,9 +1448,10 @@ function NotificationsSection() {
         {permission === 'default' && (
           <button
             onClick={requestPermission}
-            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded transition-colors"
+            disabled={permissionLoading}
+            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded transition-colors disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Grant notification permission
+            {permissionLoading ? 'Requesting permission…' : 'Grant notification permission'}
           </button>
         )}
 

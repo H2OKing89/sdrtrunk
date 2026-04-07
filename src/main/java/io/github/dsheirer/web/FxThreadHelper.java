@@ -161,6 +161,11 @@ public class FxThreadHelper
                 return;
             }
 
+            // isFxToolkitInitialized() uses Platform.runLater internally and will itself throw
+            // IllegalStateException if the toolkit is truly not running. The two branches below
+            // therefore produce the same observable outcome (log + rethrow) in the not-initialized
+            // case, but the separation provides a finer-grained log message that aids diagnostics
+            // when the FX thread is available but rejecting tasks for other reasons.
             if(!isFxToolkitInitialized())
             {
                 LOGGER.warn("FX dispatch rejected and toolkit does not appear initialized; task was not run inline: {}",

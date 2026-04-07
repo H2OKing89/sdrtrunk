@@ -36,7 +36,7 @@ public class SetAliasListsRequest
 
     public List<String> getAliasListNames()
     {
-        return Collections.unmodifiableList(mAliasListNames == null ? Collections.emptyList() : mAliasListNames);
+        return Collections.unmodifiableList(mAliasListNames);
     }
 
     public void setAliasListNames(List<String> aliasListNames)

@@ -120,8 +120,10 @@ export function TunerList() {
     try {
       const snapshot = JSON.parse(msg.body) as TunerDTO[]
       queryClient.setQueryData<TunerDTO[]>(['tuners'], snapshot)
-    } catch {
-      // ignore malformed snapshots
+    } catch (error) {
+      if (import.meta.env.DEV) {
+        console.warn('TunerList: malformed STOMP message on /topic/tuners/state', msg.body, error)
+      }
     }
   })
 

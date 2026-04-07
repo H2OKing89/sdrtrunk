@@ -290,7 +290,7 @@ export function RadioReference() {
       systemId: newSystemId,
     })
     setSelectionHydrated(true)
-  }, [browser, selectionHydrated, queryClient])
+  }, [browser, selectionHydrated, queryClient, setSelection])
 
   useEffect(() => {
     if (!browser) {
@@ -332,8 +332,11 @@ export function RadioReference() {
     setSelectedTalkgroupIds(current => current.filter(id => availableTalkgroupIds.has(id)))
   }, [selectedSystem])
 
+  const selectedSystemId = selectedSystem?.systemId ?? null
+  const selectedSystemIsLtr = selectedSystem?.ltr ?? false
+
   useEffect(() => {
-    if (!selectedSystem || !selectedSystem.ltr) {
+    if (!selectedSystemId || !selectedSystemIsLtr) {
       return
     }
 
@@ -342,7 +345,7 @@ export function RadioReference() {
       channelMode: 'ALL',
       channelGrouping: 'FOR_EACH',
     }))
-  }, [selectedSystem])
+  }, [selectedSystemId, selectedSystemIsLtr])
 
   const importBlockedReason = getImportBlockedReason(selectedSystem, importState, selectedSiteIds, selectedTalkgroupIds)
   const selectedSiteSummary = `${selectedSiteIds.length} site${selectedSiteIds.length === 1 ? '' : 's'} selected`

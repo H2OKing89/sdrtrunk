@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useSpectrumStore } from '../../store/spectrumStore'
 
 interface Props {
@@ -39,7 +39,7 @@ export function SpectrumCanvas({
   const hasFrameRef = useRef(false)
   const renderRef = useRef<() => void>(() => {})
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 })
-  const smoothingFactor = Math.max(0, Math.min(0.999, smoothing))
+  const smoothingFactor = useMemo(() => Math.max(0, Math.min(0.999, smoothing)), [smoothing])
   const latestFrame = useSpectrumStore((s) => s.latestFrame)
   const spectrumStatus = useSpectrumStore((s) => s.status)
   const latestFrameRef = useRef(latestFrame)

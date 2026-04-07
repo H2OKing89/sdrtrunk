@@ -45,6 +45,12 @@ class IntegrationServiceTest
     }
 
     @Test
+    void normalizeReferenceName_trimsNonBreakingSpaceBoundaries()
+    {
+        assertEquals("County A", IntegrationService.normalizeReferenceName("\u00A0County A\u00A0"));
+    }
+
+    @Test
     void normalizeReferenceName_preservesInternalWhitespace()
     {
         assertEquals("County  A", IntegrationService.normalizeReferenceName("County  A"));

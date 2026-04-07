@@ -121,13 +121,19 @@ public class JmbeService
      */
     public Release getLatestRelease()
     {
-        if(System.currentTimeMillis() < mReleaseCacheExpiryMs)
+        synchronized(this)
         {
-            return mCachedRelease;
+            if(System.currentTimeMillis() < mReleaseCacheExpiryMs)
+            {
+                return mCachedRelease;
+            }
         }
         Release release = GitHub.getLatestRelease(JmbeCreator.GITHUB_JMBE_RELEASES_URL);
-        mCachedRelease = release;
-        mReleaseCacheExpiryMs = System.currentTimeMillis() + RELEASE_CACHE_TTL_MS;
+        synchronized(this)
+        {
+            mCachedRelease = release;
+            mReleaseCacheExpiryMs = System.currentTimeMillis() + RELEASE_CACHE_TTL_MS;
+        }
         return release;
     }
 
@@ -282,7 +288,7 @@ public class JmbeService
     }
 
     /** Rough progress estimate based on key milestone strings in the build log. */
-    private static int computeProgress(String log)
+    static int computeProgress(String log)
     {
         String lower = log.toLowerCase(Locale.ROOT);
         if(lower.contains(JmbeDownloadTask.STATUS_SUCCESS.toLowerCase(Locale.ROOT))) return 95;

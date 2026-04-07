@@ -152,4 +152,32 @@ public class MapEntityDTO
                 ? List.of()
                 : trackHistory.stream().filter(Objects::nonNull).toList();
     }
+
+    @Override
+    public boolean equals(Object o)
+    {
+        if(this == o)
+        {
+            return true;
+        }
+        if(!(o instanceof MapEntityDTO that))
+        {
+            return false;
+        }
+        return lastSeen == that.lastSeen
+                && Objects.equals(id, that.id)
+                && Objects.equals(label, that.label)
+                && Objects.equals(latitude, that.latitude)
+                && Objects.equals(longitude, that.longitude)
+                && Objects.equals(protocol, that.protocol)
+                && Objects.equals(aliasColor, that.aliasColor)
+                && Objects.equals(aliasIcon, that.aliasIcon)
+                && Objects.equals(trackHistory, that.trackHistory);
+    }
+
+    @Override
+    public int hashCode()
+    {
+        return Objects.hash(id, label, latitude, longitude, lastSeen, protocol, aliasColor, aliasIcon, trackHistory);
+    }
 }

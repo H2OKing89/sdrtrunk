@@ -84,6 +84,9 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.prefs.Preferences;
 import javafx.application.Platform;
 import javafx.embed.swing.JFXPanel;
@@ -670,21 +673,46 @@ public class SDRTrunk implements Listener<TunerEvent>
         mDiagnosticMonitor.stop();
         if(mWebServerManager != null)
         {
+            Future<?> stopFuture = ThreadPool.CACHED.submit(() -> {
+                try
+                {
+                    mWebServerManager.stop();
+                }
+                catch(Exception e)
+                {
+                    mLog.error("Error while stopping embedded web server during shutdown", e);
+                }
+            });
             try
             {
-                mWebServerManager.stop();
+                stopFuture.get(5, TimeUnit.SECONDS);
+            }
+            catch(TimeoutException e)
+            {
+                mLog.warn("Timed out waiting for embedded web server to stop; forcing cancellation");
+                stopFuture.cancel(true);
             }
             catch(Exception e)
             {
-                mLog.error("Error while stopping embedded web server during shutdown", e);
+                mLog.error("Unexpected error waiting for web server stop", e);
             }
         }
-        mUserPreferences.getSwingPreference().setLocation(WINDOW_FRAME_IDENTIFIER, mMainGui.getLocation());
-        mUserPreferences.getSwingPreference().setDimension(WINDOW_FRAME_IDENTIFIER, mMainGui.getSize());
-        mUserPreferences.getSwingPreference().setMaximized(WINDOW_FRAME_IDENTIFIER,
-            (mMainGui.getExtendedState() & JFrame.MAXIMIZED_BOTH) == JFrame.MAXIMIZED_BOTH);
-        mUserPreferences.getSwingPreference().setDimension(SPECTRAL_PANEL_IDENTIFIER, mSpectralPanel.getSize());
-        mUserPreferences.getSwingPreference().setDimension(CONTROLLER_PANEL_IDENTIFIER, mControllerPanel.getSize());
+        if(mMainGui != null)
+        {
+            mUserPreferences.getSwingPreference().setLocation(WINDOW_FRAME_IDENTIFIER, mMainGui.getLocation());
+            mUserPreferences.getSwingPreference().setDimension(WINDOW_FRAME_IDENTIFIER, mMainGui.getSize());
+            mUserPreferences.getSwingPreference().setMaximized(WINDOW_FRAME_IDENTIFIER,
+                (mMainGui.getExtendedState() & JFrame.MAXIMIZED_BOTH) == JFrame.MAXIMIZED_BOTH);
+        }
+        if(mSpectralPanel != null)
+        {
+            mUserPreferences.getSwingPreference().setDimension(SPECTRAL_PANEL_IDENTIFIER, mSpectralPanel.getSize());
+        }
+        if(mControllerPanel != null)
+        {
+            mUserPreferences.getSwingPreference().setDimension(CONTROLLER_PANEL_IDENTIFIER,
+                mControllerPanel.getSize());
+        }
         mJavaFxWindowManager.shutdown();
         mLog.info("Stopping channels ...");
         mPlaylistManager.getChannelProcessingManager().shutdown();
@@ -692,7 +720,10 @@ public class SDRTrunk implements Listener<TunerEvent>
         mResourceMonitor.stop();
 
         mLog.info("Stopping spectral display ...");
-        mSpectralPanel.clearTuner();
+        if(mSpectralPanel != null)
+        {
+            mSpectralPanel.clearTuner();
+        }
         mLog.info("Stopping tuners ...");
         mTunerManager.stop();
         mLog.info("Shutdown complete.");

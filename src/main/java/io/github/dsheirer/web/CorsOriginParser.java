@@ -40,6 +40,7 @@ public final class CorsOriginParser
         return Arrays.stream(rawOrigins.split(","))
                 .map(String::trim)
                 .filter(origin -> !origin.isBlank())
+            .filter(origin -> origin.equals("*") || origin.matches("^https?://[^/]+$"))
                 .distinct()
                 .toArray(String[]::new);
     }

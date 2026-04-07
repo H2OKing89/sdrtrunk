@@ -1142,7 +1142,9 @@ export function AliasList() {
       {listDeleteConfirm && (
         <ConfirmationModal
           title="Delete alias list?"
-          description={`Delete list "${listDeleteConfirm.name}" and all ${aliases.length} alias${aliases.length === 1 ? '' : 'es'} in it? This cannot be undone.`}
+          description={selectedList === listDeleteConfirm.name
+            ? `Delete list "${listDeleteConfirm.name}" and all ${aliases.length} alias${aliases.length === 1 ? '' : 'es'} in it? This cannot be undone.`
+            : `Delete list "${listDeleteConfirm.name}" and all aliases in it? This cannot be undone.`}
           confirmBusy={deleteListMutation.isPending}
           errorMessage={deleteListMutation.isError ? (listMutationError ?? 'Failed to delete alias list.') : null}
           restoreFocusTo={listDeleteConfirm.trigger}

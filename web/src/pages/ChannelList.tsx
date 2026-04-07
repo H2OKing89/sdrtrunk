@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, getApiErrorMessage, type ChannelDTO, type ChannelRequest } from '../api/client'
@@ -24,6 +24,62 @@ function formatDecoderTypeLabel(decoderType: string) {
   return DECODER_TYPE_LABELS[decoderType] ?? decoderType
 }
 
+function getChannelRouteSignature(channel: ChannelDTO) {
+  return JSON.stringify({
+    name: channel.name ?? null,
+    system: channel.system ?? null,
+    site: channel.site ?? null,
+    decoderType: channel.decoderType ?? null,
+    frequencies: channel.frequencyList ?? [],
+    enabled: channel.enabled,
+    processing: channel.processing,
+    aliasListName: channel.aliasListName ?? null,
+  })
+}
+
+function hashChannelRouteSignature(signature: string) {
+  let hash = 0
+
+  for (let index = 0; index < signature.length; index += 1) {
+    hash = ((hash << 5) - hash) + signature.charCodeAt(index)
+    hash |= 0
+  }
+
+  return Math.abs(hash).toString(36)
+}
+
+function deriveGeneratedRouteIds(channels: ChannelDTO[]) {
+  const routeIds = new Map<string, string>()
+  const usedRouteIds = new Set<string>()
+  const warnings: Array<{ signature: string; generatedRouteId: string; channel: ChannelDTO }> = []
+
+  for (const channel of channels) {
+    if (channel.uuid || channel.id != null) {
+      continue
+    }
+
+    const signature = getChannelRouteSignature(channel)
+    let generatedRouteId = routeIds.get(signature)
+
+    if (!generatedRouteId) {
+      const baseRouteId = `generated-${hashChannelRouteSignature(signature)}`
+      generatedRouteId = baseRouteId
+      let suffix = 1
+
+      while (usedRouteIds.has(generatedRouteId)) {
+        generatedRouteId = `${baseRouteId}-${suffix}`
+        suffix += 1
+      }
+
+      routeIds.set(signature, generatedRouteId)
+      usedRouteIds.add(generatedRouteId)
+      warnings.push({ signature, generatedRouteId, channel })
+    }
+  }
+
+  return { routeIds, usedRouteIds, warnings }
+}
+
 export function ChannelList() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -35,63 +91,34 @@ export function ChannelList() {
   const warnedMissingIdSignaturesRef = useRef<Set<string>>(new Set())
   const { options: channelTypeOptions } = useChannelTypeOptions()
 
-  const getStableGeneratedRouteId = (channel: ChannelDTO) => {
-    const signature = JSON.stringify({
-      name: channel.name ?? null,
-      system: channel.system ?? null,
-      site: channel.site ?? null,
-      decoderType: channel.decoderType ?? null,
-      frequencies: channel.frequencyList ?? [],
-      enabled: channel.enabled,
-      processing: channel.processing,
-      aliasListName: channel.aliasListName ?? null,
-    })
-
-    let generatedRouteId = generatedRouteIdsRef.current.get(signature)
-    if (!generatedRouteId) {
-      let hash = 0
-      for (let index = 0; index < signature.length; index += 1) {
-        hash = ((hash << 5) - hash) + signature.charCodeAt(index)
-        hash |= 0
-      }
-      generatedRouteId = `generated-${Math.abs(hash).toString(36)}`
-      // Resolve hash collisions: if this hash is already used by a different signature, append a counter.
-      const MAX_SUFFIX = 1000
-      let suffix = 1
-      while (
-        usedGeneratedRouteIdsRef.current.has(generatedRouteId) &&
-        generatedRouteIdsRef.current.get(generatedRouteId) !== signature &&
-        suffix <= MAX_SUFFIX
-      ) {
-        generatedRouteId = `generated-${Math.abs(hash).toString(36)}-${suffix}`
-        suffix += 1
-      }
-      if (suffix > MAX_SUFFIX) {
-        // Safety fallback: collision limit exceeded; use a random unique suffix.
-        console.warn('ChannelList: hash collision limit exceeded for signature, using random fallback id', { signature })
-        generatedRouteId = `generated-${Math.abs(hash).toString(36)}-${crypto.randomUUID()}`
-      }
-      usedGeneratedRouteIdsRef.current.add(generatedRouteId)
-      generatedRouteIdsRef.current.set(signature, generatedRouteId)
-    }
-
-    if (!warnedMissingIdSignaturesRef.current.has(signature)) {
-      warnedMissingIdSignaturesRef.current.add(signature)
-      console.warn('ChannelList: channel missing both uuid and id; using stable generated route id', {
-        generatedRouteId,
-        channel,
-      })
-    }
-
-    return generatedRouteId
-  }
-
   const { data: channels = [], isPending, error } = useQuery({
     queryKey: ['channels'],
     queryFn: channelsApi.getAll,
     staleTime: 5_000,
     refetchInterval: 10_000,
   })
+
+  const derivedGeneratedRouteIds = useMemo(
+    () => deriveGeneratedRouteIds(channels),
+    [channels],
+  )
+
+  useEffect(() => {
+    generatedRouteIdsRef.current = derivedGeneratedRouteIds.routeIds
+    usedGeneratedRouteIdsRef.current = derivedGeneratedRouteIds.usedRouteIds
+
+    for (const warning of derivedGeneratedRouteIds.warnings) {
+      if (warnedMissingIdSignaturesRef.current.has(warning.signature)) {
+        continue
+      }
+
+      warnedMissingIdSignaturesRef.current.add(warning.signature)
+      console.warn('ChannelList: channel missing both uuid and id; using stable generated route id', {
+        generatedRouteId: warning.generatedRouteId,
+        channel: warning.channel,
+      })
+    }
+  }, [derivedGeneratedRouteIds])
 
   const createMutation = useMutation({
     mutationFn: (req: ChannelRequest) => channelsApi.create(req),
@@ -165,8 +192,14 @@ export function ChannelList() {
           </thead>
           <tbody className="divide-y divide-gray-800">
             {channels.map((ch) => {
-              const channelRouteId = ch.uuid
-                ?? (ch.id != null ? String(ch.id) : getStableGeneratedRouteId(ch))
+              let channelRouteId = ch.uuid ?? (ch.id != null ? String(ch.id) : null)
+
+              if (!channelRouteId) {
+                const signature = getChannelRouteSignature(ch)
+                channelRouteId = derivedGeneratedRouteIds.routeIds.get(signature)
+                  ?? `generated-${hashChannelRouteSignature(signature)}`
+              }
+
               return (
                 <ChannelRow key={`channel-${channelRouteId}`} channel={ch} onClick={() => {
                   void navigate(`/channels/${channelRouteId}`)
@@ -304,7 +337,7 @@ function CreateChannelForm({
             id="channel-frequency-hz"
             type="number"
             step="1000"
-            min="0"
+            min="1"
             value={form.frequencyHz ?? ''}
             onChange={e => { setForm(f => ({ ...f, frequencyHz: e.target.value === '' ? undefined : Number(e.target.value) })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"

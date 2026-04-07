@@ -1,19 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-
-// ── Inline re-export of the type guard so we can test it without mounting hooks ──
-// The guard is module-private; we test its behaviour by importing via the
-// module's internal logic reproduced here (same predicate, no React context).
-
-/** Copy of the guard from useLiveEvents.ts – kept in sync manually. */
-function isDecodeEventDTO(obj: unknown): boolean {
-  if (typeof obj !== 'object' || obj === null) return false
-  const o = obj as Record<string, unknown>
-  return (
-    typeof o['timeStart'] === 'number' &&
-    typeof o['timeEnd'] === 'number' &&
-    typeof o['duration'] === 'number'
-  )
-}
+import { describe, expect, it } from 'vitest'
+import { isDecodeEventDTO } from './useLiveEvents'
 
 const VALID_EVENT = {
   channelUuid: null,
@@ -67,12 +53,7 @@ describe('isDecodeEventDTO', () => {
   it('rejects an array (not an object literal)', () => {
     expect(isDecodeEventDTO([VALID_EVENT])).toBe(false)
   })
-
-  it('logs a warning and emits a console.warn when used with invalid payload', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const invalid = { channelName: 'x' }
-    const result = isDecodeEventDTO(invalid)
-    expect(result).toBe(false)
-    warnSpy.mockRestore()
+  it('rejects malformed payloads', () => {
+    expect(isDecodeEventDTO({ channelName: 'x' })).toBe(false)
   })
 })

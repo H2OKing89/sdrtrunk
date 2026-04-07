@@ -2,7 +2,7 @@
 
 import { type Client, formDataBodySerializer, type Options as Options2, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddRecordingTunerData, AddRecordingTunerResponses, ClonePlaylistData, ClonePlaylistResponses, CreateAliasData, CreateAliasListData, CreateAliasListErrors, CreateAliasListResponses, CreateAliasResponses, CreateBroadcastConfigData, CreateBroadcastConfigResponses, CreateChannelData, CreateChannelMapData, CreateChannelMapResponses, CreateChannelResponses, CreateIconData, CreateIconResponses, CreatePlaylistData, CreatePlaylistResponses, DecodeData, DecodeResponses, DeleteAliasData, DeleteAliasListData, DeleteAliasListErrors, DeleteAliasListResponses, DeleteAliasResponses, DeleteAllEntitiesData, DeleteAllEntitiesResponses, DeleteBroadcastConfigData, DeleteBroadcastConfigResponses, DeleteChannelData, DeleteChannelMapData, DeleteChannelMapResponses, DeleteChannelResponses, DeleteEntityData, DeleteEntityResponses, DeleteIconData, DeleteIconErrors, DeleteIconResponses, DeletePlaylistData, DeletePlaylistResponses, DeleteRecordingData, DeleteRecordingResponses, DownloadProcessingReportData, DownloadProcessingReportResponses, DownloadRecordingData, DownloadRecordingResponses, DownloadThreadDumpReportData, DownloadThreadDumpReportResponses, GenerateProcessingReportData, GenerateProcessingReportResponses, GenerateThreadDumpReportData, GenerateThreadDumpReportResponses, GetActiveChannelsData, GetActiveChannelsResponses, GetActiveDeviceData, GetActiveDeviceResponses, GetActivePlaylistData, GetActivePlaylistResponses, GetAliasesByListData, GetAliasesByListResponses, GetAliasListNamesData, GetAliasListNamesResponses, GetAliasListsData, GetAliasListsResponses, GetAllAliasesData, GetAllAliasesResponses, GetAllBroadcastConfigsData, GetAllBroadcastConfigsResponses, GetAllChannelMapsData, GetAllChannelMapsResponses, GetAllChannelsData, GetAllChannelsResponses, GetAllIconsData, GetAllIconsResponses, GetAllTunersData, GetAllTunersResponses, GetBroadcastConfigData, GetBroadcastConfigResponses, GetBroadcastTypesData, GetBroadcastTypesResponses, GetCategoriesData, GetCategoriesResponses, GetChannelByUuidData, GetChannelByUuidResponses, GetChannelData, GetChannelMapData, GetChannelMapResponses, GetChannelResponses, GetChannelTypeOptionsData, GetChannelTypeOptionsResponses, GetDecodeEventHistoryData, GetDecodeEventHistoryResponses, GetDecoderDefaultsData, GetDecoderDefaultsResponses, GetDefaultIconData, GetDefaultIconResponses, GetDevicesData, GetDevicesResponses, GetEntitiesData, GetEntitiesResponses, GetEventsData, GetEventsResponses, GetIconImageData, GetIconImageResponses, GetInfoData, GetInfoErrors, GetInfoResponses, GetLatestReleaseData, GetLatestReleaseResponses, GetLogsData, GetLogsResponses, GetMessageHistoryData, GetMessageHistoryResponses, GetPathsData, GetPathsErrors, GetPathsResponses, GetPlaylistsData, GetPlaylistsResponses, GetPreferencesData, GetPreferencesErrors, GetPreferencesResponses, GetResourcesData, GetResourcesErrors, GetResourcesResponses, GetStatus1Data, GetStatus1Responses, GetStatus2Data, GetStatus2Responses, GetStatusData, GetStatusErrors, GetStatusResponses, GetSystemsData, GetSystemsResponses, GetTunerData, GetTunerInfoData, GetTunerInfoResponses, GetTunerResponses, GetViewData, GetViewResponses, ImportSystemData, ImportSystemResponses, ListRecordingsData, ListRecordingsResponses, ListTunersData, ListTunersResponses, Login1Data, Login1Errors, Login1Responses, LoginData, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, QueryTokenData, QueryTokenErrors, QueryTokenResponses, RefreshData, RefreshErrors, RefreshResponses, ReloadPlaylistData, ReloadPlaylistErrors, ReloadPlaylistResponses, RemoveRecordingTunerData, RemoveRecordingTunerResponses, RenameAliasListData, RenameAliasListErrors, RenameAliasListResponses, ResetData, ResetResponses, RunData, RunResponses, SavePlaylistData, SavePlaylistErrors, SavePlaylistResponses, SetActiveDeviceData, SetActiveDeviceResponses, SetAliasListsData, SetAliasListsResponses, SetDefaultIconData, SetDefaultIconErrors, SetDefaultIconResponses, SetEnabledData, SetEnabledResponses, SetFrequencyByNameData, SetFrequencyByNameResponses, SetFrequencyData, SetFrequencyResponses, SetPathData, SetPathResponses, StartChannelData, StartChannelResponses, StartDownloadData, StartDownloadResponses, StopChannelData, StopChannelResponses, StreamAllData, StreamAllResponses, StreamChannelData, StreamChannelResponses, SwitchActivePlaylistData, SwitchActivePlaylistResponses, UpdateAliasData, UpdateAliasResponses, UpdateBroadcastConfigData, UpdateBroadcastConfigResponses, UpdateCalibrationPreferencesData, UpdateCalibrationPreferencesResponses, UpdateChannelData, UpdateChannelMapData, UpdateChannelMapResponses, UpdateChannelResponses, UpdateIconData, UpdateIconResponses, UpdatePreferencesData, UpdatePreferencesErrors, UpdatePreferencesResponses, UpdateTunerData, UpdateTunerResponses, UpdateViewData, UpdateViewResponses } from './types.gen';
+import type { AddRecordingTunerData, AddRecordingTunerResponses, ClonePlaylistData, ClonePlaylistResponses, CreateAliasData, CreateAliasListData, CreateAliasListResponses, CreateAliasResponses, CreateBroadcastConfigData, CreateBroadcastConfigResponses, CreateChannelData, CreateChannelMapData, CreateChannelMapResponses, CreateChannelResponses, CreateIconData, CreateIconResponses, CreatePlaylistData, CreatePlaylistResponses, DecodeData, DecodeResponses, DeleteAliasData, DeleteAliasListData, DeleteAliasListResponses, DeleteAliasResponses, DeleteAllEntitiesData, DeleteAllEntitiesResponses, DeleteBroadcastConfigData, DeleteBroadcastConfigResponses, DeleteChannelData, DeleteChannelMapData, DeleteChannelMapResponses, DeleteChannelResponses, DeleteEntityData, DeleteEntityResponses, DeleteIconData, DeleteIconErrors, DeleteIconResponses, DeletePlaylistData, DeletePlaylistResponses, DeleteRecordingData, DeleteRecordingResponses, DownloadProcessingReportData, DownloadProcessingReportResponses, DownloadRecordingData, DownloadRecordingResponses, DownloadThreadDumpReportData, DownloadThreadDumpReportResponses, GenerateProcessingReportData, GenerateProcessingReportResponses, GenerateThreadDumpReportData, GenerateThreadDumpReportResponses, GetActiveChannelsData, GetActiveChannelsResponses, GetActiveDeviceData, GetActiveDeviceResponses, GetActivePlaylistData, GetActivePlaylistResponses, GetAliasesByListData, GetAliasesByListResponses, GetAliasListNamesData, GetAliasListNamesResponses, GetAliasListsData, GetAliasListsResponses, GetAllAliasesData, GetAllAliasesResponses, GetAllBroadcastConfigsData, GetAllBroadcastConfigsResponses, GetAllChannelMapsData, GetAllChannelMapsResponses, GetAllChannelsData, GetAllChannelsResponses, GetAllIconsData, GetAllIconsResponses, GetAllTunersData, GetAllTunersResponses, GetBroadcastConfigData, GetBroadcastConfigResponses, GetBroadcastTypesData, GetBroadcastTypesResponses, GetCategoriesData, GetCategoriesResponses, GetChannelByUuidData, GetChannelByUuidResponses, GetChannelData, GetChannelMapData, GetChannelMapResponses, GetChannelResponses, GetChannelTypeOptionsData, GetChannelTypeOptionsResponses, GetDecodeEventHistoryData, GetDecodeEventHistoryResponses, GetDecoderDefaultsData, GetDecoderDefaultsResponses, GetDefaultIconData, GetDefaultIconResponses, GetDevicesData, GetDevicesResponses, GetEntitiesData, GetEntitiesResponses, GetEventsData, GetEventsResponses, GetIconImageData, GetIconImageResponses, GetInfoData, GetInfoErrors, GetInfoResponses, GetLatestReleaseData, GetLatestReleaseResponses, GetLogsData, GetLogsResponses, GetMessageHistoryData, GetMessageHistoryResponses, GetPathsData, GetPathsErrors, GetPathsResponses, GetPlaylistsData, GetPlaylistsResponses, GetPreferencesData, GetPreferencesErrors, GetPreferencesResponses, GetResourcesData, GetResourcesErrors, GetResourcesResponses, GetStatus1Data, GetStatus1Responses, GetStatus2Data, GetStatus2Responses, GetStatusData, GetStatusErrors, GetStatusResponses, GetSystemsData, GetSystemsResponses, GetTunerData, GetTunerInfoData, GetTunerInfoResponses, GetTunerResponses, GetViewData, GetViewResponses, ImportSystemData, ImportSystemResponses, ListRecordingsData, ListRecordingsResponses, ListTunersData, ListTunersResponses, Login1Data, Login1Errors, Login1Responses, LoginData, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, QueryTokenData, QueryTokenErrors, QueryTokenResponses, RefreshData, RefreshErrors, RefreshResponses, ReloadPlaylistData, ReloadPlaylistErrors, ReloadPlaylistResponses, RemoveRecordingTunerData, RemoveRecordingTunerResponses, RenameAliasListData, RenameAliasListResponses, ResetData, ResetResponses, RunData, RunResponses, SavePlaylistData, SavePlaylistErrors, SavePlaylistResponses, SetActiveDeviceData, SetActiveDeviceResponses, SetAliasListsData, SetAliasListsResponses, SetDefaultIconData, SetDefaultIconErrors, SetDefaultIconResponses, SetEnabledData, SetEnabledResponses, SetFrequencyByNameData, SetFrequencyByNameResponses, SetFrequencyData, SetFrequencyResponses, SetPathData, SetPathResponses, StartChannelData, StartChannelResponses, StartDownloadData, StartDownloadResponses, StopChannelData, StopChannelResponses, StreamAllData, StreamAllResponses, StreamChannelData, StreamChannelResponses, SwitchActivePlaylistData, SwitchActivePlaylistResponses, UpdateAliasData, UpdateAliasResponses, UpdateBroadcastConfigData, UpdateBroadcastConfigResponses, UpdateCalibrationPreferencesData, UpdateCalibrationPreferencesResponses, UpdateChannelData, UpdateChannelMapData, UpdateChannelMapResponses, UpdateChannelResponses, UpdateIconData, UpdateIconResponses, UpdatePreferencesData, UpdatePreferencesErrors, UpdatePreferencesResponses, UpdateTunerData, UpdateTunerResponses, UpdateViewData, UpdateViewResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -21,12 +21,17 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 /**
  * Get a single tuner by its unique ID
  */
-export const getTuner = <ThrowOnError extends boolean = false>(options: Options<GetTunerData, ThrowOnError>) => (options.client ?? client).get<GetTunerResponses, unknown, ThrowOnError>({ url: '/api/v1/tuners/{id}', ...options });
+export const getTuner = <ThrowOnError extends boolean = false>(options: Options<GetTunerData, ThrowOnError>) => (options.client ?? client).get<GetTunerResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/tuners/{id}',
+    ...options
+});
 
 /**
  * Update hardware controls (PPM, gains, AGC, Bias-T, etc.)
  */
 export const updateTuner = <ThrowOnError extends boolean = false>(options: Options<UpdateTunerData, ThrowOnError>) => (options.client ?? client).put<UpdateTunerResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/tuners/{id}',
     ...options,
     headers: {
@@ -39,6 +44,7 @@ export const updateTuner = <ThrowOnError extends boolean = false>(options: Optio
  * Retune to the specified frequency (Hz)
  */
 export const setFrequency = <ThrowOnError extends boolean = false>(options: Options<SetFrequencyData, ThrowOnError>) => (options.client ?? client).put<SetFrequencyResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/tuners/{id}/frequency',
     ...options,
     headers: {
@@ -51,6 +57,7 @@ export const setFrequency = <ThrowOnError extends boolean = false>(options: Opti
  * Enable or disable a tuner
  */
 export const setEnabled = <ThrowOnError extends boolean = false>(options: Options<SetEnabledData, ThrowOnError>) => (options.client ?? client).put<SetEnabledResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/tuners/{id}/enabled',
     ...options,
     headers: {
@@ -63,6 +70,7 @@ export const setEnabled = <ThrowOnError extends boolean = false>(options: Option
  * Retune by name (tunerId in body — avoids %2F path encoding issues)
  */
 export const setFrequencyByName = <ThrowOnError extends boolean = false>(options: Options<SetFrequencyByNameData, ThrowOnError>) => (options.client ?? client).put<SetFrequencyByNameResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/tuners/frequency',
     ...options,
     headers: {
@@ -76,7 +84,11 @@ export const setFrequencyByName = <ThrowOnError extends boolean = false>(options
  *
  * Returns a key-value map of preferences for the specified category.
  */
-export const getPreferences = <ThrowOnError extends boolean = false>(options: Options<GetPreferencesData, ThrowOnError>) => (options.client ?? client).get<GetPreferencesResponses, GetPreferencesErrors, ThrowOnError>({ url: '/api/v1/preferences/{category}', ...options });
+export const getPreferences = <ThrowOnError extends boolean = false>(options: Options<GetPreferencesData, ThrowOnError>) => (options.client ?? client).get<GetPreferencesResponses, GetPreferencesErrors, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/preferences/{category}',
+    ...options
+});
 
 /**
  * Update preferences by category
@@ -84,6 +96,7 @@ export const getPreferences = <ThrowOnError extends boolean = false>(options: Op
  * Applies the provided key-value updates to the specified category and returns the full updated preference map.
  */
 export const updatePreferences = <ThrowOnError extends boolean = false>(options: Options<UpdatePreferencesData, ThrowOnError>) => (options.client ?? client).put<UpdatePreferencesResponses, UpdatePreferencesErrors, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/preferences/{category}',
     ...options,
     headers: {
@@ -95,12 +108,17 @@ export const updatePreferences = <ThrowOnError extends boolean = false>(options:
 /**
  * Get persisted default center and zoom for the map view
  */
-export const getView = <ThrowOnError extends boolean = false>(options?: Options<GetViewData, ThrowOnError>) => (options?.client ?? client).get<GetViewResponses, unknown, ThrowOnError>({ url: '/api/v1/map/view', ...options });
+export const getView = <ThrowOnError extends boolean = false>(options?: Options<GetViewData, ThrowOnError>) => (options?.client ?? client).get<GetViewResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/map/view',
+    ...options
+});
 
 /**
  * Persist the default center and zoom for the map view
  */
 export const updateView = <ThrowOnError extends boolean = false>(options: Options<UpdateViewData, ThrowOnError>) => (options.client ?? client).put<UpdateViewResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/map/view',
     ...options,
     headers: {
@@ -113,6 +131,7 @@ export const updateView = <ThrowOnError extends boolean = false>(options: Option
  * Set the JMBE library path
  */
 export const setPath = <ThrowOnError extends boolean = false>(options: Options<SetPathData, ThrowOnError>) => (options.client ?? client).put<SetPathResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/jmbe/path',
     ...options,
     headers: {
@@ -131,6 +150,7 @@ export const deleteIcon = <ThrowOnError extends boolean = false>(options: Option
  */
 export const updateIcon = <ThrowOnError extends boolean = false>(options: Options<UpdateIconData, ThrowOnError>) => (options.client ?? client).put<UpdateIconResponses, unknown, ThrowOnError>({
     ...formDataBodySerializer,
+    responseType: 'json',
     url: '/api/v1/icons/{name}',
     ...options,
     headers: {
@@ -142,17 +162,26 @@ export const updateIcon = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Set an icon as the default alias icon
  */
-export const setDefaultIcon = <ThrowOnError extends boolean = false>(options: Options<SetDefaultIconData, ThrowOnError>) => (options.client ?? client).put<SetDefaultIconResponses, SetDefaultIconErrors, ThrowOnError>({ url: '/api/v1/icons/{name}/default', ...options });
+export const setDefaultIcon = <ThrowOnError extends boolean = false>(options: Options<SetDefaultIconData, ThrowOnError>) => (options.client ?? client).put<SetDefaultIconResponses, SetDefaultIconErrors, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/icons/{name}/default',
+    ...options
+});
 
 /**
  * Delete a channel by UUID
  */
-export const deleteChannel = <ThrowOnError extends boolean = false>(options: Options<DeleteChannelData, ThrowOnError>) => (options.client ?? client).delete<DeleteChannelResponses, unknown, ThrowOnError>({ url: '/api/v1/channels/{uuid}', ...options });
+export const deleteChannel = <ThrowOnError extends boolean = false>(options: Options<DeleteChannelData, ThrowOnError>) => (options.client ?? client).delete<DeleteChannelResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels/{uuid}',
+    ...options
+});
 
 /**
  * Update an existing channel by UUID
  */
 export const updateChannel = <ThrowOnError extends boolean = false>(options: Options<UpdateChannelData, ThrowOnError>) => (options.client ?? client).put<UpdateChannelResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/channels/{uuid}',
     ...options,
     headers: {
@@ -169,12 +198,17 @@ export const deleteChannelMap = <ThrowOnError extends boolean = false>(options: 
 /**
  * Get a single channel map by UUID
  */
-export const getChannelMap = <ThrowOnError extends boolean = false>(options: Options<GetChannelMapData, ThrowOnError>) => (options.client ?? client).get<GetChannelMapResponses, unknown, ThrowOnError>({ url: '/api/v1/channel-maps/{id}', ...options });
+export const getChannelMap = <ThrowOnError extends boolean = false>(options: Options<GetChannelMapData, ThrowOnError>) => (options.client ?? client).get<GetChannelMapResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channel-maps/{id}',
+    ...options
+});
 
 /**
  * Update an existing channel map
  */
 export const updateChannelMap = <ThrowOnError extends boolean = false>(options: Options<UpdateChannelMapData, ThrowOnError>) => (options.client ?? client).put<UpdateChannelMapResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/channel-maps/{id}',
     ...options,
     headers: {
@@ -187,6 +221,7 @@ export const updateChannelMap = <ThrowOnError extends boolean = false>(options: 
  * Update vectorEnabled and/or hideDialog preferences
  */
 export const updateCalibrationPreferences = <ThrowOnError extends boolean = false>(options: Options<UpdateCalibrationPreferencesData, ThrowOnError>) => (options.client ?? client).put<UpdateCalibrationPreferencesResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/calibration/preferences',
     ...options,
     headers: {
@@ -203,12 +238,17 @@ export const deleteBroadcastConfig = <ThrowOnError extends boolean = false>(opti
 /**
  * Get a single broadcast configuration by UUID
  */
-export const getBroadcastConfig = <ThrowOnError extends boolean = false>(options: Options<GetBroadcastConfigData, ThrowOnError>) => (options.client ?? client).get<GetBroadcastConfigResponses, unknown, ThrowOnError>({ url: '/api/v1/broadcasts/{id}', ...options });
+export const getBroadcastConfig = <ThrowOnError extends boolean = false>(options: Options<GetBroadcastConfigData, ThrowOnError>) => (options.client ?? client).get<GetBroadcastConfigResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/broadcasts/{id}',
+    ...options
+});
 
 /**
  * Update broadcast configuration name, host, port, and/or enabled state
  */
 export const updateBroadcastConfig = <ThrowOnError extends boolean = false>(options: Options<UpdateBroadcastConfigData, ThrowOnError>) => (options.client ?? client).put<UpdateBroadcastConfigResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/broadcasts/{id}',
     ...options,
     headers: {
@@ -222,7 +262,11 @@ export const updateBroadcastConfig = <ThrowOnError extends boolean = false>(opti
  *
  * Returns the names of alias lists that contain aliases with a BROADCAST_CHANNEL identifier pointing to this broadcast config.
  */
-export const getAliasLists = <ThrowOnError extends boolean = false>(options: Options<GetAliasListsData, ThrowOnError>) => (options.client ?? client).get<GetAliasListsResponses, unknown, ThrowOnError>({ url: '/api/v1/broadcasts/{id}/alias-lists', ...options });
+export const getAliasLists = <ThrowOnError extends boolean = false>(options: Options<GetAliasListsData, ThrowOnError>) => (options.client ?? client).get<GetAliasListsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/broadcasts/{id}/alias-lists',
+    ...options
+});
 
 /**
  * Set alias-list assignment
@@ -230,6 +274,7 @@ export const getAliasLists = <ThrowOnError extends boolean = false>(options: Opt
  * Adds a BROADCAST_CHANNEL identifier to all aliases in newly-added lists, and removes it from aliases in removed lists. Returns the updated set of assigned alias-list names.
  */
 export const setAliasLists = <ThrowOnError extends boolean = false>(options: Options<SetAliasListsData, ThrowOnError>) => (options.client ?? client).put<SetAliasListsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/broadcasts/{id}/alias-lists',
     ...options,
     headers: {
@@ -238,9 +283,14 @@ export const setAliasLists = <ThrowOnError extends boolean = false>(options: Opt
     }
 });
 
-export const getActiveDevice = <ThrowOnError extends boolean = false>(options?: Options<GetActiveDeviceData, ThrowOnError>) => (options?.client ?? client).get<GetActiveDeviceResponses, unknown, ThrowOnError>({ url: '/api/v1/audio/devices/active', ...options });
+export const getActiveDevice = <ThrowOnError extends boolean = false>(options?: Options<GetActiveDeviceData, ThrowOnError>) => (options?.client ?? client).get<GetActiveDeviceResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/audio/devices/active',
+    ...options
+});
 
 export const setActiveDevice = <ThrowOnError extends boolean = false>(options: Options<SetActiveDeviceData, ThrowOnError>) => (options.client ?? client).put<SetActiveDeviceResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/audio/devices/active',
     ...options,
     headers: {
@@ -258,6 +308,7 @@ export const deleteAlias = <ThrowOnError extends boolean = false>(options: Optio
  * Update an alias by UUID
  */
 export const updateAlias = <ThrowOnError extends boolean = false>(options: Options<UpdateAliasData, ThrowOnError>) => (options.client ?? client).put<UpdateAliasResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/aliases/{uuid}',
     ...options,
     headers: {
@@ -270,6 +321,7 @@ export const updateAlias = <ThrowOnError extends boolean = false>(options: Optio
  * Add a new recording-based tuner from a WAV file path
  */
 export const addRecordingTuner = <ThrowOnError extends boolean = false>(options: Options<AddRecordingTunerData, ThrowOnError>) => (options.client ?? client).post<AddRecordingTunerResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/tuners/recordings',
     ...options,
     headers: {
@@ -293,6 +345,7 @@ export const reloadPlaylist = <ThrowOnError extends boolean = false>(options?: O
  */
 export const decode = <ThrowOnError extends boolean = false>(options: Options<DecodeData, ThrowOnError>) => (options.client ?? client).post<DecodeResponses, unknown, ThrowOnError>({
     ...formDataBodySerializer,
+    responseType: 'json',
     url: '/api/v1/recordings/decode',
     ...options,
     headers: {
@@ -304,12 +357,17 @@ export const decode = <ThrowOnError extends boolean = false>(options: Options<De
 /**
  * List all known playlist files
  */
-export const getPlaylists = <ThrowOnError extends boolean = false>(options?: Options<GetPlaylistsData, ThrowOnError>) => (options?.client ?? client).get<GetPlaylistsResponses, unknown, ThrowOnError>({ url: '/api/v1/playlists', ...options });
+export const getPlaylists = <ThrowOnError extends boolean = false>(options?: Options<GetPlaylistsData, ThrowOnError>) => (options?.client ?? client).get<GetPlaylistsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/playlists',
+    ...options
+});
 
 /**
  * Create a new empty playlist file
  */
 export const createPlaylist = <ThrowOnError extends boolean = false>(options: Options<CreatePlaylistData, ThrowOnError>) => (options.client ?? client).post<CreatePlaylistResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/playlists',
     ...options,
     headers: {
@@ -322,6 +380,7 @@ export const createPlaylist = <ThrowOnError extends boolean = false>(options: Op
  * Clone a playlist to a new file
  */
 export const clonePlaylist = <ThrowOnError extends boolean = false>(options: Options<ClonePlaylistData, ThrowOnError>) => (options.client ?? client).post<ClonePlaylistResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/playlists/clone',
     ...options,
     headers: {
@@ -333,12 +392,17 @@ export const clonePlaylist = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Get the currently active playlist
  */
-export const getActivePlaylist = <ThrowOnError extends boolean = false>(options?: Options<GetActivePlaylistData, ThrowOnError>) => (options?.client ?? client).get<GetActivePlaylistResponses, unknown, ThrowOnError>({ url: '/api/v1/playlists/active', ...options });
+export const getActivePlaylist = <ThrowOnError extends boolean = false>(options?: Options<GetActivePlaylistData, ThrowOnError>) => (options?.client ?? client).get<GetActivePlaylistResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/playlists/active',
+    ...options
+});
 
 /**
  * Switch to a different playlist (triggers full reload)
  */
 export const switchActivePlaylist = <ThrowOnError extends boolean = false>(options: Options<SwitchActivePlaylistData, ThrowOnError>) => (options.client ?? client).post<SwitchActivePlaylistResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/playlists/active',
     ...options,
     headers: {
@@ -350,12 +414,17 @@ export const switchActivePlaylist = <ThrowOnError extends boolean = false>(optio
 /**
  * Start async JMBE download and build
  */
-export const startDownload = <ThrowOnError extends boolean = false>(options?: Options<StartDownloadData, ThrowOnError>) => (options?.client ?? client).post<StartDownloadResponses, unknown, ThrowOnError>({ url: '/api/v1/jmbe/download', ...options });
+export const startDownload = <ThrowOnError extends boolean = false>(options?: Options<StartDownloadData, ThrowOnError>) => (options?.client ?? client).post<StartDownloadResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/jmbe/download',
+    ...options
+});
 
 /**
  * Authenticate with RadioReference
  */
 export const login = <ThrowOnError extends boolean = false>(options: Options<LoginData, ThrowOnError>) => (options.client ?? client).post<LoginResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/integrations/radioreference/login',
     ...options,
     headers: {
@@ -368,6 +437,7 @@ export const login = <ThrowOnError extends boolean = false>(options: Options<Log
  * Import RadioReference channels and talkgroups
  */
 export const importSystem = <ThrowOnError extends boolean = false>(options: Options<ImportSystemData, ThrowOnError>) => (options.client ?? client).post<ImportSystemResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/integrations/radioreference/import',
     ...options,
     headers: {
@@ -379,13 +449,18 @@ export const importSystem = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * List all icons
  */
-export const getAllIcons = <ThrowOnError extends boolean = false>(options?: Options<GetAllIconsData, ThrowOnError>) => (options?.client ?? client).get<GetAllIconsResponses, unknown, ThrowOnError>({ url: '/api/v1/icons', ...options });
+export const getAllIcons = <ThrowOnError extends boolean = false>(options?: Options<GetAllIconsData, ThrowOnError>) => (options?.client ?? client).get<GetAllIconsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/icons',
+    ...options
+});
 
 /**
  * Create a new custom icon from an uploaded image file
  */
 export const createIcon = <ThrowOnError extends boolean = false>(options: Options<CreateIconData, ThrowOnError>) => (options.client ?? client).post<CreateIconResponses, unknown, ThrowOnError>({
     ...formDataBodySerializer,
+    responseType: 'json',
     url: '/api/v1/icons',
     ...options,
     headers: {
@@ -397,26 +472,47 @@ export const createIcon = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Generate and download a thread-dump report
  */
-export const downloadThreadDumpReport = <ThrowOnError extends boolean = false>(options?: Options<DownloadThreadDumpReportData, ThrowOnError>) => (options?.client ?? client).get<DownloadThreadDumpReportResponses, unknown, ThrowOnError>({ url: '/api/v1/diagnostics/reports/thread-dump', ...options });
+export const downloadThreadDumpReport = <ThrowOnError extends boolean = false>(options?: Options<DownloadThreadDumpReportData, ThrowOnError>) => (options?.client ?? client).get<DownloadThreadDumpReportResponses, unknown, ThrowOnError>({
+    responseType: 'text',
+    url: '/api/v1/diagnostics/reports/thread-dump',
+    ...options
+});
 
-export const generateThreadDumpReport = <ThrowOnError extends boolean = false>(options?: Options<GenerateThreadDumpReportData, ThrowOnError>) => (options?.client ?? client).post<GenerateThreadDumpReportResponses, unknown, ThrowOnError>({ url: '/api/v1/diagnostics/reports/thread-dump', ...options });
+export const generateThreadDumpReport = <ThrowOnError extends boolean = false>(options?: Options<GenerateThreadDumpReportData, ThrowOnError>) => (options?.client ?? client).post<GenerateThreadDumpReportResponses, unknown, ThrowOnError>({
+    responseType: 'text',
+    url: '/api/v1/diagnostics/reports/thread-dump',
+    ...options
+});
 
 /**
  * Generate and download a processing-state diagnostic report
  */
-export const downloadProcessingReport = <ThrowOnError extends boolean = false>(options?: Options<DownloadProcessingReportData, ThrowOnError>) => (options?.client ?? client).get<DownloadProcessingReportResponses, unknown, ThrowOnError>({ url: '/api/v1/diagnostics/reports/processing', ...options });
+export const downloadProcessingReport = <ThrowOnError extends boolean = false>(options?: Options<DownloadProcessingReportData, ThrowOnError>) => (options?.client ?? client).get<DownloadProcessingReportResponses, unknown, ThrowOnError>({
+    responseType: 'text',
+    url: '/api/v1/diagnostics/reports/processing',
+    ...options
+});
 
-export const generateProcessingReport = <ThrowOnError extends boolean = false>(options?: Options<GenerateProcessingReportData, ThrowOnError>) => (options?.client ?? client).post<GenerateProcessingReportResponses, unknown, ThrowOnError>({ url: '/api/v1/diagnostics/reports/processing', ...options });
+export const generateProcessingReport = <ThrowOnError extends boolean = false>(options?: Options<GenerateProcessingReportData, ThrowOnError>) => (options?.client ?? client).post<GenerateProcessingReportResponses, unknown, ThrowOnError>({
+    responseType: 'text',
+    url: '/api/v1/diagnostics/reports/processing',
+    ...options
+});
 
 /**
  * List all channels
  */
-export const getAllChannels = <ThrowOnError extends boolean = false>(options?: Options<GetAllChannelsData, ThrowOnError>) => (options?.client ?? client).get<GetAllChannelsResponses, unknown, ThrowOnError>({ url: '/api/v1/channels', ...options });
+export const getAllChannels = <ThrowOnError extends boolean = false>(options?: Options<GetAllChannelsData, ThrowOnError>) => (options?.client ?? client).get<GetAllChannelsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels',
+    ...options
+});
 
 /**
  * Create a new channel
  */
 export const createChannel = <ThrowOnError extends boolean = false>(options: Options<CreateChannelData, ThrowOnError>) => (options.client ?? client).post<CreateChannelResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/channels',
     ...options,
     headers: {
@@ -428,22 +524,35 @@ export const createChannel = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Stop processing a channel
  */
-export const stopChannel = <ThrowOnError extends boolean = false>(options: Options<StopChannelData, ThrowOnError>) => (options.client ?? client).post<StopChannelResponses, unknown, ThrowOnError>({ url: '/api/v1/channels/{uuid}/stop', ...options });
+export const stopChannel = <ThrowOnError extends boolean = false>(options: Options<StopChannelData, ThrowOnError>) => (options.client ?? client).post<StopChannelResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels/{uuid}/stop',
+    ...options
+});
 
 /**
  * Start processing a channel
  */
-export const startChannel = <ThrowOnError extends boolean = false>(options: Options<StartChannelData, ThrowOnError>) => (options.client ?? client).post<StartChannelResponses, unknown, ThrowOnError>({ url: '/api/v1/channels/{uuid}/start', ...options });
+export const startChannel = <ThrowOnError extends boolean = false>(options: Options<StartChannelData, ThrowOnError>) => (options.client ?? client).post<StartChannelResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels/{uuid}/start',
+    ...options
+});
 
 /**
  * List all channel maps
  */
-export const getAllChannelMaps = <ThrowOnError extends boolean = false>(options?: Options<GetAllChannelMapsData, ThrowOnError>) => (options?.client ?? client).get<GetAllChannelMapsResponses, unknown, ThrowOnError>({ url: '/api/v1/channel-maps', ...options });
+export const getAllChannelMaps = <ThrowOnError extends boolean = false>(options?: Options<GetAllChannelMapsData, ThrowOnError>) => (options?.client ?? client).get<GetAllChannelMapsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channel-maps',
+    ...options
+});
 
 /**
  * Create a new channel map
  */
 export const createChannelMap = <ThrowOnError extends boolean = false>(options: Options<CreateChannelMapData, ThrowOnError>) => (options.client ?? client).post<CreateChannelMapResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/channel-maps',
     ...options,
     headers: {
@@ -455,22 +564,35 @@ export const createChannelMap = <ThrowOnError extends boolean = false>(options: 
 /**
  * Start an async calibration run; progress pushed to /topic/calibration/status
  */
-export const run = <ThrowOnError extends boolean = false>(options?: Options<RunData, ThrowOnError>) => (options?.client ?? client).post<RunResponses, unknown, ThrowOnError>({ url: '/api/v1/calibration/run', ...options });
+export const run = <ThrowOnError extends boolean = false>(options?: Options<RunData, ThrowOnError>) => (options?.client ?? client).post<RunResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/calibration/run',
+    ...options
+});
 
 /**
  * Reset all calibrations to uncalibrated state
  */
-export const reset = <ThrowOnError extends boolean = false>(options?: Options<ResetData, ThrowOnError>) => (options?.client ?? client).post<ResetResponses, unknown, ThrowOnError>({ url: '/api/v1/calibration/reset', ...options });
+export const reset = <ThrowOnError extends boolean = false>(options?: Options<ResetData, ThrowOnError>) => (options?.client ?? client).post<ResetResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/calibration/reset',
+    ...options
+});
 
 /**
  * List all broadcast configurations
  */
-export const getAllBroadcastConfigs = <ThrowOnError extends boolean = false>(options?: Options<GetAllBroadcastConfigsData, ThrowOnError>) => (options?.client ?? client).get<GetAllBroadcastConfigsResponses, unknown, ThrowOnError>({ url: '/api/v1/broadcasts', ...options });
+export const getAllBroadcastConfigs = <ThrowOnError extends boolean = false>(options?: Options<GetAllBroadcastConfigsData, ThrowOnError>) => (options?.client ?? client).get<GetAllBroadcastConfigsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/broadcasts',
+    ...options
+});
 
 /**
  * Create a new broadcast configuration
  */
 export const createBroadcastConfig = <ThrowOnError extends boolean = false>(options: Options<CreateBroadcastConfigData, ThrowOnError>) => (options.client ?? client).post<CreateBroadcastConfigResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/broadcasts',
     ...options,
     headers: {
@@ -518,13 +640,51 @@ export const logout = <ThrowOnError extends boolean = false>(options?: Options<L
 /**
  * List all aliases
  */
-export const getAllAliases = <ThrowOnError extends boolean = false>(options?: Options<GetAllAliasesData, ThrowOnError>) => (options?.client ?? client).get<GetAllAliasesResponses, unknown, ThrowOnError>({ url: '/api/v1/aliases', ...options });
+export const getAllAliases = <ThrowOnError extends boolean = false>(options?: Options<GetAllAliasesData, ThrowOnError>) => (options?.client ?? client).get<GetAllAliasesResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/aliases',
+    ...options
+});
 
 /**
  * Create a new alias
  */
 export const createAlias = <ThrowOnError extends boolean = false>(options: Options<CreateAliasData, ThrowOnError>) => (options.client ?? client).post<CreateAliasResponses, unknown, ThrowOnError>({
+    responseType: 'json',
     url: '/api/v1/aliases',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List all alias list names
+ */
+export const getAliasListNames = <ThrowOnError extends boolean = false>(options?: Options<GetAliasListNamesData, ThrowOnError>) => (options?.client ?? client).get<GetAliasListNamesResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/aliases/lists',
+    ...options
+});
+
+/**
+ * Create a new empty alias list
+ */
+export const createAliasList = <ThrowOnError extends boolean = false>(options: Options<CreateAliasListData, ThrowOnError>) => (options.client ?? client).post<CreateAliasListResponses, unknown, ThrowOnError>({
+    url: '/api/v1/aliases/lists',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Rename an alias list (also re-assigns all aliases in it)
+ */
+export const renameAliasList = <ThrowOnError extends boolean = false>(options: Options<RenameAliasListData, ThrowOnError>) => (options.client ?? client).post<RenameAliasListResponses, unknown, ThrowOnError>({
+    url: '/api/v1/aliases/lists/{name}/rename',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -535,42 +695,74 @@ export const createAlias = <ThrowOnError extends boolean = false>(options: Optio
 /**
  * List all discovered tuners
  */
-export const getAllTuners = <ThrowOnError extends boolean = false>(options?: Options<GetAllTunersData, ThrowOnError>) => (options?.client ?? client).get<GetAllTunersResponses, unknown, ThrowOnError>({ url: '/api/v1/tuners', ...options });
+export const getAllTuners = <ThrowOnError extends boolean = false>(options?: Options<GetAllTunersData, ThrowOnError>) => (options?.client ?? client).get<GetAllTunersResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/tuners',
+    ...options
+});
 
 /**
  * Current system status snapshot
  */
-export const getStatus = <ThrowOnError extends boolean = false>(options?: Options<GetStatusData, ThrowOnError>) => (options?.client ?? client).get<GetStatusResponses, GetStatusErrors, ThrowOnError>({ url: '/api/v1/system/status', ...options });
+export const getStatus = <ThrowOnError extends boolean = false>(options?: Options<GetStatusData, ThrowOnError>) => (options?.client ?? client).get<GetStatusResponses, GetStatusErrors, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/system/status',
+    ...options
+});
 
 /**
  * Current system resource usage snapshot
  */
-export const getResources = <ThrowOnError extends boolean = false>(options?: Options<GetResourcesData, ThrowOnError>) => (options?.client ?? client).get<GetResourcesResponses, GetResourcesErrors, ThrowOnError>({ url: '/api/v1/system/resources', ...options });
+export const getResources = <ThrowOnError extends boolean = false>(options?: Options<GetResourcesData, ThrowOnError>) => (options?.client ?? client).get<GetResourcesResponses, GetResourcesErrors, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/system/resources',
+    ...options
+});
 
 /**
  * Server-side directory paths for logs, recordings, event logs, screen captures, and playlists
  */
-export const getPaths = <ThrowOnError extends boolean = false>(options?: Options<GetPathsData, ThrowOnError>) => (options?.client ?? client).get<GetPathsResponses, GetPathsErrors, ThrowOnError>({ url: '/api/v1/system/paths', ...options });
+export const getPaths = <ThrowOnError extends boolean = false>(options?: Options<GetPathsData, ThrowOnError>) => (options?.client ?? client).get<GetPathsResponses, GetPathsErrors, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/system/paths',
+    ...options
+});
 
 /**
  * Application version and JVM information
  */
-export const getInfo = <ThrowOnError extends boolean = false>(options?: Options<GetInfoData, ThrowOnError>) => (options?.client ?? client).get<GetInfoResponses, GetInfoErrors, ThrowOnError>({ url: '/api/v1/system/info', ...options });
+export const getInfo = <ThrowOnError extends boolean = false>(options?: Options<GetInfoData, ThrowOnError>) => (options?.client ?? client).get<GetInfoResponses, GetInfoErrors, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/system/info',
+    ...options
+});
 
 /**
  * List all available tuners with spectral parameters
  */
-export const listTuners = <ThrowOnError extends boolean = false>(options?: Options<ListTunersData, ThrowOnError>) => (options?.client ?? client).get<ListTunersResponses, unknown, ThrowOnError>({ url: '/api/v1/spectrum', ...options });
+export const listTuners = <ThrowOnError extends boolean = false>(options?: Options<ListTunersData, ThrowOnError>) => (options?.client ?? client).get<ListTunersResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/spectrum',
+    ...options
+});
 
 /**
  * Get spectral parameters for a specific tuner
  */
-export const getTunerInfo = <ThrowOnError extends boolean = false>(options: Options<GetTunerInfoData, ThrowOnError>) => (options.client ?? client).get<GetTunerInfoResponses, unknown, ThrowOnError>({ url: '/api/v1/spectrum/{tunerId}', ...options });
+export const getTunerInfo = <ThrowOnError extends boolean = false>(options: Options<GetTunerInfoData, ThrowOnError>) => (options.client ?? client).get<GetTunerInfoResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/spectrum/{tunerId}',
+    ...options
+});
 
 /**
  * List all audio recordings
  */
-export const listRecordings = <ThrowOnError extends boolean = false>(options?: Options<ListRecordingsData, ThrowOnError>) => (options?.client ?? client).get<ListRecordingsResponses, unknown, ThrowOnError>({ url: '/api/v1/recordings', ...options });
+export const listRecordings = <ThrowOnError extends boolean = false>(options?: Options<ListRecordingsData, ThrowOnError>) => (options?.client ?? client).get<ListRecordingsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/recordings',
+    ...options
+});
 
 /**
  * Delete a recording file
@@ -580,14 +772,22 @@ export const deleteRecording = <ThrowOnError extends boolean = false>(options: O
 /**
  * Download a recording file
  */
-export const downloadRecording = <ThrowOnError extends boolean = false>(options: Options<DownloadRecordingData, ThrowOnError>) => (options.client ?? client).get<DownloadRecordingResponses, unknown, ThrowOnError>({ url: '/api/v1/recordings/{fileName}', ...options });
+export const downloadRecording = <ThrowOnError extends boolean = false>(options: Options<DownloadRecordingData, ThrowOnError>) => (options.client ?? client).get<DownloadRecordingResponses, unknown, ThrowOnError>({
+    responseType: 'blob',
+    url: '/api/v1/recordings/{fileName}',
+    ...options
+});
 
 /**
  * List preference categories
  *
  * Returns the set of supported preference category names.
  */
-export const getCategories = <ThrowOnError extends boolean = false>(options?: Options<GetCategoriesData, ThrowOnError>) => (options?.client ?? client).get<GetCategoriesResponses, unknown, ThrowOnError>({ url: '/api/v1/preferences', ...options });
+export const getCategories = <ThrowOnError extends boolean = false>(options?: Options<GetCategoriesData, ThrowOnError>) => (options?.client ?? client).get<GetCategoriesResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/preferences',
+    ...options
+});
 
 /**
  * Delete all plotted map entities and track histories
@@ -597,87 +797,155 @@ export const deleteAllEntities = <ThrowOnError extends boolean = false>(options?
 /**
  * Get all plottable map entities
  */
-export const getEntities = <ThrowOnError extends boolean = false>(options?: Options<GetEntitiesData, ThrowOnError>) => (options?.client ?? client).get<GetEntitiesResponses, unknown, ThrowOnError>({ url: '/api/v1/map/entities', ...options });
+export const getEntities = <ThrowOnError extends boolean = false>(options?: Options<GetEntitiesData, ThrowOnError>) => (options?.client ?? client).get<GetEntitiesResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/map/entities',
+    ...options
+});
 
 /**
  * Get JMBE library installation status
  */
-export const getStatus1 = <ThrowOnError extends boolean = false>(options?: Options<GetStatus1Data, ThrowOnError>) => (options?.client ?? client).get<GetStatus1Responses, unknown, ThrowOnError>({ url: '/api/v1/jmbe', ...options });
+export const getStatus1 = <ThrowOnError extends boolean = false>(options?: Options<GetStatus1Data, ThrowOnError>) => (options?.client ?? client).get<GetStatus1Responses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/jmbe',
+    ...options
+});
 
 /**
  * Fetch the latest JMBE release metadata from GitHub
  */
-export const getLatestRelease = <ThrowOnError extends boolean = false>(options?: Options<GetLatestReleaseData, ThrowOnError>) => (options?.client ?? client).get<GetLatestReleaseResponses, unknown, ThrowOnError>({ url: '/api/v1/jmbe/releases/latest', ...options });
+export const getLatestRelease = <ThrowOnError extends boolean = false>(options?: Options<GetLatestReleaseData, ThrowOnError>) => (options?.client ?? client).get<GetLatestReleaseResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/jmbe/releases/latest',
+    ...options
+});
 
 /**
  * Browse RadioReference systems
  */
-export const getSystems = <ThrowOnError extends boolean = false>(options?: Options<GetSystemsData, ThrowOnError>) => (options?.client ?? client).get<GetSystemsResponses, unknown, ThrowOnError>({ url: '/api/v1/integrations/radioreference/systems', ...options });
+export const getSystems = <ThrowOnError extends boolean = false>(options?: Options<GetSystemsData, ThrowOnError>) => (options?.client ?? client).get<GetSystemsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/integrations/radioreference/systems',
+    ...options
+});
 
 /**
  * Get the raw image content for an icon preview
  */
-export const getIconImage = <ThrowOnError extends boolean = false>(options: Options<GetIconImageData, ThrowOnError>) => (options.client ?? client).get<GetIconImageResponses, unknown, ThrowOnError>({ url: '/api/v1/icons/{name}/image', ...options });
+export const getIconImage = <ThrowOnError extends boolean = false>(options: Options<GetIconImageData, ThrowOnError>) => (options.client ?? client).get<GetIconImageResponses, unknown, ThrowOnError>({
+    responseType: 'blob',
+    url: '/api/v1/icons/{name}/image',
+    ...options
+});
 
 /**
  * Get the current default icon
  */
-export const getDefaultIcon = <ThrowOnError extends boolean = false>(options?: Options<GetDefaultIconData, ThrowOnError>) => (options?.client ?? client).get<GetDefaultIconResponses, unknown, ThrowOnError>({ url: '/api/v1/icons/default', ...options });
+export const getDefaultIcon = <ThrowOnError extends boolean = false>(options?: Options<GetDefaultIconData, ThrowOnError>) => (options?.client ?? client).get<GetDefaultIconResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/icons/default',
+    ...options
+});
 
 /**
  * Get aggregated retained decode events
  */
-export const getEvents = <ThrowOnError extends boolean = false>(options?: Options<GetEventsData, ThrowOnError>) => (options?.client ?? client).get<GetEventsResponses, unknown, ThrowOnError>({ url: '/api/v1/events', ...options });
+export const getEvents = <ThrowOnError extends boolean = false>(options?: Options<GetEventsData, ThrowOnError>) => (options?.client ?? client).get<GetEventsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/events',
+    ...options
+});
 
 /**
  * Return recent in-memory log lines with optional substring filter
  */
-export const getLogs = <ThrowOnError extends boolean = false>(options?: Options<GetLogsData, ThrowOnError>) => (options?.client ?? client).get<GetLogsResponses, unknown, ThrowOnError>({ url: '/api/v1/diagnostics/logs', ...options });
+export const getLogs = <ThrowOnError extends boolean = false>(options?: Options<GetLogsData, ThrowOnError>) => (options?.client ?? client).get<GetLogsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/diagnostics/logs',
+    ...options
+});
 
 /**
  * Get a single channel by its integer ID
  */
-export const getChannel = <ThrowOnError extends boolean = false>(options: Options<GetChannelData, ThrowOnError>) => (options.client ?? client).get<GetChannelResponses, unknown, ThrowOnError>({ url: '/api/v1/channels/{id}', ...options });
+export const getChannel = <ThrowOnError extends boolean = false>(options: Options<GetChannelData, ThrowOnError>) => (options.client ?? client).get<GetChannelResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels/{id}',
+    ...options
+});
 
 /**
  * Get a single channel by UUID
  */
-export const getChannelByUuid = <ThrowOnError extends boolean = false>(options: Options<GetChannelByUuidData, ThrowOnError>) => (options.client ?? client).get<GetChannelByUuidResponses, unknown, ThrowOnError>({ url: '/api/v1/channels/uuid/{uuid}', ...options });
+export const getChannelByUuid = <ThrowOnError extends boolean = false>(options: Options<GetChannelByUuidData, ThrowOnError>) => (options.client ?? client).get<GetChannelByUuidResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels/uuid/{uuid}',
+    ...options
+});
 
 /**
  * Get the retained message history for a channel
  */
-export const getMessageHistory = <ThrowOnError extends boolean = false>(options: Options<GetMessageHistoryData, ThrowOnError>) => (options.client ?? client).get<GetMessageHistoryResponses, unknown, ThrowOnError>({ url: '/api/v1/channels/uuid/{uuid}/messages', ...options });
+export const getMessageHistory = <ThrowOnError extends boolean = false>(options: Options<GetMessageHistoryData, ThrowOnError>) => (options.client ?? client).get<GetMessageHistoryResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels/uuid/{uuid}/messages',
+    ...options
+});
 
 /**
  * Get the retained decode-event history for a channel
  */
-export const getDecodeEventHistory = <ThrowOnError extends boolean = false>(options: Options<GetDecodeEventHistoryData, ThrowOnError>) => (options.client ?? client).get<GetDecodeEventHistoryResponses, unknown, ThrowOnError>({ url: '/api/v1/channels/uuid/{uuid}/events', ...options });
+export const getDecodeEventHistory = <ThrowOnError extends boolean = false>(options: Options<GetDecodeEventHistoryData, ThrowOnError>) => (options.client ?? client).get<GetDecodeEventHistoryResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels/uuid/{uuid}/events',
+    ...options
+});
 
 /**
  * Get supported decoder, auxiliary decoder, recorder, and event-log types for channel editors
  */
-export const getChannelTypeOptions = <ThrowOnError extends boolean = false>(options?: Options<GetChannelTypeOptionsData, ThrowOnError>) => (options?.client ?? client).get<GetChannelTypeOptionsResponses, unknown, ThrowOnError>({ url: '/api/v1/channels/type-options', ...options });
+export const getChannelTypeOptions = <ThrowOnError extends boolean = false>(options?: Options<GetChannelTypeOptionsData, ThrowOnError>) => (options?.client ?? client).get<GetChannelTypeOptionsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels/type-options',
+    ...options
+});
 
 /**
  * Get the default decoder-specific configuration for a channel editor
  */
-export const getDecoderDefaults = <ThrowOnError extends boolean = false>(options: Options<GetDecoderDefaultsData, ThrowOnError>) => (options.client ?? client).get<GetDecoderDefaultsResponses, unknown, ThrowOnError>({ url: '/api/v1/channels/decoder-defaults/{decoderType}', ...options });
+export const getDecoderDefaults = <ThrowOnError extends boolean = false>(options: Options<GetDecoderDefaultsData, ThrowOnError>) => (options.client ?? client).get<GetDecoderDefaultsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels/decoder-defaults/{decoderType}',
+    ...options
+});
 
 /**
  * List actively processing channels
  */
-export const getActiveChannels = <ThrowOnError extends boolean = false>(options?: Options<GetActiveChannelsData, ThrowOnError>) => (options?.client ?? client).get<GetActiveChannelsResponses, unknown, ThrowOnError>({ url: '/api/v1/channels/active', ...options });
+export const getActiveChannels = <ThrowOnError extends boolean = false>(options?: Options<GetActiveChannelsData, ThrowOnError>) => (options?.client ?? client).get<GetActiveChannelsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/channels/active',
+    ...options
+});
 
 /**
  * Get current calibration status
  */
-export const getStatus2 = <ThrowOnError extends boolean = false>(options?: Options<GetStatus2Data, ThrowOnError>) => (options?.client ?? client).get<GetStatus2Responses, unknown, ThrowOnError>({ url: '/api/v1/calibration/status', ...options });
+export const getStatus2 = <ThrowOnError extends boolean = false>(options?: Options<GetStatus2Data, ThrowOnError>) => (options?.client ?? client).get<GetStatus2Responses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/calibration/status',
+    ...options
+});
 
 /**
  * List supported broadcast server types
  */
-export const getBroadcastTypes = <ThrowOnError extends boolean = false>(options?: Options<GetBroadcastTypesData, ThrowOnError>) => (options?.client ?? client).get<GetBroadcastTypesResponses, unknown, ThrowOnError>({ url: '/api/v1/broadcasts/types', ...options });
+export const getBroadcastTypes = <ThrowOnError extends boolean = false>(options?: Options<GetBroadcastTypesData, ThrowOnError>) => (options?.client ?? client).get<GetBroadcastTypesResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/broadcasts/types',
+    ...options
+});
 
 export const streamChannel = <ThrowOnError extends boolean = false>(options: Options<StreamChannelData, ThrowOnError>) => (options.client ?? client).get<StreamChannelResponses, unknown, ThrowOnError>({
     responseType: 'blob',
@@ -691,34 +959,25 @@ export const streamAll = <ThrowOnError extends boolean = false>(options?: Option
     ...options
 });
 
-export const getDevices = <ThrowOnError extends boolean = false>(options?: Options<GetDevicesData, ThrowOnError>) => (options?.client ?? client).get<GetDevicesResponses, unknown, ThrowOnError>({ url: '/api/v1/audio/devices', ...options });
-
-/**
- * List all alias list names
- */
-export const getAliasListNames = <ThrowOnError extends boolean = false>(options?: Options<GetAliasListNamesData, ThrowOnError>) => (options?.client ?? client).get<GetAliasListNamesResponses, unknown, ThrowOnError>({ url: '/api/v1/aliases/lists', ...options });
-
-/**
- * Create a new alias list
- */
-export const createAliasList = <ThrowOnError extends boolean = false>(options: Options<CreateAliasListData, ThrowOnError>) => (options.client ?? client).post<CreateAliasListResponses, CreateAliasListErrors, ThrowOnError>({
-    url: '/api/v1/aliases/lists',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
+export const getDevices = <ThrowOnError extends boolean = false>(options?: Options<GetDevicesData, ThrowOnError>) => (options?.client ?? client).get<GetDevicesResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/audio/devices',
+    ...options
 });
 
 /**
- * Delete an alias list and all of its aliases
+ * Delete an alias list and all aliases in it
  */
-export const deleteAliasList = <ThrowOnError extends boolean = false>(options: Options<DeleteAliasListData, ThrowOnError>) => (options.client ?? client).delete<DeleteAliasListResponses, DeleteAliasListErrors, ThrowOnError>({ url: '/api/v1/aliases/lists/{name}', ...options });
+export const deleteAliasList = <ThrowOnError extends boolean = false>(options: Options<DeleteAliasListData, ThrowOnError>) => (options.client ?? client).delete<DeleteAliasListResponses, unknown, ThrowOnError>({ url: '/api/v1/aliases/lists/{name}', ...options });
 
 /**
  * Get aliases in a specific alias list
  */
-export const getAliasesByList = <ThrowOnError extends boolean = false>(options: Options<GetAliasesByListData, ThrowOnError>) => (options.client ?? client).get<GetAliasesByListResponses, unknown, ThrowOnError>({ url: '/api/v1/aliases/lists/{name}', ...options });
+export const getAliasesByList = <ThrowOnError extends boolean = false>(options: Options<GetAliasesByListData, ThrowOnError>) => (options.client ?? client).get<GetAliasesByListResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/aliases/lists/{name}',
+    ...options
+});
 
 /**
  * Remove a recording tuner by its configuration unique ID
@@ -734,15 +993,3 @@ export const deletePlaylist = <ThrowOnError extends boolean = false>(options: Op
  * Delete a plotted map entity and its track history
  */
 export const deleteEntity = <ThrowOnError extends boolean = false>(options: Options<DeleteEntityData, ThrowOnError>) => (options.client ?? client).delete<DeleteEntityResponses, unknown, ThrowOnError>({ url: '/api/v1/map/entities/{entityId}', ...options });
-
-/**
- * Rename an alias list
- */
-export const renameAliasList = <ThrowOnError extends boolean = false>(options: Options<RenameAliasListData, ThrowOnError>) => (options.client ?? client).post<RenameAliasListResponses, RenameAliasListErrors, ThrowOnError>({
-    url: '/api/v1/aliases/lists/{name}/rename',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});

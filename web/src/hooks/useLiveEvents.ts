@@ -4,7 +4,7 @@ import { stampEvents, type StableEvent } from '../utils/stableEvents'
 import { useStompSubscription } from './useStompSubscription'
 
 /** Duck-typing guard for DecodeEventDTO. Validates presence and types of required fields. */
-function isDecodeEventDTO(obj: unknown): obj is DecodeEventDTO {
+export function isDecodeEventDTO(obj: unknown): obj is DecodeEventDTO {
   if (typeof obj !== 'object' || obj === null) return false
   const o = obj as Record<string, unknown>
   return (

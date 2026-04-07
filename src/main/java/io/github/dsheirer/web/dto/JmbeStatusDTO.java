@@ -21,6 +21,9 @@ package io.github.dsheirer.web.dto;
 
 /**
  * JMBE library status returned by {@code GET /api/v1/jmbe} and pushed via {@code /topic/jmbe/status}.
+ *
+ * <p>{@link #toString()} intentionally omits {@code buildLog} because it may be large.
+ * Use {@link #toDebugString()} when full build-log visibility is needed.
  */
 public class JmbeStatusDTO
 {
@@ -64,6 +67,19 @@ public class JmbeStatusDTO
                 ", libraryPath='" + libraryPath + '\'' +
                 ", building=" + building +
                 ", buildProgress=" + buildProgress +
+                ", buildError='" + buildError + '\'' +
+                ", latestVersion='" + latestVersion + '\'' +
+                '}';
+    }
+
+    public String toDebugString()
+    {
+        return "JmbeStatusDTO{" +
+                "installed=" + installed +
+                ", libraryPath='" + libraryPath + '\'' +
+                ", building=" + building +
+                ", buildProgress=" + buildProgress +
+                ", buildLog='" + buildLog + '\'' +
                 ", buildError='" + buildError + '\'' +
                 ", latestVersion='" + latestVersion + '\'' +
                 '}';

@@ -139,17 +139,17 @@ class AuthControllerTest
                 .andExpect(status().isBadRequest());
     }
 
-        @Test
-        void login_rateLimited_returns429ProblemDetail() throws Exception
-        {
-                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+    @Test
+    void login_rateLimited_returns429ProblemDetail() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
-                mMvc.perform(post("/api/v1/auth/token")
-                        .contentType(MediaType.APPLICATION_JSON_VALUE)
-                                .content("{\"username\":\"admin\",\"password\":\"secret\"}"))
-                                .andExpect(status().isTooManyRequests())
-                                .andExpect(jsonPath("$.detail").value("Authentication rate limit exceeded"));
-        }
+        mMvc.perform(post("/api/v1/auth/token")
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                .content("{\"username\":\"admin\",\"password\":\"secret\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value("Authentication rate limit exceeded"));
+    }
 
     // ── POST /api/v1/auth/refresh ─────────────────────────────────────────────
 

@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.util.Date;
 import java.util.Collections;
 import java.util.Objects;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -53,6 +54,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
     private static final String QUERY_TOKEN_TYPE = "query";
     private static final String TYPE_CLAIM = "type";
     private static final long QUERY_TOKEN_MAX_REMAINING_MS = JwtService.QUERY_TOKEN_EXPIRY_MS;
+        private static final String VALIDATED_QUERY_CLAIMS_ATTRIBUTE =
+            JwtAuthenticationFilter.class.getName() + ".validatedQueryClaims";
 
     private final JwtService mJwtService;
 
@@ -81,13 +84,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
         {
             try
             {
-                Claims claims = mJwtService.getClaims(token);
+                Claims claims = (Claims)request.getAttribute(VALIDATED_QUERY_CLAIMS_ATTRIBUTE);
+                if(claims == null)
+                {
+                    claims = mJwtService.getClaims(token);
+                }
                 String username = claims.getSubject();
 
                 if(username != null && SecurityContextHolder.getContext().getAuthentication() == null)
                 {
-                    // Verify it is an access token (not a refresh token used on an API endpoint).
-                    if(mJwtService.isAccessToken(claims))
+                    // Verify it is an access token, or a query token on an audio streaming endpoint.
+                    boolean isAccess = mJwtService.isAccessToken(claims);
+                    boolean isQueryOnAudioPath = !isAccess
+                            && mJwtService.isQueryToken(claims)
+                            && isAudioStreamPath(request);
+
+                    if(isAccess || isQueryOnAudioPath)
                     {
                         UsernamePasswordAuthenticationToken auth =
                                 new UsernamePasswordAuthenticationToken(
@@ -137,8 +149,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
             if(queryToken != null && !queryToken.isBlank())
             {
                 String trimmed = queryToken.trim();
-                if(isAllowedShortLivedQueryToken(trimmed))
+                Optional<Claims> validatedClaims = isAllowedShortLivedQueryToken(trimmed);
+                if(validatedClaims.isPresent())
                 {
+                    request.setAttribute(VALIDATED_QUERY_CLAIMS_ATTRIBUTE, validatedClaims.get());
                     return trimmed;
                 }
 
@@ -155,7 +169,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
         return path != null && path.startsWith("/api/v1/audio/stream/");
     }
 
-    private boolean isAllowedShortLivedQueryToken(String token)
+    private Optional<Claims> isAllowedShortLivedQueryToken(String token)
     {
         try
         {
@@ -163,21 +177,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
             String tokenType = claims.get(TYPE_CLAIM, String.class);
             if(!QUERY_TOKEN_TYPE.equals(tokenType))
             {
-                return false;
+                return Optional.empty();
             }
 
             Date expiration = claims.getExpiration();
             if(expiration == null)
             {
-                return false;
+                return Optional.empty();
             }
 
             long remainingMs = expiration.getTime() - System.currentTimeMillis();
-            return remainingMs > 0 && remainingMs <= QUERY_TOKEN_MAX_REMAINING_MS;
+            return remainingMs > 0 && remainingMs <= QUERY_TOKEN_MAX_REMAINING_MS
+                    ? Optional.of(claims)
+                    : Optional.empty();
         }
         catch(JwtException e)
         {
-            return false;
+            return Optional.empty();
         }
     }
 }

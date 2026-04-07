@@ -25,6 +25,7 @@ import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.ChannelMapDTO;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -40,7 +41,7 @@ public class ChannelMapService
 
     public ChannelMapService(PlaylistManager playlistManager)
     {
-        mPlaylistManager = playlistManager;
+        mPlaylistManager = Objects.requireNonNull(playlistManager, "playlistManager must not be null");
     }
 
     // ── Reads ─────────────────────────────────────────────────────────────────

@@ -34,7 +34,7 @@ class TunerDTOTest
         dto.setType("RTL_2832");
         dto.setName("RTL-SDR Blog V3");
         dto.setEnabled(true);
-        dto.setStatus("ENABLED");
+        dto.setStatus("RUNNING");
         dto.setCenterFrequencyHz(162_550_000L);
 
         String value = dto.toString();
@@ -43,7 +43,7 @@ class TunerDTOTest
             () -> assertTrue(value.contains("rtl-001")),
             () -> assertTrue(value.contains("RTL_2832")),
             () -> assertTrue(value.contains("RTL-SDR Blog V3")),
-            () -> assertTrue(value.contains("ENABLED")),
+            () -> assertTrue(value.contains("RUNNING")),
             () -> assertTrue(value.contains("162550000"))
         );
     }

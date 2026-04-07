@@ -81,15 +81,24 @@ public class CalibrationService
                     mSuccessCount, mFailureCount, mTotalPending);
         }
 
-        int percentComplete = 0;
-        if(snapshot.running() && snapshot.totalPending() > 0)
-        {
-            int processedCount = snapshot.successCount() + snapshot.failureCount();
-            percentComplete = (int)Math.round(100.0 * processedCount / snapshot.totalPending());
-        }
+        int percentComplete = computePercentComplete(snapshot);
 
         return new CalibrationStatusDTO(pref.isVectorEnabled(), pref.isHideCalibrationDialog(), snapshot.running(),
                 pendingCount, totalCount, snapshot.currentCalibration(), percentComplete);
+    }
+
+    /**
+     * Returns the calibration percent complete from the given snapshot,
+     * or 0 when calibration is not running or there is nothing pending.
+     */
+    private int computePercentComplete(CalibrationProgressSnapshot snapshot)
+    {
+        if(snapshot.running() && snapshot.totalPending() > 0)
+        {
+            int processedCount = snapshot.successCount() + snapshot.failureCount();
+            return (int)Math.round(100.0 * processedCount / snapshot.totalPending());
+        }
+        return 0;
     }
 
     /**
@@ -188,14 +197,15 @@ public class CalibrationService
 
             synchronized(mStateLock)
             {
+                // Capture the final counts before zeroing so the published
+                // snapshot reflects actual results of this run.
+                finalSnapshot = new CalibrationProgressSnapshot(false, null,
+                        mSuccessCount, mFailureCount, mTotalPending);
                 mRunning = false;
                 mCurrentCalibration = null;
                 mSuccessCount = 0;
                 mFailureCount = 0;
                 mTotalPending = 0;
-
-                finalSnapshot = new CalibrationProgressSnapshot(mRunning, mCurrentCalibration,
-                        mSuccessCount, mFailureCount, mTotalPending);
             }
 
             publish(messaging, finalSnapshot);
@@ -323,12 +333,7 @@ public class CalibrationService
         int pendingCount = manager.getUncalibrated().size();
         int totalCount = manager.getCalibrationTypes().size();
 
-        int percentComplete = 0;
-        if(snapshot.running() && snapshot.totalPending() > 0)
-        {
-            int processedCount = snapshot.successCount() + snapshot.failureCount();
-            percentComplete = (int)Math.round(100.0 * processedCount / snapshot.totalPending());
-        }
+        int percentComplete = computePercentComplete(snapshot);
 
         return new CalibrationStatusDTO(pref.isVectorEnabled(), pref.isHideCalibrationDialog(), snapshot.running(),
                 pendingCount, totalCount, snapshot.currentCalibration(), percentComplete);

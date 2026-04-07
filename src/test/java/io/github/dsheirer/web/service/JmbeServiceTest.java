@@ -27,7 +27,6 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.decoder.JmbeLibraryPreference;
 import io.github.dsheirer.preference.directory.DirectoryPreference;
 import io.github.dsheirer.web.dto.JmbeStatusDTO;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -139,27 +138,21 @@ class JmbeServiceTest
 
     @Test
     @SuppressWarnings("null")
-    void computeProgress_returnsExpectedProgressForEachStatusConstant() throws Exception
+    void computeProgress_returnsExpectedProgressForEachStatusConstant()
     {
-        Method m = JmbeService.class.getDeclaredMethod("computeProgress", String.class);
-        m.setAccessible(true);
-
-        assertEquals(95, (int) m.invoke(null, JmbeDownloadTask.STATUS_SUCCESS + " /tmp/jmbe.jar"));
-        assertEquals(60, (int) m.invoke(null, JmbeDownloadTask.STATUS_EXTRACTED + " /tmp/archive"));
-        assertEquals(40, (int) m.invoke(null, JmbeDownloadTask.STATUS_DOWNLOADED + " asset.zip"));
-        assertEquals(10, (int) m.invoke(null, JmbeDownloadTask.STATUS_DOWNLOADING + " asset.zip"));
-        assertEquals(5,  (int) m.invoke(null, "some unrecognised progress text"));
+        assertEquals(95, JmbeService.computeProgress(JmbeDownloadTask.STATUS_SUCCESS + " /tmp/jmbe.jar"));
+        assertEquals(60, JmbeService.computeProgress(JmbeDownloadTask.STATUS_EXTRACTED + " /tmp/archive"));
+        assertEquals(40, JmbeService.computeProgress(JmbeDownloadTask.STATUS_DOWNLOADED + " asset.zip"));
+        assertEquals(10, JmbeService.computeProgress(JmbeDownloadTask.STATUS_DOWNLOADING + " asset.zip"));
+        assertEquals(5, JmbeService.computeProgress("some unrecognised progress text"));
     }
 
     @Test
     @SuppressWarnings("null")
-    void computeProgress_isCaseInsensitive() throws Exception
+    void computeProgress_isCaseInsensitive()
     {
-        Method m = JmbeService.class.getDeclaredMethod("computeProgress", String.class);
-        m.setAccessible(true);
-
-        assertEquals(95, (int) m.invoke(null, JmbeDownloadTask.STATUS_SUCCESS.toUpperCase()));
-        assertEquals(10, (int) m.invoke(null, JmbeDownloadTask.STATUS_DOWNLOADING.toLowerCase()));
+        assertEquals(95, JmbeService.computeProgress(JmbeDownloadTask.STATUS_SUCCESS.toUpperCase()));
+        assertEquals(10, JmbeService.computeProgress(JmbeDownloadTask.STATUS_DOWNLOADING.toLowerCase()));
     }
 
     private record TestBuildCallbacks(Consumer<String> progress, Runnable onSuccess) {}

@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -118,7 +119,18 @@ public class WebMapBridgeService implements IPlottableUpdateListener
         {
             if(!mExecutor.isShutdown())
             {
-                mExecutor.execute(this::publishSnapshotTask);
+                try
+                {
+                    mExecutor.execute(this::publishSnapshotTask);
+                }
+                catch(RejectedExecutionException e)
+                {
+                    synchronized(mPublishStateLock)
+                    {
+                        mPublishQueued = false;
+                    }
+                    LOGGER.debug("publishSnapshotAsync rejected because executor is shutting down", e);
+                }
             }
         }
     }
@@ -128,7 +140,21 @@ public class WebMapBridgeService implements IPlottableUpdateListener
         try
         {
             Object entities = mMapEntityService.getEntities();
-            Object payload = entities != null ? entities : List.of();
+            Object payload;
+            if(entities instanceof java.util.Collection<?>)
+            {
+                payload = entities;
+            }
+            else if(entities != null)
+            {
+                LOGGER.warn("publishSnapshotTask: unexpected type from getEntities(): {}; sending empty list",
+                        entities.getClass().getName());
+                payload = List.of();
+            }
+            else
+            {
+                payload = List.of();
+            }
             mMessaging.convertAndSend(TOPIC_MAP_ENTITIES, payload);
         }
         catch(Exception e)
@@ -156,7 +182,18 @@ public class WebMapBridgeService implements IPlottableUpdateListener
             {
                 if(!mExecutor.isShutdown())
                 {
-                    mExecutor.execute(this::publishSnapshotTask);
+                    try
+                    {
+                        mExecutor.execute(this::publishSnapshotTask);
+                    }
+                    catch(RejectedExecutionException e)
+                    {
+                        synchronized(mPublishStateLock)
+                        {
+                            mPublishQueued = false;
+                        }
+                        LOGGER.debug("Republish request dropped because executor is shutting down", e);
+                    }
                 }
             }
         }

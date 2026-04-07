@@ -50,8 +50,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
@@ -226,7 +226,14 @@ public class WebServerManager
         props.setProperty("spring.web.resources.static-locations", "classpath:/static/");
         // SpringDoc OpenAPI path
         props.setProperty("springdoc.api-docs.path", "/api/v1/openapi.json");
+        props.setProperty("springdoc.api-docs.enabled", "true");
+        // Keep JSON as the default documented response type; binary endpoints declare produces explicitly.
+        props.setProperty("springdoc.default-produces-media-type", "application/json");
+        props.setProperty("springdoc.swagger-ui.enabled", "true");
         props.setProperty("springdoc.swagger-ui.path", "/api/v1/swagger-ui");
+        // Spring 7's default PathPatternParser rejects the existing SPA fallback regex; keep the
+        // established routing behavior during the Boot 4 migration until the fallback is rewritten.
+        props.setProperty("spring.mvc.pathmatch.matching-strategy", "ant_path_matcher");
         // CORS allowed origins (injected into WebConfiguration and WebSocketConfiguration via @Value)
         // Normalise CORS origins once so all web CORS layers consume the same value.
         String normalisedOrigins = CorsOriginParser.normalizeAllowedOrigins(prefs.getCorsAllowedOrigins());

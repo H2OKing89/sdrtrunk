@@ -34,4 +34,12 @@ describe('mergeRecordingList', () => {
       { fileName: 'other.mp3', sizeBytes: 64, lastModifiedMs: 500 },
     ])
   })
+
+  it('ignores malformed incoming payloads without a file name', () => {
+    const existing: RecordingDTO[] = [
+      { fileName: 'existing.mp3', sizeBytes: 128, lastModifiedMs: 1_000 },
+    ]
+
+    expect(mergeRecordingList(existing, { sizeBytes: 512, lastModifiedMs: 3_000 } as RecordingDTO)).toEqual(existing)
+  })
 })

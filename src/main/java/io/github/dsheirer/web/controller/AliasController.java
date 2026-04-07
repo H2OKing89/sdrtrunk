@@ -134,7 +134,7 @@ public class AliasController
         }
         if(!mAliasService.deleteAliasList(name))
         {
-            throw new NoSuchElementException("Alias list not found: " + name);
+            return ResponseEntity.notFound().build();
         }
         return ResponseEntity.noContent().build();
     }

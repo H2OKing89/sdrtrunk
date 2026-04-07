@@ -118,6 +118,30 @@ const generatedAuthOptions = {
   throwOnError: true as const,
 }
 
+function mapChannelRequestToDto(req: ChannelRequest): ChannelRequestDto {
+  const decoderType = req.decoderType?.trim() ?? ''
+
+  return {
+    name: req.name ?? '',
+    ...(req.system !== undefined ? { system: req.system } : {}),
+    ...(req.site !== undefined ? { site: req.site } : {}),
+    ...(req.aliasListName !== undefined ? { aliasListName: req.aliasListName } : {}),
+    ...(req.frequencyHz !== undefined ? { frequencyHz: req.frequencyHz } : {}),
+    decoderType,
+    decoderConfig: req.decoderConfig ?? {},
+    auxiliaryDecoders: req.auxiliaryDecoders ?? [],
+    recordingTypes: req.recordingTypes ?? [],
+    eventLogTypes: req.eventLogTypes ?? [],
+    ...(req.autoStart !== undefined ? { autoStart: req.autoStart } : {}),
+  }
+}
+
+function buildEventHistoryQuery(query: EventHistoryQuery) {
+  return Object.fromEntries(
+    Object.entries(query).filter(([, value]) => value !== undefined),
+  ) as NonNullable<Parameters<typeof generatedGetEvents>[0]>['query']
+}
+
 export const authApi = {
   login: async (username: string, password: string) => {
     const response = await generatedLogin({
@@ -177,7 +201,7 @@ function applyAuthenticatedInterceptors(client: AxiosInstance) {
           const { username: refreshUsername } = useAuthStore.getState()
           refreshPromise = authApi.refresh()
             .then(({ accessToken, expiresIn }) => {
-              useAuthStore.getState().setAccessToken(accessToken, expiresIn, refreshUsername ?? '')
+              useAuthStore.getState().setAccessToken(accessToken, expiresIn, refreshUsername)
               return accessToken
             })
             .catch(() => {
@@ -389,11 +413,15 @@ export const channelsApi = {
     return response.data as MessageHistoryDTO[]
   },
   create: async (req: ChannelRequest) => {
-    const response = await generatedCreateChannel({ ...generatedApiOptions, body: req as unknown as ChannelRequestDto })
+    const response = await generatedCreateChannel({ ...generatedApiOptions, body: mapChannelRequestToDto(req) })
     return response.data as unknown as ChannelDTO
   },
   update: async (uuid: string, req: ChannelRequest) => {
-    const response = await generatedUpdateChannel({ ...generatedApiOptions, path: { uuid }, body: req as unknown as ChannelRequestDto })
+    const response = await generatedUpdateChannel({
+      ...generatedApiOptions,
+      path: { uuid },
+      body: mapChannelRequestToDto(req),
+    })
     return response.data as unknown as ChannelDTO
   },
   delete: async (uuid: string) => {
@@ -422,12 +450,7 @@ export const eventsApi = {
   getAll: async (query: EventHistoryQuery = {}) => {
     const response = await generatedGetEvents({
       ...generatedApiOptions,
-      query: {
-        ...(query.channel !== undefined ? { channel: query.channel } : {}),
-        ...(query.protocol !== undefined ? { protocol: query.protocol } : {}),
-        ...(query.type !== undefined ? { type: query.type } : {}),
-        ...(query.since !== undefined ? { since: query.since } : {}),
-      },
+      query: buildEventHistoryQuery(query),
     })
     return response.data as DecodeEventDTO[]
   },

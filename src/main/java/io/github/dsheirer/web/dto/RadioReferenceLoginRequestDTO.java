@@ -20,18 +20,24 @@
 package io.github.dsheirer.web.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 
 /**
  * RadioReference login request.
  */
+@Schema(name = "RadioReferenceLoginRequestDTO", requiredProperties = {"username", "password"})
 public class RadioReferenceLoginRequestDTO
 {
     @NotBlank
+    @JsonProperty("username")
     private String mUsername;
     @NotBlank
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, accessMode = Schema.AccessMode.WRITE_ONLY,
+            description = "RadioReference password")
+        @JsonProperty(value = "password", access = JsonProperty.Access.WRITE_ONLY, required = true)
     private String mPassword;
+    @JsonProperty("storeCredentials")
     private Boolean mStoreCredentials;
 
     public String getUsername()

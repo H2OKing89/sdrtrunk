@@ -12,6 +12,7 @@ function isCurrentClient(state: StompState, client: Client, generation: number) 
 interface StompState {
   client: Client | null
   connected: boolean
+  connecting: boolean
   generation: number
   connect: () => void
   disconnect: () => void
@@ -20,11 +21,14 @@ interface StompState {
 export const useStompStore = create<StompState>((set, get) => ({
   client: null,
   connected: false,
+  connecting: false,
   generation: 0,
 
   connect: () => {
-    if (get().client) return
-    const generation = get().generation + 1
+    const state = get()
+    if (state.client || state.connecting) return
+
+    const generation = state.generation + 1
     const client = new Client({
       webSocketFactory: () => new SockJS('/ws/stomp'),
       reconnectDelay: 5_000,
@@ -33,27 +37,27 @@ export const useStompStore = create<StompState>((set, get) => ({
       connectHeaders: {},
       onConnect: () => {
         if (isCurrentClient(get(), client, generation)) {
-          set({ connected: true })
+          set({ connected: true, connecting: false })
         }
       },
       onDisconnect: () => {
         if (isCurrentClient(get(), client, generation)) {
-          set({ connected: false })
+          set({ connected: false, connecting: false })
         }
       },
       onStompError: () => {
         if (isCurrentClient(get(), client, generation)) {
-          set({ connected: false })
+          set({ connected: false, connecting: false })
         }
       },
       onWebSocketClose: () => {
         if (isCurrentClient(get(), client, generation)) {
-          set({ connected: false })
+          set({ connected: false, connecting: false })
         }
       },
       onWebSocketError: () => {
         if (isCurrentClient(get(), client, generation)) {
-          set({ connected: false })
+          set({ connected: false, connecting: false })
         }
       },
     })
@@ -65,18 +69,28 @@ export const useStompStore = create<StompState>((set, get) => ({
         : {}
     }
 
-    set({ client, connected: false, generation })
-    client.activate()
+    set({ client, connected: false, connecting: true, generation })
+
+    try {
+      client.activate()
+    } catch (error) {
+      set((currentState) => (
+        isCurrentClient(currentState, client, generation)
+          ? { client: null, connected: false, connecting: false, generation: currentState.generation + 1 }
+          : {}
+      ))
+      console.warn('STOMP activate error:', error)
+    }
   },
 
   disconnect: () => {
     const client = get().client
     if (client) {
       const generation = get().generation + 1
-      set({ client: null, connected: false, generation })
+      set({ client: null, connected: false, connecting: false, generation })
       client.deactivate().catch(err => console.warn('STOMP deactivate error:', err))
       return
     }
-    set({ connected: false })
+    set({ connected: false, connecting: false })
   },
 }))

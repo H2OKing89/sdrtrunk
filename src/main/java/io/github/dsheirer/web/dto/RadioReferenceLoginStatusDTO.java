@@ -19,12 +19,15 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+import org.springframework.lang.Nullable;
+
 /**
  * RadioReference login and account status.
  */
 public record RadioReferenceLoginStatusDTO(
-        String userName,
-        String accountExpires,
+                @Nullable String userName,
+                @Nullable String accountExpires,
         String loginStatus,
         boolean available,
         boolean premiumAccount,
@@ -32,4 +35,8 @@ public record RadioReferenceLoginStatusDTO(
         boolean storeCredentials,
         boolean encryptedTalkgroupsDoNotMonitor)
 {
+        public RadioReferenceLoginStatusDTO
+        {
+                Objects.requireNonNull(loginStatus, "loginStatus must not be null");
+        }
 }

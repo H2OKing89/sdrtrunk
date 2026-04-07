@@ -1,19 +1,5 @@
 import { describe, expect, it } from 'vitest'
-
-/** Copy of the guard from useSystemStatus.ts – kept in sync manually. */
-function isSystemStatusDTO(obj: unknown): boolean {
-  if (typeof obj !== 'object' || obj === null) return false
-  const o = obj as Record<string, unknown>
-  return (
-    typeof o['uptimeSeconds'] === 'number' &&
-    typeof o['cpuPercent'] === 'number' &&
-    typeof o['heapUsedMb'] === 'number' &&
-    typeof o['heapTotalMb'] === 'number' &&
-    typeof o['threadCount'] === 'number' &&
-    typeof o['activeChannels'] === 'number' &&
-    typeof o['activeTuners'] === 'number'
-  )
-}
+import { isSystemStatusDTO } from './useSystemStatus'
 
 const VALID_STATUS = {
   uptimeSeconds: 3600,

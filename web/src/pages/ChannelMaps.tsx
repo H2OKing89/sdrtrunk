@@ -70,6 +70,20 @@ function validateRanges(ranges: EditableChannelMapRange[]): string[] {
     }
   })
 
+  const orderedRanges = ranges
+    .map((range, index) => ({ index, range }))
+    .filter(({ range }) => Number.isFinite(range.first) && Number.isFinite(range.last))
+    .sort((left, right) => Number(left.range.first) - Number(right.range.first))
+
+  for (let index = 1; index < orderedRanges.length; index += 1) {
+    const previous = orderedRanges[index - 1]
+    const current = orderedRanges[index]
+
+    if (Number(current.range.first) <= Number(previous.range.last)) {
+      errors.push(`Range ${previous.index + 1} and Range ${current.index + 1}: ranges overlap.`)
+    }
+  }
+
   return errors
 }
 
@@ -299,8 +313,12 @@ function ChannelMapForm({
     [requestedRanges],
   )
   const isDirty = name !== baselineName || requestedRangesJson !== baselineRangesJson
-  isDirtyRef.current = isDirty
+  const rangeValidation = useMemo(() => validateRanges(ranges), [ranges])
   const blocker = useBlocker(() => isDirtyRef.current)
+
+  useEffect(() => {
+    isDirtyRef.current = isDirty
+  }, [isDirty])
 
   useEffect(() => {
     const nextName = initial?.name ?? ''
@@ -537,7 +555,7 @@ function ChannelMapForm({
       <div className="flex gap-2">
         <button
           type="submit"
-          disabled={isPending || Object.keys(fieldErrors).length > 0 || validateRanges(ranges).length > 0 || name.trim() === ''}
+          disabled={isPending || Object.keys(fieldErrors).length > 0 || rangeValidation.length > 0 || name.trim() === ''}
           className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded disabled:opacity-50"
         >
           {isPending ? 'Saving…' : 'Save'}

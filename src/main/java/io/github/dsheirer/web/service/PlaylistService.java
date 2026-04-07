@@ -261,7 +261,11 @@ public class PlaylistService
         }
 
         boolean deleted = Files.deleteIfExists(target);
-        if(!deleted)
+        if(deleted)
+        {
+            mLog.info("deletePlaylist: deleted playlist file: {}", target);
+        }
+        else
         {
             mLog.warn("deletePlaylist: file did not exist on disk (already removed?): {}", target);
         }

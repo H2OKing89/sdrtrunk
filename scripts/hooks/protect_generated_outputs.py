@@ -30,15 +30,16 @@ def normalize_path(path_value: Optional[Union[str, os.PathLike]], cwd: Union[str
     candidate = Path(raw_path)
 
     try:
+        cwd_resolved = Path(cwd).resolve(strict=False)
         if candidate.is_absolute():
             resolved = candidate.resolve(strict=False)
         else:
-            resolved = (Path(cwd) / candidate).resolve(strict=False)
+            resolved = (cwd_resolved / candidate).resolve(strict=False)
     except OSError:
         return raw_path.replace("\\", "/")
 
     try:
-        relative = resolved.relative_to(Path(cwd).resolve(strict=False))
+        relative = resolved.relative_to(cwd_resolved)
         return relative.as_posix()
     except ValueError:
         return resolved.as_posix()
@@ -81,7 +82,7 @@ def is_protected(path_value: Optional[str]) -> bool:
     if not path_value:
         return False
 
-    normalized = path_value.lstrip("./")
+    normalized = path_value.removeprefix("./")
 
     if normalized in PROTECTED_FILES:
         return True
@@ -90,7 +91,7 @@ def is_protected(path_value: Optional[str]) -> bool:
 
 
 def emit(payload: Mapping[str, Any]) -> None:
-    sys.stdout.write(json.dumps(payload))
+    sys.stdout.write(json.dumps(payload) + "\n")
 
 
 def main() -> None:
@@ -98,6 +99,17 @@ def main() -> None:
         payload: Any = json.load(sys.stdin)
     except json.JSONDecodeError:
         print("WARNING: protect_generated_outputs: could not parse hook payload as JSON; allowing tool use",
+              file=sys.stderr)
+        emit({
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "allow",
+            }
+        })
+        return
+
+    if not isinstance(payload, dict):
+        print("WARNING: protect_generated_outputs: hook payload was not a JSON object; allowing tool use",
               file=sys.stderr)
         emit({
             "hookSpecificOutput": {
@@ -118,8 +130,10 @@ def main() -> None:
         return
 
     protected_paths = []
+    seen_protected = set()
     for candidate in extract_paths(payload):
-        if is_protected(candidate) and candidate not in protected_paths:
+        if is_protected(candidate) and candidate not in seen_protected:
+            seen_protected.add(candidate)
             protected_paths.append(candidate)
 
     if not protected_paths:

@@ -24,6 +24,8 @@ package io.github.dsheirer.web.exception;
  */
 public class FxThreadTimeoutException extends RuntimeException
 {
+    private static final long serialVersionUID = 1L;
+
     public FxThreadTimeoutException(String message)
     {
         super(message);

@@ -57,7 +57,15 @@ class MutationRateLimiterTest
                 refilled = true;
                 break;
             }
-            Thread.yield();
+            try
+            {
+                Thread.sleep(50L);
+            }
+            catch(InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting for token bucket refill", e);
+            }
         }
         assertTrue(refilled, "Expected client-0 token bucket to refill within 5 seconds");
     }

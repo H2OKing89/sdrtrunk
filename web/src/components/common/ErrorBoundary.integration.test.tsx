@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { ErrorBoundary } from './ErrorBoundary'
 
 // Suppress the expected React error-boundary console output so test output stays clean.
-vi.spyOn(console, 'error').mockImplementation(() => {})
+const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
 function ThrowingChild({ shouldThrow }: { shouldThrow: boolean }): ReactNode {
   if (shouldThrow) throw new Error('child error')
@@ -15,6 +15,10 @@ function ThrowingChild({ shouldThrow }: { shouldThrow: boolean }): ReactNode {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+})
+
+afterAll(() => {
+  consoleErrorSpy.mockRestore()
 })
 
 describe('ErrorBoundary – integration', () => {

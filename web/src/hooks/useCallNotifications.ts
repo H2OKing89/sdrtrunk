@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffectEvent, useRef } from 'react'
 import type { ChannelStateDTO } from '../api/client'
 import { useStompSubscription } from './useStompSubscription'
 
@@ -18,6 +18,23 @@ export function useCallNotifications(enabled: boolean) {
   // notify on a rising edge (idle → processing), not on every message.
   const processingRef = useRef<Set<string>>(new Set())
 
+  const notifyForActiveChannel = useEffectEvent((state: ChannelStateDTO, wasProcessing: boolean) => {
+    if (
+      wasProcessing ||
+      !enabled ||
+      typeof Notification === 'undefined' ||
+      Notification.permission !== 'granted'
+    ) {
+      return
+    }
+
+    new Notification('sdrtrunk — Channel Active', {
+      body: state.name ?? state.uuid ?? undefined,
+      tag: `sdrtrunk-channel-${state.uuid}`,
+      silent: true,
+    })
+  })
+
   useStompSubscription('/topic/channels/state', msg => {
     let state: ChannelStateDTO
     try {
@@ -32,21 +49,7 @@ export function useCallNotifications(enabled: boolean) {
 
     if (state.processing) {
       processingRef.current.add(state.uuid)
-      // Only fire a notification on the rising edge.
-      if (
-        !wasProcessing &&
-        enabled &&
-        typeof Notification !== 'undefined' &&
-        Notification.permission === 'granted'
-      ) {
-        new Notification('sdrtrunk — Channel Active', {
-          body: state.name || state.uuid,
-          tag: `sdrtrunk-channel-${state.uuid}`,
-          // Do not play the browser notification sound — the audio player already
-          // provides audio feedback.
-          silent: true,
-        })
-      }
+      notifyForActiveChannel(state, wasProcessing)
     } else {
       processingRef.current.delete(state.uuid)
     }

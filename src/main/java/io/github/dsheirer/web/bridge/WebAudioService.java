@@ -349,68 +349,89 @@ public class WebAudioService
      */
     private void processAudioSegments()
     {
-        mIncoming.drainTo(mPending);
-
-        Iterator<PendingAudioSegment> it = mPending.iterator();
-        while(it.hasNext())
+        try
         {
-            PendingAudioSegment ps = it.next();
-            AudioSegment segment = ps.segment();
+            mIncoming.drainTo(mPending);
 
-            if(segment.isDuplicate())
+            Iterator<PendingAudioSegment> it = mPending.iterator();
+            while(it.hasNext())
             {
-                it.remove();
-                segment.decrementConsumerCount();
+                PendingAudioSegment ps = it.next();
+                AudioSegment segment = ps.segment();
+
+                if(segment.isDuplicate())
+                {
+                    it.remove();
+                    segment.decrementConsumerCount();
+                }
+                else if(segment.completeProperty().get())
+                {
+                    it.remove();
+                    encodeAndDistribute(ps.channelUuid(), segment);
+                }
+                else if(System.currentTimeMillis() - ps.getEnqueuedAtMillis() > STALE_PENDING_THRESHOLD_MS)
+                {
+                    it.remove();
+                    segment.decrementConsumerCount();
+                    mLog.warn("WebAudioService: evicted stale pending segment for channel {} (pending >{}ms)",
+                            ps.channelUuid(), STALE_PENDING_THRESHOLD_MS);
+                }
+                // else: not yet complete — leave in mPending for the next tick
             }
-            else if(segment.completeProperty().get())
-            {
-                it.remove();
-                encodeAndDistribute(ps.channelUuid(), segment);
-            }
-            else if(System.currentTimeMillis() - ps.getEnqueuedAtMillis() > STALE_PENDING_THRESHOLD_MS)
-            {
-                it.remove();
-                segment.decrementConsumerCount();
-                mLog.warn("WebAudioService: evicted stale pending segment for channel {} (pending >{}ms)",
-                        ps.channelUuid(), STALE_PENDING_THRESHOLD_MS);
-            }
-            // else: not yet complete — leave in mPending for the next tick
+        }
+        catch(Throwable t)
+        {
+            mLog.error("WebAudioService: unexpected error in processAudioSegments — scheduler task continues", t);
         }
     }
 
     /** Sends a pre-computed silent MP3 chunk to any consumer idle for > 4 seconds. */
     private void sendKeepalive()
     {
-        long now = System.currentTimeMillis();
-        byte[] silentMp3 = getSilentMp3(mUserPreferences.getMP3Preference().getMP3Setting());
-
-        for(StreamConsumer consumer : mConsumers)
+        try
         {
-            if(!consumer.isClosed() && (now - consumer.getLastActivityMs()) > KEEPALIVE_IDLE_THRESHOLD_MS)
+            long now = System.currentTimeMillis();
+            byte[] silentMp3 = getSilentMp3(mUserPreferences.getMP3Preference().getMP3Setting());
+
+            for(StreamConsumer consumer : mConsumers)
             {
-                consumer.offer(silentMp3);
+                if(!consumer.isClosed() && (now - consumer.getLastActivityMs()) > KEEPALIVE_IDLE_THRESHOLD_MS)
+                {
+                    consumer.offer(silentMp3);
+                }
             }
+        }
+        catch(Throwable t)
+        {
+            mLog.error("WebAudioService: unexpected error in sendKeepalive — scheduler task continues", t);
         }
     }
 
     /** Logs a warning for any consumer that has not been drained in over 60 seconds. */
     private void auditConsumers()
     {
-        long now = System.currentTimeMillis();
-        int orphanCount = 0;
-
-        for(StreamConsumer consumer : mConsumers)
+        try
         {
-            long idleMs = now - consumer.getLastActivityMs();
-            if(idleMs > ORPHAN_THRESHOLD_MS)
-            {
-                orphanCount++;
-                mLog.warn("WebAudioService orphan candidate: id={} channelUuid={} idleSeconds={}",
-                        consumer.getId(), consumer.getChannelUuid(), idleMs / 1_000);
-            }
-        }
+            long now = System.currentTimeMillis();
+            int orphanCount = 0;
 
-        mLog.debug("WebAudioService consumer audit: total={} orphanCandidates={}", mConsumers.size(), orphanCount);
+            for(StreamConsumer consumer : mConsumers)
+            {
+                long idleMs = now - consumer.getLastActivityMs();
+                if(idleMs > ORPHAN_THRESHOLD_MS)
+                {
+                    orphanCount++;
+                    mLog.warn("WebAudioService orphan candidate: id={} channelUuid={} idleSeconds={}",
+                            consumer.getId(), consumer.getChannelUuid(), idleMs / 1_000);
+                }
+            }
+
+            mLog.debug("WebAudioService consumer audit: total={} orphanCandidates={}", mConsumers.size(), orphanCount);
+        }
+        catch(Throwable t)
+        {
+            mLog.error("WebAudioService: unexpected error in auditConsumers — scheduler task continues", t);
+        }
     }
 
     // ── MP3 encoding ──────────────────────────────────────────────────────────

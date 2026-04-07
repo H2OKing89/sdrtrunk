@@ -33,6 +33,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -65,9 +66,9 @@ public class RecordingController
                                MessageRecordingService messageRecordingService,
                                MutationRateLimiter mutationRateLimiter)
     {
-        mRecordingService = recordingService;
-        mMessageRecordingService = messageRecordingService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mRecordingService = Objects.requireNonNull(recordingService, "recordingService");
+        mMessageRecordingService = Objects.requireNonNull(messageRecordingService, "messageRecordingService");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter");
     }
 
     @GetMapping
@@ -77,7 +78,7 @@ public class RecordingController
         return mRecordingService.listRecordings();
     }
 
-    @GetMapping("/{fileName}")
+    @GetMapping(value = "/{fileName}", produces = {"audio/mpeg", "audio/wav", MediaType.APPLICATION_OCTET_STREAM_VALUE})
     @Operation(summary = "Download a recording file")
     public ResponseEntity<StreamingResponseBody> downloadRecording(@PathVariable String fileName)
     {

@@ -22,6 +22,7 @@ package io.github.dsheirer.web.dto;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Snapshot of a decoded message retained in a channel's message history.
@@ -33,7 +34,7 @@ public class MessageHistoryDTO
     private boolean valid;
     private int timeslot;
     private String summary;
-    private List<String> identifiers;
+    private List<String> identifiers = new ArrayList<>();
 
     public MessageHistoryDTO() {}
 
@@ -54,11 +55,30 @@ public class MessageHistoryDTO
 
     public List<String> getIdentifiers()
     {
-        return identifiers != null ? Collections.unmodifiableList(identifiers) : Collections.emptyList();
+        return Collections.unmodifiableList(identifiers);
     }
 
     public void setIdentifiers(List<String> identifiers)
     {
-        this.identifiers = identifiers != null ? new ArrayList<>(identifiers) : null;
+        this.identifiers = identifiers != null ? new ArrayList<>(identifiers) : new ArrayList<>();
+    }
+
+    @Override
+    public boolean equals(Object o)
+    {
+        if(this == o) return true;
+        if(!(o instanceof MessageHistoryDTO other)) return false;
+        return timestamp == other.timestamp
+                && valid == other.valid
+                && timeslot == other.timeslot
+                && Objects.equals(protocol, other.protocol)
+                && Objects.equals(summary, other.summary)
+                && Objects.equals(identifiers, other.identifiers);
+    }
+
+    @Override
+    public int hashCode()
+    {
+        return Objects.hash(timestamp, protocol, valid, timeslot, summary, identifiers);
     }
 }

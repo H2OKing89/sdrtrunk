@@ -20,6 +20,26 @@ function getOptionalChannelId(channel: ChannelStateDTO): string | number | null 
   return null
 }
 
+function createStableChannelId(channel: {
+  id: number
+  name: string
+  system: string | null
+  site: string | null
+  decoderType: string | null
+  frequencyList: number[]
+  processing: boolean
+}) {
+  return [
+    channel.id,
+    channel.name,
+    channel.system,
+    channel.site,
+    channel.decoderType,
+    channel.frequencyList.join(','),
+    channel.processing ? 'processing' : 'idle',
+  ].join('|')
+}
+
 function formatPercent(value: number | null | undefined) {
   return Number.isFinite(value) ? `${(value as number).toFixed(1)}%` : 'N/A'
 }
@@ -45,8 +65,8 @@ export function Dashboard() {
   })
 
   const channelStateSeed = useMemo<ChannelStateDTO[]>(() =>
-    activeSeed.map((channel, index) => ({
-      uuid: channel.uuid ?? (channel.id != null ? String(channel.id) : `missing-${index}`),
+    activeSeed.map((channel) => ({
+      uuid: channel.uuid ?? createStableChannelId(channel),
       name: channel.name,
       processing: channel.processing,
       event: 'SNAPSHOT',

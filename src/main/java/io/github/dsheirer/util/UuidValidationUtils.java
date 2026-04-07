@@ -20,6 +20,7 @@
 package io.github.dsheirer.util;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.UUID;
 import org.slf4j.Logger;
 
@@ -28,6 +29,10 @@ import org.slf4j.Logger;
  */
 public final class UuidValidationUtils
 {
+    private static final Pattern UPPER_TO_UPPER_LOWER = Pattern.compile("([A-Z]+)([A-Z][a-z])");
+    private static final Pattern LOWER_TO_UPPER = Pattern.compile("([a-z0-9])([A-Z])");
+    private static final Pattern MULTI_WHITESPACE = Pattern.compile("\\s+");
+
     private UuidValidationUtils()
     {
     }
@@ -88,12 +93,12 @@ public final class UuidValidationUtils
         }
 
         String normalized = entityLabel.trim()
-                .replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2")
-                .replaceAll("([a-z0-9])([A-Z])", "$1 $2")
-                .replace('_', ' ')
-                .replace('-', ' ')
-                .replaceAll("\\s+", " ")
-                .trim();
+            .replace('_', ' ')
+            .replace('-', ' ');
+
+        normalized = UPPER_TO_UPPER_LOWER.matcher(normalized).replaceAll("$1 $2");
+        normalized = LOWER_TO_UPPER.matcher(normalized).replaceAll("$1 $2");
+        normalized = MULTI_WHITESPACE.matcher(normalized).replaceAll(" ").trim();
 
         return normalized.isEmpty() ? "entity" : normalized.toLowerCase(Locale.ROOT);
     }

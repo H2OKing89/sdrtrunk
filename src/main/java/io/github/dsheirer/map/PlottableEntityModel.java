@@ -126,9 +126,10 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
 
     /**
      * Deletes the tracks from both the map and entity histories and fires a table model changed event.
+     *
+     * <p>This method blocks until removal work completes on the EDT.
+     *
      * @param tracksToDelete to delete
-        *
-        * <p>This method blocks until removal work completes on the EDT.
      */
     public void delete(List<PlottableEntityHistory> tracksToDelete)
     {

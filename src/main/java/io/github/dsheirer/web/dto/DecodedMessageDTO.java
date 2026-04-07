@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.dto;
 
 import java.util.Objects;
+import org.springframework.lang.Nullable;
 
 /**
  * A single decoded message returned by {@code POST /api/v1/recordings/decode}.
@@ -29,7 +30,7 @@ import java.util.Objects;
  * @param valid indicates decoder validity
  * @param summary optional human-readable summary; may be null when unavailable
  */
-public record DecodedMessageDTO(String protocol, long timestampMs, boolean valid, String summary)
+public record DecodedMessageDTO(String protocol, long timestampMs, boolean valid, @Nullable String summary)
 {
 	public DecodedMessageDTO
 	{
