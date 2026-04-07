@@ -188,7 +188,7 @@ public class AuthController
 
         try
         {
-            Claims claims = mJwtService.getClaims(refreshToken);
+            Claims claims = mJwtService.validateToken(refreshToken);
             if(!mJwtService.isRefreshToken(claims))
             {
                 ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
@@ -256,7 +256,7 @@ public class AuthController
 
         try
         {
-            bearerClaims = bearerToken.isBlank() ? null : mJwtService.getClaims(bearerToken);
+            bearerClaims = bearerToken.isBlank() ? null : mJwtService.validateToken(bearerToken);
         }
         catch(JwtException e)
         {

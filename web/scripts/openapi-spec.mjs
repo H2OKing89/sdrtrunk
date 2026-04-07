@@ -41,7 +41,10 @@ async function readRawSpec(input) {
     }
   }
 
-  return readFile(input, 'utf8')
+  return readFile(input, 'utf8').catch(error => {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new Error(`Failed to read spec file "${input}": ${message}`)
+  })
 }
 
 function normalizeSpec(spec) {

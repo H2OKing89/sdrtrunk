@@ -101,7 +101,16 @@ public class WebServerPreference extends Preference
         {
             try
             {
-                return Integer.parseInt(sysProp);
+                int parsedPort = Integer.parseInt(sysProp);
+                if(parsedPort < 0 || parsedPort > 65535)
+                {
+                    LOGGER.warn("Invalid sdrtrunk.web.port override: '{}' (out of range) — falling back to stored preference",
+                            parsedPort);
+                }
+                else
+                {
+                    return parsedPort;
+                }
             }
             catch(NumberFormatException e)
             {
@@ -412,7 +421,23 @@ public class WebServerPreference extends Preference
         {
             throw new IllegalArgumentException("jwtSecretBase64 must not be null or blank");
         }
-        mPreferences.put(PREF_JWT_SECRET_BASE64, secretBase64.trim());
+        String trimmed = secretBase64.trim();
+        byte[] decoded;
+        try
+        {
+            decoded = Base64.getDecoder().decode(trimmed);
+        }
+        catch(IllegalArgumentException e)
+        {
+            throw new IllegalArgumentException("jwtSecretBase64 must be valid Base64-encoded data", e);
+        }
+
+        if(decoded.length < 32)
+        {
+            throw new IllegalArgumentException("jwtSecretBase64 must decode to at least 32 bytes (256 bits)");
+        }
+
+        mPreferences.put(PREF_JWT_SECRET_BASE64, trimmed);
         notifyPreferenceUpdated();
     }
 }

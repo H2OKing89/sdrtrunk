@@ -177,21 +177,6 @@ public class JwtService
     }
 
     /**
-     * Parses and validates the token, returning its claims.
-     *
-     * <p>Prefer this method over combining the boolean type-check methods with
-     * {@link #extractUsername(String)} to avoid parsing the same token multiple times.
-     *
-     * @param token compact JWT string
-     * @return parsed {@link Claims}
-     * @throws JwtException if the token is invalid, expired, or has a bad signature
-     */
-    public Claims getClaims(String token)
-    {
-        return validateToken(token);
-    }
-
-    /**
      * Returns {@code true} if the token carries a {@code type=access} claim and is not expired.
      */
     public boolean isAccessToken(String token)

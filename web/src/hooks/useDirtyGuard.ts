@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBlocker } from 'react-router-dom'
 
 interface DirtyGuardResult {
@@ -23,7 +23,8 @@ export function useDirtyGuard(isDirty: boolean): DirtyGuardResult {
 
   const [navigationConfirmOpen, setNavigationConfirmOpen] = useState(false)
 
-  const blocker = useBlocker(() => isDirtyRef.current)
+  const isDirtyPredicate = useCallback(() => isDirtyRef.current, [])
+  const blocker = useBlocker(isDirtyPredicate)
 
   useEffect(() => {
     if (blocker.state === 'blocked') {

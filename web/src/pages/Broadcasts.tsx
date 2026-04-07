@@ -1,8 +1,8 @@
-import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useBlocker } from 'react-router-dom'
+import { cloneElement, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { aliasesApi, broadcastsApi, getApiErrorMessage, type BroadcastConfigDTO, type BroadcastRequest, type BroadcastStateDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
+import { useDirtyGuard } from '../hooks/useDirtyGuard'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 
 const NEW_BROADCAST_KEY = '__new_broadcast__'
@@ -496,6 +496,13 @@ function buildRequestFromConfig(config: BroadcastConfigDTO): BroadcastRequest {
   }
 }
 
+function buildRollbackRequestWithoutSecrets(config: BroadcastConfigDTO): BroadcastRequest {
+  const request = buildRequestFromConfig(config)
+  delete request.apiKey
+  delete request.password
+  return request
+}
+
 export function Broadcasts() {
   const queryClient = useQueryClient()
   const [searchTerm, setSearchTerm] = useState('')
@@ -503,11 +510,9 @@ export function Broadcasts() {
   const [draft, setDraft] = useState<BroadcastDraft | null>(null)
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
-  const [navigationConfirmOpen, setNavigationConfirmOpen] = useState(false)
   const [streamStates, setStreamStates] = useState<Record<string, BroadcastStateDTO>>({})
   // Tracks the draft as it was last loaded/saved so we can detect unsaved changes.
   const savedDraftRef = useRef<string | null>(null)
-  const isDirtyRef = useRef(false)
 
   // Live broadcast state pushed every ~5 s
   useStompSubscription('/topic/streams', msg => {
@@ -519,9 +524,7 @@ export function Broadcasts() {
       }
       setStreamStates(map)
     } catch (error) {
-      if (import.meta.env.DEV) {
-        console.warn('Broadcasts: malformed STOMP message on /topic/streams', msg.body, error)
-      }
+      console.warn('Broadcasts: malformed STOMP message on /topic/streams', msg.body, error)
     }
   })
 
@@ -592,7 +595,7 @@ export function Broadcasts() {
           if (wasCreate) {
             await broadcastsApi.delete(savedConfig.id)
           } else if (previousConfig) {
-            await broadcastsApi.update(savedConfig.id, buildRequestFromConfig(previousConfig))
+            await broadcastsApi.update(savedConfig.id, buildRollbackRequestWithoutSecrets(previousConfig))
           }
         } catch (rollbackFailure) {
           rollbackError = rollbackFailure
@@ -727,32 +730,7 @@ export function Broadcasts() {
   // Dirty detection for unsaved broadcast configuration changes.
   const serializedDraft = useMemo(() => serializeBroadcastDraft(draft), [draft])
   const isDirty = serializedDraft !== null && serializedDraft !== savedDraftRef.current
-  useEffect(() => {
-    isDirtyRef.current = isDirty
-  }, [isDirty])
-
-  const blocker = useBlocker(() => isDirtyRef.current)
-  useEffect(() => {
-    if (blocker.state === 'blocked') {
-      setNavigationConfirmOpen(true)
-      return
-    }
-    setNavigationConfirmOpen(false)
-  }, [blocker.state])
-
-  function confirmBlockedNavigation() {
-    if (blocker.state === 'blocked') {
-      blocker.proceed()
-    }
-    setNavigationConfirmOpen(false)
-  }
-
-  function cancelBlockedNavigation() {
-    if (blocker.state === 'blocked') {
-      blocker.reset()
-    }
-    setNavigationConfirmOpen(false)
-  }
+  const { navigationConfirmOpen, confirmNavigation, cancelNavigation } = useDirtyGuard(isDirty)
 
   if (isLoading) {
     return <p className="text-gray-400">Loading…</p>
@@ -997,14 +975,14 @@ export function Broadcasts() {
         </section>
       </div>
 
-      {navigationConfirmOpen && blocker.state === 'blocked' && (
+      {navigationConfirmOpen && (
         <ConfirmationModal
           title="Discard unsaved changes?"
           description="You have unsaved broadcast configuration changes. Leave without saving?"
           confirmLabel="Leave page"
           cancelLabel="Stay"
-          onConfirm={confirmBlockedNavigation}
-          onCancel={cancelBlockedNavigation}
+          onConfirm={confirmNavigation}
+          onCancel={cancelNavigation}
         />
       )}
 
@@ -1228,14 +1206,12 @@ function TypeSpecificFields({
   )
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactElement<{ id?: string }> }) {
   const id = useId()
   return (
     <label htmlFor={id} className="block space-y-1">
       <span className="text-xs text-gray-400">{label}</span>
-      {isValidElement<{ id?: string }>(children)
-        ? cloneElement(children, { id })
-        : children}
+      {cloneElement(children, { id })}
     </label>
   )
 }

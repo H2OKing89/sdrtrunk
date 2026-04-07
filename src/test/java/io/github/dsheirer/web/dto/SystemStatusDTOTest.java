@@ -21,6 +21,7 @@ package io.github.dsheirer.web.dto;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -68,14 +69,16 @@ class SystemStatusDTOTest
     @Test
     void constructor_rejectsInvalidRanges()
     {
-        assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(-1L, 1.0, 1L, 2L, 1, 1, 1));
-        assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, -0.1, 1L, 2L, 1, 1, 1));
-        assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 100.1, 1L, 2L, 1, 1, 1));
-        assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, -1L, 2L, 1, 1, 1));
-        assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, -1L, 1, 1, 1));
-        assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 3L, 2L, 1, 1, 1));
-        assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, 2L, -1, 1, 1));
-        assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, 2L, 1, -1, 1));
-        assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, 2L, 1, 1, -1));
+        assertAll(
+            () -> assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(-1L, 1.0, 1L, 2L, 1, 1, 1)),
+            () -> assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, -0.1, 1L, 2L, 1, 1, 1)),
+            () -> assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 100.1, 1L, 2L, 1, 1, 1)),
+            () -> assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, -1L, 2L, 1, 1, 1)),
+            () -> assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, -1L, 1, 1, 1)),
+            () -> assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 3L, 2L, 1, 1, 1)),
+            () -> assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, 2L, -1, 1, 1)),
+            () -> assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, 2L, 1, -1, 1)),
+            () -> assertThrows(IllegalArgumentException.class, () -> new SystemStatusDTO(1L, 1.0, 1L, 2L, 1, 1, -1))
+        );
     }
 }

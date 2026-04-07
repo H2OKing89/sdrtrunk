@@ -127,12 +127,38 @@ class JwtServiceTest
     }
 
     @Test
+    void generateRefreshToken_rejectsNullUsername()
+    {
+        assertThrows(NullPointerException.class, () -> mJwtService.generateRefreshToken(null));
+    }
+
+    @Test
+    void generateRefreshToken_rejectsBlankUsername()
+    {
+        assertThrows(IllegalArgumentException.class, () -> mJwtService.generateRefreshToken(""));
+        assertThrows(IllegalArgumentException.class, () -> mJwtService.generateRefreshToken("   "));
+    }
+
+    @Test
     void generateQueryToken_isRecognizedAsQueryTokenOnly()
     {
         String queryToken = mJwtService.generateQueryToken("admin");
         assertTrue(mJwtService.isQueryToken(queryToken));
         assertFalse(mJwtService.isAccessToken(queryToken));
         assertFalse(mJwtService.isRefreshToken(queryToken));
+    }
+
+    @Test
+    void generateQueryToken_rejectsNullUsername()
+    {
+        assertThrows(NullPointerException.class, () -> mJwtService.generateQueryToken(null));
+    }
+
+    @Test
+    void generateQueryToken_rejectsBlankUsername()
+    {
+        assertThrows(IllegalArgumentException.class, () -> mJwtService.generateQueryToken(""));
+        assertThrows(IllegalArgumentException.class, () -> mJwtService.generateQueryToken("   "));
     }
 
     @Test

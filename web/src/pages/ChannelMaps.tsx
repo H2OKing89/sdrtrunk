@@ -73,13 +73,13 @@ function validateRanges(ranges: EditableChannelMapRange[]): string[] {
   const orderedRanges = ranges
     .map((range, index) => ({ index, range }))
     .filter(({ range }) => Number.isFinite(range.first) && Number.isFinite(range.last))
-    .sort((left, right) => Number(left.range.first) - Number(right.range.first))
+    .sort((left, right) => left.range.first - right.range.first)
 
   for (let index = 1; index < orderedRanges.length; index += 1) {
     const previous = orderedRanges[index - 1]
     const current = orderedRanges[index]
 
-    if (Number(current.range.first) <= Number(previous.range.last)) {
+    if (current.range.first <= previous.range.last) {
       errors.push(`Range ${previous.index + 1} and Range ${current.index + 1}: ranges overlap.`)
     }
   }

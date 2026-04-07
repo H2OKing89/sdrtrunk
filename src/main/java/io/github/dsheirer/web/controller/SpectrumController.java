@@ -90,28 +90,32 @@ public class SpectrumController
     {
         Long centerHz = null;
         Double sampleRate = null;
+        var tunerController = tuner != null ? tuner.getTunerController() : null;
 
-        try
+        if(tunerController != null)
         {
-            centerHz = tuner.getTunerController().getFrequency();
-        }
-        catch(RuntimeException e)
-        {
-            LOGGER.warn("Spectrum: could not read center frequency for '{}': {}", tunerId, e.getMessage());
-        }
+            try
+            {
+                centerHz = tunerController.getFrequency();
+            }
+            catch(IllegalStateException e)
+            {
+                LOGGER.warn("Spectrum: could not read center frequency for '{}': {}", tunerId, e.getMessage());
+            }
 
-        try
-        {
-            sampleRate = tuner.getTunerController().getSampleRate();
-        }
-        catch(RuntimeException e)
-        {
-            LOGGER.warn("Spectrum: could not read sample rate for '{}': {}", tunerId, e.getMessage());
+            try
+            {
+                sampleRate = tunerController.getSampleRate();
+            }
+            catch(IllegalStateException e)
+            {
+                LOGGER.warn("Spectrum: could not read sample rate for '{}': {}", tunerId, e.getMessage());
+            }
         }
 
         return new TunerSpectralInfoDTO(
                 tunerId,
-                tuner.getPreferredName(),
+            tuner != null ? tuner.getPreferredName() : tunerId,
                 centerHz,
                 sampleRate,
                 mWebSpectralService.getDftSize().getSize() / 2,

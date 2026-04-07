@@ -183,15 +183,15 @@ class AuthControllerTest
                 .andExpect(status().isUnauthorized());
     }
 
-        @Test
-        void refresh_rateLimited_returns429() throws Exception
-        {
-                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+    @Test
+    void refresh_rateLimited_returns429() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
 
-                mMvc.perform(post("/api/v1/auth/refresh"))
-                                .andExpect(status().isTooManyRequests())
-                                .andExpect(jsonPath("$.detail").value("Authentication rate limit exceeded"));
-        }
+        mMvc.perform(post("/api/v1/auth/refresh"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value("Authentication rate limit exceeded"));
+    }
 
     // ── POST /api/v1/auth/query-token ────────────────────────────────────────
 

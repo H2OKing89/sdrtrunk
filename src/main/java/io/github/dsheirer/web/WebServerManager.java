@@ -375,6 +375,11 @@ public class WebServerManager
                 mLog.warn("Could not fully restrict permissions for credential file '{}'; ensure only trusted users can access it.",
                         credentialsPath.toAbsolutePath());
             }
+            else
+            {
+                mLog.debug("Credential file permissions restricted: {} (ownerRead={}, ownerWrite={}, noExecute={})",
+                        credentialsPath.toAbsolutePath(), ownerRead, ownerWrite, noExecute);
+            }
         }
         catch(IOException e)
         {

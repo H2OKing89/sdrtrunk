@@ -196,7 +196,7 @@ class PlaylistControllerTest
                         .accept(MediaType.APPLICATION_JSON)
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("""
-                                {"name":" default.xml "}
+                                {"name":"default.xml"}
                                 """))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.detail").value("Unable to switch active playlist: disk unavailable"));

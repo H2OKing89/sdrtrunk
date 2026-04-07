@@ -102,14 +102,15 @@ public class WebEventBridgeService
     private final Object mSyncLock = new Object();
     private final AtomicLong mDelayedEventCount = new AtomicLong(0L);
     private final AtomicLong mDroppedEventCount = new AtomicLong(0L);
-    private Set<String> mKnownRecordingFiles = Set.of();
-    private boolean mRecordingSnapshotInitialized;
+    private volatile Set<String> mKnownRecordingFiles = Set.of();
+    private volatile boolean mRecordingSnapshotInitialized;
 
     private final ScheduledExecutorService mScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "web-event-bridge");
         t.setDaemon(true);
         return t;
     });
+
 
     private final Listener<ChannelEvent> mChannelEventListener = this::onChannelEvent;
     private final Listener<TunerEvent> mTunerEventListener = event -> publishTunerSnapshot();
@@ -319,7 +320,7 @@ public class WebEventBridgeService
         long droppedTotal = mDroppedEventCount.get();
         int queueSize;
 
-        synchronized(mPendingEvents)
+        synchronized(mSyncLock)
         {
             if(!mPendingEvents.offer(pending))
             {
@@ -504,8 +505,6 @@ public class WebEventBridgeService
             Map<ProcessingChain,Channel> channelByChain = new IdentityHashMap<>();
             snapshot.forEach((channel, chain) -> channelByChain.put(chain, channel));
 
-            Set<ProcessingChain> activeChains = new HashSet<>(channelByChain.keySet());
-
             for(Map.Entry<ProcessingChain, ProcessingChainRegistration> entry :
                     new ArrayList<>(mProcessingChainRegistrations.entrySet()))
             {
@@ -525,7 +524,7 @@ public class WebEventBridgeService
                 Channel channel = entry.getValue();
                 ProcessingChainRegistration registration = mProcessingChainRegistrations.get(chain);
 
-                if(registration == null && activeChains.contains(chain))
+                if(registration == null)
                 {
                     attachProcessingChainListener(channel, chain);
                 }

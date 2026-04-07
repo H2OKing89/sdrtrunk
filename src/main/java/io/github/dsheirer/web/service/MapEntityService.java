@@ -201,6 +201,10 @@ public class MapEntityService
         return iconName;
     }
 
+    /**
+     * Creates the opaque web/API entity identifier consumed by {@link #parseEntityId(String)} and
+     * validated by {@link #isValidEntityId(String)}.
+     */
     public static String createEntityId(PlottableEntityHistory entityHistory)
     {
         IdentifierCollection identifierCollection = entityHistory.getIdentifierCollection();
@@ -210,6 +214,21 @@ public class MapEntityService
         String aliasListName = aliasList != null && aliasList.isValid() ? aliasList.toString() : NO_ALIAS_LIST;
         return encodeEntityIdComponent(aliasListName) + ENTITY_ID_SEPARATOR
                 + encodeEntityIdComponent(String.valueOf(identifier));
+    }
+
+    public static boolean isValidEntityId(String entityId)
+    {
+        try
+        {
+            EntityIdComponents components = parseEntityId(entityId);
+            boolean validAliasList = NO_ALIAS_LIST.equals(components.aliasListName())
+                    || !components.aliasListName().isBlank();
+            return validAliasList && !components.identifier().isBlank();
+        }
+        catch(IllegalArgumentException e)
+        {
+            return false;
+        }
     }
 
     private static String encodeEntityIdComponent(String value)
@@ -256,7 +275,7 @@ public class MapEntityService
     private static double requireLatitude(MapViewSettingsDTO request)
     {
         Double latitude = request != null ? request.getLatitude() : null;
-        if(latitude == null || latitude < -90.0 || latitude > 90.0)
+        if(latitude == null || !Double.isFinite(latitude) || latitude < -90.0 || latitude > 90.0)
         {
             throw new IllegalArgumentException("latitude must be between -90 and 90");
         }
@@ -266,7 +285,7 @@ public class MapEntityService
     private static double requireLongitude(MapViewSettingsDTO request)
     {
         Double longitude = request != null ? request.getLongitude() : null;
-        if(longitude == null || longitude < -180.0 || longitude > 180.0)
+        if(longitude == null || !Double.isFinite(longitude) || longitude < -180.0 || longitude > 180.0)
         {
             throw new IllegalArgumentException("longitude must be between -180 and 180");
         }

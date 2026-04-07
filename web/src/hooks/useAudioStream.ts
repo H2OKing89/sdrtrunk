@@ -337,8 +337,6 @@ export function useAudioStream(
   useEffect(() => {
     if (playing && channelUuid !== undefined) {
       startStream(channelUuid ?? null)
-    } else {
-      stopStream()
     }
     return () => stopStream()
   }, [playing, channelUuid, startStream, stopStream])

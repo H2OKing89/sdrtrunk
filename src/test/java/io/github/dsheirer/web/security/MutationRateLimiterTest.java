@@ -97,6 +97,6 @@ class MutationRateLimiterTest
 
         assertTrue(limiter.tryAcquire((String)null));
         assertTrue(limiter.tryAcquire((String)null));
-        assertFalse(limiter.tryAcquire("unknown"));
+        assertFalse(limiter.tryAcquire((String)null));
     }
 }

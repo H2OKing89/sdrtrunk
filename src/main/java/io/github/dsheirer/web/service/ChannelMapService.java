@@ -78,16 +78,16 @@ public class ChannelMapService
 
     public Optional<ChannelMapDTO> updateChannelMap(String uuid, ChannelMapDTO req)
     {
+        Optional<ChannelMap> match = findByUuid(uuid);
+        if(match.isEmpty())
+        {
+            return Optional.empty();
+        }
+
+        ChannelMap map = match.get();
         AtomicReference<ChannelMapDTO> updated = new AtomicReference<>();
 
         FxThreadHelper.runAndWait(() -> {
-            Optional<ChannelMap> match = findByUuid(uuid);
-            if(match.isEmpty())
-            {
-                return;
-            }
-
-            ChannelMap map = match.get();
             if(req.getName() != null)
             {
                 String trimmed = req.getName().trim();

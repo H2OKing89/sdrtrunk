@@ -94,6 +94,47 @@ public class FxThreadHelper
     }
 
     /**
+     * Executes the given runnable on the JavaFX Application Thread without waiting for completion.
+     * When already on the FX thread the runnable executes immediately. In headless mode the task
+     * also runs inline because no FX toolkit is available.
+     *
+     * @param task runnable to execute
+     */
+    public static void runLater(Runnable task)
+    {
+        if(Platform.isFxApplicationThread())
+        {
+            task.run();
+            return;
+        }
+
+        try
+        {
+            Platform.runLater(task);
+        }
+        catch(IllegalStateException e)
+        {
+            boolean headless = sHeadless.get() || isHeadlessSafe();
+
+            if(headless)
+            {
+                task.run();
+                return;
+            }
+
+            if(!isFxToolkitInitialized())
+            {
+                LOGGER.warn("FX dispatch rejected and toolkit does not appear initialized; task was not run inline: {}",
+                        task, e);
+                throw e;
+            }
+
+            LOGGER.warn("FX dispatch rejected despite initialized toolkit; task was not run inline: {}", task, e);
+            throw e;
+        }
+    }
+
+    /**
      * Execute the given runnable on the JavaFX Application Thread and block
      * until it completes.
      * <p>
@@ -219,6 +260,8 @@ public class FxThreadHelper
         runOnFxThread(task);
     }
 
+    private static final long PROBE_TIMEOUT_MS = 1000L;
+
     /**
      * Best-effort check for JavaFX toolkit state using a lightweight runLater probe.
      */
@@ -246,7 +289,7 @@ public class FxThreadHelper
 
         try
         {
-            if(!latch.await(250, TimeUnit.MILLISECONDS))
+            if(!latch.await(PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS))
             {
                 return false;
             }

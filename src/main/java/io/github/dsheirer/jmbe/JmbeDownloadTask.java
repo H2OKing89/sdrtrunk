@@ -71,13 +71,13 @@ public class JmbeDownloadTask implements Runnable
      *
      * @param release          GitHub release to download
      * @param libraryPath      destination path for the built JMBE jar
-        * @param progressCallback receives human-readable progress/status lines. This callback can be
-        *                         invoked from both the caller thread (status messages emitted in
-        *                         {@link #run()}) and a daemon thread that streams external process
-        *                         output, so implementations must be thread-safe or marshal updates to
-        *                         a single thread.
-        * @param onSuccess        called on the same thread as {@link #run()} when the build exits
-        *                         successfully
+     * @param progressCallback receives human-readable progress/status lines. This callback can be
+     *                         invoked from both the caller thread (status messages emitted in
+     *                         {@link #run()}) and a daemon thread that streams external process
+     *                         output, so implementations must be thread-safe or marshal updates to
+     *                         a single thread.
+     * @param onSuccess        called on the same thread as {@link #run()} when the build exits
+     *                         successfully
      */
     public JmbeDownloadTask(Release release, Path libraryPath,
                              Consumer<String> progressCallback, Runnable onSuccess)

@@ -32,6 +32,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -56,8 +57,8 @@ public class PlaylistController
 
     public PlaylistController(PlaylistService playlistService, MutationRateLimiter mutationRateLimiter)
     {
-        mPlaylistService = playlistService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mPlaylistService = Objects.requireNonNull(playlistService, "playlistService must not be null");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter must not be null");
     }
 
     private static String normalizeRequiredName(String value)

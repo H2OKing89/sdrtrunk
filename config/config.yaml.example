@@ -7,8 +7,14 @@ web:
   # and ensure firewall rules limit access to trusted hosts.
   bindAddress: 127.0.0.1
   port: 8080
-  # web.corsAllowedOrigins is currently set for the local Vite dev server.
-  # In production, replace with the origin(s) of your deployed frontend (e.g., "https://yourhost:8080").
+  # web.corsAllowedOrigins lists the trusted origins for the web console.
+  # Multiple origins must be specified as a YAML sequence (list form).
+  # In production, replace with the actual origin(s) of your deployed frontend.
   # Avoid using "*" — it grants any origin access to the API, which is unsafe when auth is enabled.
-  # Use a comma-separated list of explicit trusted origins only.
-  corsAllowedOrigins: "http://localhost:5173"
+  # Single-origin example (use a single-item list for consistency):
+  #   corsAllowedOrigins:
+  #     - "https://yourhost:8080"
+  # Multi-origin production example:
+  corsAllowedOrigins:
+    - "http://localhost:5173"
+    - "http://127.0.0.1:5173"

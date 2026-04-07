@@ -44,6 +44,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
@@ -180,9 +181,8 @@ public class WebAudioService
     private void drainQueuedSegments()
     {
         PendingAudioSegment pendingAudioSegment;
-        int remainingIterations = MAX_DRAIN_ITERATIONS;
 
-        while(remainingIterations-- > 0)
+        for(int iteration = 0; iteration < MAX_DRAIN_ITERATIONS; iteration++)
         {
             while((pendingAudioSegment = pollIncoming()) != null)
             {
@@ -327,8 +327,15 @@ public class WebAudioService
      */
     private void receiveFromChannel(String channelUuid, AudioSegment segment)
     {
-        boolean hasConsumer = mConsumers.stream().anyMatch(
-                c -> !c.isClosed() && (c.getChannelUuid() == null || c.getChannelUuid().equals(channelUuid)));
+        boolean hasConsumer = false;
+        for(StreamConsumer consumer : mConsumers)
+        {
+            if(!consumer.isClosed() && (consumer.getChannelUuid() == null || consumer.getChannelUuid().equals(channelUuid)))
+            {
+                hasConsumer = true;
+                break;
+            }
+        }
 
         if(!hasConsumer)
         {
@@ -605,8 +612,7 @@ public class WebAudioService
     {
         private final String mId = UUID.randomUUID().toString();
         private final String mChannelUuid; // null = "all channels"
-        private final java.util.concurrent.LinkedBlockingQueue<byte[]> mQueue =
-                new java.util.concurrent.LinkedBlockingQueue<>(CONSUMER_QUEUE_CAPACITY);
+        private final LinkedBlockingQueue<byte[]> mQueue = new LinkedBlockingQueue<>(CONSUMER_QUEUE_CAPACITY);
         private volatile long mLastActivityMs = System.currentTimeMillis();
         private volatile boolean mClosed = false;
 
@@ -625,7 +631,7 @@ public class WebAudioService
             return mChannelUuid;
         }
 
-        public java.util.concurrent.LinkedBlockingQueue<byte[]> getQueue()
+        public LinkedBlockingQueue<byte[]> getQueue()
         {
             return mQueue;
         }

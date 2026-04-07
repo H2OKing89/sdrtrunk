@@ -228,7 +228,7 @@ public class IconService
 
         FxThreadHelper.runAndWait(() ->
                 mIconModel.removeIcon(icon));
-    deleteManagedFile(managedIconPath);
+        deleteManagedFile(managedIconPath);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

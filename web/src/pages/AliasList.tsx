@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -194,6 +194,11 @@ function toEditableIdentifier(
 function normalizeColorHex(value: string): string {
   const trimmed = value.trim()
   return trimmed.startsWith('#') ? trimmed : `#${trimmed}`
+}
+
+function isValidColorHex(value: string): boolean {
+  const trimmed = value.trim()
+  return trimmed.length > 0 && COLOR_HEX_RE.test(normalizeColorHex(trimmed))
 }
 
 function createAliasDraft(
@@ -401,7 +406,7 @@ function buildAliasRequest(draft: AliasDraft, existingAlias: AliasDTO | null): {
   }
 
   const colorHex = draft.colorHex.trim()
-  if (colorHex && !COLOR_HEX_RE.test(colorHex.startsWith('#') ? colorHex : `#${colorHex}`)) {
+  if (colorHex && !isValidColorHex(colorHex)) {
     return { error: 'Color must be a 3-, 6-, or 8-digit hex value.' }
   }
 
@@ -670,7 +675,8 @@ export function AliasList() {
   useEffect(() => {
     isDirtyRef.current = isDirty
   }, [isDirty])
-  const blocker = useBlocker(() => isDirtyRef.current)
+  const isDirtyPredicate = useCallback(() => isDirtyRef.current, [])
+  const blocker = useBlocker(isDirtyPredicate)
 
   useEffect(() => {
     if (blocker.state === 'blocked') {
@@ -978,7 +984,7 @@ export function AliasList() {
                       />
                       <span
                         className="h-8 w-8 rounded border border-gray-700"
-                        style={{ backgroundColor: draft.colorHex && COLOR_HEX_RE.test(draft.colorHex.startsWith('#') ? draft.colorHex : `#${draft.colorHex}`) ? normalizeColorHex(draft.colorHex) : 'transparent' }}
+                        style={{ backgroundColor: draft.colorHex && isValidColorHex(draft.colorHex) ? normalizeColorHex(draft.colorHex) : 'transparent' }}
                       />
                     </div>
                   </Field>

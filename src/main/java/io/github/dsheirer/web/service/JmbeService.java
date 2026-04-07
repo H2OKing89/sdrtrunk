@@ -37,7 +37,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.lang.NonNull;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 /**
@@ -127,14 +126,12 @@ public class JmbeService
             {
                 return mCachedRelease;
             }
-        }
-        Release release = GitHub.getLatestRelease(JmbeCreator.GITHUB_JMBE_RELEASES_URL);
-        synchronized(this)
-        {
+
+            Release release = GitHub.getLatestRelease(JmbeCreator.GITHUB_JMBE_RELEASES_URL);
             mCachedRelease = release;
             mReleaseCacheExpiryMs = System.currentTimeMillis() + RELEASE_CACHE_TTL_MS;
+            return release;
         }
-        return release;
     }
 
     /**
@@ -246,8 +243,18 @@ public class JmbeService
         ThreadPool.CACHED.execute(task);
     }
 
+    /**
+     * Records progress emitted by the currently active JMBE build task.
+     * Callers must only invoke this method while {@link #mBuilding} is {@code true}.
+     */
     private void recordBuildProgress(String line, StringBuilder log)
     {
+        if(!mBuilding.get())
+        {
+            mLog.warn("Ignoring JMBE build progress update while no build is active: {}", line);
+            return;
+        }
+
         if(line != null)
         {
             log.append(line).append("\n");
@@ -298,7 +305,7 @@ public class JmbeService
         return 5;
     }
 
-    private static @NonNull Object nonNullPayload(JmbeStatusDTO update)
+    private static Object nonNullPayload(JmbeStatusDTO update)
     {
         return Objects.requireNonNull(update);
     }

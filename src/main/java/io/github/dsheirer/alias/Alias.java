@@ -76,7 +76,7 @@ public class Alias
     private ObservableList<AliasID> mAliasIDs = FXCollections.observableArrayList();
     private ObservableList<AliasAction> mAliasActions = FXCollections.observableArrayList();
     private ObjectProperty<StreamAsTalkgroup> mStreamTalkgroupAlias = new SimpleObjectProperty<>();
-    private String mUuid;
+    private volatile String mUuid;
 
     /**
      * Constructs an instance and sets the specified name.

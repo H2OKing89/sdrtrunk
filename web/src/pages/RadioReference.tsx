@@ -235,30 +235,31 @@ export function RadioReference() {
   ].filter((label): label is string => Boolean(label))
   const hierarchySelectionPending = Boolean(browser) && !hierarchySelectionMatches
   const systemSelectionPending = selection.systemId !== null && !systemSelectionMatches
-  const searchTerm = deferredTalkgroupSearch.trim().toLowerCase()
-  const filteredTalkgroups = selectedSystem
-    ? selectedSystem.talkgroups.filter(talkgroup => {
-        if (categoryId !== null && talkgroup.categoryId !== categoryId) {
-          return false
-        }
+  const filteredTalkgroups = useMemo(() => {
+    if (!selectedSystem) return []
+    const term = deferredTalkgroupSearch.trim().toLowerCase()
+    return selectedSystem.talkgroups.filter(talkgroup => {
+      if (categoryId !== null && talkgroup.categoryId !== categoryId) {
+        return false
+      }
 
-        if (!searchTerm) {
-          return true
-        }
+      if (!term) {
+        return true
+      }
 
-        const haystacks = [
-          talkgroup.formattedValue,
-          talkgroup.alphaTag,
-          talkgroup.description,
-          talkgroup.categoryName,
-          talkgroup.encryption,
-          talkgroup.mode,
-          talkgroup.tags.join(' '),
-        ]
+      const haystacks = [
+        talkgroup.formattedValue,
+        talkgroup.alphaTag,
+        talkgroup.description,
+        talkgroup.categoryName,
+        talkgroup.encryption,
+        talkgroup.mode,
+        talkgroup.tags.join(' '),
+      ]
 
-        return haystacks.some(value => value?.toLowerCase().includes(searchTerm))
-      })
-    : []
+      return haystacks.some(value => value?.toLowerCase().includes(term))
+    })
+  }, [selectedSystem, categoryId, deferredTalkgroupSearch])
   const allSelected = useMemo(
     () => filteredTalkgroups.length > 0 && filteredTalkgroups.every(talkgroup => selectedTalkgroupSet.has(talkgroup.talkgroupId)),
     [filteredTalkgroups, selectedTalkgroupSet],

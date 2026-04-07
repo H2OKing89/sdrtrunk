@@ -102,7 +102,7 @@ public class AliasService
         return snapshotAliases()
                 .stream()
                 .map(this::toDTO)
-                .collect(Collectors.toList());
+                .collect(Collectors.toUnmodifiableList());
     }
 
     /** Returns all distinct alias list names. */
@@ -154,14 +154,17 @@ public class AliasService
     public AliasDTO createAlias(AliasRequestDTO req)
     {
         Alias alias = new Alias(req.getName() != null ? req.getName() : "");
-        alias.setUuid(UUID.randomUUID().toString());
-        applyRequest(alias, req);
+        AtomicReference<AliasDTO> created = new AtomicReference<>();
+
         FxThreadHelper.runAndWait(() ->
         {
+            alias.setUuid(UUID.randomUUID().toString());
+            applyRequest(alias, req);
             mPlaylistManager.getAliasModel().addAlias(alias);
             mPlaylistManager.schedulePlaylistSave();
+            created.set(toDTO(alias));
         });
-        return toDTO(alias);
+        return created.get();
     }
 
     /**
@@ -305,10 +308,9 @@ public class AliasService
             }
             // Add new list name, then remove old one (deleteAliasList clears the map entry
             // and removes any remaining aliases, but does not remove from mAliasListNames,
-            // so we remove it explicitly here).
+            // so we remove it explicitly here.
             mPlaylistManager.getAliasModel().addAliasList(newName);
             mPlaylistManager.getAliasModel().aliasListNames().remove(oldName);
-            mPlaylistManager.getAliasModel().deleteAliasList(oldName);
             mPlaylistManager.schedulePlaylistSave();
             result.set(RenameResult.RENAMED);
         });
@@ -374,7 +376,7 @@ public class AliasService
                 String hex = req.getColorHex().startsWith("#")
                         ? req.getColorHex().substring(1)
                         : req.getColorHex();
-                alias.setColor((int) Long.parseLong(hex, 16));
+                alias.setColor((int)Integer.parseUnsignedInt(hex, 16));
             }
             catch(NumberFormatException e)
             {

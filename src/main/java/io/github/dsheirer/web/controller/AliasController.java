@@ -36,6 +36,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -104,7 +105,7 @@ public class AliasController
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
-    @PostMapping("/lists/{name}/rename")
+    @PatchMapping("/lists/{name}")
     @Operation(summary = "Rename an alias list (also re-assigns all aliases in it)")
     public ResponseEntity<Void> renameAliasList(@PathVariable String name,
                                                  @Valid @RequestBody NameRequest req,
@@ -134,7 +135,7 @@ public class AliasController
         }
         if(!mAliasService.deleteAliasList(name))
         {
-            return ResponseEntity.notFound().build();
+            throw new NoSuchElementException("Alias list not found: " + name);
         }
         return ResponseEntity.noContent().build();
     }

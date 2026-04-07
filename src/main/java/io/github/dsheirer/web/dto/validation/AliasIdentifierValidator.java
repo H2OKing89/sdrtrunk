@@ -75,6 +75,8 @@ public class AliasIdentifierValidator implements ConstraintValidator<ValidAliasI
             }
             case "DCS" -> requireString(dto.getDcsCode(), "dcsCode", missingFields);
             default -> {
+                // Forward-compatibility: accept unknown identifier types without validation so that
+                // a newer server can send identifier types that an older validator does not know about.
                 return true;
             }
         }

@@ -21,6 +21,7 @@ package io.github.dsheirer.web.dto;
 
 import io.github.dsheirer.web.dto.validation.ValidAliasIdentifier;
 import jakarta.validation.constraints.NotBlank;
+import java.util.Objects;
 
 /**
  * Discriminated-union representation of a single {@link io.github.dsheirer.alias.id.AliasID}.
@@ -136,4 +137,33 @@ public class AliasIdentifierDTO
 
     public String getDisplayValue() { return displayValue; }
     public void setDisplayValue(String displayValue) { this.displayValue = displayValue; }
+
+    @Override
+    public boolean equals(Object o)
+    {
+        if(this == o) return true;
+        if(!(o instanceof AliasIdentifierDTO that)) return false;
+        return Objects.equals(type, that.type)
+                && Objects.equals(protocol, that.protocol)
+                && Objects.equals(value, that.value)
+                && Objects.equals(minValue, that.minValue)
+                && Objects.equals(maxValue, that.maxValue)
+                && Objects.equals(wacn, that.wacn)
+                && Objects.equals(system, that.system)
+                && Objects.equals(status, that.status)
+                && Objects.equals(channelName, that.channelName)
+                && Objects.equals(priority, that.priority)
+                && Objects.equals(esn, that.esn)
+                && Objects.equals(dcsCode, that.dcsCode)
+                && Objects.equals(loJackId, that.loJackId)
+                && Objects.equals(loJackFunction, that.loJackFunction)
+                && Objects.equals(displayValue, that.displayValue);
+    }
+
+    @Override
+    public int hashCode()
+    {
+        return Objects.hash(type, protocol, value, minValue, maxValue, wacn, system, status,
+                channelName, priority, esn, dcsCode, loJackId, loJackFunction, displayValue);
+    }
 }

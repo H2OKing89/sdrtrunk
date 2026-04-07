@@ -56,7 +56,13 @@ export function ConfirmationModal({
     }
 
     const activeElement = document.activeElement
-    if (event.shiftKey && activeElement === confirmButtonRef.current) {
+    if (!event.shiftKey && activeElement === confirmButtonRef.current) {
+      event.preventDefault()
+      cancelButtonRef.current.focus()
+    } else if (event.shiftKey && activeElement === cancelButtonRef.current) {
+      event.preventDefault()
+      confirmButtonRef.current.focus()
+    } else if (event.shiftKey && activeElement === confirmButtonRef.current) {
       event.preventDefault()
       cancelButtonRef.current.focus()
     } else if (!event.shiftKey && activeElement === cancelButtonRef.current) {

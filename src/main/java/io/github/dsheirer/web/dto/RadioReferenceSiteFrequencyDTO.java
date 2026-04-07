@@ -19,6 +19,8 @@
 
 package io.github.dsheirer.web.dto;
 
+import java.util.Objects;
+
 /**
  * RadioReference site frequency detail.
  */
@@ -30,4 +32,8 @@ public record RadioReferenceSiteFrequencyDTO(
         boolean control,
         boolean alternate)
 {
+        public RadioReferenceSiteFrequencyDTO
+        {
+                Objects.requireNonNull(channelId, "channelId");
+        }
 }

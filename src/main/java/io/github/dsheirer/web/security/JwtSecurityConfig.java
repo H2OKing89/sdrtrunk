@@ -92,6 +92,8 @@ public class JwtSecurityConfig
      *   <li>{@code frame-ancestors 'none'} — equivalent to X-Frame-Options: DENY.</li>
      * </ul>
      */
+    // TODO: Replace style-src 'unsafe-inline' with nonce-based style injection once the build
+    //       pipeline supports it (Vite plugin needed to propagate the CSP nonce to Tailwind CSS 4).
     static final String CSP_POLICY =
         "default-src 'self'; " +
         "connect-src 'self' ws: wss:; " +

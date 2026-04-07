@@ -11,7 +11,7 @@ export function PlaylistManager() {
   const [showCreate, setShowCreate] = useState(false)
   const [cloneTarget, setCloneTarget] = useState<PlaylistFileDTO | null>(null)
   const [cloneName, setCloneName] = useState('')
-  const [reloadConfirmOpen, setReloadConfirmOpen] = useState(false)
+  const [reloadConfirmTrigger, setReloadConfirmTrigger] = useState<HTMLButtonElement | null>(null)
   const [errors, setErrors] = useState<Record<PlaylistErrorKey, string | null>>({
     create: null,
     clone: null,
@@ -108,11 +108,11 @@ export function PlaylistManager() {
     onMutate: () => setErrors((current) => ({ ...current, reload: null })),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['playlists'] })
-      setReloadConfirmOpen(false)
+      setReloadConfirmTrigger(null)
     },
     onError: (err: unknown) => {
       setErrors((current) => ({ ...current, reload: getApiErrorMessage(err, 'Reload failed.') }))
-      setReloadConfirmOpen(false)
+      setReloadConfirmTrigger(null)
     },
   })
 
@@ -149,7 +149,7 @@ export function PlaylistManager() {
             {saveMutation.isPending ? 'Saving…' : 'Save to Disk'}
           </button>
           <button
-            onClick={() => setReloadConfirmOpen(true)}
+            onClick={(event) => setReloadConfirmTrigger(event.currentTarget)}
             disabled={reloadMutation.isPending}
             className="px-3 py-1.5 bg-yellow-700 hover:bg-yellow-600 text-white text-sm rounded disabled:opacity-50"
             title="Reload the playlist from disk, stopping all active channel processing"
@@ -332,15 +332,16 @@ export function PlaylistManager() {
         />
       )}
 
-      {reloadConfirmOpen && (
+      {reloadConfirmTrigger && (
         <ConfirmationModal
           title="Reload playlist from disk?"
           description="This will stop all active channel processing and reload the playlist from its last saved state on disk. Any unsaved changes will be lost."
           confirmLabel="Reload"
           confirmBusy={reloadMutation.isPending}
           errorMessage={errors.reload}
+          restoreFocusTo={reloadConfirmTrigger}
           onConfirm={() => reloadMutation.mutate()}
-          onCancel={() => setReloadConfirmOpen(false)}
+          onCancel={() => setReloadConfirmTrigger(null)}
         />
       )}
     </div>

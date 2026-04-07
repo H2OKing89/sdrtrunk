@@ -46,7 +46,7 @@ class EventControllerTest
         mMockEventService = mock(EventService.class);
         mMvc = MockMvcBuilders
                 .standaloneSetup(new EventController(mMockEventService))
-            .setControllerAdvice(new GlobalExceptionHandler())
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
@@ -89,5 +89,15 @@ class EventControllerTest
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void getEvents_negativeOffset_returns422() throws Exception
+    {
+        mMvc.perform(get("/api/v1/events")
+                        .param("offset", "-1")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.detail").value("offset must be non-negative"));
     }
 }

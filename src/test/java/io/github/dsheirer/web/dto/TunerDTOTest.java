@@ -43,6 +43,7 @@ class TunerDTOTest
             () -> assertTrue(value.contains("rtl-001")),
             () -> assertTrue(value.contains("RTL_2832")),
             () -> assertTrue(value.contains("RTL-SDR Blog V3")),
+            () -> assertTrue(value.contains("true") || value.contains("enabled")),
             () -> assertTrue(value.contains("RUNNING")),
             () -> assertTrue(value.contains("162550000"))
         );

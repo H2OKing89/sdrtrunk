@@ -4,6 +4,10 @@ const env = (globalThis as { process?: { env?: Record<string, string | undefined
 const username = env?.SDRTRUNK_WEB_USERNAME ?? 'tester'
 const password = env?.SDRTRUNK_WEB_PASSWORD ?? 'test-pass'
 
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 async function signIn(page: Page, redirectTo: string) {
   await page.goto(redirectTo)
   await expect(page).toHaveURL(/\/login/)
@@ -11,7 +15,7 @@ async function signIn(page: Page, redirectTo: string) {
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign In' }).click()
-  await expect(page).toHaveURL(new RegExp(`${redirectTo}$`))
+  await expect(page).toHaveURL(new RegExp(`${escapeRegex(redirectTo)}$`))
 }
 
 test('redirects to login and resumes the requested diagnostics route', async ({ page }) => {
@@ -65,7 +69,7 @@ test('dirty-guard editor routes render without data-router crashes', async ({ pa
   ]
 
   for (const route of routes) {
-    await page.getByRole('link', { name: route.navLabel, exact: true }).first().click()
+    await page.getByRole('link', { name: route.navLabel, exact: true }).click()
     await expect(page).toHaveURL(route.url)
     await expect(page.getByRole('heading', { name: route.heading })).toBeVisible()
     await expect(page.getByText('Something went wrong')).toHaveCount(0)

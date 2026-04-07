@@ -73,7 +73,7 @@ export function SpectrumControls({
           max="0.95"
           step="0.05"
           value={clampedSmoothing}
-          onChange={(e) => onSmoothingChange(Math.max(0, Math.min(0.95, Number(e.target.value))))}
+          onChange={(e) => onSmoothingChange(Number(e.target.value))}
           className="w-28 accent-cyan-400"
         />
         <span className="w-12 tabular-nums">{Math.round(clampedSmoothing * 100)}%</span>

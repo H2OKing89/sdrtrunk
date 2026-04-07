@@ -233,7 +233,9 @@ class MapControllerTest
                                   "zoom": 11
                                 }
                                 """))
-                .andExpect(status().isUnprocessableEntity());
+                                                                .andExpect(status().is(422))
+                                                                .andExpect(jsonPath("$.detail").exists())
+                                                                .andExpect(jsonPath("$.type").value("urn:sdrtrunk:error:validation"));
 
         verify(mMockMapEntityService, never()).updateMapView(any(MapViewSettingsDTO.class));
     }
@@ -251,7 +253,9 @@ class MapControllerTest
                                   "zoom": 31
                                 }
                                 """))
-                .andExpect(status().isUnprocessableEntity());
+                                                                .andExpect(status().is(422))
+                                                                .andExpect(jsonPath("$.detail").exists())
+                                                                .andExpect(jsonPath("$.type").value("urn:sdrtrunk:error:validation"));
 
         verify(mMockMapEntityService, never()).updateMapView(any(MapViewSettingsDTO.class));
     }

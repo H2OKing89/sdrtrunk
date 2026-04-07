@@ -24,6 +24,8 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import java.util.Set;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,74 +33,77 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AliasIdentifierDTOTest
 {
+    private static ValidatorFactory sValidatorFactory;
+    private static Validator sValidator;
+
+    @BeforeAll
+    static void setUpValidator()
+    {
+        sValidatorFactory = Validation.buildDefaultValidatorFactory();
+        sValidator = sValidatorFactory.getValidator();
+    }
+
+    @AfterAll
+    static void tearDownValidator()
+    {
+        if(sValidatorFactory != null)
+        {
+            sValidatorFactory.close();
+        }
+    }
+
     @Test
     void talkgroup_requiresProtocolAndValue()
     {
-        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
-        {
-            Validator validator = validatorFactory.getValidator();
-            AliasIdentifierDTO dto = new AliasIdentifierDTO();
-            dto.setType("TALKGROUP");
+        AliasIdentifierDTO dto = new AliasIdentifierDTO();
+        dto.setType("TALKGROUP");
 
-            Set<ConstraintViolation<AliasIdentifierDTO>> violations = validator.validate(dto);
+        Set<ConstraintViolation<AliasIdentifierDTO>> violations = sValidator.validate(dto);
 
-            assertFalse(violations.isEmpty());
-            assertTrue(violations.stream().anyMatch(violation ->
-                    violation.getMessage().contains("requires field(s): protocol, value")));
-        }
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(violation ->
+                violation.getMessage().contains("requires field(s): protocol, value")));
     }
 
     @Test
     void esn_requiresEsnField()
     {
-        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
-        {
-            Validator validator = validatorFactory.getValidator();
-            AliasIdentifierDTO dto = new AliasIdentifierDTO();
-            dto.setType("ESN");
+        AliasIdentifierDTO dto = new AliasIdentifierDTO();
+        dto.setType("ESN");
 
-            Set<ConstraintViolation<AliasIdentifierDTO>> violations = validator.validate(dto);
+        Set<ConstraintViolation<AliasIdentifierDTO>> violations = sValidator.validate(dto);
 
-            assertFalse(violations.isEmpty());
-            assertTrue(violations.stream().anyMatch(violation ->
-                    violation.getMessage().contains("requires field(s): esn")));
-        }
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(violation ->
+                violation.getMessage().contains("requires field(s): esn")));
     }
 
     @Test
     void talkgroupRange_requiresOrderedBounds()
     {
-        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
-        {
-            Validator validator = validatorFactory.getValidator();
-            AliasIdentifierDTO dto = new AliasIdentifierDTO();
-            dto.setType("TALKGROUP_RANGE");
-            dto.setProtocol("APCO25");
-            dto.setMinValue(200);
-            dto.setMaxValue(100);
+        AliasIdentifierDTO dto = new AliasIdentifierDTO();
+        dto.setType("TALKGROUP_RANGE");
+        dto.setProtocol("APCO25");
+        dto.setMinValue(200);
+        dto.setMaxValue(100);
 
-            Set<ConstraintViolation<AliasIdentifierDTO>> violations = validator.validate(dto);
+        Set<ConstraintViolation<AliasIdentifierDTO>> violations = sValidator.validate(dto);
 
-            assertFalse(violations.isEmpty());
-            assertTrue(violations.stream().anyMatch(violation ->
-                    violation.getMessage().contains("requires minValue <= maxValue")));
-        }
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(violation ->
+                violation.getMessage().contains("requires minValue <= maxValue")));
     }
 
     @Test
     void validTalkgroup_hasNoViolations()
     {
-        try(ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory())
-        {
-            Validator validator = validatorFactory.getValidator();
-            AliasIdentifierDTO dto = new AliasIdentifierDTO();
-            dto.setType("TALKGROUP");
-            dto.setProtocol("APCO25");
-            dto.setValue(1234);
+        AliasIdentifierDTO dto = new AliasIdentifierDTO();
+        dto.setType("TALKGROUP");
+        dto.setProtocol("APCO25");
+        dto.setValue(1234);
 
-            Set<ConstraintViolation<AliasIdentifierDTO>> violations = validator.validate(dto);
+        Set<ConstraintViolation<AliasIdentifierDTO>> violations = sValidator.validate(dto);
 
-            assertTrue(violations.isEmpty());
-        }
+        assertTrue(violations.isEmpty());
     }
 }

@@ -33,9 +33,9 @@ public class RadioReferenceLoginRequestDTO
     @JsonProperty("username")
     private String mUsername;
     @NotBlank
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, accessMode = Schema.AccessMode.WRITE_ONLY,
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, accessMode = Schema.AccessMode.WRITE_ONLY,
             description = "RadioReference password")
-        @JsonProperty(value = "password", access = JsonProperty.Access.WRITE_ONLY, required = true)
+    @JsonProperty(value = "password", access = JsonProperty.Access.WRITE_ONLY, required = true)
     private String mPassword;
     @JsonProperty("storeCredentials")
     private Boolean mStoreCredentials;

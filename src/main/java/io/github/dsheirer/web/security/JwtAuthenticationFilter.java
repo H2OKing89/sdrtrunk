@@ -54,7 +54,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
     private static final String QUERY_TOKEN_TYPE = "query";
     private static final String TYPE_CLAIM = "type";
     private static final long QUERY_TOKEN_MAX_REMAINING_MS = JwtService.QUERY_TOKEN_EXPIRY_MS;
-        private static final String VALIDATED_QUERY_CLAIMS_ATTRIBUTE =
+    private static final String VALIDATED_QUERY_CLAIMS_ATTRIBUTE =
             JwtAuthenticationFilter.class.getName() + ".validatedQueryClaims";
 
     private final JwtService mJwtService;
@@ -87,7 +87,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
                 Claims claims = (Claims)request.getAttribute(VALIDATED_QUERY_CLAIMS_ATTRIBUTE);
                 if(claims == null)
                 {
-                    claims = mJwtService.getClaims(token);
+                    claims = mJwtService.validateToken(token);
                 }
                 String username = claims.getSubject();
 

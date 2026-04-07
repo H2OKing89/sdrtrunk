@@ -224,12 +224,14 @@ public class PlaylistService
 
         Path cloned = resolveContainedPath(source.getParent(), filename);
 
-        if(Files.exists(cloned))
+        try
         {
-            throw new IllegalArgumentException("A playlist named '" + filename + "' already exists");
+            Files.copy(source, cloned, StandardCopyOption.COPY_ATTRIBUTES);
         }
-
-        Files.copy(source, cloned, StandardCopyOption.COPY_ATTRIBUTES);
+        catch(FileAlreadyExistsException e)
+        {
+            throw new IllegalArgumentException("A playlist named '" + filename + "' already exists", e);
+        }
 
         List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
         Path normalizedCloned = cloned.toAbsolutePath().normalize();

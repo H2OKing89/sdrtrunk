@@ -66,7 +66,7 @@ def main() -> None:
 
     if missing:
         print(
-            f"DESKTOP_GUI_DISSECTION.md references {len(missing)} path(s) that no longer exist:\n",
+            f"{doc_file} references {len(missing)} path(s) that no longer exist:\n",
             file=sys.stderr,
         )
         for p in missing:

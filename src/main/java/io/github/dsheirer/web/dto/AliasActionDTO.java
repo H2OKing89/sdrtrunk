@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.dto;
 
+import io.github.dsheirer.alias.action.AliasActionType;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import java.util.Locale;
@@ -65,13 +66,23 @@ public class AliasActionDTO
         }
 
         String normalizedType = type.trim().toUpperCase(Locale.ROOT);
+        AliasActionType actionType;
 
-        if("CLIP".equals(normalizedType))
+        try
+        {
+            actionType = AliasActionType.valueOf(normalizedType);
+        }
+        catch(IllegalArgumentException e)
+        {
+            return false;
+        }
+
+        if(actionType == AliasActionType.CLIP)
         {
             return path != null && !path.isBlank();
         }
 
-        if("SCRIPT".equals(normalizedType))
+        if(actionType == AliasActionType.SCRIPT)
         {
             return script != null && !script.isBlank();
         }

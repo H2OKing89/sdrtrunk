@@ -713,7 +713,10 @@ public class SDRTrunk implements Listener<TunerEvent>
             mUserPreferences.getSwingPreference().setDimension(CONTROLLER_PANEL_IDENTIFIER,
                 mControllerPanel.getSize());
         }
-        mJavaFxWindowManager.shutdown();
+        if(mJavaFxWindowManager != null)
+        {
+            mJavaFxWindowManager.shutdown();
+        }
         mLog.info("Stopping channels ...");
         mPlaylistManager.getChannelProcessingManager().shutdown();
         mAudioRecordingManager.stop();

@@ -43,11 +43,44 @@ class CorsOriginParserTest
     }
 
     @Test
+    void parseAllowedOrigins_singleOrigin_returnsSingleEntry()
+    {
+        assertArrayEquals(new String[]{"https://example.com"},
+                CorsOriginParser.parseAllowedOrigins("https://example.com"));
+        assertEquals("https://example.com",
+                CorsOriginParser.normalizeAllowedOrigins("https://example.com"));
+    }
+
+    @Test
     void normalizeAllowedOrigins_returnsStableCommaSeparatedList()
     {
         String normalized = CorsOriginParser.normalizeAllowedOrigins(
                 " http://127.0.0.1:5173 , http://localhost:5173, http://127.0.0.1:5173 ");
 
         assertEquals("http://127.0.0.1:5173,http://localhost:5173", normalized);
+    }
+
+        @Test
+        void normalizeAllowedOrigins_trailingSlash_isNormalized()
+        {
+        assertEquals("http://example.com",
+            CorsOriginParser.normalizeAllowedOrigins("http://example.com/"));
+        assertEquals("http://example.com",
+            CorsOriginParser.normalizeAllowedOrigins("http://example.com,http://example.com/"));
+        }
+
+    @Test
+    void parseAllowedOrigins_acceptsWildcard()
+    {
+        String[] origins = CorsOriginParser.parseAllowedOrigins("*");
+        assertArrayEquals(new String[]{"*"}, origins);
+    }
+
+    @Test
+    void parseAllowedOrigins_rejectsInvalidOrigins()
+    {
+        String[] origins = CorsOriginParser.parseAllowedOrigins(
+                "not-a-url,http://valid.example.com,ftp://other.com");
+        assertArrayEquals(new String[]{"http://valid.example.com"}, origins);
     }
 }

@@ -238,7 +238,8 @@ function ReportDownloads() {
     try {
       const blob = await diagnosticsApi.downloadProcessingReport()
       triggerDownload(blob, 'processing-report')
-    } catch {
+    } catch (error) {
+      console.error('downloadProcessing error', error)
       setErr('Failed to generate processing report')
     } finally {
       setProcessingBusy(false)
@@ -251,7 +252,8 @@ function ReportDownloads() {
     try {
       const blob = await diagnosticsApi.downloadThreadDump()
       triggerDownload(blob, 'thread-dump')
-    } catch {
+    } catch (error) {
+      console.error('downloadThreadDump error', error)
       setErr('Failed to generate thread dump')
     } finally {
       setThreadBusy(false)

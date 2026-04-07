@@ -29,7 +29,7 @@ export function useCallNotifications(enabled: boolean) {
     }
 
     new Notification('sdrtrunk — Channel Active', {
-      body: state.name ?? state.uuid ?? undefined,
+      body: state.name || undefined,
       tag: `sdrtrunk-channel-${state.uuid}`,
       silent: true,
     })

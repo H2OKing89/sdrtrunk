@@ -22,6 +22,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -77,19 +78,19 @@ public class ChannelRequestDTO
     public void setDecoderType(String decoderType) { this.decoderType = decoderType; }
 
     /** Decoder-specific configuration parameters. Keys and value types are decoder-specific; see {@code ChannelService.applyDecoderConfig()}. */
-    public Map<String, Object> getDecoderConfig() { return decoderConfig; }
+    public Map<String, Object> getDecoderConfig() { return Collections.unmodifiableMap(decoderConfig); }
     public void setDecoderConfig(Map<String, Object> decoderConfig) { this.decoderConfig = decoderConfig != null ? decoderConfig : new HashMap<>(); }
 
     /** List of auxiliary decoder type enum names (e.g. "APCO25_P1"). Unknown names are validated by {@link io.github.dsheirer.web.service.ChannelService} and will cause an {@link IllegalArgumentException} (HTTP 400) to be thrown. */
-    public List<String> getAuxiliaryDecoders() { return auxiliaryDecoders; }
+    public List<String> getAuxiliaryDecoders() { return Collections.unmodifiableList(auxiliaryDecoders); }
     public void setAuxiliaryDecoders(List<String> auxiliaryDecoders) { this.auxiliaryDecoders = auxiliaryDecoders != null ? auxiliaryDecoders : new ArrayList<>(); }
 
     /** List of recorder type enum names (e.g. "BASEBAND_AUDIO"). Unknown names are validated by {@link io.github.dsheirer.web.service.ChannelService} and will cause an {@link IllegalArgumentException} (HTTP 400) to be thrown. */
-    public List<String> getRecordingTypes() { return recordingTypes; }
+    public List<String> getRecordingTypes() { return Collections.unmodifiableList(recordingTypes); }
     public void setRecordingTypes(List<String> recordingTypes) { this.recordingTypes = recordingTypes != null ? recordingTypes : new ArrayList<>(); }
 
     /** List of event log type enum names (e.g. "CALL_EVENT"). Unknown names are validated by {@link io.github.dsheirer.web.service.ChannelService} and will cause an {@link IllegalArgumentException} (HTTP 400) to be thrown. */
-    public List<String> getEventLogTypes() { return eventLogTypes; }
+    public List<String> getEventLogTypes() { return Collections.unmodifiableList(eventLogTypes); }
     public void setEventLogTypes(List<String> eventLogTypes) { this.eventLogTypes = eventLogTypes != null ? eventLogTypes : new ArrayList<>(); }
 
     public Boolean getAutoStart() { return autoStart; }

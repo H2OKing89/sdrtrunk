@@ -63,4 +63,16 @@ class MapEntityDTOTest
         assertThrows(UnsupportedOperationException.class,
                 () -> dto.getTrackHistory().add(new MapTrackPointDTO(43.0, -76.0, 1234L)));
     }
+
+    @Test
+    void setTrackHistory_nullInput_remainsEmptyAndImmutable()
+    {
+        MapEntityDTO dto = new MapEntityDTO();
+
+        dto.setTrackHistory(null);
+
+        assertEquals(List.of(), dto.getTrackHistory());
+        assertThrows(UnsupportedOperationException.class,
+                () -> dto.getTrackHistory().add(new MapTrackPointDTO(43.0, -76.0, 1234L)));
+    }
 }

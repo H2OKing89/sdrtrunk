@@ -76,7 +76,7 @@ export const useStompStore = create<StompState>((set, get) => ({
     } catch (error) {
       set((currentState) => (
         isCurrentClient(currentState, client, generation)
-          ? { client: null, connected: false, connecting: false, generation: currentState.generation + 1 }
+          ? { client: null, connected: false, connecting: false, generation }
           : {}
       ))
       console.warn('STOMP activate error:', error)

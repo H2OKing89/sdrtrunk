@@ -21,6 +21,7 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.BroadcastConfigDTO;
 import io.github.dsheirer.web.dto.SetAliasListsRequest;
+import io.github.dsheirer.web.exception.BadRequestException;
 import io.github.dsheirer.web.service.BroadcastService;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
@@ -147,6 +148,13 @@ public class BroadcastController
         {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
-        return ResponseEntity.ok(mBroadcastService.setAliasListsForBroadcast(id, request.getAliasListNames()));
+
+        List<String> aliasListNames = request.getAliasListNames();
+        if(aliasListNames == null)
+        {
+            throw new BadRequestException("aliasListNames is required");
+        }
+
+        return ResponseEntity.ok(mBroadcastService.setAliasListsForBroadcast(id, aliasListNames));
     }
 }

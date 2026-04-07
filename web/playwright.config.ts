@@ -4,6 +4,7 @@ import { defineConfig, devices } from '@playwright/test'
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:18080'
 const shouldManageServer = process.env.PLAYWRIGHT_NO_WEBSERVER !== 'true'
+const baseUrlPort = new URL(baseURL).port || '18080'
 const javaToolOptions = [process.env.JAVA_TOOL_OPTIONS, '-Djava.awt.headless=true']
   .filter(Boolean)
   .join(' ')
@@ -31,7 +32,7 @@ export default defineConfig({
   ],
   webServer: shouldManageServer
     ? {
-        command: './gradlew run -Psdrtrunk.web.enabled=true -Psdrtrunk.web.auth.enabled=true -Psdrtrunk.web.port=18080',
+        command: `./gradlew run -Psdrtrunk.web.enabled=true -Psdrtrunk.web.auth.enabled=true -Psdrtrunk.web.port=${baseUrlPort}`,
         cwd: repoRoot,
         url: `${baseURL}/login`,
         reuseExistingServer: !process.env.CI,

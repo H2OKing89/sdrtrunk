@@ -127,7 +127,7 @@ public class ChannelMap
      * without auto-generating one.  Intended for playlist backfill checks.
      */
     @JsonIgnore
-    public boolean hasUuid()
+    public synchronized boolean hasUuid()
     {
         return mUuid != null && !mUuid.isBlank();
     }
@@ -138,7 +138,7 @@ public class ChannelMap
      * A {@code null} value clears the UUID. Invalid values are ignored when an existing UUID is
      * present, or replaced with a newly generated UUID when no UUID has been assigned yet.
      */
-    public void setUuid(String uuid)
+    public synchronized void setUuid(String uuid)
     {
         mUuid = UuidValidationUtils.validateAndSetUuid(uuid, mUuid, mLog, "ChannelMap");
     }

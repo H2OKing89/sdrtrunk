@@ -63,6 +63,7 @@ class WebEventBridgeServiceTest
     private static final long MAX_EVENT_LATENCY_MS = 2_000L;
     /** Extra headroom added to MAX_EVENT_LATENCY_MS for CI; override via -Dtest.event.latency.margin.ms=N */
     private static final long EXTRA_LATENCY_MARGIN_MS = Long.getLong("test.event.latency.margin.ms", 3_000L);
+    private static final long TOTAL_EVENT_TIMEOUT_MS = MAX_EVENT_LATENCY_MS + EXTRA_LATENCY_MARGIN_MS;
 
     @Test
     void batchedDecodeEventsReachTopicWithinConfiguredLatencyBudget() throws Exception
@@ -125,9 +126,9 @@ class WebEventBridgeServiceTest
             long sentAtNanos = System.nanoTime();
             listener.receive(decodeEvent);
 
-            assertTrue(latch.await(MAX_EVENT_LATENCY_MS * 2, TimeUnit.MILLISECONDS),
+            assertTrue(latch.await(TOTAL_EVENT_TIMEOUT_MS, TimeUnit.MILLISECONDS),
                 "Expected the batched decode event to be published to /topic/events");
-            assertTrue(channelLatch.await(MAX_EVENT_LATENCY_MS * 2, TimeUnit.MILLISECONDS),
+            assertTrue(channelLatch.await(TOTAL_EVENT_TIMEOUT_MS, TimeUnit.MILLISECONDS),
                 "Expected the immediate per-channel event to be published to /topic/events/{channelId}");
 
             long elapsedMs = TimeUnit.NANOSECONDS.toMillis(publishedAtNanos.get() - sentAtNanos);

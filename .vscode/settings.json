@@ -8,7 +8,7 @@
         {
             "name": "sdrtrunk-java25",
             "workingDirectory": "${workspaceFolder}",
-            "vmArgs": "--add-exports=javafx.base/com.sun.javafx.event=ALL-UNNAMED --add-modules=jdk.incubator.vector --add-modules=java.naming --enable-preview --sun-misc-unsafe-memory-access=allow -XX:+UseCompactObjectHeaders --enable-native-access=ALL-UNNAMED -Dnet.bytebuddy.experimental=true"
+            "vmArgs": "--add-exports=javafx.base/com.sun.javafx.event=ALL-UNNAMED --add-modules=jdk.incubator.vector,java.naming --enable-preview --sun-misc-unsafe-memory-access=allow -XX:+UseCompactObjectHeaders --enable-native-access=ALL-UNNAMED -Dnet.bytebuddy.experimental=true"
         }
     ],
     "java.test.defaultConfig": "sdrtrunk-java25"

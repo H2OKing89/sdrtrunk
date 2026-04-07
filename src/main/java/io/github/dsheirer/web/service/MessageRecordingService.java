@@ -208,7 +208,12 @@ public class MessageRecordingService
             return summary;
         }
 
-        return summary.substring(0, MAX_SUMMARY_LENGTH - 3) + "...";
+        int cutIndex = MAX_SUMMARY_LENGTH - 3;
+        if(cutIndex > 0 && Character.isHighSurrogate(summary.charAt(cutIndex - 1)))
+        {
+            cutIndex--;
+        }
+        return summary.substring(0, cutIndex) + "...";
     }
 
     private void runCleanup(String action, Path path, Runnable cleanup)

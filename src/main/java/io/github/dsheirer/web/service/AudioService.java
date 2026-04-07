@@ -35,6 +35,13 @@ import javax.sound.sampled.Mixer;
  *
  * <p>Device selection is persisted to {@link UserPreferences} and picked up automatically by
  * {@link io.github.dsheirer.audio.playback.AudioPlaybackManager} via the application event bus.
+ *
+ * <p><b>Device descriptor ID stability:</b> descriptor IDs are derived from
+ * {@link AudioPlaybackDeviceDescriptor#toString()} and are stable within a given JVM session
+ * as long as the available audio hardware does not change. They are <em>not</em> guaranteed to
+ * be stable across JVM restarts or when the system's audio hardware configuration changes.
+ * Clients should re-query the device list after a restart rather than persisting raw IDs across
+ * sessions.
  */
 public class AudioService
 {
@@ -168,6 +175,12 @@ public class AudioService
         String vendor = sanitizeIdentityPart(mixerInfo != null ? mixerInfo.getVendor() : null);
         String version = sanitizeIdentityPart(mixerInfo != null ? mixerInfo.getVersion() : null);
         int channels = descriptor.getAudioFormat() != null ? descriptor.getAudioFormat().getChannels() : -1;
+
+        if("unknown".equals(name) && "unknown".equals(vendor) && "unknown".equals(version))
+        {
+            return name + "|" + vendor + "|" + version + "|" + channels + "|"
+                    + Integer.toHexString(System.identityHashCode(descriptor));
+        }
 
         return name + "|" + vendor + "|" + version + "|" + channels;
     }

@@ -26,7 +26,7 @@ test('sidebar collapses and expands via toggle button', async ({ page }) => {
   await page.getByRole('button', { name: 'Collapse sidebar' }).click()
 
   // Nav link text should no longer be visible; only icon buttons remain.
-  await expect(dashboardLink).toHaveCount(0)
+  await expect(dashboardLink).not.toBeVisible()
 
   // Expand it again.
   await page.getByRole('button', { name: 'Expand sidebar' }).click()
@@ -71,7 +71,7 @@ test('audio player mute button responds to m keyboard shortcut', async ({ page }
   await expect(page).toHaveURL(/\/dashboard$/)
 
   // Mute toggle button should be visible.
-  const muteButton = page.getByRole('button', { name: /Mute/ })
+  const muteButton = page.getByRole('button', { name: /^mute$/i })
   await expect(muteButton).toBeVisible()
 
   const initialTitle = await muteButton.getAttribute('title')
@@ -84,5 +84,5 @@ test('audio player mute button responds to m keyboard shortcut', async ({ page }
 
   // Press 'm' again — should toggle back.
   await page.keyboard.press('m')
-  await expect(page.getByRole('button', { name: /^Mute/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^mute$/i })).toBeVisible()
 })

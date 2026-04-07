@@ -455,7 +455,7 @@ public class IntegrationService
                 }
             }
 
-            FxThreadHelper.runAndWait(() -> {
+            FxThreadHelper.runLater(() -> {
                 mPlaylistManager.getAliasModel().addAliasList(aliasListName);
 
                 if(!aliasesToCreate.isEmpty())

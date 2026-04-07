@@ -12,7 +12,21 @@ const MAX_CALLS = 80
 const MAX_EVENTS = 200
 
 function callKey(call: CallDTO) {
-  return `${call.channelUuid}|${call.channelName}|${call.event}|${call.eventType}|${call.protocol}|${call.from}|${call.to}|${call.details}|${call.frequencyHz}|${call.timeStart}|${call.timeslot}`
+  return JSON.stringify({
+    channelUuid: call.channelUuid ?? null,
+    channelName: call.channelName ?? null,
+    event: call.event,
+    eventType: call.eventType ?? null,
+    protocol: call.protocol ?? null,
+    from: call.from ?? null,
+    to: call.to ?? null,
+    details: call.details ?? null,
+    frequencyHz: call.frequencyHz ?? null,
+    timeStart: call.timeStart,
+    timeEnd: call.timeEnd,
+    duration: call.duration,
+    timeslot: call.timeslot ?? null,
+  })
 }
 
 function formatTime(ms: number) {

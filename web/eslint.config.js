@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url'
 const tsconfigRootDir = import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url))
 
 const typescriptRules = {
-  'react-hooks/rules-of-hooks': 'error',
-  'react-hooks/exhaustive-deps': 'warn',
+  ...tsPlugin.configs.recommended.rules,
+  ...reactHooks.configs['recommended-latest'].rules,
+  // Project-specific overrides (take precedence over recommended).
   '@typescript-eslint/no-explicit-any': 'warn',
   '@typescript-eslint/no-floating-promises': 'error',
 }

@@ -1,22 +1,22 @@
 ### JetBrains template
-.idea/
+/.idea/
 /classes*
 /product*
-out/
-.directory
-.settings
-.env
-data/
-logs/
-config/config.yaml
-config/.env
+/out/
+/.directory
+/.settings
+/.env
+/data/
+/logs/
+/config/config.yaml
+/config/.env
 
 ## File-based project format:
 *.iws
 *.iml
 
 # mpeltonen/sbt-idea plugin
-.idea_modules/
+/.idea_modules/
 
 ### Java template
 *.class
@@ -27,16 +27,16 @@ config/.env
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 ### Gradle template
-.gradle
+/.gradle
 /build/
 
 ### React / Vite frontend
-web/node_modules/
-web/dist/
-web/playwright-report/
-web/test-results/
-web/.env.local
-web/.env.*.local
+/web/node_modules/
+/web/dist/
+/web/playwright-report/
+/web/test-results/
+/web/.env.local
+/web/.env.*.local
 
 ### Local dev scripts
 /manage.sh
@@ -45,10 +45,10 @@ web/.env.*.local
 /bin/
 
 # Ignore Gradle GUI config
-gradle-app.setting
+/gradle-app.setting
 
 # Avoid ignoring Gradle wrapper jar file (.jar files are usually ignored)
 !gradle-wrapper.jar
 
 # Cache of project
-.gradletasknamecache
+/.gradletasknamecache

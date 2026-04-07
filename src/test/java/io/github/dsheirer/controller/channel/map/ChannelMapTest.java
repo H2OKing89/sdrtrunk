@@ -90,4 +90,15 @@ class ChannelMapTest
         channelMap.setUuid("9d746982-332f-4447-99cb-4b3f8b2e0054");
         assertTrue(channelMap.hasUuid());
     }
+
+    @Test
+    void getUuid_autoGeneratesOnFirstAccess()
+    {
+        ChannelMap channelMap = new ChannelMap();
+        // Fresh instance has no UUID set; getUuid() should auto-generate a valid one.
+        String auto = channelMap.getUuid();
+        assertNotNull(auto);
+        assertDoesNotThrow(() -> UUID.fromString(auto));
+        assertEquals(auto, channelMap.getUuid(), "repeated calls must return the same UUID");
+    }
 }

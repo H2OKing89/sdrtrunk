@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { eventsApi, type DecodeEventDTO } from '../api/client'
@@ -63,7 +63,18 @@ export function EventTable() {
   const [protocol, setProtocol] = useState('all')
   const [eventType, setEventType] = useState('all')
   const [sinceWindow, setSinceWindow] = useState<(typeof SINCE_WINDOWS)[number]['value']>('15m')
+  const [timeTick, setTimeTick] = useState(0)
   const deferredFilter = useDeferredValue(filterText.trim().toLowerCase())
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setTimeTick((current) => current + 1)
+    }, 5_000)
+
+    return () => {
+      window.clearInterval(intervalId)
+    }
+  }, [])
 
   const { data: retainedEvents = [], isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['events', 'history'],
@@ -104,10 +115,13 @@ export function EventTable() {
     [retainedEvents],
   )
 
-  const sinceMs = useMemo(() => resolveSinceMs(sinceWindow), [sinceWindow])
-  const filteredEvents = useMemo(() => retainedEvents.filter(event =>
-    matchesEventTextFilter(event, deferredFilter, scope, protocol, eventType, sinceMs),
-  ), [deferredFilter, eventType, protocol, retainedEvents, scope, sinceMs])
+  const sinceMs = useMemo(() => resolveSinceMs(sinceWindow), [sinceWindow, timeTick])
+
+  const filteredEvents = useMemo(() => {
+    return retainedEvents.filter(event =>
+      matchesEventTextFilter(event, deferredFilter, scope, protocol, eventType, sinceMs),
+    )
+  }, [deferredFilter, eventType, protocol, retainedEvents, scope, sinceMs])
   const stampedEvents = useMemo(() => stampEvents(filteredEvents), [filteredEvents])
 
   if (isLoading) {

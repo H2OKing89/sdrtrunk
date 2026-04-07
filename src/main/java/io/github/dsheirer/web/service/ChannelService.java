@@ -241,8 +241,9 @@ public class ChannelService
             }
             catch(ChannelException e)
             {
-                mLog.debug("Failed to stop channel '{}' before deletion; proceeding anyway",
+                mLog.warn("Failed to stop channel '{}' before deletion; channel will not be removed",
                         channel.getName(), e);
+                return false;
             }
         }
 

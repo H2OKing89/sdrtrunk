@@ -94,7 +94,7 @@ public class IconController
                 .orElseThrow(() -> new NoSuchElementException("No default icon configured"));
     }
 
-        @GetMapping(value = "/{name}/image", produces = {
+    @GetMapping(value = "/{name}/image", produces = {
             MediaType.IMAGE_PNG_VALUE,
             MediaType.IMAGE_GIF_VALUE,
             MediaType.IMAGE_JPEG_VALUE,

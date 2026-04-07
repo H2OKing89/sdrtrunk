@@ -65,6 +65,7 @@ public class MutationRateLimiter
 
         try
         {
+            // tokensPerSecond doubles as both the refill rate and the burst capacity
             return mBuckets.get(normalizedClientKey, TokenBucket::new).tryAcquire(tokensPerSecond);
         }
         catch(ExecutionException e)

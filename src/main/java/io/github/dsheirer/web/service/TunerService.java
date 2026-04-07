@@ -242,6 +242,10 @@ public class TunerService
 
     private void applyHardwareUpdates(DiscoveredTuner dt, TunerDTO req) throws SourceException
     {
+        if(dt.getTuner() == null || dt.getTuner().getTunerController() == null)
+        {
+            throw new SourceException("Tuner or tuner controller is not available");
+        }
         var controller = dt.getTuner().getTunerController();
 
         if(req.getFrequencyCorrection() != null)
@@ -468,6 +472,9 @@ public class TunerService
         }
         else if(dt.getTuner().getTunerController() instanceof RspTunerController rsp)
         {
+            boolean controlReadSuccess = true;
+            String controlReadErrorMessage = null;
+
             try
             {
                 dto.setLnaGain(rsp.getControlRsp().getLNA());
@@ -479,8 +486,8 @@ public class TunerService
                 dto.setLnaGain(null);
                 dto.setBasebandGainReduction(null);
                 dto.setAgcMode(null);
-                dto.setControlReadError(true);
-                dto.setControlReadErrorMessage(e.getMessage());
+                controlReadSuccess = false;
+                controlReadErrorMessage = e.getMessage();
                 LOGGER.warn("Transient RSP control read error ({}): {}",
                         e.getClass().getSimpleName(), e.getMessage(), e);
             }
@@ -490,8 +497,6 @@ public class TunerService
             {
                 try
                 {
-                    dto.setControlReadError(false);
-                    dto.setControlReadErrorMessage(null);
                     dto.setBiasTEnabled(rsp2.getControlRsp().isBiasT());
                     dto.setAntennaSelection(rsp2.getControlRsp().getAntennaSelection().name());
                 }
@@ -499,8 +504,11 @@ public class TunerService
                 {
                     dto.setBiasTEnabled(null);
                     dto.setAntennaSelection(null);
-                    dto.setControlReadError(true);
-                    dto.setControlReadErrorMessage(e.getMessage());
+                    controlReadSuccess = false;
+                    if(controlReadErrorMessage == null || controlReadErrorMessage.isBlank())
+                    {
+                        controlReadErrorMessage = e.getMessage();
+                    }
 
                     // Logged at WARN so repeated hardware initialisation failures are visible
                     // to operators without requiring debug-level logging enabled.
@@ -508,6 +516,9 @@ public class TunerService
                             e.getClass().getSimpleName(), e.getMessage(), e);
                 }
             }
+
+            dto.setControlReadError(!controlReadSuccess);
+            dto.setControlReadErrorMessage(controlReadSuccess ? null : controlReadErrorMessage);
         }
 
         return dto;

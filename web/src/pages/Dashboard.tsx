@@ -35,7 +35,7 @@ function createStableChannelId(channel: {
     channel.system,
     channel.site,
     channel.decoderType,
-    channel.frequencyList.join(','),
+    (channel.frequencyList ?? []).join(','),
     channel.processing ? 'processing' : 'idle',
   ].join('|')
 }

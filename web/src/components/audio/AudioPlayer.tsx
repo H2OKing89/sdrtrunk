@@ -148,6 +148,7 @@ export function AudioPlayer() {
       {/* Mute toggle */}
       <button
         onClick={() => setMuted(!muted)}
+        aria-label={muted ? 'Unmute' : 'Mute'}
         className="text-gray-400 hover:text-white transition-colors"
         title={muted ? 'Unmute (m)' : 'Mute (m)'}
       >

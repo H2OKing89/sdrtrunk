@@ -20,12 +20,17 @@
 package io.github.dsheirer.web;
 
 import java.util.Arrays;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Shared parser for comma-delimited CORS origin lists.
  */
 public final class CorsOriginParser
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CorsOriginParser.class);
+
     private CorsOriginParser()
     {
     }
@@ -37,16 +42,53 @@ public final class CorsOriginParser
             return new String[0];
         }
 
-        return Arrays.stream(rawOrigins.split(","))
+        String[] all = Arrays.stream(rawOrigins.split(","))
                 .map(String::trim)
                 .filter(origin -> !origin.isBlank())
-            .filter(origin -> origin.equals("*") || origin.matches("^https?://[^/]+$"))
-                .distinct()
+            .map(CorsOriginParser::normalizeOrigin)
                 .toArray(String[]::new);
+
+        List<String> accepted = Arrays.stream(all)
+            .filter(CorsOriginParser::isAllowedOrigin)
+                .distinct()
+                .toList();
+
+        List<String> rejected = Arrays.stream(all)
+            .filter(origin -> !isAllowedOrigin(origin))
+                .distinct()
+                .toList();
+
+        if(!rejected.isEmpty())
+        {
+            LOGGER.warn("Ignoring invalid CORS origin(s) — must be '*' or 'http(s)://host[:port]': {}", rejected);
+        }
+
+        return accepted.toArray(String[]::new);
     }
 
     public static String normalizeAllowedOrigins(String rawOrigins)
     {
         return String.join(",", parseAllowedOrigins(rawOrigins));
+    }
+
+    private static String normalizeOrigin(String origin)
+    {
+        if(origin.equals("*"))
+        {
+            return origin;
+        }
+
+        String normalized = origin;
+        while(normalized.endsWith("/"))
+        {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+
+        return normalized;
+    }
+
+    private static boolean isAllowedOrigin(String origin)
+    {
+        return origin.equals("*") || origin.matches("^https?://[^/]+$");
     }
 }

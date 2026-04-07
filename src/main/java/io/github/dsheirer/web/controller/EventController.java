@@ -67,7 +67,11 @@ public class EventController
         }
 
         int effectiveLimit = Math.min(limit, MAX_LIMIT);
-        int effectiveOffset = Math.max(0, offset);
+        if(offset < 0)
+        {
+            throw new IllegalArgumentException("offset must be non-negative");
+        }
+        int effectiveOffset = offset;
 
         // EventService.getEvents() returns an in-memory list bounded by the active decode event
         // history window (a fixed-size deque capped at a few thousand entries), so loading the

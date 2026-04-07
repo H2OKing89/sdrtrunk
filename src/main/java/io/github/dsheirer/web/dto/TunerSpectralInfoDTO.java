@@ -19,6 +19,9 @@
 
 package io.github.dsheirer.web.dto;
 
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
+
 /**
  * Describes the spectral stream available for a single tuner: center frequency, sample rate,
  * the number of FFT bins in each binary frame, and the current frame rate.
@@ -27,9 +30,13 @@ public class TunerSpectralInfoDTO
 {
     private String tunerId;
     private String tunerName;
+    @Min(0)
     private Long centerFrequencyHz;
+    @Positive
     private Double sampleRateHz;
+    @Positive
     private Integer binCount;
+    @Positive
     private Integer frameRate;
 
     public TunerSpectralInfoDTO()
@@ -74,10 +81,6 @@ public class TunerSpectralInfoDTO
 
     public void setCenterFrequencyHz(Long centerFrequencyHz)
     {
-        if(centerFrequencyHz != null && centerFrequencyHz < 0)
-        {
-            throw new IllegalArgumentException("centerFrequencyHz must be >= 0");
-        }
         this.centerFrequencyHz = centerFrequencyHz;
     }
 
@@ -88,10 +91,6 @@ public class TunerSpectralInfoDTO
 
     public void setSampleRateHz(Double sampleRateHz)
     {
-        if(sampleRateHz != null && sampleRateHz <= 0)
-        {
-            throw new IllegalArgumentException("sampleRateHz must be > 0");
-        }
         this.sampleRateHz = sampleRateHz;
     }
 
@@ -102,10 +101,6 @@ public class TunerSpectralInfoDTO
 
     public void setBinCount(Integer binCount)
     {
-        if(binCount != null && binCount <= 0)
-        {
-            throw new IllegalArgumentException("binCount must be > 0");
-        }
         this.binCount = binCount;
     }
 
@@ -116,10 +111,6 @@ public class TunerSpectralInfoDTO
 
     public void setFrameRate(Integer frameRate)
     {
-        if(frameRate != null && frameRate <= 0)
-        {
-            throw new IllegalArgumentException("frameRate must be > 0");
-        }
         this.frameRate = frameRate;
     }
 

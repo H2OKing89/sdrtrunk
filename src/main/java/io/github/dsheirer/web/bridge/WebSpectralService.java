@@ -184,11 +184,23 @@ public class WebSpectralService extends AbstractWebSocketHandler
                 return existing;
             }
 
-            TunerSessionGroup created = new TunerSessionGroup(id, tuner);
+            Tuner groupTuner = getTuner(id);
+            if(groupTuner == null)
+            {
+                return null;
+            }
+            TunerSessionGroup created = new TunerSessionGroup(id, groupTuner);
             created.start();
             created.addSession(session);
             return created;
         });
+
+        if(joined == null)
+        {
+            LOGGER.warn("Spectrum WebSocket: tuner '{}' disappeared before group creation — closing session {}", tunerId, session.getId());
+            session.close(CloseStatus.NOT_ACCEPTABLE.withReason("Tuner not found: " + tunerId));
+            return;
+        }
 
         LOGGER.debug("Spectrum WebSocket: session {} joined tuner '{}' ({} total)",
                 session.getId(), tunerId, joined.sessionCount());
@@ -451,7 +463,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
                         }
                         catch(IOException e)
                         {
-                            LOGGER.debug("Spectrum WebSocket: send failed on session {} — removing: {}",
+                            LOGGER.trace("Spectrum WebSocket: send failed on session {} — removing: {}",
                                     session.getId(), e.getMessage());
                             // Removal happens via afterConnectionClosed / handleTransportError
                         }
@@ -459,7 +471,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
                 }
                 catch(RejectedExecutionException e)
                 {
-                    LOGGER.debug("Spectrum WebSocket: dropped queued frame for session {} (send executor saturated)",
+                    LOGGER.trace("Spectrum WebSocket: dropped queued frame for session {} (send executor saturated)",
                             session.getId());
                 }
             }

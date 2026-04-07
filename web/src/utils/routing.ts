@@ -17,14 +17,29 @@ export function sanitizeRedirectPath(path: string | null): string {
   }
 
   try {
-    const decoded = decodeURIComponent(trimmed)
-    const decodedLower = decoded.toLowerCase()
-    if (!decoded.startsWith('/') || decoded.startsWith('//') || decoded.includes('\\') || decodedLower.includes('%5c')) {
+    let normalized = trimmed
+
+    for (let index = 0; index < 5; index += 1) {
+      const decoded = decodeURIComponent(normalized)
+      if (decoded === normalized) {
+        break
+      }
+      normalized = decoded
+    }
+
+    const normalizedLower = normalized.toLowerCase()
+    if (
+      !normalized.startsWith('/')
+      || normalized.startsWith('//')
+      || normalized.includes('\\')
+      || normalized.includes('%')
+      || normalizedLower.includes('%5c')
+    ) {
       return '/dashboard'
     }
+
+    return normalized
   } catch {
     return '/dashboard'
   }
-
-  return trimmed
 }

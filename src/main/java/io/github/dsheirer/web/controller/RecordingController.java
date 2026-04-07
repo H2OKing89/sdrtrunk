@@ -29,14 +29,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -84,21 +84,10 @@ public class RecordingController
     {
         Path path = mRecordingService.getRecordingPath(fileName);
         MediaType contentType = resolveRecordingMediaType(fileName);
-        long contentLength;
-
-        try
-        {
-            contentLength = Files.size(path);
-        }
-        catch(IOException e)
-        {
-            throw new UncheckedIOException("Failed to determine recording size for " + fileName, e);
-        }
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentDisposition(ContentDisposition.attachment().filename(fileName).build());
         headers.setContentType(contentType);
-        headers.setContentLength(contentLength);
 
         StreamingResponseBody body = (OutputStream out) -> Files.copy(path, out);
 
@@ -125,11 +114,6 @@ public class RecordingController
             @RequestParam("protocol") String protocol,
             HttpServletRequest request) throws IOException
     {
-        if(!mMutationRateLimiter.tryAcquire(request))
-        {
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
-        }
-
         if(file.isEmpty())
         {
             return ResponseEntity.badRequest().build();
@@ -137,7 +121,12 @@ public class RecordingController
 
         if(file.getSize() > MAX_DECODE_UPLOAD_BYTES)
         {
-            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
+            return ResponseEntity.status(HttpStatusCode.valueOf(413)).build();
+        }
+
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
 
         Path tempFile = Files.createTempFile("sdrtrunk-decode-", ".bits");

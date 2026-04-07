@@ -37,8 +37,8 @@ public class MapViewSettingsDTO
     @DecimalMax(value = "180.0", message = "longitude must be between -180.0 and 180.0")
     private Double longitude;
 
-    @Min(value = 0, message = "zoom must be between 0 and 22")
-    @Max(value = 22, message = "zoom must be between 0 and 22")
+    @Min(value = 1, message = "zoom must be between 1 and 16")
+    @Max(value = 16, message = "zoom must be between 1 and 16")
     private Integer zoom;
 
     public Double getLatitude()

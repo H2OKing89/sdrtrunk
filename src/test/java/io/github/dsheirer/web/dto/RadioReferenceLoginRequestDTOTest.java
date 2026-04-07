@@ -40,6 +40,8 @@ class RadioReferenceLoginRequestDTOTest
         assertFalse(rendered.contains("demo"), "full username must not appear in toString output");
         assertTrue(rendered.contains("[REDACTED]"), "password must be redacted");
         assertFalse(rendered.contains("super-secret"), "raw password must not appear in toString output");
+        assertTrue(rendered.contains("RadioReferenceLoginRequestDTO"));
+        assertTrue(rendered.toLowerCase().contains("storecredentials=true"));
     }
 
     @Test
@@ -59,6 +61,6 @@ class RadioReferenceLoginRequestDTOTest
 
         assertNotNull(emptyRendered);
         assertTrue(emptyRendered.contains("[REDACTED]"));
-        assertFalse(emptyRendered.contains("mPassword=''"));
+        assertFalse(emptyRendered.contains("=''"), "empty credential values must not be rendered literally");
     }
 }

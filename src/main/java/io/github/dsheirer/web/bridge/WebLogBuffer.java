@@ -117,7 +117,13 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
         synchronized(mBuffer)
         {
             snapshot = new ArrayList<>(mBuffer);
-            maxCount = Math.max(0, Math.min(count, Math.min(CAPACITY, snapshot.size())));
+            maxCount = Math.max(0, Math.min(count, snapshot.size()));
+        }
+
+        if(lowerFilter == null)
+        {
+            int start = Math.max(0, snapshot.size() - maxCount);
+            return new ArrayList<>(snapshot.subList(start, snapshot.size()));
         }
 
         List<String> result = new ArrayList<>(maxCount);

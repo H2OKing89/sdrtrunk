@@ -149,6 +149,93 @@ class ChannelControllerTest
     }
 
     @Test
+    void createChannel_returns201_whenAllowed() throws Exception
+    {
+        ChannelDTO channel = new ChannelDTO(1, "channel-1", "Dispatch",
+                "Test System", "Test Site", "Aliases", "P25 Phase 1", List.of(851_012_500L), false, false);
+        when(mMockChannelService.createChannel(any())).thenReturn(channel);
+
+        mMvc.perform(post("/api/v1/channels")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "name": "Dispatch",
+                                  "system": "Test System",
+                                  "site": "Test Site",
+                                  "aliasListName": "Aliases",
+                                  "frequencyHz": 851012500,
+                                  "decoderType": "P25_PHASE1",
+                                  "decoderConfig": {},
+                                  "auxiliaryDecoders": [],
+                                  "recordingTypes": [],
+                                  "eventLogTypes": [],
+                                  "autoStart": false
+                                }
+                                """))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void updateChannel_returns200_whenAllowed() throws Exception
+    {
+        ChannelDTO channel = new ChannelDTO(1, "channel-1", "Dispatch",
+                "Test System", "Test Site", "Aliases", "P25 Phase 1", List.of(851_012_500L), false, false);
+        when(mMockChannelService.updateChannel(eq("channel-1"), any())).thenReturn(Optional.of(channel));
+
+        mMvc.perform(put("/api/v1/channels/channel-1")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "name": "Dispatch",
+                                  "system": "Test System",
+                                  "site": "Test Site",
+                                  "aliasListName": "Aliases",
+                                  "frequencyHz": 851012500,
+                                  "decoderType": "P25_PHASE1",
+                                  "decoderConfig": {},
+                                  "auxiliaryDecoders": [],
+                                  "recordingTypes": [],
+                                  "eventLogTypes": [],
+                                  "autoStart": false
+                                }
+                                """))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void deleteChannel_returns204_whenAllowed() throws Exception
+    {
+        when(mMockChannelService.deleteChannel("channel-1")).thenReturn(true);
+
+        mMvc.perform(delete("/api/v1/channels/channel-1"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void stopChannel_returns200_whenAllowed() throws Exception
+    {
+        ChannelDTO channel = new ChannelDTO(1, "channel-1", "Dispatch",
+                "Test System", "Test Site", "Aliases", "P25 Phase 1", List.of(851_012_500L), false, false);
+        when(mMockChannelService.stopChannel("channel-1")).thenReturn(Optional.of(channel));
+
+        mMvc.perform(post("/api/v1/channels/channel-1/stop"))
+                .andExpect(status().isOk());
+
+        verify(mMockChannelService, times(1)).stopChannel(eq("channel-1"));
+    }
+
+        @Test
+        void stopChannel_returns404_whenNotFound() throws Exception
+        {
+                when(mMockChannelService.stopChannel("channel-1")).thenReturn(Optional.empty());
+
+                mMvc.perform(post("/api/v1/channels/channel-1/stop"))
+                                .andExpect(status().isNotFound());
+
+                verify(mMockChannelService, times(1)).stopChannel(eq("channel-1"));
+        }
+
+    @Test
     void startChannel_returns200_whenAllowed() throws Exception
     {
         ChannelDTO channel = new ChannelDTO(1, "channel-1", "Dispatch",

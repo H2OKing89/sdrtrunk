@@ -78,14 +78,14 @@ class MP3AudioConverterReuseTest
         List<byte[]> second = new ArrayList<>(converter.convert(List.of(sine880)));
         second.addAll(converter.flush());
 
-        assertFalse(first.isEmpty(), "first conversion of non-silent data should produce MP3 output");
-        assertFalse(second.isEmpty(), "second conversion of non-silent data should produce MP3 output");
+        assertTrue(first.size() > 0, "first conversion of non-silent data should produce MP3 output");
+        assertTrue(second.size() > 0, "second conversion of non-silent data should produce MP3 output");
 
         byte[] firstChunk = first.get(0);
         byte[] secondChunk = second.get(0);
 
-        assertTrue(firstChunk.length > 0, "first chunk must be non-empty");
-        assertTrue(secondChunk.length > 0, "second chunk must be non-empty");
+        assertTrue(firstChunk.length >= 2, "first chunk must be at least 2 bytes");
+        assertTrue(secondChunk.length >= 2, "second chunk must be at least 2 bytes");
         assertTrue((firstChunk[0] & 0xFF) == 0xFF && (firstChunk[1] & 0xE0) == 0xE0,
                 "first chunk should start with MP3 frame sync bits");
         assertTrue((secondChunk[0] & 0xFF) == 0xFF && (secondChunk[1] & 0xE0) == 0xE0,

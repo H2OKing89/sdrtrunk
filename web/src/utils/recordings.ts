@@ -31,10 +31,8 @@ export function mergeRecordingList(existing: RecordingDTO[] | undefined, incomin
 
   if (existingIndex >= 0) {
     next.splice(existingIndex, 1)
-    next.splice(findInsertIndex(next, incoming), 0, incoming)
-  } else {
-    next.splice(findInsertIndex(next, incoming), 0, incoming)
   }
+  next.splice(findInsertIndex(next, incoming), 0, incoming)
 
   return next
 }

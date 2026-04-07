@@ -109,3 +109,10 @@ The concrete `config/config.yaml` and `config/.env` files are intentionally giti
 
 ## VS Code Debugging
 This repository does not set `java.debug.settings.onBuildFailureProceed` in workspace settings. Developers who want VS Code to allow debugging past local Java 25 incubating-module warnings should enable `java.debug.settings.onBuildFailureProceed: true` in their personal User Settings, not in the shared workspace settings.
+
+## Java 25 Compatibility
+This project depends on the incubator Project Panama Vector API via `jdk.incubator.vector`, alongside `--enable-preview`.
+
+- JDK upgrades can break builds or tests when the incubator module or preview behavior changes.
+- CI and local runners should keep the Java module flags aligned with Gradle and the shared VS Code test config, including `--add-modules=jdk.incubator.vector,java.naming`.
+- Before moving to a newer JDK, run the Gradle test suite and verify the VS Code Java Test Runner configuration still matches the required preview, native-access, and ByteBuddy flags.

@@ -48,11 +48,10 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     public ThreadPoolTaskScheduler stompHeartbeatScheduler()
     {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(1);
+        scheduler.setPoolSize(2);
         scheduler.setThreadNamePrefix("stomp-heartbeat-");
         scheduler.setWaitForTasksToCompleteOnShutdown(true);
         scheduler.setAwaitTerminationSeconds(5);
-        scheduler.initialize();
         return scheduler;
     }
 

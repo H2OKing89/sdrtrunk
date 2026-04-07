@@ -10,6 +10,11 @@ import { useStompSubscription } from './useStompSubscription'
  * converted to ChannelStateDTO[]) is merged in once — only while the map is
  * still empty — so that the UI shows something before the first STOMP message
  * arrives.  Once STOMP has populated the map, the seed is ignored.
+ *
+ * @param seed - Optional initial snapshot. **Must be a stable reference**
+ *   (e.g. memoized or a module-level constant). Passing an inline array literal
+ *   or non-memoized value will cause the effect to fire on every render, but
+ *   the de-dup guard (`seededRef`) ensures the map is only seeded once.
  */
 export function useChannelState(
   seed: ChannelStateDTO[] = [],

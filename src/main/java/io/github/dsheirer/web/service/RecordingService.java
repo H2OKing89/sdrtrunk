@@ -23,7 +23,6 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.web.dto.RecordingDTO;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -114,7 +113,7 @@ public class RecordingService
             {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Symbolic links not allowed");
             }
-            Path realPath = candidate.toRealPath(LinkOption.NOFOLLOW_LINKS);
+            Path realPath = candidate.toRealPath();
             if(!realPath.startsWith(recordingDir))
             {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file name");

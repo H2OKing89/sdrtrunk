@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.CalibrationStatusDTO;
+import io.github.dsheirer.web.exception.BadRequestException;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.CalibrationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -140,7 +141,7 @@ public class CalibrationController
         if(!changeRequested)
         {
             mLog.debug("Calibration preference update requested with no preference changes");
-            return ResponseEntity.badRequest().build();
+            throw new BadRequestException("At least one preference must be provided");
         }
 
         return ResponseEntity.ok(mCalibrationService.updatePreferences(req.vectorEnabled(), req.hideDialog()));

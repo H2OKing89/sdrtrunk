@@ -31,6 +31,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.SynchronousQueue;
@@ -100,9 +101,9 @@ public class AudioController
     public AudioController(AudioService audioService, WebAudioService webAudioService,
                             MutationRateLimiter mutationRateLimiter)
     {
-        mAudioService = audioService;
-        mWebAudioService = webAudioService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mAudioService = Objects.requireNonNull(audioService, "audioService must not be null");
+        mWebAudioService = Objects.requireNonNull(webAudioService, "webAudioService must not be null");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter must not be null");
     }
 
     @PreDestroy

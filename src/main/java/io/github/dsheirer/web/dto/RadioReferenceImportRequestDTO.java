@@ -23,6 +23,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * RadioReference import request.
@@ -105,7 +107,8 @@ public class RadioReferenceImportRequestDTO
 
     public void setSiteIds(List<Integer> siteIds)
     {
-        mSiteIds = siteIds == null ? null : List.copyOf(siteIds.stream().filter(java.util.Objects::nonNull).toList());
+        mSiteIds = siteIds == null ? null : siteIds.stream().filter(Objects::nonNull)
+            .collect(Collectors.toUnmodifiableList());
     }
 
     public List<Integer> getTalkgroupIds()
@@ -115,7 +118,8 @@ public class RadioReferenceImportRequestDTO
 
     public void setTalkgroupIds(List<Integer> talkgroupIds)
     {
-        mTalkgroupIds = talkgroupIds == null ? null : List.copyOf(talkgroupIds.stream().filter(java.util.Objects::nonNull).toList());
+        mTalkgroupIds = talkgroupIds == null ? null : talkgroupIds.stream().filter(Objects::nonNull)
+            .collect(Collectors.toUnmodifiableList());
     }
 
     public Boolean getImportChannels()

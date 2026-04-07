@@ -66,11 +66,16 @@ async function refreshAccessToken() {
 function scheduleAuthRefresh(expiresInMs: number) {
   clearAuthRefreshTimer()
   // Refresh at 90% of token lifetime (10% window before expiry).
-  const delayMs = expiresInMs * 0.9
-  if (delayMs <= 0) return
-  authRefreshTimer = setTimeout(() => {
-    void refreshAccessToken()
-  }, Math.min(delayMs, MAX_TIMEOUT_MS))
+  const refreshAt = Date.now() + expiresInMs * 0.9
+  const scheduleNext = () => {
+    const remainingMs = refreshAt - Date.now()
+    if (remainingMs <= 0) {
+      void refreshAccessToken()
+      return
+    }
+    authRefreshTimer = setTimeout(scheduleNext, Math.min(remainingMs, MAX_TIMEOUT_MS))
+  }
+  scheduleNext()
 }
 
 export const useAuthStore = create<AuthState>((set) => ({

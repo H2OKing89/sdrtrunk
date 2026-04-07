@@ -81,6 +81,8 @@ public class ChannelController
         {
             return operation.execute()
                     .map(dto -> (ResponseEntity<?>) ResponseEntity.ok(dto))
+                    // Intentionally let NoSuchElementException escape so GlobalExceptionHandler
+                    // can render the standard 404 ProblemDetail for missing channels.
                     .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
         }
         catch(ChannelException e)
@@ -139,6 +141,8 @@ public class ChannelController
     @Operation(summary = "Get the retained decode-event history for a channel")
     public ResponseEntity<List<DecodeEventDTO>> getDecodeEventHistory(@PathVariable String uuid)
     {
+        mChannelService.getChannelByUuid(uuid)
+                .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
         return ResponseEntity.ok(mChannelService.getDecodeEventHistory(uuid));
     }
 
@@ -146,6 +150,8 @@ public class ChannelController
     @Operation(summary = "Get the retained message history for a channel")
     public ResponseEntity<List<MessageHistoryDTO>> getMessageHistory(@PathVariable String uuid)
     {
+        mChannelService.getChannelByUuid(uuid)
+                .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
         return ResponseEntity.ok(mChannelService.getMessageHistory(uuid));
     }
 

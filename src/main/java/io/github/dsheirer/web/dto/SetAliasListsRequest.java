@@ -36,11 +36,11 @@ public class SetAliasListsRequest
 
     public List<String> getAliasListNames()
     {
-        return Collections.unmodifiableList(mAliasListNames);
+        return mAliasListNames == null ? null : Collections.unmodifiableList(mAliasListNames);
     }
 
     public void setAliasListNames(List<String> aliasListNames)
     {
-        mAliasListNames = aliasListNames == null ? new ArrayList<>() : new ArrayList<>(aliasListNames);
+        mAliasListNames = aliasListNames == null ? null : new ArrayList<>(aliasListNames);
     }
 }

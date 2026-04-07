@@ -75,10 +75,47 @@ public class ChannelDTO
         this.enabled = enabled;
         this.processing = processing;
         this.autoStart = autoStart;
-        this.decoderConfig = decoderConfig != null ? Collections.unmodifiableMap(new LinkedHashMap<>(decoderConfig)) : null;
+        this.decoderConfig = decoderConfig != null ? deepCopyConfig(decoderConfig) : null;
         this.auxiliaryDecoders = auxiliaryDecoders != null ? Collections.unmodifiableList(new ArrayList<>(auxiliaryDecoders)) : null;
         this.recordingTypes = recordingTypes != null ? Collections.unmodifiableList(new ArrayList<>(recordingTypes)) : null;
         this.eventLogTypes = eventLogTypes != null ? Collections.unmodifiableList(new ArrayList<>(eventLogTypes)) : null;
+    }
+
+    private static Map<String, Object> deepCopyConfig(Map<String, Object> decoderConfig)
+    {
+        LinkedHashMap<String, Object> copy = new LinkedHashMap<>();
+
+        for(Map.Entry<String, Object> entry : decoderConfig.entrySet())
+        {
+            copy.put(entry.getKey(), deepCopyValue(entry.getValue()));
+        }
+
+        return Collections.unmodifiableMap(copy);
+    }
+
+    private static Object deepCopyValue(Object value)
+    {
+        if(value instanceof Map<?, ?> nestedMap)
+        {
+            LinkedHashMap<String, Object> nestedCopy = new LinkedHashMap<>();
+            for(Map.Entry<?, ?> entry : nestedMap.entrySet())
+            {
+                nestedCopy.put(String.valueOf(entry.getKey()), deepCopyValue(entry.getValue()));
+            }
+            return Collections.unmodifiableMap(nestedCopy);
+        }
+
+        if(value instanceof List<?> nestedList)
+        {
+            List<Object> nestedCopy = new ArrayList<>(nestedList.size());
+            for(Object item : nestedList)
+            {
+                nestedCopy.add(deepCopyValue(item));
+            }
+            return Collections.unmodifiableList(nestedCopy);
+        }
+
+        return value;
     }
 
     public int getId() { return id; }

@@ -37,9 +37,10 @@ class PreferenceUpdateRequestTest
         ResolvedSchema resolvedSchema = ModelConverters.getInstance()
                 .readAllAsResolvedSchema(PreferenceUpdateRequest.class);
 
+        assertNotNull(resolvedSchema, "ResolvedSchema must not be null");
+        assertNotNull(resolvedSchema.schema, "resolvedSchema.schema must not be null");
         assertTrue(Modifier.isPublic(PreferenceUpdateRequest.class.getModifiers()));
         assertNull(PreferenceUpdateRequest.class.getEnclosingClass());
-        assertNotNull(resolvedSchema.schema);
 
         Schema<?> requestSchema = resolvedSchema.referencedSchemas.get("PreferenceUpdateRequest");
         assertNotNull(requestSchema);

@@ -57,9 +57,9 @@ class SystemServiceTest
         SystemResourcesDTO dto = service.getResources();
 
         assertNotNull(dto);
-        assertTrue(dto.getHeapTotalMb() > 0, "heapTotalMb should be positive");
-        assertTrue(dto.getHeapUsedMb() >= 0, "heapUsedMb should be non-negative");
-        assertTrue(dto.getHeapUsedMb() <= dto.getHeapTotalMb(), "heapUsedMb must not exceed heapTotalMb");
+        assertTrue(dto.heapTotalMb() > 0, "heapTotalMb should be positive");
+        assertTrue(dto.heapUsedMb() >= 0, "heapUsedMb should be non-negative");
+        assertTrue(dto.heapUsedMb() <= dto.heapTotalMb(), "heapUsedMb must not exceed heapTotalMb");
     }
 
     private static void assertConstructorThrowsNull(PlaylistManager playlistManager,

@@ -29,7 +29,6 @@ import io.github.dsheirer.web.dto.SystemInfoDTO;
 import io.github.dsheirer.web.dto.SystemPathsDTO;
 import io.github.dsheirer.web.dto.SystemResourcesDTO;
 import io.github.dsheirer.web.dto.SystemStatusDTO;
-import jakarta.annotation.PostConstruct;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -45,7 +44,7 @@ public class SystemService
     private final TunerManager mTunerManager;
     private final UserPreferences mUserPreferences;
     private final ReentrantLock mReloadLock = new ReentrantLock();
-    private volatile long mStartTimeMs = System.currentTimeMillis();
+    private final long mStartTimeMs;
 
     public SystemService(PlaylistManager playlistManager,
                          TunerManager tunerManager,
@@ -54,17 +53,11 @@ public class SystemService
         mPlaylistManager = Objects.requireNonNull(playlistManager, "playlistManager must not be null");
         mTunerManager = Objects.requireNonNull(tunerManager, "tunerManager must not be null");
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
-    }
-
-    @PostConstruct
-    void initializeStartTime()
-    {
         mStartTimeMs = System.currentTimeMillis();
     }
 
     public SystemStatusDTO getStatus()
     {
-        ensureStartTimeInitialized();
         long uptimeSeconds = (System.currentTimeMillis() - mStartTimeMs) / 1000L;
         ResourceMetrics metrics = computeResourceMetrics();
 
@@ -81,7 +74,6 @@ public class SystemService
 
     public SystemInfoDTO getInfo()
     {
-        ensureStartTimeInitialized();
         String appName = SystemProperties.getInstance().getApplicationName();
         String os = System.getProperty("os.name") + " " + System.getProperty("os.version");
         String jvm = System.getProperty("java.version");
@@ -95,14 +87,6 @@ public class SystemService
         ResourceMetrics metrics = computeResourceMetrics();
         return new SystemResourcesDTO(metrics.cpuPercent(), metrics.heapUsedMb(), metrics.heapTotalMb(),
                 metrics.threadCount());
-    }
-
-    private void ensureStartTimeInitialized()
-    {
-        if(mStartTimeMs == 0)
-        {
-            mStartTimeMs = System.currentTimeMillis();
-        }
     }
 
     private ResourceMetrics computeResourceMetrics()

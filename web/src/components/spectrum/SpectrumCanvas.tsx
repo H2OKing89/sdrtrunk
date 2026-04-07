@@ -73,13 +73,11 @@ export function SpectrumCanvas({
 
       const { width: w, height: h, dpr } = sizeRef.current
       if (w <= 0 || h <= 0) {
-        rafRef.current = requestAnimationFrame(renderRef.current)
         return
       }
 
       const dbRange = maxDb - minDb
       if (dbRange <= 0) {
-        rafRef.current = requestAnimationFrame(renderRef.current)
         return
       }
 

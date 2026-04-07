@@ -37,7 +37,6 @@ import io.github.dsheirer.alias.id.broadcast.BroadcastChannel;
 import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.dto.BroadcastConfigDTO;
-import javafx.application.Platform;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -48,12 +47,15 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Service facade over {@link BroadcastModel}.
  */
 public class BroadcastService
 {
+    private static final Logger mLog = LoggerFactory.getLogger(BroadcastService.class);
     private final PlaylistManager mPlaylistManager;
 
     public BroadcastService(PlaylistManager playlistManager)
@@ -98,7 +100,6 @@ public class BroadcastService
     {
         BroadcastServerType type = parseBroadcastServerType(req.getType());
         BroadcastConfiguration config = newConfigForType(type);
-        config.setUuid(UUID.randomUUID().toString());
         String requestedName = req.getName() != null ? req.getName().trim() : null;
 
         if(requestedName != null && !requestedName.isBlank() && broadcastNameExists(requestedName))
@@ -106,26 +107,32 @@ public class BroadcastService
             throw new IllegalArgumentException("Broadcast configuration name already exists: " + requestedName);
         }
 
-        if(req.getName() != null && !req.getName().isBlank())
-        {
-            config.setName(requestedName);
-        }
-        if(req.getHost() != null && !req.getHost().isBlank())
-        {
-            config.setHost(req.getHost());
-        }
-        if(req.getPort() != null && req.getPort() >= 1 && req.getPort() <= 65535)
-        {
-            config.setPort(req.getPort());
-        }
-        config.setEnabled(req.isEnabled());
-        applyTypeSpecificUpdates(config, req);
+        AtomicReference<BroadcastConfigDTO> created = new AtomicReference<>();
+
         FxThreadHelper.runAndWait(() ->
         {
+            config.setUuid(UUID.randomUUID().toString());
+
+            if(req.getName() != null && !req.getName().isBlank())
+            {
+                config.setName(requestedName);
+            }
+            if(req.getHost() != null && !req.getHost().isBlank())
+            {
+                config.setHost(req.getHost());
+            }
+            if(req.getPort() != null && req.getPort() >= 1 && req.getPort() <= 65535)
+            {
+                config.setPort(req.getPort());
+            }
+
+            config.setEnabled(req.isEnabled());
+            applyTypeSpecificUpdates(config, req);
             mPlaylistManager.getBroadcastModel().addBroadcastConfiguration(config);
             mPlaylistManager.schedulePlaylistSave();
+            created.set(toDTO(config));
         });
-        return toDTO(config);
+        return created.get();
     }
 
     /**
@@ -139,40 +146,51 @@ public class BroadcastService
         {
             return Optional.empty();
         }
+
         BroadcastConfiguration config = match.get();
-        String previousName = config.getName();
         String requestedName = req.getName() != null ? req.getName().trim() : null;
+
         if(requestedName != null && !requestedName.isBlank())
         {
-            if((config.getName() == null || !requestedName.equals(config.getName()))
-                    && broadcastNameExists(requestedName, config.getUuid()))
+            if(broadcastNameExists(requestedName, uuid))
             {
                 throw new IllegalArgumentException("Broadcast configuration name already exists: " + requestedName);
             }
+        }
 
-            config.setName(requestedName);
-        }
-        if(req.getHost() != null && !req.getHost().isBlank())
-        {
-            config.setHost(req.getHost());
-        }
-        if(req.getPort() != null && req.getPort() >= 1 && req.getPort() <= 65535)
-        {
-            config.setPort(req.getPort());
-        }
-        config.setEnabled(req.isEnabled());
-        applyTypeSpecificUpdates(config, req);
+        AtomicReference<BroadcastConfigDTO> updated = new AtomicReference<>();
 
-        final String previousNameFinal = previousName;
         FxThreadHelper.runAndWait(() ->
         {
-            if(previousNameFinal != null && !previousNameFinal.equals(config.getName()))
+            String previousName = config.getName();
+
+            if(requestedName != null && !requestedName.isBlank())
             {
-                migrateBroadcastChannelAssignments(previousNameFinal, config.getName());
+                config.setName(requestedName);
             }
+
+            if(req.getHost() != null && !req.getHost().isBlank())
+            {
+                config.setHost(req.getHost());
+            }
+            if(req.getPort() != null && req.getPort() >= 1 && req.getPort() <= 65535)
+            {
+                config.setPort(req.getPort());
+            }
+
+            config.setEnabled(req.isEnabled());
+            applyTypeSpecificUpdates(config, req);
+
+            if(previousName != null && !previousName.equals(config.getName()))
+            {
+                migrateBroadcastChannelAssignments(previousName, config.getName());
+            }
+
             mPlaylistManager.schedulePlaylistSave();
+            updated.set(toDTO(config));
         });
-        return Optional.of(toDTO(config));
+
+        return Optional.ofNullable(updated.get());
     }
 
     public boolean deleteBroadcastConfig(String uuid)
@@ -182,11 +200,22 @@ public class BroadcastService
         {
             return false;
         }
-        String broadcastName = match.get().getName();
+
+        BroadcastConfiguration config = match.get();
+
         FxThreadHelper.runAndWait(() ->
         {
-            removeBroadcastChannelAssignments(broadcastName);
-            mPlaylistManager.getBroadcastModel().removeBroadcastConfiguration(match.get());
+            String broadcastName = config.getName();
+            if(broadcastName == null || broadcastName.isBlank())
+            {
+                mLog.warn("Deleting broadcast configuration '{}' with null/blank name", config.getUuid());
+            }
+            else
+            {
+                removeBroadcastChannelAssignments(broadcastName);
+            }
+
+            mPlaylistManager.getBroadcastModel().removeBroadcastConfiguration(config);
             mPlaylistManager.schedulePlaylistSave();
         });
         return true;
@@ -287,6 +316,10 @@ public class BroadcastService
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Updates alias routing IDs after a broadcast configuration rename.
+     * Callers are expected to invoke this method on the JavaFX application thread.
+     */
     private void migrateBroadcastChannelAssignments(String previousName, String currentName)
     {
         if(previousName == null || currentName == null || previousName.equals(currentName))
@@ -294,27 +327,15 @@ public class BroadcastService
             return;
         }
 
-        Runnable migration = () ->
+        for(Alias alias : List.copyOf(mPlaylistManager.getAliasModel().getAliases()))
         {
-            for(Alias alias : List.copyOf(mPlaylistManager.getAliasModel().getAliases()))
+            for(AliasID id : alias.getAliasIdentifiers())
             {
-                for(AliasID id : alias.getAliasIdentifiers())
+                if(id instanceof BroadcastChannel broadcastChannel && previousName.equals(broadcastChannel.getChannelName()))
                 {
-                    if(id instanceof BroadcastChannel broadcastChannel && previousName.equals(broadcastChannel.getChannelName()))
-                    {
-                        broadcastChannel.setChannelName(currentName);
-                    }
+                    broadcastChannel.setChannelName(currentName);
                 }
             }
-        };
-
-        if(Platform.isFxApplicationThread())
-        {
-            migration.run();
-        }
-        else
-        {
-            FxThreadHelper.runAndWait(migration);
         }
     }
 
@@ -354,23 +375,36 @@ public class BroadcastService
 
     private boolean broadcastNameExists(String requestedName, String excludedUuid)
     {
-        return List.copyOf(mPlaylistManager.getBroadcastModel().getBroadcastConfigurations())
-                .stream()
-                .filter(config -> excludedUuid == null || !excludedUuid.equals(config.getUuid()))
-                .map(BroadcastConfiguration::getName)
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .anyMatch(existingName -> existingName.equalsIgnoreCase(requestedName));
+        AtomicReference<Boolean> exists = new AtomicReference<>(false);
+
+        FxThreadHelper.runAndWait(() -> exists.set(List.copyOf(mPlaylistManager.getBroadcastModel()
+                .getBroadcastConfigurations())
+            .stream()
+            .filter(config -> excludedUuid == null || !excludedUuid.equals(config.getUuid()))
+            .map(BroadcastConfiguration::getName)
+            .filter(Objects::nonNull)
+            .map(String::trim)
+            .anyMatch(existingName -> existingName.equalsIgnoreCase(requestedName))));
+
+        return exists.get();
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private Optional<BroadcastConfiguration> findByUuid(String uuid)
     {
-        return List.copyOf(mPlaylistManager.getBroadcastModel().getBroadcastConfigurations())
+        if(uuid == null)
+        {
+            return Optional.empty();
+        }
+
+        AtomicReference<Optional<BroadcastConfiguration>> match = new AtomicReference<>(Optional.empty());
+        FxThreadHelper.runAndWait(() -> match.set(List.copyOf(mPlaylistManager.getBroadcastModel()
+                        .getBroadcastConfigurations())
                 .stream()
                 .filter(c -> uuid.equals(c.getUuid()))
-                .findFirst();
+                .findFirst()));
+        return match.get();
     }
 
     private BroadcastServerType parseBroadcastServerType(String typeName)

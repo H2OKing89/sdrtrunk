@@ -41,6 +41,11 @@ describe('isSystemStatusDTO', () => {
     expect(isSystemStatusDTO({ ...VALID_STATUS, activeChannels: null })).toBe(false)
   })
 
+  it('rejects when a required field is undefined', () => {
+    const { heapUsedMb: _removed, ...rest } = VALID_STATUS
+    expect(isSystemStatusDTO(rest)).toBe(false)
+  })
+
   it('rejects an array', () => {
     expect(isSystemStatusDTO([VALID_STATUS])).toBe(false)
   })

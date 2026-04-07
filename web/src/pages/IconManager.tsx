@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { cloneElement, isValidElement, useEffect, useId, useMemo, useReducer, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, iconsApi, type IconDTO, type UpdateIconRequest } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
@@ -12,6 +12,27 @@ interface IconDraft {
   file: File | null
   setAsDefault: boolean
 }
+
+interface ConfirmingIconState {
+  icon: IconDTO
+  trigger: HTMLElement | null
+}
+
+interface IconManagerState {
+  searchTerm: string
+  selectedIconName: string | null
+  editorMode: EditorMode
+  draft: IconDraft
+  mutationError: string | null
+  confirmingIcon: ConfirmingIconState | null
+  previewUrls: Record<string, string>
+  draftPreviewUrl: string | null
+}
+
+type IconManagerAction =
+  | { type: 'patch'; value: Partial<IconManagerState> }
+  | { type: 'setDraft'; value: IconDraft }
+  | { type: 'patchDraft'; value: Partial<IconDraft> }
 
 function createEmptyDraft(): IconDraft {
   return {
@@ -28,6 +49,32 @@ function createEditDraft(icon: IconDTO): IconDraft {
     name: icon.name,
     file: null,
     setAsDefault: icon.defaultIcon,
+  }
+}
+
+function createInitialIconManagerState(): IconManagerState {
+  return {
+    searchTerm: '',
+    selectedIconName: null,
+    editorMode: 'view',
+    draft: createEmptyDraft(),
+    mutationError: null,
+    confirmingIcon: null,
+    previewUrls: {},
+    draftPreviewUrl: null,
+  }
+}
+
+function iconManagerReducer(state: IconManagerState, action: IconManagerAction): IconManagerState {
+  switch (action.type) {
+    case 'patch':
+      return { ...state, ...action.value }
+    case 'setDraft':
+      return { ...state, draft: action.value }
+    case 'patchDraft':
+      return { ...state, draft: { ...state.draft, ...action.value } }
+    default:
+      return state
   }
 }
 
@@ -82,15 +129,19 @@ function matchesSearch(icon: IconDTO, query: string) {
 
 export function IconManager() {
   const queryClient = useQueryClient()
-  const [searchTerm, setSearchTerm] = useState('')
-  const [selectedIconName, setSelectedIconName] = useState<string | null>(null)
-  const [editorMode, setEditorMode] = useState<EditorMode>('view')
-  const [draft, setDraft] = useState<IconDraft>(createEmptyDraft())
-  const [mutationError, setMutationError] = useState<string | null>(null)
-  const [confirmingIcon, setConfirmingIcon] = useState<{ icon: IconDTO; trigger: HTMLElement | null } | null>(null)
-  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
-  const [draftPreviewUrl, setDraftPreviewUrl] = useState<string | null>(null)
+  const [state, dispatch] = useReducer(iconManagerReducer, undefined, createInitialIconManagerState)
   const createdUrlsRef = useRef<string[]>([])
+
+  const {
+    searchTerm,
+    selectedIconName,
+    editorMode,
+    draft,
+    mutationError,
+    confirmingIcon,
+    previewUrls,
+    draftPreviewUrl,
+  } = state
 
   const { data: icons = [], isLoading, error } = useQuery({
     queryKey: ['icons'],
@@ -121,7 +172,7 @@ export function IconManager() {
       return
     }
 
-    setSelectedIconName(icons[0]?.name ?? null)
+    dispatch({ type: 'patch', value: { selectedIconName: icons[0]?.name ?? null } })
   }, [editorMode, icons, selectedIconName])
 
   useEffect(() => {
@@ -132,7 +183,7 @@ export function IconManager() {
 
     if (icons.length === 0) {
       revokeCreatedUrls()
-      setPreviewUrls({})
+      dispatch({ type: 'patch', value: { previewUrls: {} } })
       return
     }
 
@@ -175,7 +226,7 @@ export function IconManager() {
       }
 
       if (active) {
-        setPreviewUrls(next)
+        dispatch({ type: 'patch', value: { previewUrls: next } })
       }
     })()
 
@@ -187,12 +238,12 @@ export function IconManager() {
 
   useEffect(() => {
     if (!draft.file) {
-      setDraftPreviewUrl(null)
+      dispatch({ type: 'patch', value: { draftPreviewUrl: null } })
       return
     }
 
     const objectUrl = URL.createObjectURL(draft.file)
-    setDraftPreviewUrl(objectUrl)
+    dispatch({ type: 'patch', value: { draftPreviewUrl: objectUrl } })
 
     return () => {
       URL.revokeObjectURL(objectUrl)
@@ -202,92 +253,88 @@ export function IconManager() {
   const createMutation = useMutation({
     mutationFn: ({ name, file, setAsDefault }: { name: string; file: File; setAsDefault: boolean }) =>
       iconsApi.create({ name, file, setAsDefault }),
-    onMutate: () => setMutationError(null),
+    onMutate: () => dispatch({ type: 'patch', value: { mutationError: null } }),
     onSuccess: (icon) => {
       void queryClient.invalidateQueries({ queryKey: ['icons'] })
-      setSelectedIconName(icon.name)
-      setEditorMode('view')
-      setDraft(createEmptyDraft())
+      dispatch({
+        type: 'patch',
+        value: { selectedIconName: icon.name, editorMode: 'view', draft: createEmptyDraft() },
+      })
     },
     onError: (errorValue: unknown) => {
-      setMutationError(getApiErrorMessage(errorValue, 'Failed to upload icon.'))
+      dispatch({ type: 'patch', value: { mutationError: getApiErrorMessage(errorValue, 'Failed to upload icon.') } })
     },
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ name, request }: { name: string; request: UpdateIconRequest }) =>
       iconsApi.update(name, request),
-    onMutate: () => setMutationError(null),
+    onMutate: () => dispatch({ type: 'patch', value: { mutationError: null } }),
     onSuccess: (icon) => {
       void queryClient.invalidateQueries({ queryKey: ['icons'] })
-      setSelectedIconName(icon.name)
-      setEditorMode('view')
-      setDraft(createEmptyDraft())
+      dispatch({
+        type: 'patch',
+        value: { selectedIconName: icon.name, editorMode: 'view', draft: createEmptyDraft() },
+      })
     },
     onError: (errorValue: unknown) => {
-      setMutationError(getApiErrorMessage(errorValue, 'Failed to update icon.'))
+      dispatch({ type: 'patch', value: { mutationError: getApiErrorMessage(errorValue, 'Failed to update icon.') } })
     },
   })
 
   const setDefaultMutation = useMutation({
     mutationFn: (name: string) => iconsApi.setDefault(name),
-    onMutate: () => setMutationError(null),
+    onMutate: () => dispatch({ type: 'patch', value: { mutationError: null } }),
     onSuccess: (icon) => {
       void queryClient.invalidateQueries({ queryKey: ['icons'] })
-      setSelectedIconName(icon.name)
-      setEditorMode('view')
+      dispatch({ type: 'patch', value: { selectedIconName: icon.name, editorMode: 'view' } })
     },
     onError: (errorValue: unknown) => {
-      setMutationError(getApiErrorMessage(errorValue, 'Failed to set default icon.'))
+      dispatch({ type: 'patch', value: { mutationError: getApiErrorMessage(errorValue, 'Failed to set default icon.') } })
     },
   })
 
   const deleteMutation = useMutation({
     mutationFn: (name: string) => iconsApi.delete(name),
-    onMutate: () => setMutationError(null),
+    onMutate: () => dispatch({ type: 'patch', value: { mutationError: null } }),
     onSuccess: (_value, deletedName) => {
       void queryClient.invalidateQueries({ queryKey: ['icons'] })
       if (selectedIconName === deletedName) {
-        setSelectedIconName(null)
-        setEditorMode('view')
+        dispatch({ type: 'patch', value: { selectedIconName: null, editorMode: 'view' } })
       }
-      setConfirmingIcon(null)
+      dispatch({ type: 'patch', value: { confirmingIcon: null } })
     },
     onError: (errorValue: unknown) => {
-      setMutationError(getApiErrorMessage(errorValue, 'Failed to delete icon.'))
+      dispatch({ type: 'patch', value: { mutationError: getApiErrorMessage(errorValue, 'Failed to delete icon.') } })
     },
   })
 
   function selectIcon(icon: IconDTO) {
-    setSelectedIconName(icon.name)
-    setEditorMode('view')
-    setDraft(createEmptyDraft())
-    setMutationError(null)
+    dispatch({
+      type: 'patch',
+      value: { selectedIconName: icon.name, editorMode: 'view', draft: createEmptyDraft(), mutationError: null },
+    })
   }
 
   function startCreate() {
-    setEditorMode('create')
-    setDraft(createEmptyDraft())
-    setMutationError(null)
+    dispatch({ type: 'patch', value: { editorMode: 'create', draft: createEmptyDraft(), mutationError: null } })
   }
 
   function startEdit(icon: IconDTO) {
-    setSelectedIconName(icon.name)
-    setEditorMode('edit')
-    setDraft(createEditDraft(icon))
-    setMutationError(null)
+    dispatch({
+      type: 'patch',
+      value: { selectedIconName: icon.name, editorMode: 'edit', draft: createEditDraft(icon), mutationError: null },
+    })
   }
 
   function resetDraft() {
     if (editorMode === 'edit' && selectedIcon) {
-      setDraft(createEditDraft(selectedIcon))
-      setMutationError(null)
+      dispatch({ type: 'patch', value: { draft: createEditDraft(selectedIcon), mutationError: null } })
       return
     }
 
     if (editorMode === 'create') {
-      setDraft(createEmptyDraft())
-      setMutationError(null)
+      dispatch({ type: 'patch', value: { draft: createEmptyDraft(), mutationError: null } })
     }
   }
 
@@ -295,13 +342,13 @@ export function IconManager() {
     const trimmedName = draft.name.trim()
 
     if (!trimmedName) {
-      setMutationError('Icon name is required.')
+      dispatch({ type: 'patch', value: { mutationError: 'Icon name is required.' } })
       return
     }
 
     if (editorMode === 'create') {
       if (!draft.file) {
-        setMutationError('Choose an image file to upload.')
+        dispatch({ type: 'patch', value: { mutationError: 'Choose an image file to upload.' } })
         return
       }
 
@@ -317,7 +364,7 @@ export function IconManager() {
       const renamed = trimmedName !== draft.originalName
 
       if (!renamed && !draft.file) {
-        setMutationError('Change the name or choose a replacement image.')
+        dispatch({ type: 'patch', value: { mutationError: 'Change the name or choose a replacement image.' } })
         return
       }
 
@@ -332,7 +379,7 @@ export function IconManager() {
   }
 
   function handleDelete(icon: IconDTO, trigger: HTMLButtonElement | null) {
-    setConfirmingIcon({ icon, trigger })
+    dispatch({ type: 'patch', value: { confirmingIcon: { icon, trigger } } })
   }
 
   function handleConfirmDelete() {
@@ -348,7 +395,7 @@ export function IconManager() {
       return
     }
 
-    setConfirmingIcon(null)
+    dispatch({ type: 'patch', value: { confirmingIcon: null } })
   }
 
   const pendingDefaultName = setDefaultMutation.isPending ? setDefaultMutation.variables : null
@@ -377,7 +424,7 @@ export function IconManager() {
         <div className="flex flex-wrap gap-2 xl:justify-end">
           <input
             value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
+            onChange={(event) => dispatch({ type: 'patch', value: { searchTerm: event.target.value } })}
             placeholder="Search icon names or paths…"
             className="min-w-72 rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
           />
@@ -490,7 +537,7 @@ export function IconManager() {
                 <Field label="Icon Name *">
                   <input
                     value={draft.name}
-                    onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                    onChange={(event) => dispatch({ type: 'patchDraft', value: { name: event.target.value } })}
                     className="w-full rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
                   />
                 </Field>
@@ -499,7 +546,7 @@ export function IconManager() {
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/gif"
-                    onChange={(event) => setDraft((current) => ({ ...current, file: event.target.files?.[0] ?? null }))}
+                    onChange={(event) => dispatch({ type: 'patchDraft', value: { file: event.target.files?.[0] ?? null } })}
                     className="block w-full text-sm text-gray-300 file:mr-3 file:rounded file:border-0 file:bg-blue-900 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-blue-800"
                   />
                 </Field>
@@ -514,7 +561,7 @@ export function IconManager() {
                     <input
                       type="checkbox"
                       checked={draft.setAsDefault}
-                      onChange={(event) => setDraft((current) => ({ ...current, setAsDefault: event.target.checked }))}
+                      onChange={(event) => dispatch({ type: 'patchDraft', value: { setAsDefault: event.target.checked } })}
                       className="mt-0.5 h-4 w-4 rounded"
                     />
                     <span>
@@ -548,9 +595,7 @@ export function IconManager() {
                 </button>
                 <button
                   onClick={() => {
-                    setEditorMode('view')
-                    setDraft(createEmptyDraft())
-                    setMutationError(null)
+                    dispatch({ type: 'patch', value: { editorMode: 'view', draft: createEmptyDraft(), mutationError: null } })
                   }}
                   className="rounded bg-gray-800 px-4 py-2 text-sm text-white transition-colors hover:bg-gray-700"
                 >
@@ -668,11 +713,14 @@ function SummaryCard({ label, value }: { label: string; value: string }) {
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: React.ReactElement<{ id?: string }> }) {
+  const id = useId()
   return (
-    <label className="block space-y-1">
+    <label htmlFor={id} className="block space-y-1">
       <span className="text-xs text-gray-400">{label}</span>
-      {children}
+      {isValidElement<{ id?: string }>(children)
+        ? cloneElement(children, { id })
+        : children}
     </label>
   )
 }

@@ -14,12 +14,12 @@ function isNullableString(value: unknown): value is string | null {
 
 /** Returns true when lat is a finite number within the valid geographic range [-90, 90]. */
 function isLatitudeInRange(lat: number): boolean {
-  return Number.isFinite(lat) && lat >= -90 && lat <= 90
+  return lat >= -90 && lat <= 90
 }
 
 /** Returns true when lon is a finite number within the valid geographic range [-180, 180]. */
 function isLongitudeInRange(lon: number): boolean {
-  return Number.isFinite(lon) && lon >= -180 && lon <= 180
+  return lon >= -180 && lon <= 180
 }
 
 function isMapTrackPoint(value: unknown): value is MapTrackPointDTO {
@@ -53,6 +53,7 @@ export function isMapEntityPayload(value: unknown): value is MapEntityDTO {
     && isNullableFiniteNumber(entity.longitude)
     && (entity.longitude === null || isLongitudeInRange(entity.longitude as number))
     && isFiniteNumber(entity.lastSeen)
+    && (entity.lastSeen as number) >= 0
     && isNullableString(entity.protocol)
     && isNullableString(entity.aliasColor)
     && isNullableString(entity.aliasIcon)

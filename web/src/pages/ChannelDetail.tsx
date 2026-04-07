@@ -33,14 +33,14 @@ export function eventKey(event: DecodeEventDTO) {
 }
 
 function messageHistoryKey(message: MessageHistoryDTO) {
-  return [
-    Number.isFinite(message.timestamp) ? message.timestamp : 'na',
-    message.protocol,
-    message.valid,
-    message.timeslot,
-    message.summary,
-    JSON.stringify(message.identifiers),
-  ].join('|')
+  return JSON.stringify({
+    timestamp: Number.isFinite(message.timestamp) ? message.timestamp : null,
+    protocol: message.protocol ?? null,
+    valid: message.valid,
+    timeslot: message.timeslot,
+    summary: message.summary,
+    identifiers: message.identifiers,
+  })
 }
 
 // Matches RFC 9562 UUID versions 1–8.
@@ -94,6 +94,7 @@ export function ChannelDetail() {
   const [signal, setSignal] = useState<SignalQualityDTO | null>(null)
   const [processingOverride, setProcessingOverride] = useState<boolean | null>(null)
   const [historySeeded, setHistorySeeded] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   // Shared ref so ChannelEditor can advertise dirty state and the delete mutation
   // can clear it before programmatic navigation, preventing a spurious blocker dialog.
   const editorIsDirtyRef = useRef(false)
@@ -301,8 +302,8 @@ export function ChannelDetail() {
           )}
           <button
             onClick={() => {
-              if (supportsUuidActions && window.confirm(`Delete channel "${channel.name}"?`)) {
-                deleteMutation.mutate(uuid)
+              if (supportsUuidActions) {
+                setDeleteConfirmOpen(true)
               }
             }}
             disabled={!supportsUuidActions || deleteMutation.isPending}
@@ -315,6 +316,20 @@ export function ChannelDetail() {
 
       {mutationError && (
         <p className="text-red-400 text-sm">{mutationError}</p>
+      )}
+
+      {deleteConfirmOpen && (
+        <ConfirmationModal
+          title="Delete Channel"
+          description={`Delete channel "${channel.name}"? This action cannot be undone.`}
+          confirmLabel="Delete"
+          confirmBusy={deleteMutation.isPending}
+          onConfirm={() => {
+            setDeleteConfirmOpen(false)
+            deleteMutation.mutate(uuid)
+          }}
+          onCancel={() => setDeleteConfirmOpen(false)}
+        />
       )}
 
       {!supportsUuidActions && (
