@@ -41,7 +41,9 @@ export function isMapEntityPayload(value: unknown): value is MapEntityDTO {
     && entity.id.length > 0
     && typeof entity.label === 'string'
     && isNullableFiniteNumber(entity.latitude)
+    && (entity.latitude === null || ((entity.latitude as number) >= -90 && (entity.latitude as number) <= 90))
     && isNullableFiniteNumber(entity.longitude)
+    && (entity.longitude === null || ((entity.longitude as number) >= -180 && (entity.longitude as number) <= 180))
     && isFiniteNumber(entity.lastSeen)
     && isNullableString(entity.protocol)
     && isNullableString(entity.aliasColor)

@@ -19,6 +19,7 @@
 
 package io.github.dsheirer.web.bridge;
 
+import com.google.errorprone.annotations.concurrent.GuardedBy;
 import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.controller.channel.ChannelProcessingManager;
 import io.github.dsheirer.module.ProcessingChain;
@@ -329,10 +330,15 @@ public class WebSignalBridgeService
     {
         // All mutable fields below must only be accessed while synchronized on this
         // ChannelSignalState instance (i.e., synchronized(this)).
+        @GuardedBy("this")
         double mPowerDb = -120.0;
+        @GuardedBy("this")
         double mPeakPowerDb = -120.0;
+        @GuardedBy("this")
         double mSquelchThresholdDb = -78.0;
+        @GuardedBy("this")
         boolean mSquelchAutoTrack = false;
+        @GuardedBy("this")
         boolean mDirty = false;
     }
 

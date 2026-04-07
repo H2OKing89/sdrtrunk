@@ -105,7 +105,7 @@ public class RadioReferenceImportRequestDTO
 
     public void setSiteIds(List<Integer> siteIds)
     {
-        mSiteIds = siteIds == null ? null : List.copyOf(siteIds);
+        mSiteIds = siteIds == null ? null : List.copyOf(siteIds.stream().filter(java.util.Objects::nonNull).toList());
     }
 
     public List<Integer> getTalkgroupIds()
@@ -115,7 +115,7 @@ public class RadioReferenceImportRequestDTO
 
     public void setTalkgroupIds(List<Integer> talkgroupIds)
     {
-        mTalkgroupIds = talkgroupIds == null ? null : List.copyOf(talkgroupIds);
+        mTalkgroupIds = talkgroupIds == null ? null : List.copyOf(talkgroupIds.stream().filter(java.util.Objects::nonNull).toList());
     }
 
     public Boolean getImportChannels()

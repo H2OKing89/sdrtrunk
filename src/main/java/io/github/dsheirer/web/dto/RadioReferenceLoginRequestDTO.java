@@ -68,9 +68,22 @@ public class RadioReferenceLoginRequestDTO
     public String toString()
     {
         return "RadioReferenceLoginRequestDTO{" +
-                "mUsername='" + mUsername + '\'' +
+                "mUsername='" + maskUsername(mUsername) + '\'' +
                 ", mPassword='[REDACTED]'" +
                 ", mStoreCredentials=" + mStoreCredentials +
                 '}';
+    }
+
+    private static String maskUsername(String username)
+    {
+        if(username == null || username.isEmpty())
+        {
+            return "[REDACTED]";
+        }
+        if(username.length() <= 2)
+        {
+            return "**";
+        }
+        return username.charAt(0) + "****" + username.charAt(username.length() - 1);
     }
 }

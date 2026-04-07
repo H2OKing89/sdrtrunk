@@ -97,6 +97,8 @@ def main() -> None:
     try:
         payload: Any = json.load(sys.stdin)
     except json.JSONDecodeError:
+        print("WARNING: protect_generated_outputs: could not parse hook payload as JSON; allowing tool use",
+              file=sys.stderr)
         emit({
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",

@@ -223,6 +223,30 @@ public class CalibrationService
     }
 
     /**
+     * Updates one or both calibration preferences atomically in a single call to avoid
+     * partial-update races when both are supplied together.
+     *
+     * @param vectorEnabled {@code true}/{@code false} to change the vector-enabled preference,
+     *                      or {@code null} to leave it unchanged
+     * @param hideDialog    {@code true}/{@code false} to change the hide-dialog preference,
+     *                      or {@code null} to leave it unchanged
+     * @return updated status snapshot
+     */
+    public CalibrationStatusDTO updatePreferences(Boolean vectorEnabled, Boolean hideDialog)
+    {
+        var prefs = mUserPreferences.getVectorCalibrationPreference();
+        if(vectorEnabled != null)
+        {
+            prefs.setVectorEnabled(vectorEnabled);
+        }
+        if(hideDialog != null)
+        {
+            prefs.setHideCalibrationDialog(hideDialog);
+        }
+        return getStatus();
+    }
+
+    /**
      * Enables or disables SIMD vector operations.
      *
      * @param enabled {@code true} to enable vector operations

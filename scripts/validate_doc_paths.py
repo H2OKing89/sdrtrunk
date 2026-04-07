@@ -30,6 +30,9 @@ def collect_doc_paths(doc_path: Path) -> list[str]:
         for pattern in (_LINK_PATTERN, _BACKTICK_PATTERN):
             for match in pattern.finditer(line):
                 candidate = match.group(1).strip()
+                # Skip external URLs (e.g. https://github.com/.../Foo.java)
+                if "://" in candidate:
+                    continue
                 if candidate not in seen:
                     seen.add(candidate)
                     paths.append(candidate)
@@ -38,7 +41,11 @@ def collect_doc_paths(doc_path: Path) -> list[str]:
 
 
 def main() -> None:
-    doc_file = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO_ROOT / "DESKTOP_GUI_DISSECTION.md"
+    if len(sys.argv) > 1:
+        given = Path(sys.argv[1])
+        doc_file = given if given.is_absolute() else (REPO_ROOT / given).resolve()
+    else:
+        doc_file = REPO_ROOT / "DESKTOP_GUI_DISSECTION.md"
 
     if not doc_file.exists():
         print(f"ERROR: documentation file not found: {doc_file}", file=sys.stderr)

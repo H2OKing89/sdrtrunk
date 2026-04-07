@@ -436,6 +436,7 @@ public class Channel extends Configuration implements Listener<SourceEvent>
         if(mUuid == null || mUuid.isBlank())
         {
             mUuid = UUID.randomUUID().toString();
+            mLog.debug("Channel: auto-generated UUID '{}'", mUuid);
         }
 
         return mUuid;

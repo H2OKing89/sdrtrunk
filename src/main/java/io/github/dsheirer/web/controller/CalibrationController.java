@@ -135,19 +135,7 @@ public class CalibrationController
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
 
-        boolean changeRequested = false;
-
-        if(req.vectorEnabled() != null)
-        {
-            changeRequested = true;
-            mCalibrationService.setVectorEnabled(req.vectorEnabled());
-        }
-
-        if(req.hideDialog() != null)
-        {
-            changeRequested = true;
-            mCalibrationService.setHideDialog(req.hideDialog());
-        }
+        boolean changeRequested = req.vectorEnabled() != null || req.hideDialog() != null;
 
         if(!changeRequested)
         {
@@ -155,6 +143,6 @@ public class CalibrationController
             return ResponseEntity.badRequest().build();
         }
 
-        return ResponseEntity.ok(mCalibrationService.getStatus());
+        return ResponseEntity.ok(mCalibrationService.updatePreferences(req.vectorEnabled(), req.hideDialog()));
     }
 }

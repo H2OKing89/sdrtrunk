@@ -36,8 +36,8 @@ class RadioReferenceLoginRequestDTOTest
 
         String rendered = dto.toString();
 
-        assertTrue(rendered.contains("demo"));
-        assertTrue(rendered.contains("[REDACTED]"));
-        assertFalse(rendered.contains("super-secret"));
+        assertFalse(rendered.contains("demo"), "full username must not appear in toString output");
+        assertTrue(rendered.contains("[REDACTED]"), "password must be redacted");
+        assertFalse(rendered.contains("super-secret"), "raw password must not appear in toString output");
     }
 }

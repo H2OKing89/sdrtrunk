@@ -29,6 +29,7 @@ import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -53,8 +54,8 @@ public class BroadcastController
 
     public BroadcastController(BroadcastService broadcastService, MutationRateLimiter mutationRateLimiter)
     {
-        mBroadcastService = broadcastService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mBroadcastService = Objects.requireNonNull(broadcastService, "broadcastService must not be null");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter must not be null");
     }
 
     @GetMapping

@@ -66,9 +66,17 @@ public final class UuidValidationUtils
                 return generatedUuid;
             }
 
-            logger.warn("Ignoring invalid {} UUID '{}' — keeping existing '{}'.",
-                    logEntityLabel, uuid, existingUuid);
-            return existingUuid;
+            try
+            {
+                return UUID.fromString(existingUuid).toString();
+            }
+            catch(IllegalArgumentException ignored)
+            {
+                String generatedUuid = UUID.randomUUID().toString();
+                logger.warn("Invalid {} UUID '{}' — existing UUID '{}' also invalid, generated new '{}'.",
+                        logEntityLabel, uuid, existingUuid, generatedUuid);
+                return generatedUuid;
+            }
         }
     }
 

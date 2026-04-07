@@ -30,6 +30,14 @@ public record IconDTO(@NonNull String name, @NonNull String path, boolean defaul
 	public IconDTO
 	{
 		name = Objects.requireNonNull(name, "name");
+		if(name.isBlank())
+		{
+			throw new IllegalArgumentException("name must not be blank");
+		}
 		path = Objects.requireNonNull(path, "path");
+		if(path.isBlank())
+		{
+			throw new IllegalArgumentException("path must not be blank");
+		}
 	}
 }

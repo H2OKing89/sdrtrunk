@@ -116,7 +116,10 @@ public class WebMapBridgeService implements IPlottableUpdateListener
 
         if(shouldQueue)
         {
-            mExecutor.execute(this::publishSnapshotTask);
+            if(!mExecutor.isShutdown())
+            {
+                mExecutor.execute(this::publishSnapshotTask);
+            }
         }
     }
 
@@ -151,7 +154,10 @@ public class WebMapBridgeService implements IPlottableUpdateListener
 
             if(shouldRepublish)
             {
-                mExecutor.execute(this::publishSnapshotTask);
+                if(!mExecutor.isShutdown())
+                {
+                    mExecutor.execute(this::publishSnapshotTask);
+                }
             }
         }
     }

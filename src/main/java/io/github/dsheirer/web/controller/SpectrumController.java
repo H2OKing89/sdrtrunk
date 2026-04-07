@@ -67,7 +67,7 @@ public class SpectrumController
     {
         return mDiscoveredTunerModel.getAvailableTuners()
                 .stream()
-                .filter(DiscoveredTuner::hasTuner)
+                .filter(DiscoveredTuner::isAvailable)
                 .map(dt -> toDTO(dt.getId(), dt.getTuner()))
                 .toList();
     }
@@ -77,7 +77,7 @@ public class SpectrumController
     public ResponseEntity<TunerSpectralInfoDTO> getTunerInfo(@PathVariable String tunerId)
     {
         DiscoveredTuner discovered = mDiscoveredTunerModel.getDiscoveredTuner(tunerId);
-        if(discovered == null || !discovered.hasTuner())
+        if(discovered == null || !discovered.isAvailable())
         {
             return ResponseEntity.notFound().build();
         }

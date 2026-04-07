@@ -86,7 +86,7 @@ public class WebServerManager
     private final SettingsManager mSettingsManager;
 
     private final AtomicReference<ConfigurableApplicationContext> mContextRef = new AtomicReference<>();
-    private Thread mServerThread;
+    private volatile Thread mServerThread;
 
     public WebServerManager(PlaylistManager playlistManager,
                              TunerManager tunerManager,
@@ -303,9 +303,26 @@ public class WebServerManager
                     + "password=" + password + "\n"
                     + "note=change this password in Settings -> Web Server, then delete this file\n";
 
-            Files.writeString(credentialsPath, content, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-            restrictCredentialFilePermissions(credentialsPath);
+            // On POSIX: create with owner-only permissions atomically so there is no
+            // world-readable window between file creation and permission restriction.
+            try
+            {
+                Set<PosixFilePermission> posixPerms = PosixFilePermissions.fromString("rw-------");
+                try(java.nio.channels.SeekableByteChannel ch = Files.newByteChannel(credentialsPath,
+                        java.util.Set.of(StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                                StandardOpenOption.WRITE),
+                        PosixFilePermissions.asFileAttribute(posixPerms)))
+                {
+                    ch.write(java.nio.ByteBuffer.wrap(content.getBytes(StandardCharsets.UTF_8)));
+                }
+            }
+            catch(UnsupportedOperationException ignored)
+            {
+                // Non-POSIX filesystem (e.g. Windows): fall back to write-then-restrict.
+                Files.writeString(credentialsPath, content, StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+                restrictCredentialFilePermissions(credentialsPath);
+            }
 
             return credentialsPath;
         }

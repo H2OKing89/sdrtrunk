@@ -108,7 +108,7 @@ public class WebSpectralService extends AbstractWebSocketHandler
                 t.setDaemon(true);
                 return t;
             },
-            new ThreadPoolExecutor.DiscardOldestPolicy());
+            new ThreadPoolExecutor.AbortPolicy());
 
     public WebSpectralService(TunerManager tunerManager)
     {

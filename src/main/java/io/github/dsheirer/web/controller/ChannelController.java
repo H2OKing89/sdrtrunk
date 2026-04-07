@@ -35,6 +35,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,8 +65,8 @@ public class ChannelController
 
     public ChannelController(ChannelService channelService, MutationRateLimiter mutationRateLimiter)
     {
-        mChannelService = channelService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mChannelService = Objects.requireNonNull(channelService, "channelService must not be null");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter must not be null");
     }
 
     @FunctionalInterface

@@ -24,6 +24,7 @@ import io.github.dsheirer.web.dto.AliasRequestDTO;
 import io.github.dsheirer.web.dto.NameRequest;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.AliasService;
+import io.github.dsheirer.web.service.AliasService.RenameResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -113,11 +114,13 @@ public class AliasController
         {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
-        if(!mAliasService.renameAliasList(name, req.getName()))
+        RenameResult result = mAliasService.renameAliasList(name, req.getName());
+        return switch(result)
         {
-            throw new NoSuchElementException("Alias list not found or target name already exists: " + name);
-        }
-        return ResponseEntity.noContent().build();
+            case RENAMED   -> ResponseEntity.noContent().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+            case CONFLICT  -> ResponseEntity.status(HttpStatus.CONFLICT).build();
+        };
     }
 
     @DeleteMapping("/lists/{name}")

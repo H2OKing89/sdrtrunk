@@ -141,9 +141,17 @@ public static void runOnFxThread(Runnable task)
     return;
   }
 
-  if(!latch.await(timeoutSeconds, TimeUnit.SECONDS))
+  try
   {
-    throw new RuntimeException("Timed out waiting for FX thread dispatch");
+    if(!latch.await(timeoutSeconds, TimeUnit.SECONDS))
+    {
+      throw new RuntimeException("Timed out waiting for FX thread dispatch");
+    }
+  }
+  catch(InterruptedException e)
+  {
+    Thread.currentThread().interrupt();
+    throw new RuntimeException("Interrupted waiting for FX thread dispatch", e);
   }
 
   if(taskError.get() != null)

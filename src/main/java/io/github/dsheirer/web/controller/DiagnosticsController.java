@@ -23,6 +23,7 @@ import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.DiagnosticsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -71,6 +72,12 @@ public class DiagnosticsController
     {
         mDiagnosticsService = diagnosticsService;
         mMutationRateLimiter = mutationRateLimiter;
+    }
+
+    @PreDestroy
+    public void shutdownCleanupExecutor()
+    {
+        CLEANUP_EXECUTOR.shutdownNow();
     }
 
     @GetMapping("/reports/processing")

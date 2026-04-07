@@ -11,12 +11,13 @@ File future roadmap items in [WEB_PLATFORM_PLAN.md](./WEB_PLATFORM_PLAN.md) or t
 
 Entry template:
 
-```text
-Title: <short item name>
-Description: <what changed or needs attention>
-Owner: <person/team>
-Date: YYYY-MM-DD
-Status: Active | Planned | Completed
+```markdown
+### <Descriptive Section Heading>
+- Title: <short item name>
+- Description: <what changed or needs attention>
+- Owner: <person/team>
+- Date: YYYY-MM-DD
+- Status: Active | Planned | Completed
 ```
 
 ## Active

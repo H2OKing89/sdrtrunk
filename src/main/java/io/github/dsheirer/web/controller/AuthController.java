@@ -92,21 +92,21 @@ public class AuthController
      * Login: validates credentials and issues a short-lived access token plus a
      * {@code httpOnly; SameSite=Strict} refresh cookie.
      */
-        @Operation(summary = "Exchange username and password for an access token")
-        @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Access token issued",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = AuthTokenDTO.class))),
-        @ApiResponse(responseCode = "400", description = "username and password are required",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ProblemDetail.class))),
-        @ApiResponse(responseCode = "401", description = "Invalid username or password",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ProblemDetail.class))),
-        @ApiResponse(responseCode = "429", description = "Authentication rate limit exceeded",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ProblemDetail.class)))
-        })
+    @Operation(summary = "Exchange username and password for an access token")
+    @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Access token issued",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = AuthTokenDTO.class))),
+    @ApiResponse(responseCode = "400", description = "username and password are required",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class))),
+    @ApiResponse(responseCode = "401", description = "Invalid username or password",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class))),
+    @ApiResponse(responseCode = "429", description = "Authentication rate limit exceeded",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping(value = "/token",
                  consumes = MediaType.APPLICATION_JSON_VALUE,
                  produces = MediaType.APPLICATION_JSON_VALUE)
@@ -146,7 +146,7 @@ public class AuthController
         String accessToken = mJwtService.generateAccessToken(request.username());
         String refreshToken = mJwtService.generateRefreshToken(request.username());
 
-        addRefreshCookie(response, refreshToken);
+        addRefreshCookie(servletRequest, response, refreshToken);
 
         long expiresIn = JwtService.ACCESS_TOKEN_EXPIRY_MS / 1_000;
         return ResponseEntity.ok(new AuthTokenDTO(accessToken, expiresIn));
@@ -155,18 +155,18 @@ public class AuthController
     /**
      * Refresh: reads the {@code refresh} cookie and issues a new access token.
      */
-        @Operation(summary = "Exchange the refresh cookie for a new access token")
-        @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Access token refreshed",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = AuthTokenDTO.class))),
-        @ApiResponse(responseCode = "401", description = "Missing, invalid, or expired refresh token",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ProblemDetail.class))),
-        @ApiResponse(responseCode = "429", description = "Authentication rate limit exceeded",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ProblemDetail.class)))
-        })
+    @Operation(summary = "Exchange the refresh cookie for a new access token")
+    @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Access token refreshed",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = AuthTokenDTO.class))),
+    @ApiResponse(responseCode = "401", description = "Missing, invalid, or expired refresh token",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class))),
+    @ApiResponse(responseCode = "429", description = "Authentication rate limit exceeded",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping(value = "/refresh", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> refresh(HttpServletRequest request, HttpServletResponse response)
     {
@@ -203,7 +203,7 @@ public class AuthController
             String newRefreshToken = mJwtService.generateRefreshToken(username);
 
             // Rotate the refresh token.
-            addRefreshCookie(response, newRefreshToken);
+            addRefreshCookie(request, response, newRefreshToken);
 
             long expiresIn = JwtService.ACCESS_TOKEN_EXPIRY_MS / 1_000;
             return ResponseEntity.ok(new AuthTokenDTO(newAccessToken, expiresIn));
@@ -221,18 +221,18 @@ public class AuthController
     /**
      * Issues a dedicated short-lived query token for audio-streaming fallback clients.
      */
-        @Operation(summary = "Issue a short-lived query token from the current bearer token")
-        @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Query token issued",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = AuthTokenDTO.class))),
-        @ApiResponse(responseCode = "401", description = "Authorization bearer token is missing or invalid",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ProblemDetail.class))),
-        @ApiResponse(responseCode = "429", description = "Authentication rate limit exceeded",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ProblemDetail.class)))
-        })
+    @Operation(summary = "Issue a short-lived query token from the current bearer token")
+    @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Query token issued",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = AuthTokenDTO.class))),
+    @ApiResponse(responseCode = "401", description = "Authorization bearer token is missing or invalid",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class))),
+    @ApiResponse(responseCode = "429", description = "Authentication rate limit exceeded",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping(value = "/query-token", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> queryToken(HttpServletRequest request)
     {
@@ -303,7 +303,7 @@ public class AuthController
         ResponseCookie expiredCookie = ResponseCookie.from(REFRESH_COOKIE_NAME, "")
                 .path(REFRESH_COOKIE_PATH)
                 .httpOnly(true)
-                .secure(true)
+                .secure(request.isSecure())
                 .sameSite("Strict")
                 .maxAge(0)
                 .build();
@@ -313,12 +313,12 @@ public class AuthController
 
     // ── Private helpers ───────────────────────────────────────────────────────
 
-    private void addRefreshCookie(HttpServletResponse response, String refreshToken)
+    private void addRefreshCookie(HttpServletRequest request, HttpServletResponse response, String refreshToken)
     {
         ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE_NAME, refreshToken)
             .path(REFRESH_COOKIE_PATH)
             .httpOnly(true)
-            .secure(true)
+            .secure(request.isSecure())
             .sameSite("Strict")
             .maxAge(JwtService.REFRESH_TOKEN_EXPIRY_MS / 1_000)
             .build();

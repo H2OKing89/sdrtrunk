@@ -28,6 +28,7 @@ import io.github.dsheirer.web.service.AudioService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -107,7 +108,19 @@ public class AudioController
     @PreDestroy
     public void destroy()
     {
-        mStreamExecutor.shutdownNow();
+        mStreamExecutor.shutdown();
+        try
+        {
+            if(!mStreamExecutor.awaitTermination(5, TimeUnit.SECONDS))
+            {
+                mStreamExecutor.shutdownNow();
+            }
+        }
+        catch(InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            mStreamExecutor.shutdownNow();
+        }
     }
 
     // ── Streaming ─────────────────────────────────────────────────────────────
@@ -263,18 +276,13 @@ public class AudioController
      * @return the newly activated device
      */
     @PutMapping(value = "/devices/active", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<AudioDeviceDTO> setActiveDevice(@RequestBody SetActiveDeviceRequest request,
+    public ResponseEntity<AudioDeviceDTO> setActiveDevice(@Valid @RequestBody SetActiveDeviceRequest request,
                                                           HttpServletRequest servletRequest)
     {
         if(!mMutationRateLimiter.tryAcquire(servletRequest))
         {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
-        String name = request.getName();
-        if(name == null || name.isBlank())
-        {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
-        return ResponseEntity.ok(mAudioService.setActiveDevice(name));
+        return ResponseEntity.ok(mAudioService.setActiveDevice(request.getName()));
     }
 }

@@ -78,6 +78,14 @@ public class IntegrationController
             @RequestParam(required = false) Integer countyId,
             @RequestParam(required = false) Integer systemId)
     {
+        if(countyId != null && stateId == null)
+        {
+            throw new IllegalArgumentException("stateId is required when countyId is provided");
+        }
+        if(systemId != null && countyId == null && stateId == null)
+        {
+            throw new IllegalArgumentException("stateId or countyId is required when systemId is provided");
+        }
         return ResponseEntity.ok(mIntegrationService.getSystems(countryId, stateId, countyId, systemId));
     }
 

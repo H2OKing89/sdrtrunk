@@ -72,8 +72,8 @@ public class IconController
 
     public IconController(IconService iconService, MutationRateLimiter mutationRateLimiter)
     {
-        mIconService = iconService;
-        mMutationRateLimiter = mutationRateLimiter;
+        mIconService = Objects.requireNonNull(iconService, "iconService must not be null");
+        mMutationRateLimiter = Objects.requireNonNull(mutationRateLimiter, "mutationRateLimiter must not be null");
     }
 
     @GetMapping
@@ -173,6 +173,11 @@ public class IconController
         if(!mMutationRateLimiter.tryAcquire(request))
         {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        if(file != null && file.getSize() > MAX_ICON_UPLOAD_BYTES)
+        {
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
         }
 
         String validatedNewName = newName == null || newName.isBlank() ? null : validateName(newName);

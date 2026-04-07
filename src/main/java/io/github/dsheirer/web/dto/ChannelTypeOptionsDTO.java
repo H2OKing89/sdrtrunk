@@ -24,6 +24,11 @@ import java.util.Objects;
 
 /**
  * Runtime-backed channel editor type options used by the web client.
+ *
+ * @param decoderTypes      available primary decoder type names
+ * @param auxiliaryDecoders available auxiliary decoder type names
+ * @param recordingTypes    available recording type names
+ * @param eventLogTypes     available event-log type names
  */
 public record ChannelTypeOptionsDTO(List<String> decoderTypes,
                                     List<String> auxiliaryDecoders,

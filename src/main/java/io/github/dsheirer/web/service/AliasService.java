@@ -251,25 +251,46 @@ public class AliasService
     }
 
     /**
+     * Outcome of a {@link #renameAliasList(String, String)} call.
+     */
+    public enum RenameResult
+    {
+        /** List was successfully renamed. */
+        RENAMED,
+        /** Source list name was not found. */
+        NOT_FOUND,
+        /** Target name already exists. */
+        CONFLICT
+    }
+
+    /**
      * Renames an alias list and re-assigns all aliases in it to the new name.
      *
      * @param oldName current list name
      * @param newName desired new name; must not be null, blank, or identical to oldName
-     * @return true if renamed, false if the source list was not found or the target name is already taken
+     * @return {@link RenameResult#RENAMED} on success, {@link RenameResult#NOT_FOUND} if the
+     *         source list does not exist, or {@link RenameResult#CONFLICT} if the target name
+     *         is already taken
      */
-    public boolean renameAliasList(String oldName, String newName)
+    public RenameResult renameAliasList(String oldName, String newName)
     {
         if(oldName == null || newName == null || oldName.isBlank() || newName.isBlank()
                 || oldName.equals(newName))
         {
-            return false;
+            return RenameResult.NOT_FOUND;
         }
-        AtomicBoolean renamed = new AtomicBoolean(false);
+        AtomicReference<RenameResult> result = new AtomicReference<>(RenameResult.NOT_FOUND);
         FxThreadHelper.runAndWait(() ->
         {
             List<String> existing = new ArrayList<>(mPlaylistManager.getAliasModel().aliasListNames());
-            if(!existing.contains(oldName) || existing.contains(newName))
+            if(!existing.contains(oldName))
             {
+                result.set(RenameResult.NOT_FOUND);
+                return;
+            }
+            if(existing.contains(newName))
+            {
+                result.set(RenameResult.CONFLICT);
                 return;
             }
             // Re-assign all aliases in the old list to the new name
@@ -287,9 +308,9 @@ public class AliasService
             mPlaylistManager.getAliasModel().aliasListNames().remove(oldName);
             mPlaylistManager.getAliasModel().deleteAliasList(oldName);
             mPlaylistManager.schedulePlaylistSave();
-            renamed.set(true);
+            result.set(RenameResult.RENAMED);
         });
-        return renamed.get();
+        return result.get();
     }
 
     /**

@@ -25,7 +25,9 @@ import com.fasterxml.jackson.dataformat.xml.JacksonXmlModule;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import io.github.dsheirer.alias.Alias;
 import io.github.dsheirer.alias.AliasModel;
+import io.github.dsheirer.audio.broadcast.BroadcastConfiguration;
 import io.github.dsheirer.audio.broadcast.BroadcastModel;
+import io.github.dsheirer.controller.channel.Channel;
 import io.github.dsheirer.controller.channel.Channel.ChannelType;
 import io.github.dsheirer.controller.channel.ChannelEvent;
 import io.github.dsheirer.controller.channel.ChannelModel;
@@ -433,17 +435,17 @@ public class PlaylistManager implements Listener<ChannelEvent>
 
         boolean dirty = false;
         dirty |= backfillMissingUuids(playlist.getChannels(),
-                io.github.dsheirer.controller.channel.Channel::hasUuid,
-                io.github.dsheirer.controller.channel.Channel::setUuid);
+                Channel::hasUuid,
+                Channel::setUuid);
         dirty |= backfillMissingUuids(playlist.getAliases(),
-                io.github.dsheirer.alias.Alias::hasUuid,
-                io.github.dsheirer.alias.Alias::setUuid);
+                Alias::hasUuid,
+                Alias::setUuid);
         dirty |= backfillMissingUuids(playlist.getBroadcastConfigurations(),
-                io.github.dsheirer.audio.broadcast.BroadcastConfiguration::hasUuid,
-                io.github.dsheirer.audio.broadcast.BroadcastConfiguration::setUuid);
+                BroadcastConfiguration::hasUuid,
+                BroadcastConfiguration::setUuid);
         dirty |= backfillMissingUuids(playlist.getChannelMaps(),
-                io.github.dsheirer.controller.channel.map.ChannelMap::hasUuid,
-                io.github.dsheirer.controller.channel.map.ChannelMap::setUuid);
+                ChannelMap::hasUuid,
+                ChannelMap::setUuid);
 
         if(dirty)
         {

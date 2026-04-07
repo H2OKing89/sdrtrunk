@@ -24,7 +24,6 @@ import io.github.dsheirer.web.service.EventService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -60,11 +59,11 @@ public class EventController
     {
         if(since != null && since < 0)
         {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            throw new IllegalArgumentException("since must be non-negative");
         }
         if(limit <= 0)
         {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            throw new IllegalArgumentException("limit must be greater than 0");
         }
 
         int effectiveLimit = Math.min(limit, MAX_LIMIT);
