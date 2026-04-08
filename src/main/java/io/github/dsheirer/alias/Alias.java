@@ -255,7 +255,7 @@ public class Alias
         return mUuid != null && !mUuid.isBlank();
     }
 
-    public void setUuid(String uuid)
+    public synchronized void setUuid(String uuid)
     {
         mUuid = UuidValidationUtils.validateAndSetUuid(uuid, mUuid, mLog, "Alias");
     }

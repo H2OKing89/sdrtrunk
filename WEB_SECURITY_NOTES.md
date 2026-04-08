@@ -2,9 +2,9 @@
 
 ## Auth Endpoint Rate Limiting
 
-Public auth issuance and session-management routes are now protected by `MutationRateLimiter`.
+Public auth issuance and session-management routes are now protected by `MutationRateLimiter` (verified in `AuthController` source and `MutationRateLimitedControllerTest`).
 
-Covered paths:
+Covered paths (verified in `MutationRateLimiter` source):
 
 - `POST /api/v1/auth/token`
 - `POST /api/v1/auth/refresh`

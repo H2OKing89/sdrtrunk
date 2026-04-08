@@ -456,10 +456,10 @@ Text/JSON topics for all app-state events.
 
 **Spectrum binary frame format:**
 ```
-[timestamp: uint32 BE][centerFreq: int64 BE][bandwidth: uint32 BE]
-[fftSize: uint16 BE][dB values: int16 BE × fftSize]
+[centerFreq: int64 BE][sampleRate: float32 BE][binCount: uint16 BE]
+[dB values: float32 BE × binCount]
 ```
-`centerFreq` is `int64` (8 bytes) — `uint32` overflows at 4.29 GHz and several supported SDRs (HackRF One, Airspy HF+) already operate above that ceiling. `bandwidth` stays `uint32` (no SDR has multi-GHz instantaneous bandwidth). ~160 KB/s per tuner at 20 fps. Frame rate is client-requested via JSON control message on the same socket. Unregisters pipeline when no clients are connected (reference counting per tuner).
+`centerFreq` is `int64` (8 bytes, big-endian) — `uint32` overflows at 4.29 GHz and several supported SDRs (HackRF One, Airspy HF+) already operate above that ceiling. `sampleRate` is `float32` (4 bytes, big-endian), representing the per-tuner sample rate in Hz. `binCount` is `uint16` (2 bytes, big-endian). dB values are `float32` (4 bytes each, big-endian), one per bin — not `int16`. No timestamp field is present in the frame. Frame rate is controlled server-side (default 20 fps). Unregisters the FFT pipeline when no clients are connected (reference counting per tuner).
 
 ### Bridge Services
 

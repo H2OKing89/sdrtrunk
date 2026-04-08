@@ -189,7 +189,14 @@ public class JmbeDownloadTask implements Runnable
                 progress(STATUS_SUCCESS + " " + mLibraryPath);
                 if(mOnSuccess != null)
                 {
-                    mOnSuccess.run();
+                    try
+                    {
+                        mOnSuccess.run();
+                    }
+                    catch(Exception e)
+                    {
+                        mLog.warn("JMBE download success callback threw an exception", e);
+                    }
                 }
             }
             else

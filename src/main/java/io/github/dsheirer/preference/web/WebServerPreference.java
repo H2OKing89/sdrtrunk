@@ -325,7 +325,8 @@ public class WebServerPreference extends Preference
                 throw new IllegalArgumentException("Invalid CORS origin URL: '" + origin + "'", e);
             }
             String scheme = uri.getScheme();
-            if(scheme == null || uri.getHost() == null)
+            String host = uri.getHost();
+            if(scheme == null || host == null)
             {
                 throw new IllegalArgumentException(
                         "Invalid CORS origin (missing scheme or host): '" + origin + "'");
@@ -335,7 +336,31 @@ public class WebServerPreference extends Preference
                 throw new IllegalArgumentException(
                         "Invalid CORS origin scheme (must be http or https): '" + origin + "'");
             }
-            validOrigins.add(origin);
+            if(uri.getUserInfo() != null)
+            {
+                throw new IllegalArgumentException(
+                        "Invalid CORS origin (userinfo is not permitted): '" + origin + "'");
+            }
+            if(uri.getQuery() != null)
+            {
+                throw new IllegalArgumentException(
+                        "Invalid CORS origin (query string is not permitted): '" + origin + "'");
+            }
+            if(uri.getFragment() != null)
+            {
+                throw new IllegalArgumentException(
+                        "Invalid CORS origin (fragment is not permitted): '" + origin + "'");
+            }
+            String path = uri.getPath();
+            if(path != null && !path.isEmpty() && !path.equals("/"))
+            {
+                throw new IllegalArgumentException(
+                        "Invalid CORS origin (path is not permitted in a browser origin): '" + origin + "'");
+            }
+            // Normalise to canonical origin: scheme://host[:port] (no trailing slash)
+            int port = uri.getPort();
+            String canonical = scheme.toLowerCase() + "://" + host + (port != -1 ? ":" + port : "");
+            validOrigins.add(canonical);
         }
         if(validOrigins.isEmpty())
         {

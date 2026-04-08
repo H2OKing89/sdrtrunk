@@ -87,7 +87,17 @@ def is_protected(path_value: Optional[str]) -> bool:
     if normalized in PROTECTED_FILES:
         return True
 
-    return any(normalized == prefix[:-1] or normalized.startswith(prefix) for prefix in PROTECTED_PREFIXES)
+    # Invariant: each entry in PROTECTED_PREFIXES is normalised to have NO trailing
+    # slash here so we can test both exact-directory matches (normalized == prefix)
+    # and prefix matches (normalized.startswith(prefix + "/")) unambiguously,
+    # regardless of whether PROTECTED_PREFIXES entries were written with or without a
+    # trailing slash.
+    for raw_prefix in PROTECTED_PREFIXES:
+        prefix = raw_prefix.rstrip("/")
+        if normalized == prefix or normalized.startswith(prefix + "/"):
+            return True
+
+    return False
 
 
 def emit(payload: Mapping[str, Any]) -> None:

@@ -943,7 +943,7 @@ export function AliasList() {
                 <tbody className="divide-y divide-gray-800">
                   {flatIdentifiers.map((row, i) => (
                     <tr
-                      key={i}
+                      key={`${row.aliasKey}::${row.identifier.type ?? ''}::${formatIdentifier(row.identifier)}::${i}`}
                       className="bg-gray-950 hover:bg-gray-900 cursor-pointer transition-colors"
                       onClick={() => { selectAlias(row.alias) }}
                     >
@@ -983,27 +983,16 @@ export function AliasList() {
                       className="flex items-center justify-between px-4 py-2 hover:bg-gray-900 transition-colors group"
                     >
                       <span className="text-sm text-gray-200 truncate">{alias.name || '—'}</span>
-                      {alias.uuid && (
-                        <button
-                          title={isRecord ? 'Move to Don\'t Record' : 'Move to Record Audio'}
-                          onClick={() => {
-                            if (!alias.uuid) return
-                            const req: import('../api/client').AliasRequest = {
-                              name: alias.name ?? '',
-                              aliasListName: alias.aliasListName ?? '',
-                              group: alias.group,
-                              color: alias.color,
-                              priority: alias.priority,
-                              recordable: !isRecord,
-                              streamable: alias.streamable,
-                            }
-                            updateMutation.mutate({ uuid: alias.uuid, request: req })
-                          }}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 shrink-0"
-                        >
-                          {isRecord ? '→ Don\'t Record' : '→ Record'}
-                        </button>
-                      )}
+                      <button
+                        title="Open in Alias editor"
+                        onClick={() => {
+                          selectAlias(alias)
+                          setSearchParams({})
+                        }}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 shrink-0"
+                      >
+                        Edit →
+                      </button>
                     </div>
                   ))}
                   {(isRecord ? recordableAliases.yes : recordableAliases.no).length === 0 && (

@@ -14,12 +14,16 @@ import argparse
 import base64
 import datetime
 import json
+import os
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
-OLLAMA_BASE_URL = "http://10.1.60.2:11434"
+_DEFAULT_OLLAMA_BASE_URL = "http://localht:11434"
+# Resolved after CLI args are parsed; default may be overridden by env or --ollama-base-url.
+OLLAMA_BASE_URL: str = os.environ.get("OLLAMA_BASE_URL", _DEFAULT_OLLAMA_BASE_URL)
 MODEL = "qwen3.5:9b"
 SCRIPT_DIR = Path(__file__).resolve().parent
 SCREENSHOTS_ROOT = SCRIPT_DIR / "assets" / "screenshots"
@@ -34,7 +38,16 @@ PROMPT = (
 )
 
 
+_MAX_IMAGE_BYTES = 50 * 1024 * 1024  # 50 MiB
+
+
 def encode_image(path: Path) -> str:
+    size = path.stat().st_size
+    if size > _MAX_IMAGE_BYTES:
+        raise ValueError(
+            f"Image {path} is {size / (1024 * 1024):.1f} MiB, exceeding the "
+            f"{_MAX_IMAGE_BYTES // (1024 * 1024)} MiB limit; skipping."
+        )
     return base64.b64encode(path.read_bytes()).decode("ascii")
 
 
@@ -42,8 +55,8 @@ def sidecar_path(image_path: Path) -> Path:
     return image_path.with_suffix(SIDECAR_SUFFIX)
 
 
-def query_model(image_b64: str) -> tuple[str, float]:
-    """Return (text, elapsed_seconds). text is the model's best available field."""
+def query_model(image_b64: str) -> tuple[str, float, str]:
+    """Return (text, elapsed_seconds, field). text is the model's best available field."""
     payload = json.dumps({
         "model": MODEL,
         "prompt": PROMPT,
@@ -59,8 +72,22 @@ def query_model(image_b64: str) -> tuple[str, float]:
         method="POST",
     )
     start = time.monotonic()
-    with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", errors="replace")
+        except Exception:
+            pass
+        raise RuntimeError(
+            f"Ollama HTTP {exc.code} {exc.reason}: {body[:500]}"
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(
+            f"Ollama connection/timeout error: {exc.reason}"
+        ) from exc
     elapsed = time.monotonic() - start
 
     response_text = data.get("response") or ""
@@ -113,11 +140,22 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--force", action="store_true", help="Overwrite existing sidecars.")
     p.add_argument("--image", type=Path, metavar="PATH", help="Process a single image file.")
+    p.add_argument(
+        "--ollama-base-url",
+        default=None,
+        metavar="URL",
+        help="Ollama base URL (default: $OLLAMA_BASE_URL env var or http://localhost:11434).",
+    )
     return p.parse_args()
 
 
 def main() -> int:
+    global OLLAMA_BASE_URL
     args = parse_args()
+
+    if args.ollama_base_url:
+        OLLAMA_BASE_URL = args.ollama_base_url
+    # else: already resolved from env/default at module load time
 
     if args.image:
         images = [args.image.resolve()]
@@ -141,7 +179,10 @@ def main() -> int:
 
     for i, img in enumerate(images):
         sc = sidecar_path(img)
-        rel = img.relative_to(SCRIPT_DIR)
+        try:
+            rel = img.relative_to(SCRIPT_DIR)
+        except ValueError:
+            rel = img  # absolute path for images outside SCRIPT_DIR
 
         if not args.force and sc.exists():
             print(f"[{i + 1}/{total}]  SKIP  {rel}  (sidecar exists)")

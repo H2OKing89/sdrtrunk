@@ -55,6 +55,12 @@ public final class UuidValidationUtils
             return null;
         }
 
+        // Blank string is treated identically to null: clear the stored value.
+        if(uuid.isBlank())
+        {
+            return null;
+        }
+
         try
         {
             return UUID.fromString(uuid).toString();
