@@ -10,7 +10,7 @@
 /logs/
 /config/config.yaml
 /config/.env
-
+assets/
 ## File-based project format:
 *.iws
 *.iml
