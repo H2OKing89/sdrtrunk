@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { aliasesApi, broadcastsApi, getApiErrorMessage, type BroadcastConfigDTO, type BroadcastRequest, type BroadcastStateDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
 import { useDirtyGuard } from '../hooks/useDirtyGuard'
+import { PlaylistEditorTabs } from '../components/PlaylistEditorTabs'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 
 const NEW_BROADCAST_KEY = '__new_broadcast__'
@@ -779,7 +780,9 @@ export function Broadcasts() {
   }
 
   return (
-    <div className="space-y-4 min-h-0">
+    <>
+      <PlaylistEditorTabs />
+      <div className="space-y-4 min-h-0">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <h1 className="text-xl font-bold text-white">Broadcast Configurations</h1>
@@ -1038,7 +1041,8 @@ export function Broadcasts() {
           onCancel={handleCancelDelete}
         />
       )}
-    </div>
+      </div>
+    </>
   )
 }
 

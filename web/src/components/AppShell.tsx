@@ -31,13 +31,13 @@ const navSections: NavSection[] = [
     ],
   },
   {
-    title: 'Configuration',
+    title: 'Playlist Editor',
     items: [
-      { to: '/channels', label: 'Channels' },
-      { to: '/aliases', label: 'Aliases' },
+      { to: '/playlists',    label: 'Playlists' },
+      { to: '/channels',     label: 'Channels' },
+      { to: '/aliases',      label: 'Aliases' },
       { to: '/channel-maps', label: 'Channel Maps' },
-      { to: '/broadcasts', label: 'Broadcasts' },
-      { to: '/playlists', label: 'Playlists' },
+      { to: '/broadcasts',   label: 'Streaming' },
     ],
   },
   {

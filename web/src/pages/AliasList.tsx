@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
-import { useBlocker, useNavigate, useParams } from 'react-router-dom'
+import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   aliasesApi,
@@ -10,6 +10,7 @@ import {
   type AliasRequest,
 } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
+import { PlaylistEditorTabs } from '../components/PlaylistEditorTabs'
 
 const COLOR_HEX_RE = /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^#[0-9A-Fa-f]{8}$/
 
@@ -438,7 +439,10 @@ export function AliasList() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const { listName } = useParams<{ listName?: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
   const selectedList = listName ?? null
+  const viewMode = (searchParams.get('view') ?? 'alias') as 'alias' | 'identifier' | 'record'
+  const [idTypeFilter, setIdTypeFilter] = useState<string>('all')
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedAliasKey, setSelectedAliasKey] = useState<string | null>(null)
   const [draft, setDraft] = useState<AliasDraft | null>(null)
@@ -471,6 +475,29 @@ export function AliasList() {
   const filteredAliases = useMemo(
     () => aliases.filter((alias) => matchesSearch(alias, searchTerm)),
     [aliases, searchTerm],
+  )
+
+  const flatIdentifiers = useMemo(
+    () => filteredAliases.flatMap(alias =>
+      (alias.identifiers ?? []).map(id => ({
+        identifier: id,
+        aliasName: alias.name ?? '',
+        aliasGroup: alias.group ?? '',
+        aliasKey: getAliasRowKey(alias),
+        alias,
+      }))
+    ).filter(row => idTypeFilter === 'all' || row.identifier.type === idTypeFilter),
+    [filteredAliases, idTypeFilter],
+  )
+
+  const identifierTypes = useMemo(
+    () => Array.from(new Set(filteredAliases.flatMap(a => (a.identifiers ?? []).map(id => id.type ?? '')))).filter(Boolean).sort(),
+    [filteredAliases],
+  )
+
+  const recordableAliases = useMemo(
+    () => ({ yes: filteredAliases.filter(a => a.recordable === true), no: filteredAliases.filter(a => !a.recordable) }),
+    [filteredAliases],
   )
 
   const selectedAlias = useMemo(() => {
@@ -702,7 +729,9 @@ export function AliasList() {
   }
 
   return (
-    <div className="flex gap-4 h-full min-h-0">
+    <>
+      <PlaylistEditorTabs />
+      <div className="flex gap-4 h-full min-h-0">
       {/* Sidebar – alias list names */}
       <aside className="w-52 shrink-0 space-y-1">
         <div className="flex items-center justify-between px-2 mb-2">
@@ -869,6 +898,124 @@ export function AliasList() {
           </div>
         </div>
 
+        {/* View By tabs */}
+        <div className="flex items-center gap-1 border-b border-gray-800 pb-0">
+          <span className="text-xs text-gray-500 mr-2">View By:</span>
+          {([['alias', 'Alias'], ['identifier', 'Identifier'], ['record', 'Record']] as const).map(([mode, label]) => (
+            <button
+              key={mode}
+              onClick={() => setSearchParams(mode === 'alias' ? {} : { view: mode })}
+              className={`px-3 py-1.5 text-sm rounded-t border-b-2 transition-colors ${
+                viewMode === mode
+                  ? 'border-blue-500 text-white'
+                  : 'border-transparent text-gray-400 hover:text-white hover:border-gray-600'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {viewMode === 'identifier' && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-gray-400">Type:</span>
+              <select
+                value={idTypeFilter}
+                onChange={e => setIdTypeFilter(e.target.value)}
+                className="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-sm text-white"
+              >
+                <option value="all">All Types</option>
+                {identifierTypes.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <span className="text-xs text-gray-500">{flatIdentifiers.length} identifiers</span>
+            </div>
+            <div className="overflow-x-auto rounded-lg border border-gray-800">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-900 text-gray-400 uppercase text-xs tracking-wide">
+                  <tr>
+                    <th className="px-4 py-3 text-left">Identifier</th>
+                    <th className="px-4 py-3 text-left">Type</th>
+                    <th className="px-4 py-3 text-left">Alias</th>
+                    <th className="px-4 py-3 text-left">Group</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-800">
+                  {flatIdentifiers.map((row, i) => (
+                    <tr
+                      key={i}
+                      className="bg-gray-950 hover:bg-gray-900 cursor-pointer transition-colors"
+                      onClick={() => { selectAlias(row.alias) }}
+                    >
+                      <td className="px-4 py-3 text-white font-mono text-xs">{formatIdentifier(row.identifier)}</td>
+                      <td className="px-4 py-3 text-gray-400 text-xs">{row.identifier.type ?? '—'}</td>
+                      <td className="px-4 py-3 text-gray-300">{row.aliasName || '—'}</td>
+                      <td className="px-4 py-3 text-gray-400">{row.aliasGroup || '—'}</td>
+                    </tr>
+                  ))}
+                  {flatIdentifiers.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-gray-500">No identifiers match</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {viewMode === 'record' && (
+          <div className="grid grid-cols-2 gap-4">
+            {([false, true] as const).map(isRecord => (
+              <div key={String(isRecord)} className="rounded-lg border border-gray-800 overflow-hidden">
+                <div className="bg-gray-900 border-b border-gray-800 px-4 py-3 flex items-center justify-between">
+                  <span className="text-sm font-medium text-white">
+                    {isRecord ? 'Record Audio' : "Don't Record"}
+                  </span>
+                  <span className="text-xs text-gray-400">
+                    {(isRecord ? recordableAliases.yes : recordableAliases.no).length}
+                  </span>
+                </div>
+                <div className="divide-y divide-gray-800 bg-gray-950">
+                  {(isRecord ? recordableAliases.yes : recordableAliases.no).map(alias => (
+                    <div
+                      key={getAliasRowKey(alias)}
+                      className="flex items-center justify-between px-4 py-2 hover:bg-gray-900 transition-colors group"
+                    >
+                      <span className="text-sm text-gray-200 truncate">{alias.name || '—'}</span>
+                      {alias.uuid && (
+                        <button
+                          title={isRecord ? 'Move to Don\'t Record' : 'Move to Record Audio'}
+                          onClick={() => {
+                            if (!alias.uuid) return
+                            const req: import('../api/client').AliasRequest = {
+                              name: alias.name ?? '',
+                              aliasListName: alias.aliasListName ?? '',
+                              group: alias.group,
+                              color: alias.color,
+                              priority: alias.priority,
+                              recordable: !isRecord,
+                              streamable: alias.streamable,
+                            }
+                            updateMutation.mutate({ uuid: alias.uuid, request: req })
+                          }}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 shrink-0"
+                        >
+                          {isRecord ? '→ Don\'t Record' : '→ Record'}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {(isRecord ? recordableAliases.yes : recordableAliases.no).length === 0 && (
+                    <p className="px-4 py-6 text-sm text-gray-500 text-center">None</p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {viewMode === 'alias' && (
         <div className="grid gap-4 min-h-0 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
           <section className="min-w-0 overflow-hidden rounded-lg border border-gray-800 bg-gray-950">
             <div className="flex items-center justify-between border-b border-gray-800 bg-gray-900 px-4 py-3">
@@ -1120,6 +1267,7 @@ export function AliasList() {
             )}
           </section>
         </div>
+        )}
       </div>
 
       {navigationConfirmOpen && blocker.state === 'blocked' && (
@@ -1159,6 +1307,7 @@ export function AliasList() {
         />
       )}
     </div>
+    </>
   )
 }
 

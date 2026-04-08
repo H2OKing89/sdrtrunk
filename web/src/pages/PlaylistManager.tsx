@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getApiErrorMessage, playlistsApi, systemApi, type PlaylistFileDTO } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
+import { PlaylistEditorTabs } from '../components/PlaylistEditorTabs'
 
 type PlaylistErrorKey = 'create' | 'clone' | 'query' | 'save' | 'reload'
 
@@ -135,7 +136,9 @@ export function PlaylistManager() {
   if (errors.query) return <p className="text-red-400">{errors.query}</p>
 
   return (
-    <div className="space-y-4">
+    <>
+      <PlaylistEditorTabs />
+      <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-white">Playlist Manager</h1>
         <div className="flex items-center gap-3">
@@ -347,6 +350,7 @@ export function PlaylistManager() {
           onCancel={() => setReloadConfirmTrigger(null)}
         />
       )}
-    </div>
+      </div>
+    </>
   )
 }

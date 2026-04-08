@@ -3,6 +3,7 @@ import { useBlocker } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelMapsApi, getApiErrorMessage, type ChannelMapDTO, type ChannelMapRangeDTO, type ChannelMapRequest } from '../api/client'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
+import { PlaylistEditorTabs } from '../components/PlaylistEditorTabs'
 
 interface EditableChannelMapRange extends ChannelMapRangeDTO {
   clientKey: string
@@ -150,7 +151,9 @@ export function ChannelMaps() {
   if (error) return <p className="text-red-400">Failed to load channel maps</p>
 
   return (
-    <div className="space-y-4">
+    <>
+      <PlaylistEditorTabs />
+      <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-white">Channel Maps</h1>
         <div className="flex items-center gap-3">
@@ -214,7 +217,8 @@ export function ChannelMaps() {
           onCancel={closeDeleteModal}
         />
       )}
-    </div>
+      </div>
+    </>
   )
 }
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, getApiErrorMessage, type ChannelDTO, type ChannelRequest } from '../api/client'
 import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
+import { PlaylistEditorTabs } from '../components/PlaylistEditorTabs'
 
 const DECODER_TYPE_LABELS: Record<string, string> = {
   AM: 'AM',
@@ -86,6 +87,8 @@ export function ChannelList() {
   const [showCreate, setShowCreate] = useState(false)
   const [createFormResetKey, setCreateFormResetKey] = useState(0)
   const [createError, setCreateError] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [viewFilter, setViewFilter] = useState<'all' | 'playing' | 'autostart'>('all')
   const generatedRouteIdsRef = useRef<Map<string, string>>(new Map())
   const usedGeneratedRouteIdsRef = useRef<Set<string>>(new Set())
   const warnedMissingIdSignaturesRef = useRef<Set<string>>(new Set())
@@ -101,6 +104,19 @@ export function ChannelList() {
   const derivedGeneratedRouteIds = useMemo(
     () => deriveGeneratedRouteIds(channels),
     [channels],
+  )
+
+  const filteredChannels = useMemo(
+    () => channels.filter(ch => {
+      if (viewFilter === 'playing' && !ch.processing) return false
+      if (viewFilter === 'autostart' && !ch.autoStart) return false
+      if (search.trim()) {
+        const q = search.toLowerCase()
+        return [ch.name, ch.system, ch.site, ch.decoderType].some(v => v?.toLowerCase().includes(q))
+      }
+      return true
+    }),
+    [channels, search, viewFilter],
   )
 
   useEffect(() => {
@@ -147,11 +163,13 @@ export function ChannelList() {
   if (error) return <p className="text-red-400">Failed to load channels</p>
 
   return (
-    <div className="space-y-4">
+    <>
+      <PlaylistEditorTabs />
+      <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-white">Channels</h1>
         <div className="flex items-center gap-3">
-          <span className="text-sm text-gray-400">{channels.length} total</span>
+          <span className="text-sm text-gray-400">{filteredChannels.length} / {channels.length}</span>
           <button
             onClick={() => {
               setCreateError(null)
@@ -166,6 +184,27 @@ export function ChannelList() {
           >
             {showCreate ? 'Cancel' : '+ New Channel'}
           </button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <input
+          type="search"
+          placeholder="Search channels…"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          className="flex-1 bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+        />
+        <div className="flex rounded overflow-hidden border border-gray-700">
+          {(['all', 'playing', 'autostart'] as const).map(f => (
+            <button
+              key={f}
+              onClick={() => setViewFilter(f)}
+              className={`px-3 py-1.5 text-sm ${viewFilter === f ? 'bg-blue-700 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'}`}
+            >
+              {f === 'all' ? 'All' : f === 'playing' ? 'Playing' : 'Auto-Start'}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -191,7 +230,7 @@ export function ChannelList() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-800">
-            {channels.map((ch) => {
+            {filteredChannels.map((ch) => {
               let channelRouteId = ch.uuid ?? (ch.id != null ? String(ch.id) : null)
 
               if (!channelRouteId) {
@@ -206,17 +245,18 @@ export function ChannelList() {
                 }} />
               )
             })}
-            {channels.length === 0 && (
+            {filteredChannels.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
-                  No channels configured
+                  {channels.length === 0 ? 'No channels configured' : 'No channels match filter'}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
-    </div>
+      </div>
+    </>
   )
 }
 
