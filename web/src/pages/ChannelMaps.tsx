@@ -303,6 +303,15 @@ function ChannelMapForm({
   const [baselineRangesJson, setBaselineRangesJson] = useState(() => JSON.stringify(initial?.ranges ?? []))
   const [navigationConfirmOpen, setNavigationConfirmOpen] = useState(false)
   const isDirtyRef = useRef(false)
+  const isMountedRef = useRef(true)
+
+  useEffect(() => {
+    isMountedRef.current = true
+
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
 
   const requestedRanges = useMemo(
     () => ranges.map(toRangeRequest),
@@ -450,8 +459,10 @@ function ChannelMapForm({
     setRangeError(null)
     try {
       await onSave({ name: trimmedName, ranges: requestedRanges })
-      setBaselineName(trimmedName)
-      setBaselineRangesJson(requestedRangesJson)
+      if (isMountedRef.current) {
+        setBaselineName(trimmedName)
+        setBaselineRangesJson(requestedRangesJson)
+      }
     } catch {
       // Save errors are surfaced by saveError from the parent mutation handler.
     }

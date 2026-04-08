@@ -1,27 +1,10 @@
-import { expect, test, type Page } from '@playwright/test'
-
-const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-const username = env?.SDRTRUNK_WEB_USERNAME ?? 'tester'
-const password = env?.SDRTRUNK_WEB_PASSWORD ?? 'test-pass'
-
-function escapeRegex(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-async function signIn(page: Page, redirectTo: string) {
-  await page.goto(redirectTo)
-  await expect(page).toHaveURL(/\/login/)
-
-  await page.getByLabel('Username').fill(username)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign In' }).click()
-  await expect(page).toHaveURL(new RegExp(`${escapeRegex(redirectTo)}$`))
-}
+import { expect, test } from '@playwright/test'
+import { escapeRegex, signIn } from './helpers/auth'
 
 test('redirects to login and resumes the requested diagnostics route', async ({ page }) => {
   await signIn(page, '/diagnostics')
 
-  await expect(page).toHaveURL(/\/diagnostics$/)
+  await expect(page).toHaveURL(new RegExp(`${escapeRegex('/diagnostics')}$`))
   await expect(page.getByRole('heading', { name: 'Diagnostics' })).toBeVisible()
   await expect(page.getByText('Diagnostic Reports')).toBeVisible()
   await expect(page.getByText('Log Viewer')).toBeVisible()
@@ -30,12 +13,12 @@ test('redirects to login and resumes the requested diagnostics route', async ({ 
 test('dashboard loads live status and diagnostics report downloads respond', async ({ page }) => {
   await signIn(page, '/dashboard')
 
-  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page).toHaveURL(new RegExp(`${escapeRegex('/dashboard')}$`))
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
   await expect(page.getByText(/Live updates (connected|reconnecting)/)).toBeVisible()
 
   await page.getByRole('link', { name: 'Diagnostics' }).click()
-  await expect(page).toHaveURL(/\/diagnostics$/)
+  await expect(page).toHaveURL(new RegExp(`${escapeRegex('/diagnostics')}$`))
 
   const processingResponse = page.waitForResponse(response => {
     return response.url().endsWith('/api/v1/diagnostics/reports/processing')
@@ -58,7 +41,7 @@ test('dirty-guard editor routes render without data-router crashes', async ({ pa
 
   await signIn(page, '/tuners')
 
-  await expect(page).toHaveURL(/\/tuners$/)
+  await expect(page).toHaveURL(new RegExp(`${escapeRegex('/tuners')}$`))
   await expect(page.getByRole('heading', { name: 'Tuners' })).toBeVisible()
 
   const routes = [

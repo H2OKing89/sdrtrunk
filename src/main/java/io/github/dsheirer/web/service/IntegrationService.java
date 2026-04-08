@@ -330,6 +330,17 @@ public class IntegrationService
                     .collect(Collectors.toMap(TalkgroupCategory::getTalkgroupCategoryId, TalkgroupCategory::getName,
                             (left, right) -> left, HashMap::new));
 
+            if(importChannels)
+            {
+                validateRequestedIds(requestedSiteIds, availableSites, Site::getSiteId, "site");
+            }
+
+            if(importTalkgroups)
+            {
+                validateRequestedIds(requestedTalkgroupIds, availableTalkgroups, Talkgroup::getTalkgroupId,
+                        "talkgroup");
+            }
+
             Map<Integer, CountyInfo> countyInfoCache = new HashMap<>();
             Set<String> existingAliasKeys = snapshotExistingTalkgroupAliasKeys(aliasListName);
             Set<String> existingChannelFingerprints = snapshotExistingChannelFingerprints();
@@ -455,7 +466,7 @@ public class IntegrationService
                 }
             }
 
-            FxThreadHelper.runLater(() -> {
+            FxThreadHelper.runAndWait(() -> {
                 mPlaylistManager.getAliasModel().addAliasList(aliasListName);
 
                 if(!aliasesToCreate.isEmpty())
@@ -972,6 +983,18 @@ public class IntegrationService
         }
 
         return false;
+    }
+
+    private <T> void validateRequestedIds(Set<Integer> requestedIds, List<T> items,
+                                          ToIntFunction<T> idExtractor, String fieldName)
+    {
+        for(Integer requestedId : requestedIds)
+        {
+            if(requestedId != null && !containsId(items, idExtractor, requestedId))
+            {
+                throw new BadRequestException("Unknown " + fieldName + ": " + requestedId);
+            }
+        }
     }
 
     private <T> T findRequiredById(List<T> items, int id, ToIntFunction<T> idExtractor, String fieldName)

@@ -47,6 +47,7 @@ class SystemStatusDTOTest
         SystemStatusDTO zeroUptime = new SystemStatusDTO(0L, 1.0, 10L, 10L, 1, 0, 0);
         SystemStatusDTO minCpu = new SystemStatusDTO(1L, 0.0, 10L, 10L, 1, 0, 0);
         SystemStatusDTO maxCpu = new SystemStatusDTO(1L, 100.0, 10L, 10L, 1, 0, 0);
+        SystemStatusDTO zeroThreads = new SystemStatusDTO(1L, 50.0, 10L, 10L, 0, 0, 0);
 
         assertEquals(0L, zeroUptime.uptimeSeconds());
         assertEquals(1L, minCpu.uptimeSeconds());
@@ -64,6 +65,8 @@ class SystemStatusDTOTest
         assertEquals(1, maxCpu.threadCount());
         assertEquals(0, maxCpu.activeChannels());
         assertEquals(0, maxCpu.activeTuners());
+
+        assertEquals(0, zeroThreads.threadCount());
     }
 
     @Test

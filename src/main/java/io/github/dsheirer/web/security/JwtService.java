@@ -261,6 +261,12 @@ public class JwtService
                     String b64Secret = mUserPreferences.getWebServerPreference().getJwtSecretBase64();
                     byte[] keyBytes;
 
+                    if(b64Secret == null)
+                    {
+                        throw new IllegalStateException(
+                                "Missing JWT secret from WebServerPreference.getJwtSecretBase64()");
+                    }
+
                     try
                     {
                         keyBytes = Base64.getDecoder().decode(b64Secret);

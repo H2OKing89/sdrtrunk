@@ -4,12 +4,14 @@ on:
   push:
     branches: [ master ]
     paths:
+      - '.github/workflows/docs-check.yml'
       - 'DESKTOP_GUI_DISSECTION.md'
       - 'src/main/java/**'
       - 'scripts/validate_doc_paths.py'
   pull_request:
     branches: [ master ]
     paths:
+      - '.github/workflows/docs-check.yml'
       - 'DESKTOP_GUI_DISSECTION.md'
       - 'src/main/java/**'
       - 'scripts/validate_doc_paths.py'

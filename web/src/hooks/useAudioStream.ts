@@ -114,7 +114,23 @@ export function useAudioStream(
         el.src = src
         el.load()
         setStreamState('connected')
-        if (gestureRef.current) el.play().catch(() => {})
+        if (gestureRef.current) {
+          el.play().catch((error: unknown) => {
+            const errorName =
+              error instanceof DOMException
+                ? error.name
+                : (typeof error === 'object' && error !== null && 'name' in error
+                    ? String((error as { name?: unknown }).name)
+                    : '')
+            const errorMessage = error instanceof Error ? error.message : String(error ?? '')
+            const isAutoplayRejection =
+              errorName === 'NotAllowedError' || /autoplay|user gesture|play\(\) failed/i.test(errorMessage)
+
+            if (!isAutoplayRejection) {
+              console.warn('useAudioStream: play() failed after stream activation', error)
+            }
+          })
+        }
         return
       }
 

@@ -6,15 +6,11 @@ type: project
 
 sdrtrunk is being extended with a full web frontend for headless server deployments. The master plan is in WEB_PLATFORM_PLAN.md.
 
-**Current status (2026-04-01):** Phase 1 complete, Phase 2 partially complete. Phase 3-7 not started.
+**Current status (2026-04-07):** Phase 1-5 complete. Phase 6-7 are mostly complete, with remaining verification and polish tracked in WEB_PLATFORM_PLAN.md.
 
-**Phase 2 remaining work:**
-- Full channel CRUD with decoder-specific schema fields
-- auxiliaryDecoders, recordingTypes, eventLogTypes as explicit API shapes
-- Remaining tuner controls (antenna selection, overload state, recording-tuner add/remove)
-- All frontend preference pages
-- JmbeSettings and DirectorySettings frontend pages
-- Verify CRUD changes reflect in Swing UI
+**Phase 2 status:** Complete.
+
+**Source of truth:** Use WEB_PLATFORM_PLAN.md for real-time phase status and remaining work. The open items now live in later phases, including audio-stream verification, recording/JMBE browser verification, reverse-proxy base-path support, theme toggle, and final parity verification.
 
 **Why:** Enable full operator control of sdrtrunk on headless Linux servers without X11/display.
 

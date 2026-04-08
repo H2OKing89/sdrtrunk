@@ -68,7 +68,7 @@ class PlaylistControllerTest
                         .content("""
                                 {"name":"   "}
                                 """))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().is(422))
                 .andExpect(jsonPath("$.detail").value("Validation failed"))
                 .andExpect(jsonPath("$.errors[0].field").value("name"));
 
@@ -89,6 +89,8 @@ class PlaylistControllerTest
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("copy.xml"));
+
+        verify(mMockPlaylistService).clonePlaylist(null, "copy");
     }
 
     @Test
@@ -105,6 +107,8 @@ class PlaylistControllerTest
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("copy.xml"));
+
+        verify(mMockPlaylistService).clonePlaylist("default.xml", "copy");
     }
 
     @Test
@@ -227,5 +231,7 @@ class PlaylistControllerTest
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("new-playlist.xml"));
+
+        verify(mMockPlaylistService).createPlaylist("new-playlist");
     }
 }

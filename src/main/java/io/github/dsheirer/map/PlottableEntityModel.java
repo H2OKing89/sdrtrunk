@@ -50,6 +50,7 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
     private static final int COLUMN_ALIAS_LIST = 2;
     private static final String[] COLUMN_NAMES = {"ID", "Alias", "List"};
     private static final String KEY_NO_ALIAS_LIST = "(no alias list)";
+    private static final String KEY_SEPARATOR = "\u001F";
     private Map<String,PlottableEntityHistory> mEntityHistoryMap = new HashMap<>();
     private Map<PlottableEntityHistory,String> mHistoryToKeyMap = new HashMap<>();
     private List<PlottableEntityHistory> mEntityHistories = new ArrayList<>();
@@ -258,7 +259,8 @@ public class PlottableEntityModel extends AbstractTableModel implements Listener
                 if(from != null && from.getForm() != Form.LOCATION)
                 {
                     AliasListConfigurationIdentifier aliasList = plottableDecodeEvent.getIdentifierCollection().getAliasListConfiguration();
-                    String key = (aliasList != null ? aliasList.toString() : KEY_NO_ALIAS_LIST) + from;
+                        String key = (aliasList != null ? aliasList.toString() : KEY_NO_ALIAS_LIST)
+                            + KEY_SEPARATOR + from;
 
                     PlottableEntityHistory entityHistory = mEntityHistoryMap.get(key);
 

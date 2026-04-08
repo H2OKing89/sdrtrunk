@@ -71,13 +71,12 @@ public class EventController
         {
             throw new IllegalArgumentException("offset must be non-negative");
         }
-        int effectiveOffset = offset;
 
         // EventService.getEvents() returns an in-memory list bounded by the active decode event
         // history window (a fixed-size deque capped at a few thousand entries), so loading the
         // full list here and slicing with subList is safe and avoids added DB infrastructure.
         List<DecodeEventDTO> all = mEventService.getEvents(channel, protocol, eventType, since);
-        int fromIndex = Math.min(effectiveOffset, all.size());
+        int fromIndex = Math.min(offset, all.size());
         int toIndex = Math.min(fromIndex + effectiveLimit, all.size());
         return ResponseEntity.ok(all.subList(fromIndex, toIndex));
     }

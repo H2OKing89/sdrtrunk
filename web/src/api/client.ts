@@ -121,19 +121,36 @@ const generatedAuthOptions = {
 function mapChannelRequestToDto(req: ChannelRequest): ChannelRequestDto {
   const decoderType = req.decoderType?.trim() ?? ''
 
-  return {
+  const dto: Pick<ChannelRequestDto, 'name'> & Partial<ChannelRequestDto> = {
     name: req.name ?? '',
     ...(req.system !== undefined ? { system: req.system } : {}),
     ...(req.site !== undefined ? { site: req.site } : {}),
     ...(req.aliasListName !== undefined ? { aliasListName: req.aliasListName } : {}),
     ...(req.frequencyHz !== undefined ? { frequencyHz: req.frequencyHz } : {}),
-    decoderType,
-    decoderConfig: req.decoderConfig ?? {},
-    auxiliaryDecoders: req.auxiliaryDecoders ?? [],
-    recordingTypes: req.recordingTypes ?? [],
-    eventLogTypes: req.eventLogTypes ?? [],
     ...(req.autoStart !== undefined ? { autoStart: req.autoStart } : {}),
   }
+
+  if (decoderType) {
+    dto.decoderType = decoderType
+  }
+
+  if (req.decoderConfig !== undefined) {
+    dto.decoderConfig = req.decoderConfig
+  }
+
+  if (req.auxiliaryDecoders !== undefined) {
+    dto.auxiliaryDecoders = req.auxiliaryDecoders
+  }
+
+  if (req.recordingTypes !== undefined) {
+    dto.recordingTypes = req.recordingTypes
+  }
+
+  if (req.eventLogTypes !== undefined) {
+    dto.eventLogTypes = req.eventLogTypes
+  }
+
+  return dto as ChannelRequestDto
 }
 
 function buildEventHistoryQuery(query: EventHistoryQuery) {

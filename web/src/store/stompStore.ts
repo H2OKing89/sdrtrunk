@@ -15,6 +15,7 @@ interface StompState {
   connecting: boolean
   generation: number
   connect: () => void
+  disconnectAsync: () => Promise<void>
   disconnect: () => void
 }
 
@@ -83,14 +84,18 @@ export const useStompStore = create<StompState>((set, get) => ({
     }
   },
 
-  disconnect: () => {
+  disconnectAsync: async () => {
     const client = get().client
     if (client) {
       const generation = get().generation + 1
       set({ client: null, connected: false, connecting: false, generation })
-      client.deactivate().catch(err => console.warn('STOMP deactivate error:', err))
+      await client.deactivate()
       return
     }
     set({ connected: false, connecting: false })
+  },
+
+  disconnect: () => {
+    void get().disconnectAsync().catch(err => console.warn('STOMP deactivate error:', err))
   },
 }))

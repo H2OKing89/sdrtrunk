@@ -37,12 +37,12 @@ import org.slf4j.LoggerFactory;
 public class WebServerPreference extends Preference
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(WebServerPreference.class);
+    private static final String ENV_WEB_USERNAME = "SDRTRUNK_WEB_USERNAME";
+    private static final String ENV_WEB_PASSWORD = "SDRTRUNK_WEB_PASSWORD";
     private static final String PREF_ENABLED = "web.server.enabled";
     private static final String PREF_PORT = "web.server.port";
     private static final String PREF_BIND_ADDRESS = "web.server.bind.address";
     private static final String PREF_AUTH_ENABLED = "web.server.auth.enabled";
-    private static final String PREF_USERNAME = "web.server.username";
-    private static final String PREF_PASSWORD_HASH = "web.server.password.hash";
     private static final String PREF_HTTPS_ENABLED = "web.server.https.enabled";
     private static final String PREF_KEYSTORE_PATH = "web.server.keystore.path";
     private static final String PREF_FX_DISPATCH_TIMEOUT_MS = "web.server.fx.dispatch.timeout.ms";
@@ -57,7 +57,6 @@ public class WebServerPreference extends Preference
 
     private static final int DEFAULT_PORT = 8080;
     private static final String DEFAULT_BIND_ADDRESS = "127.0.0.1";
-    private static final String DEFAULT_USERNAME = "admin";
     private static final long DEFAULT_FX_DISPATCH_TIMEOUT_MS = 2000L;
     private static final int DEFAULT_MUTATION_RATE_LIMIT_RPS = 10;
     private static final int DEFAULT_EVENT_BATCH_MS = 100;
@@ -182,47 +181,16 @@ public class WebServerPreference extends Preference
         notifyPreferenceUpdated();
     }
 
-    /** Admin username. Default: "admin". */
+    /** Admin username supplied via {@value #ENV_WEB_USERNAME}. */
     public String getUsername()
     {
-        String envVar = System.getenv("SDRTRUNK_WEB_USERNAME");
-        if(envVar != null && !envVar.isBlank())
-        {
-            return envVar;
-        }
-
-        return mPreferences.get(PREF_USERNAME, DEFAULT_USERNAME);
+        return getTrimmedEnvironmentVariable(ENV_WEB_USERNAME);
     }
 
-    public void setUsername(String username)
+    /** Admin password supplied via {@value #ENV_WEB_PASSWORD}. */
+    public String getPassword()
     {
-        if(username == null || username.isBlank())
-        {
-            throw new IllegalArgumentException("username must not be null or blank");
-        }
-        mPreferences.put(PREF_USERNAME, username);
-        notifyPreferenceUpdated();
-    }
-
-    /**
-     * Bcrypt-hashed password. Empty string means no password has been configured yet — the
-     * WebServerManager will generate a random password on first start and store its hash here.
-     */
-    public String getPasswordHash()
-    {
-        String envVar = System.getenv("SDRTRUNK_WEB_PASSWORD_HASH");
-        if(envVar != null && !envVar.isBlank())
-        {
-            return envVar;
-        }
-
-        return mPreferences.get(PREF_PASSWORD_HASH, "");
-    }
-
-    public void setPasswordHash(String passwordHash)
-    {
-        mPreferences.put(PREF_PASSWORD_HASH, passwordHash == null ? "" : passwordHash);
-        notifyPreferenceUpdated();
+        return getTrimmedEnvironmentVariable(ENV_WEB_PASSWORD);
     }
 
     /** Whether HTTPS/TLS is enabled. Default: false. */
@@ -304,6 +272,19 @@ public class WebServerPreference extends Preference
         }
         mPreferences.putInt(PREF_EVENT_BATCH_MS, batchMs);
         notifyPreferenceUpdated();
+    }
+
+    private static String getTrimmedEnvironmentVariable(String name)
+    {
+        String value = System.getenv(name);
+
+        if(value == null)
+        {
+            return null;
+        }
+
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**
@@ -397,19 +378,27 @@ public class WebServerPreference extends Preference
         String envVar = System.getenv("SDRTRUNK_WEB_JWT_SECRET");
         if(envVar != null && !envVar.isBlank())
         {
-            return envVar.trim();
+            String trimmed = envVar.trim();
+            validateJwtSecretBase64(trimmed, "SDRTRUNK_WEB_JWT_SECRET");
+            return trimmed;
         }
 
         String stored = mPreferences.get(PREF_JWT_SECRET_BASE64, "");
         if(!stored.isBlank())
         {
-            return stored;
+            try
+            {
+                validateJwtSecretBase64(stored, PREF_JWT_SECRET_BASE64);
+                return stored;
+            }
+            catch(IllegalArgumentException e)
+            {
+                LOGGER.warn("Stored JWT secret in '{}' is invalid; regenerating a fresh 32-byte secret",
+                        PREF_JWT_SECRET_BASE64, e);
+            }
         }
 
-        // First use — generate and persist a 256-bit (32-byte) secret.
-        byte[] secretBytes = new byte[32];
-        new SecureRandom().nextBytes(secretBytes);
-        String generated = Base64.getEncoder().encodeToString(secretBytes);
+        String generated = generateJwtSecretBase64();
         mPreferences.put(PREF_JWT_SECRET_BASE64, generated);
         LOGGER.info("Generated and persisted a new JWT signing secret");
         return generated;
@@ -422,22 +411,34 @@ public class WebServerPreference extends Preference
             throw new IllegalArgumentException("jwtSecretBase64 must not be null or blank");
         }
         String trimmed = secretBase64.trim();
-        byte[] decoded;
-        try
-        {
-            decoded = Base64.getDecoder().decode(trimmed);
-        }
-        catch(IllegalArgumentException e)
-        {
-            throw new IllegalArgumentException("jwtSecretBase64 must be valid Base64-encoded data", e);
-        }
-
-        if(decoded.length < 32)
-        {
-            throw new IllegalArgumentException("jwtSecretBase64 must decode to at least 32 bytes (256 bits)");
-        }
+        validateJwtSecretBase64(trimmed, "jwtSecretBase64");
 
         mPreferences.put(PREF_JWT_SECRET_BASE64, trimmed);
         notifyPreferenceUpdated();
+    }
+
+    private static void validateJwtSecretBase64(String secretBase64, String source)
+    {
+        byte[] decoded;
+        try
+        {
+            decoded = Base64.getDecoder().decode(secretBase64);
+        }
+        catch(IllegalArgumentException e)
+        {
+            throw new IllegalArgumentException(source + " must be valid Base64-encoded data", e);
+        }
+
+        if(decoded.length != 32)
+        {
+            throw new IllegalArgumentException(source + " must decode to exactly 32 bytes (256 bits)");
+        }
+    }
+
+    private static String generateJwtSecretBase64()
+    {
+        byte[] secretBytes = new byte[32];
+        new SecureRandom().nextBytes(secretBytes);
+        return Base64.getEncoder().encodeToString(secretBytes);
     }
 }

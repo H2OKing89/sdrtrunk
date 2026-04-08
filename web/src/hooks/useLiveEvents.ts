@@ -3,6 +3,25 @@ import type { DecodeEventDTO } from '../api/client'
 import { stampEvents, type StableEvent } from '../utils/stableEvents'
 import { useStompSubscription } from './useStompSubscription'
 
+function prependBounded(existing: StableEvent[], incoming: StableEvent[], maxEvents: number): StableEvent[] {
+  if (maxEvents <= 0) {
+    return []
+  }
+
+  if (incoming.length >= maxEvents) {
+    return incoming.slice(0, maxEvents)
+  }
+
+  const next = incoming.slice(0, maxEvents)
+  const remaining = Math.min(existing.length, maxEvents - next.length)
+
+  for (let index = 0; index < remaining; index += 1) {
+    next.push(existing[index])
+  }
+
+  return next
+}
+
 /** Duck-typing guard for DecodeEventDTO. Validates presence and types of required fields. */
 export function isDecodeEventDTO(obj: unknown): obj is DecodeEventDTO {
   if (typeof obj !== 'object' || obj === null) return false
@@ -59,8 +78,8 @@ export function useLiveEvents(
 
       startTransition(() => {
         setEvents(prev => {
-          const next = [...stampEvents(batch), ...prev]
-          return next.length > maxEvents ? next.slice(0, maxEvents) : next
+          const stamped = stampEvents(batch)
+          return prependBounded(prev, stamped, maxEvents)
         })
       })
     },

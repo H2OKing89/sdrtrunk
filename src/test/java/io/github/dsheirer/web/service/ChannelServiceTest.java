@@ -116,6 +116,22 @@ class ChannelServiceTest
     }
 
     @Test
+    void createChannel_rejectsFractionalIntegerConfig()
+    {
+        PlaylistManager playlistManager = mock(PlaylistManager.class);
+        ChannelModel channelModel = mock(ChannelModel.class);
+        when(playlistManager.getChannelModel()).thenReturn(channelModel);
+
+        ChannelService service = new ChannelService(playlistManager, mock(ChannelProcessingManager.class));
+        ChannelRequestDTO request = new ChannelRequestDTO();
+        request.setName("Analog Test");
+        request.setDecoderType("NBFM");
+        request.setDecoderConfig(Map.of("talkgroup", 321.5d));
+
+        assertThrows(IllegalArgumentException.class, () -> service.createChannel(request));
+    }
+
+    @Test
     void updateChannel_rejectsFrequencyUpdatesForNonTunerSources()
     {
         PlaylistManager playlistManager = mock(PlaylistManager.class);

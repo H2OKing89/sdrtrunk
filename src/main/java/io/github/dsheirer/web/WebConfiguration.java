@@ -77,8 +77,6 @@ import io.github.dsheirer.web.security.MutationRateLimiter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.apache.catalina.connector.Connector;
-import org.springframework.lang.NonNull;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
@@ -107,8 +105,12 @@ public class WebConfiguration implements WebMvcConfigurer
     // stored value is invalid (≤ 0).
     private static final long DEFAULT_EVENT_BATCH_MS = 1_000L;
 
-    @Value("${web.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
-    private String mCorsAllowedOrigins;
+    private final UserPreferences mUserPreferences;
+
+    public WebConfiguration(UserPreferences userPreferences)
+    {
+        mUserPreferences = userPreferences;
+    }
 
     // ── Service facades ───────────────────────────────────────────────────────
 
@@ -521,9 +523,10 @@ public class WebConfiguration implements WebMvcConfigurer
     // ── CORS ──────────────────────────────────────────────────────────────────
 
     @Override
-    public void addCorsMappings(@NonNull CorsRegistry registry)
+    public void addCorsMappings(CorsRegistry registry)
     {
-        String[] origins = CorsOriginParser.parseAllowedOrigins(mCorsAllowedOrigins);
+        String rawOrigins = mUserPreferences.getWebServerPreference().getCorsAllowedOrigins();
+        String[] origins = CorsOriginParser.parseAllowedOrigins(rawOrigins);
 
         CorsRegistration registration = registry.addMapping("/api/**")
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
@@ -537,15 +540,15 @@ public class WebConfiguration implements WebMvcConfigurer
         else
         {
             throw new IllegalStateException(
-                    "WebConfiguration.addCorsMappings: mCorsAllowedOrigins='" + mCorsAllowedOrigins
-                    + "' produced no valid origins for /api/**; set the web.cors.allowed-origins property");
+                    "WebConfiguration.addCorsMappings: web.server.cors.allowed.origins='" + rawOrigins
+                    + "' produced no valid origins for /api/**; update the saved web server preference");
         }
     }
 
     // ── Static files + SPA fallback ───────────────────────────────────────────
 
     @Override
-    public void addResourceHandlers(@NonNull ResourceHandlerRegistry registry)
+    public void addResourceHandlers(ResourceHandlerRegistry registry)
     {
         registry.addResourceHandler("/assets/**")
                 .addResourceLocations("classpath:/static/assets/");
@@ -569,7 +572,7 @@ public class WebConfiguration implements WebMvcConfigurer
      * (order 0 vs order 1), so /api/** routes are always handled by their @RestController.
      */
     @Override
-    public void addViewControllers(@NonNull ViewControllerRegistry registry)
+    public void addViewControllers(ViewControllerRegistry registry)
     {
         registry.addViewController("/").setViewName("forward:/index.html");
         // Regex: not any path starting with api/assets/ws/swagger-ui AND no file extension

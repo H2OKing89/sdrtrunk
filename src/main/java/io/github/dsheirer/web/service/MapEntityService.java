@@ -58,6 +58,7 @@ public class MapEntityService
     private static final int MAX_ZOOM = 16;
     private static final int DEFAULT_ZOOM = 7;
     private static final String NO_ALIAS_LIST = "(no alias list)";
+    private static final String MODEL_ENTITY_KEY_SEPARATOR = "\u001F";
     private static final Base64.Encoder ENTITY_ID_ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder ENTITY_ID_DECODER = Base64.getUrlDecoder();
     private static final String ENTITY_ID_SEPARATOR = ".";
@@ -123,7 +124,7 @@ public class MapEntityService
             return false;
         }
 
-        String entityKey = components.aliasListName() + components.identifier();
+        String entityKey = components.aliasListName() + MODEL_ENTITY_KEY_SEPARATOR + components.identifier();
 
         return runOnEdt(() -> {
             PlottableEntityHistory match = mMapService.getPlottableEntityModel().getByEntityKey(entityKey);

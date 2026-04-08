@@ -43,8 +43,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -245,6 +247,8 @@ class Phase2ControllerTest
                                                         {"name":"Ops"}
                                                         """))
                         .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockAliasService);
     }
 
     // =========================================================================
@@ -397,7 +401,7 @@ class Phase2ControllerTest
                         {"aliasListNames":["", "EMS"]}
                         """)
                 .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().is(422));
     }
 
     @Test
@@ -409,7 +413,7 @@ class Phase2ControllerTest
                         {"aliasListNames":[null, "EMS"]}
                         """)
                 .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().is(422));
     }
 
     @Test
@@ -557,7 +561,7 @@ class Phase2ControllerTest
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"lnaGain\":10}")
                 .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().is(422));
     }
 
     @Test
@@ -583,7 +587,7 @@ class Phase2ControllerTest
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"frequencyCorrection\":999.0}")
                 .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().is(422));
     }
 
     // =========================================================================
@@ -643,7 +647,7 @@ class Phase2ControllerTest
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"antennaSelection\":\"ANT_A\"}")
                 .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().is(422));
     }
 
     // =========================================================================
@@ -701,17 +705,30 @@ class Phase2ControllerTest
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"centerFrequencyHz\":162550000}")
                 .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().is(422));
     }
 
     @Test
-    void addRecordingTuner_missingFrequency_returns422() throws Exception
+        void addRecordingTuner_missingFrequency_usesDefaultCenterFrequency() throws Exception
     {
-                mTunerMvc.perform(post("/api/v1/tuners/recordings")
+                TunerDTO created = new TunerDTO();
+                created.setId("Recording 0987654321");
+                created.setType("RECORDING_TUNER");
+                created.setRecordingPath("/recordings/test.wav");
+                created.setEnabled(false);
+                created.setStatus("DISABLED");
+
+                when(mMockTunerService.addRecordingTuner(eq("/recordings/test.wav"), isNull()))
+                                .thenReturn(created);
+
+                                mTunerMvc.perform(post("/api/v1/tuners/recordings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"recordingPath\":\"/recordings/test.wav\"}")
                 .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.id").value("Recording 0987654321"));
+
+                verify(mMockTunerService).addRecordingTuner("/recordings/test.wav", null);
     }
 
     @Test
@@ -721,7 +738,7 @@ class Phase2ControllerTest
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}")
                         .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                                .andExpect(status().is(422));
     }
 
     @Test
@@ -731,7 +748,7 @@ class Phase2ControllerTest
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"tunerId\":\"   \",\"frequencyHz\":162550000}")
                         .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                                .andExpect(status().is(422));
     }
 
     @Test
@@ -741,7 +758,7 @@ class Phase2ControllerTest
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}")
                         .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnprocessableEntity());
+                                .andExpect(status().is(422));
     }
 
     @Test

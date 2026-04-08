@@ -26,6 +26,7 @@ import io.github.dsheirer.web.service.CalibrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.Objects;
 import org.slf4j.Logger;
@@ -128,12 +129,17 @@ public class CalibrationController
     @Operation(summary = "Update vectorEnabled and/or hideDialog preferences",
             operationId = "updateCalibrationPreferences")
     public ResponseEntity<CalibrationStatusDTO> updateCalibrationPreferences(
-            @NotNull @RequestBody PreferencesRequest req,
+            @Valid @NotNull @RequestBody PreferencesRequest req,
             HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))
         {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        if(req == null)
+        {
+            throw new BadRequestException("Request body is required");
         }
 
         boolean changeRequested = req.vectorEnabled() != null || req.hideDialog() != null;

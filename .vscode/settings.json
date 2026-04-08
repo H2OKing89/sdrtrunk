@@ -8,6 +8,18 @@
         {
             "name": "sdrtrunk-java25",
             "workingDirectory": "${workspaceFolder}",
+            // "vmArgs" mirrors the shared Gradle runtime/test flags; keep this aligned with build.gradle and CLAUDE.md.
+            // Required today:
+            // - --add-exports=javafx.base/com.sun.javafx.event=ALL-UNNAMED keeps ControlsFX working on current OpenJFX releases.
+            //   This is an internal JavaFX API export, so treat it as unsupported and remove it only after the dependency no longer needs it.
+            // - --add-modules=jdk.incubator.vector,java.naming enables the vector incubator API and the java.naming module required by embedded Tomcat.
+            // - --enable-preview keeps the Java 25 preview/incubator configuration consistent with Gradle.
+            // - -Dnet.bytebuddy.experimental=true is required for ByteBuddy/Mockito support on Java 25.
+            // Experimental or security-sensitive flags:
+            // - --sun-misc-unsafe-memory-access=allow suppresses JDK warnings for legacy unsafe-memory users; revisit before tightening production runs.
+            // - -XX:+UseCompactObjectHeaders is a JDK 25 optimization flag and should be revalidated on every JDK upgrade.
+            // - --enable-native-access=ALL-UNNAMED is intentionally broad because this app still loads native integrations from unnamed modules/jars.
+            //   Tighten it only after those integrations are moved to named modules and the full native-feature test matrix still passes.
             "vmArgs": "--add-exports=javafx.base/com.sun.javafx.event=ALL-UNNAMED --add-modules=jdk.incubator.vector,java.naming --enable-preview --sun-misc-unsafe-memory-access=allow -XX:+UseCompactObjectHeaders --enable-native-access=ALL-UNNAMED -Dnet.bytebuddy.experimental=true"
         }
     ],

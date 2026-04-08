@@ -132,7 +132,7 @@ public class WebLogBuffer extends AppenderBase<ILoggingEvent>
         {
             String line = snapshot.get(index);
             String lineLower = line.toLowerCase(Locale.ROOT);
-            if(lowerFilter == null || lineLower.contains(lowerFilter))
+            if(lineLower.contains(lowerFilter))
             {
                 result.add(line);
             }

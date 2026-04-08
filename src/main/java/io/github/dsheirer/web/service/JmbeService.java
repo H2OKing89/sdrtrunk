@@ -120,17 +120,28 @@ public class JmbeService
      */
     public Release getLatestRelease()
     {
+        long now = System.currentTimeMillis();
+
         synchronized(this)
         {
-            if(System.currentTimeMillis() < mReleaseCacheExpiryMs)
+            if(now < mReleaseCacheExpiryMs)
             {
                 return mCachedRelease;
             }
+        }
 
-            Release release = GitHub.getLatestRelease(JmbeCreator.GITHUB_JMBE_RELEASES_URL);
-            mCachedRelease = release;
-            mReleaseCacheExpiryMs = System.currentTimeMillis() + RELEASE_CACHE_TTL_MS;
-            return release;
+        Release release = GitHub.getLatestRelease(JmbeCreator.GITHUB_JMBE_RELEASES_URL);
+
+        synchronized(this)
+        {
+            long refreshTime = System.currentTimeMillis();
+            if(refreshTime >= mReleaseCacheExpiryMs)
+            {
+                mCachedRelease = release;
+                mReleaseCacheExpiryMs = refreshTime + RELEASE_CACHE_TTL_MS;
+            }
+
+            return mCachedRelease;
         }
     }
 

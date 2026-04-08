@@ -1,4 +1,4 @@
-import { useEffectEvent, useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import type { ChannelStateDTO } from '../api/client'
 import { useStompSubscription } from './useStompSubscription'
 
@@ -18,7 +18,7 @@ export function useCallNotifications(enabled: boolean) {
   // notify on a rising edge (idle → processing), not on every message.
   const processingRef = useRef<Set<string>>(new Set())
 
-  const notifyForActiveChannel = useEffectEvent((state: ChannelStateDTO, wasProcessing: boolean) => {
+  const notifyForActiveChannel = useCallback((state: ChannelStateDTO, wasProcessing: boolean) => {
     if (
       wasProcessing ||
       !enabled ||
@@ -33,13 +33,17 @@ export function useCallNotifications(enabled: boolean) {
       tag: `sdrtrunk-channel-${state.uuid}`,
       silent: true,
     })
-  })
+  }, [enabled])
 
   useStompSubscription('/topic/channels/state', msg => {
     let state: ChannelStateDTO
     try {
       state = JSON.parse(msg.body) as ChannelStateDTO
-    } catch {
+    } catch (parseError) {
+      console.warn('useCallNotifications: malformed STOMP payload on /topic/channels/state', {
+        body: msg.body,
+        error: parseError,
+      })
       return
     }
 

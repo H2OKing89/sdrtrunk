@@ -30,6 +30,8 @@ import static org.mockito.Mockito.when;
 
 class MutationRateLimiterTest
 {
+    private static final int BUCKET_CAPACITY_OVERFLOW_COUNT = 10_100;
+
     @Test
     void bucketStore_allowsNewBucketsWhenCapacityExceeded()
     {
@@ -42,7 +44,7 @@ class MutationRateLimiterTest
 
         assertTrue(limiter.tryAcquire("client-0"));
 
-        for(int index = 1; index <= 12_000; index++)
+        for(int index = 1; index <= BUCKET_CAPACITY_OVERFLOW_COUNT; index++)
         {
             assertTrue(limiter.tryAcquire("client-" + index));
         }

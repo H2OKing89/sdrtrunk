@@ -114,5 +114,5 @@ This repository does not set `java.debug.settings.onBuildFailureProceed` in work
 This project depends on the incubator Project Panama Vector API via `jdk.incubator.vector`, alongside `--enable-preview`.
 
 - JDK upgrades can break builds or tests when the incubator module or preview behavior changes.
-- CI and local runners should keep the Java module flags aligned with Gradle and the shared VS Code test config, including `--add-modules=jdk.incubator.vector,java.naming`.
+- CI and local runners should keep the Java module flags aligned with Gradle and the shared VS Code test config, including `--add-modules=jdk.incubator.vector,java.naming`; `java.naming` is still required by the embedded Tomcat runtime used by the web server.
 - Before moving to a newer JDK, run the Gradle test suite and verify the VS Code Java Test Runner configuration still matches the required preview, native-access, and ByteBuddy flags.

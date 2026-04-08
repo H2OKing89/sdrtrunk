@@ -60,14 +60,14 @@ class CorsOriginParserTest
         assertEquals("http://127.0.0.1:5173,http://localhost:5173", normalized);
     }
 
-        @Test
-        void normalizeAllowedOrigins_trailingSlash_isNormalized()
-        {
+    @Test
+    void normalizeAllowedOrigins_trailingSlash_isNormalized()
+    {
         assertEquals("http://example.com",
-            CorsOriginParser.normalizeAllowedOrigins("http://example.com/"));
+                CorsOriginParser.normalizeAllowedOrigins("http://example.com/"));
         assertEquals("http://example.com",
-            CorsOriginParser.normalizeAllowedOrigins("http://example.com,http://example.com/"));
-        }
+                CorsOriginParser.normalizeAllowedOrigins("http://example.com,http://example.com/"));
+    }
 
     @Test
     void parseAllowedOrigins_acceptsWildcard()
@@ -82,5 +82,13 @@ class CorsOriginParserTest
         String[] origins = CorsOriginParser.parseAllowedOrigins(
                 "not-a-url,http://valid.example.com,ftp://other.com");
         assertArrayEquals(new String[]{"http://valid.example.com"}, origins);
+    }
+
+    @Test
+    void parseAllowedOrigins_rejectsMissingHostnameAndAcceptsOptionalPort()
+    {
+        assertArrayEquals(new String[]{"http://example.com", "http://example.com:8080"},
+                CorsOriginParser.parseAllowedOrigins(
+                        "http://:8080,http://,http://example.com,http://example.com:8080"));
     }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { toPng } from 'html-to-image'
 
 interface CaptureViewButtonProps {
@@ -24,12 +24,12 @@ export function CaptureViewButton({
   const [error, setError] = useState<string | null>(null)
   const clearErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  function clearErrorTimer() {
+  const clearErrorTimer = useCallback(() => {
     if (clearErrorTimerRef.current !== null) {
       clearTimeout(clearErrorTimerRef.current)
       clearErrorTimerRef.current = null
     }
-  }
+  }, [])
 
   useEffect(() => {
     clearErrorTimer()
@@ -40,7 +40,7 @@ export function CaptureViewButton({
     }
   }, [targetRef])
 
-  const handleCapture = async () => {
+  const handleCapture = useCallback(async () => {
     const target = targetRef.current
     if (!target || isCapturing) {
       return
@@ -74,7 +74,7 @@ export function CaptureViewButton({
     } finally {
       setIsCapturing(false)
     }
-  }
+  }, [clearErrorTimer, fileName, isCapturing, targetRef])
 
   return (
     <div data-capture-ignore="true" className={`flex items-center gap-2 ${className}`.trim()}>

@@ -173,6 +173,8 @@ class ChannelControllerTest
                                 }
                                 """))
                 .andExpect(status().isCreated());
+
+        verify(mMockChannelService, times(1)).createChannel(any());
     }
 
     @Test
@@ -200,6 +202,8 @@ class ChannelControllerTest
                                 }
                                 """))
                 .andExpect(status().isOk());
+
+        verify(mMockChannelService, times(1)).updateChannel(eq("channel-1"), any());
     }
 
     @Test
@@ -209,6 +213,8 @@ class ChannelControllerTest
 
         mMvc.perform(delete("/api/v1/channels/channel-1"))
                 .andExpect(status().isNoContent());
+
+                verify(mMockChannelService, times(1)).deleteChannel("channel-1");
     }
 
     @Test

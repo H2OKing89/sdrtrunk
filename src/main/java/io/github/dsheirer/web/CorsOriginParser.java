@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 public final class CorsOriginParser
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(CorsOriginParser.class);
+    private static final String ALLOWED_ORIGIN_PATTERN = "^https?://[^/:]+(?::\\d+)?$";
 
     private CorsOriginParser()
     {
@@ -89,6 +90,6 @@ public final class CorsOriginParser
 
     private static boolean isAllowedOrigin(String origin)
     {
-        return origin.equals("*") || origin.matches("^https?://[^/]+$");
+        return origin.equals("*") || origin.matches(ALLOWED_ORIGIN_PATTERN);
     }
 }

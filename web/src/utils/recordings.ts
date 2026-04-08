@@ -1,7 +1,14 @@
 import type { RecordingDTO } from '../api/client'
 
 function compareRecordings(left: RecordingDTO, right: RecordingDTO) {
-  return right.lastModifiedMs - left.lastModifiedMs || left.fileName.localeCompare(right.fileName)
+  const leftLastModifiedMs = Number(left.lastModifiedMs ?? 0)
+  const rightLastModifiedMs = Number(right.lastModifiedMs ?? 0)
+  const safeLeftLastModifiedMs = Number.isFinite(leftLastModifiedMs) ? leftLastModifiedMs : 0
+  const safeRightLastModifiedMs = Number.isFinite(rightLastModifiedMs) ? rightLastModifiedMs : 0
+  const leftFileName = typeof left.fileName === 'string' ? left.fileName : ''
+  const rightFileName = typeof right.fileName === 'string' ? right.fileName : ''
+
+  return safeRightLastModifiedMs - safeLeftLastModifiedMs || leftFileName.localeCompare(rightFileName)
 }
 
 function findInsertIndex(recordings: RecordingDTO[], incoming: RecordingDTO) {

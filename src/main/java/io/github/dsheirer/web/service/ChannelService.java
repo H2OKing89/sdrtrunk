@@ -61,6 +61,8 @@ import java.util.Map;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -92,20 +94,13 @@ public class ChannelService
     /** Returns all standard (non-traffic) channels. */
     public List<ChannelDTO> getAllChannels()
     {
-        return List.copyOf(mPlaylistManager.getChannelModel().getChannels())
-                .stream()
-                .map(this::toDTO)
-                .collect(Collectors.toList());
+        return snapshotChannelDTOs(channel -> true);
     }
 
     /** Returns only channels that are currently processing. */
     public List<ChannelDTO> getActiveChannels()
     {
-        return List.copyOf(mPlaylistManager.getChannelModel().getChannels())
-                .stream()
-                .filter(Channel::isProcessing)
-                .map(this::toDTO)
-                .collect(Collectors.toList());
+        return snapshotChannelDTOs(Channel::isProcessing);
     }
 
     /** Returns supported type options for channel editor controls. */
@@ -124,17 +119,18 @@ public class ChannelService
     /** Returns a single channel by its integer channel ID, or empty if not found. */
     public Optional<ChannelDTO> getChannel(int channelId)
     {
-        return List.copyOf(mPlaylistManager.getChannelModel().getChannels())
-                .stream()
-                .filter(c -> c.getChannelID() == channelId)
-                .findFirst()
-                .map(this::toDTO);
+        return findChannelDTO(channel -> channel.getChannelID() == channelId);
     }
 
     /** Returns a single channel by its UUID, or empty if not found. */
     public Optional<ChannelDTO> getChannelByUuid(String uuid)
     {
-        return findByUuid(uuid).map(this::toDTO);
+        if(uuid == null)
+        {
+            return Optional.empty();
+        }
+
+        return findChannelDTO(channel -> uuid.equals(channel.getUuid()));
     }
 
     /**
@@ -297,10 +293,40 @@ public class ChannelService
         {
             return Optional.empty();
         }
-        return List.copyOf(mPlaylistManager.getChannelModel().getChannels())
+
+        return findChannel(channel -> uuid.equals(channel.getUuid()));
+    }
+
+    private List<ChannelDTO> snapshotChannelDTOs(Predicate<Channel> filter)
+    {
+        AtomicReference<List<ChannelDTO>> channels = new AtomicReference<>(List.of());
+        FxThreadHelper.runAndWait(() -> channels.set(List.copyOf(mPlaylistManager.getChannelModel().getChannels())
                 .stream()
-                .filter(c -> uuid.equals(c.getUuid()))
-                .findFirst();
+                .filter(filter)
+                .map(this::toDTO)
+                .collect(Collectors.toList())));
+        return channels.get();
+    }
+
+    private Optional<ChannelDTO> findChannelDTO(Predicate<Channel> filter)
+    {
+        AtomicReference<Optional<ChannelDTO>> channel = new AtomicReference<>(Optional.empty());
+        FxThreadHelper.runAndWait(() -> channel.set(List.copyOf(mPlaylistManager.getChannelModel().getChannels())
+                .stream()
+                .filter(filter)
+                .findFirst()
+                .map(this::toDTO)));
+        return channel.get();
+    }
+
+    private Optional<Channel> findChannel(Predicate<Channel> filter)
+    {
+        AtomicReference<Optional<Channel>> channel = new AtomicReference<>(Optional.empty());
+        FxThreadHelper.runAndWait(() -> channel.set(List.copyOf(mPlaylistManager.getChannelModel().getChannels())
+                .stream()
+                .filter(filter)
+                .findFirst()));
+        return channel.get();
     }
 
     /**
@@ -553,6 +579,20 @@ public class ChannelService
 
         if(v instanceof Number n)
         {
+            if((n instanceof Double || n instanceof Float) && (!Double.isFinite(n.doubleValue())
+                    || n.doubleValue() != Math.rint(n.doubleValue())))
+            {
+                if(invalidKeys != null)
+                {
+                    invalidKeys.add(key + "=" + n);
+                }
+                else
+                {
+                    mLog.warn("ChannelService: non-integral decoder config key={} value={}", key, n);
+                }
+                return def;
+            }
+
             long longVal = n.longValue();
             if(longVal < Integer.MIN_VALUE || longVal > Integer.MAX_VALUE)
             {

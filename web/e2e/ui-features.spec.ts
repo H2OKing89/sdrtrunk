@@ -1,22 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
-
-const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-const username = env?.SDRTRUNK_WEB_USERNAME ?? 'tester'
-const password = env?.SDRTRUNK_WEB_PASSWORD ?? 'test-pass'
-
-async function signIn(page: Page, redirectTo: string) {
-  await page.goto(redirectTo)
-  await expect(page).toHaveURL(/\/login/)
-
-  await page.getByLabel('Username').fill(username)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign In' }).click()
-  await expect(page).toHaveURL(new RegExp(`${redirectTo}$`))
-}
+import { expect, test } from '@playwright/test'
+import { escapeRegex, signIn } from './helpers/auth'
 
 test('sidebar collapses and expands via toggle button', async ({ page }) => {
   await signIn(page, '/dashboard')
-  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page).toHaveURL(new RegExp(`${escapeRegex('/dashboard')}$`))
 
   // Sidebar should be visible with nav labels initially.
   const dashboardLink = page.getByRole('link', { name: 'Dashboard', exact: true })
@@ -38,7 +25,7 @@ test('sidebar collapses and expands via toggle button', async ({ page }) => {
 test('notifications settings section renders with permission UI', async ({ page }) => {
   await signIn(page, '/settings/notifications')
 
-  await expect(page).toHaveURL(/\/settings\/notifications$/)
+  await expect(page).toHaveURL(new RegExp(`${escapeRegex('/settings/notifications')}$`))
   await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible()
   await expect(page.getByText('Desktop Notifications')).toBeVisible()
   await expect(page.getByText('Keyboard Shortcuts')).toBeVisible()
@@ -50,7 +37,7 @@ test('notifications settings section renders with permission UI', async ({ page 
 
 test('audio player play button responds to k keyboard shortcut', async ({ page }) => {
   await signIn(page, '/dashboard')
-  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page).toHaveURL(new RegExp(`${escapeRegex('/dashboard')}$`))
 
   // The audio player play button should be in its Play state initially.
   const playButton = page.getByRole('button', { name: 'Play' })
@@ -68,7 +55,7 @@ test('audio player play button responds to k keyboard shortcut', async ({ page }
 
 test('audio player mute button responds to m keyboard shortcut', async ({ page }) => {
   await signIn(page, '/dashboard')
-  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page).toHaveURL(new RegExp(`${escapeRegex('/dashboard')}$`))
 
   // Mute toggle button should be visible.
   const muteButton = page.getByRole('button', { name: /^mute$/i })

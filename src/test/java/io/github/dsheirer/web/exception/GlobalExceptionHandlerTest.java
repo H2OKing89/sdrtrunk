@@ -26,7 +26,10 @@ import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -76,7 +79,7 @@ class GlobalExceptionHandlerTest
 
         ProblemDetail detail = handler.handleValidation(exception);
 
-        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY.value(), detail.getStatus());
+        assertEquals(HttpStatusCode.valueOf(422).value(), detail.getStatus());
 
         Map<String, Object> properties = Objects.requireNonNull(detail.getProperties());
         Object errorsProperty = properties.get("errors");
@@ -92,6 +95,30 @@ class GlobalExceptionHandlerTest
         assertRedacted(errors, "email");
         assertVisible(errors, "key", "plain-value");
         assertVisible(errors, "keyboardLayout", "us");
+    }
+
+    @Test
+    void handleGeneric_rethrowsWrappedAccessDeniedException()
+    {
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+
+        AccessDeniedException exception = org.junit.jupiter.api.Assertions.assertThrows(AccessDeniedException.class,
+                () -> handler.handleGeneric(new RuntimeException("wrapper",
+                        new AccessDeniedException("forbidden"))));
+
+        assertEquals("forbidden", exception.getMessage());
+    }
+
+    @Test
+    void handleGeneric_rethrowsWrappedAuthenticationException()
+    {
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+
+        BadCredentialsException exception = org.junit.jupiter.api.Assertions.assertThrows(BadCredentialsException.class,
+                () -> handler.handleGeneric(new RuntimeException("wrapper",
+                        new BadCredentialsException("bad credentials"))));
+
+        assertEquals("bad credentials", exception.getMessage());
     }
 
     private static void assertRedacted(List<?> errors, String fieldName)

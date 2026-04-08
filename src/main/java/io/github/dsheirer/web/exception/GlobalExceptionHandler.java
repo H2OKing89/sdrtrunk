@@ -29,10 +29,10 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.lang.NonNull;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -78,7 +78,7 @@ public class GlobalExceptionHandler
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleInvalidArgument(IllegalArgumentException ex)
     {
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(422), ex.getMessage());
         pd.setType(errorType("urn:sdrtrunk:error:invalid-argument"));
         return pd;
     }
@@ -106,7 +106,7 @@ public class GlobalExceptionHandler
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidation(MethodArgumentNotValidException ex)
     {
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Validation failed");
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(422), "Validation failed");
         pd.setType(errorType("urn:sdrtrunk:error:validation"));
 
         List<Object> errors = new ArrayList<>();
@@ -175,19 +175,16 @@ public class GlobalExceptionHandler
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleGeneric(Exception ex)
     {
-        // Defensive rethrow: @ExceptionHandler methods for AccessDeniedException and
-        // AuthenticationException are registered above and will normally intercept those
-        // exceptions before this handler runs.  These instanceof checks guard against the
-        // rare case where a non-@ExceptionHandler path (e.g. a proxy or AOP advice) wraps
-        // a security exception inside a generic Exception and routes here instead.  By
-        // rethrowing we ensure Spring Security’s own filter chain handles them correctly.
-        if(ex instanceof AccessDeniedException ade)
+        for(Throwable current = ex; current != null; current = current.getCause())
         {
-            throw ade;
-        }
-        if(ex instanceof AuthenticationException ae)
-        {
-            throw ae;
+            if(current instanceof AccessDeniedException ade)
+            {
+                throw ade;
+            }
+            if(current instanceof AuthenticationException ae)
+            {
+                throw ae;
+            }
         }
         mLog.error("Unhandled exception in REST handler", ex);
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
@@ -234,7 +231,7 @@ public class GlobalExceptionHandler
                 || normalized.contains("private_key");
     }
 
-    private static @NonNull URI errorType(String value)
+    private static URI errorType(String value)
     {
         return Objects.requireNonNull(URI.create(value));
     }

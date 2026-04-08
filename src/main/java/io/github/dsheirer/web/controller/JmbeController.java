@@ -20,6 +20,7 @@
 package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.jmbe.github.Release;
+import io.github.dsheirer.web.dto.JmbeReleaseDTO;
 import io.github.dsheirer.web.dto.JmbeStatusDTO;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.JmbeService;
@@ -28,7 +29,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.Map;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -80,7 +80,7 @@ public class JmbeController
 
     @GetMapping("/releases/latest")
     @Operation(summary = "Fetch the latest JMBE release metadata from GitHub")
-    public ResponseEntity<Map<String, String>> getLatestRelease()
+    public ResponseEntity<JmbeReleaseDTO> getLatestRelease()
     {
         Release release = mJmbeService.getLatestRelease();
         if(release == null)
@@ -88,9 +88,7 @@ public class JmbeController
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
         String version = release.getVersion() != null ? release.getVersion().toString() : "";
-        return ResponseEntity.ok(Map.of(
-                "version", version,
-                "htmlUrl", release.getHtmlUrl() != null ? release.getHtmlUrl() : ""));
+        return ResponseEntity.ok(new JmbeReleaseDTO(version, release.getHtmlUrl() != null ? release.getHtmlUrl() : ""));
     }
 
     @PostMapping("/download")

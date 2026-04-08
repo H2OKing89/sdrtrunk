@@ -199,7 +199,10 @@ export type AliasDto = {
 
 export type AddRecordingRequest = {
     recordingPath: string;
-    centerFrequencyHz: number;
+    /**
+     * Optional center frequency override in Hz; defaults to the recording tuner preset
+     */
+    centerFrequencyHz?: number;
 };
 
 export type DecodedMessageDto = {

@@ -287,7 +287,10 @@ export function PlaylistManager() {
                     <div className="flex justify-end gap-2">
                       <button
                         onClick={() => switchMutation.mutate(p.name)}
-                        disabled={p.active || switchMutation.isPending}
+                        disabled={
+                          p.active ||
+                          (switchMutation.isPending && pendingSwitchName !== null && pendingSwitchName !== p.name)
+                        }
                         className="px-2 py-1 bg-green-900 hover:bg-green-800 text-white text-xs rounded disabled:opacity-40"
                       >
                         {switchMutation.isPending && pendingSwitchName === p.name ? 'Switching…' : 'Switch to'}

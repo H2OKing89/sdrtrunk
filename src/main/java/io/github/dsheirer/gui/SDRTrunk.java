@@ -687,6 +687,11 @@ public class SDRTrunk implements Listener<TunerEvent>
             {
                 stopFuture.get(5, TimeUnit.SECONDS);
             }
+            catch(InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+                mLog.warn("Interrupted while waiting for embedded web server to stop", e);
+            }
             catch(TimeoutException e)
             {
                 mLog.warn("Timed out waiting for embedded web server to stop; forcing cancellation");

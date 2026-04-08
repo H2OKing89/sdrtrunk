@@ -50,19 +50,19 @@ export function useDirtyGuard(isDirty: boolean): DirtyGuardResult {
     }
   }, [isDirty])
 
-  function confirmNavigation() {
+  const confirmNavigation = useCallback(() => {
     if (blocker.state === 'blocked') {
       blocker.proceed()
     }
     setNavigationConfirmOpen(false)
-  }
+  }, [blocker])
 
-  function cancelNavigation() {
+  const cancelNavigation = useCallback(() => {
     if (blocker.state === 'blocked') {
       blocker.reset()
     }
     setNavigationConfirmOpen(false)
-  }
+  }, [blocker])
 
   return { navigationConfirmOpen, confirmNavigation, cancelNavigation }
 }

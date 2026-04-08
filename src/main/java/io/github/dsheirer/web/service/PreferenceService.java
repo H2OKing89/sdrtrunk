@@ -227,7 +227,6 @@ public class PreferenceService
         });
         applyString(updates, "bindAddress", web::setBindAddress);
         applyBoolean(updates, "authEnabled", web::setAuthEnabled);
-        applyString(updates, "username", web::setUsername);
         applyBoolean(updates, "httpsEnabled", web::setHttpsEnabled);
         applyString(updates, "keystorePath", web::setKeystorePath);
         applyInt(updates, "fxDispatchTimeoutMs", v -> {

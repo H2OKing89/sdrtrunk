@@ -19,10 +19,11 @@
 
 package io.github.dsheirer.web;
 
-import org.springframework.beans.factory.annotation.Value;
+import io.github.dsheirer.preference.UserPreferences;
+import java.util.Objects;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.lang.NonNull;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
@@ -41,8 +42,16 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
 {
     private static final long STOMP_HEARTBEAT_MS = 10_000L;
 
-    @Value("${web.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
-    private String mCorsAllowedOrigins;
+    private final UserPreferences mUserPreferences;
+    private final ObjectProvider<ThreadPoolTaskScheduler> mStompHeartbeatSchedulerProvider;
+
+    public WebSocketConfiguration(UserPreferences userPreferences,
+                                  ObjectProvider<ThreadPoolTaskScheduler> stompHeartbeatSchedulerProvider)
+    {
+        mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
+        mStompHeartbeatSchedulerProvider = Objects.requireNonNull(stompHeartbeatSchedulerProvider,
+                "stompHeartbeatSchedulerProvider must not be null");
+    }
 
     @Bean
     public ThreadPoolTaskScheduler stompHeartbeatScheduler()
@@ -56,9 +65,10 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     }
 
     @Override
-    public void registerStompEndpoints(@NonNull StompEndpointRegistry registry)
+    public void registerStompEndpoints(StompEndpointRegistry registry)
     {
-        String[] allowedOrigins = CorsOriginParser.parseAllowedOrigins(mCorsAllowedOrigins);
+        String[] allowedOrigins = CorsOriginParser.parseAllowedOrigins(
+            mUserPreferences.getWebServerPreference().getCorsAllowedOrigins());
 
         var endpoint = registry.addEndpoint("/ws/stomp");
         if(allowedOrigins.length > 0)
@@ -74,11 +84,11 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
 
         endpoint.withSockJS()
             .setHeartbeatTime(STOMP_HEARTBEAT_MS)
-            .setTaskScheduler(stompHeartbeatScheduler());
+            .setTaskScheduler(mStompHeartbeatSchedulerProvider.getObject());
     }
 
     @Override
-    public void configureMessageBroker(@NonNull MessageBrokerRegistry registry)
+    public void configureMessageBroker(MessageBrokerRegistry registry)
     {
         // In-memory STOMP broker — all topics live under /topic.
         //
@@ -98,7 +108,7 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
         // See WEB_PLATFORM_PLAN.md §Deployment for guidance on when to make this migration.
         registry.enableSimpleBroker("/topic")
             .setHeartbeatValue(new long[]{STOMP_HEARTBEAT_MS, STOMP_HEARTBEAT_MS})
-            .setTaskScheduler(stompHeartbeatScheduler());
+            .setTaskScheduler(mStompHeartbeatSchedulerProvider.getObject());
         // Application-destination prefix for client-to-server @MessageMapping methods
         registry.setApplicationDestinationPrefixes("/app");
     }

@@ -6,18 +6,47 @@ export function cloneDirtyValue<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
-function normalizeDirtyValue(value: unknown): unknown {
+function normalizeDirtyValue(
+  value: unknown,
+  visited = new WeakSet<object>(),
+  maxDepth = 1_000,
+  currentDepth = 0,
+): unknown {
+  if (currentDepth >= maxDepth) {
+    throw new Error(`normalizeDirtyValue exceeded max depth of ${maxDepth}`)
+  }
+
   if (Array.isArray(value)) {
-    return value.map(item => normalizeDirtyValue(item))
+    if (visited.has(value)) {
+      throw new Error('normalizeDirtyValue does not support circular references')
+    }
+
+    visited.add(value)
+    try {
+      return value.map(item => normalizeDirtyValue(item, visited, maxDepth, currentDepth + 1))
+    } finally {
+      visited.delete(value)
+    }
   }
 
   if (value && typeof value === 'object') {
-    return Object.keys(value as Record<string, unknown>)
-      .sort()
-      .reduce<Record<string, unknown>>((normalized, key) => {
-        normalized[key] = normalizeDirtyValue((value as Record<string, unknown>)[key])
-        return normalized
-      }, {})
+    const objectValue = value as Record<string, unknown>
+
+    if (visited.has(objectValue)) {
+      throw new Error('normalizeDirtyValue does not support circular references')
+    }
+
+    visited.add(objectValue)
+    try {
+      return Object.keys(objectValue)
+        .sort()
+        .reduce<Record<string, unknown>>((normalized, key) => {
+          normalized[key] = normalizeDirtyValue(objectValue[key], visited, maxDepth, currentDepth + 1)
+          return normalized
+        }, {})
+    } finally {
+      visited.delete(objectValue)
+    }
   }
 
   return value

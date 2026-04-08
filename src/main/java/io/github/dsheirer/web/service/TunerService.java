@@ -164,14 +164,18 @@ public class TunerService
      * Creates a new recording tuner from the given WAV file path with the specified center frequency.
      *
      * @param path          absolute path to a baseband IQ WAV recording
-     * @param frequencyHz   center frequency of the recording in Hz
+     * @param frequencyHz   optional center frequency of the recording in Hz; when null, the
+     *                      recording tuner retains its default configuration frequency
      * @return DTO for the newly created recording tuner
      */
-    public TunerDTO addRecordingTuner(String path, long frequencyHz)
+    public TunerDTO addRecordingTuner(String path, Long frequencyHz)
     {
         RecordingTunerConfiguration config = RecordingTunerConfiguration.create();
         config.setPath(path);
-        config.setFrequency(frequencyHz);
+        if(frequencyHz != null)
+        {
+            config.setFrequency(frequencyHz);
+        }
         mTunerManager.getTunerConfigurationManager().addTunerConfiguration(config);
         DiscoveredRecordingTuner drt = new DiscoveredRecordingTuner(mUserPreferences, config);
         drt.addTunerStatusListener(mTunerManager);

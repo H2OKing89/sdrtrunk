@@ -232,8 +232,14 @@ public class Alias
     {
         if(mUuid == null || mUuid.isBlank())
         {
-            mUuid = UUID.randomUUID().toString();
-            mLog.debug("Missing alias UUID - generated new '{}'", mUuid);
+            synchronized(this)
+            {
+                if(mUuid == null || mUuid.isBlank())
+                {
+                    mUuid = UUID.randomUUID().toString();
+                    mLog.debug("Missing alias UUID - generated new '{}'", mUuid);
+                }
+            }
         }
 
         return mUuid;

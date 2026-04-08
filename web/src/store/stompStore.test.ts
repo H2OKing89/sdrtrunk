@@ -35,7 +35,7 @@ describe('useStompStore', () => {
     const { useStompStore } = await import('./stompStore')
 
     useAuthStore.getState().logout()
-    useStompStore.getState().disconnect()
+    await useStompStore.getState().disconnectAsync()
   })
 
   it('configures 10-second heartbeats and forwards the bearer token into connect headers', async () => {
@@ -61,5 +61,17 @@ describe('useStompStore', () => {
 
     expect(client.connectHeaders).toEqual({ Authorization: 'Bearer token-123' })
     expect(activateMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('awaits client deactivation through disconnectAsync', async () => {
+    const { useStompStore } = await import('./stompStore')
+
+    useStompStore.getState().connect()
+    await useStompStore.getState().disconnectAsync()
+
+    expect(deactivateMock).toHaveBeenCalledTimes(1)
+    expect(useStompStore.getState().client).toBeNull()
+    expect(useStompStore.getState().connected).toBe(false)
+    expect(useStompStore.getState().connecting).toBe(false)
   })
 })

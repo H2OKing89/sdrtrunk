@@ -3871,11 +3871,12 @@
           },
           "centerFrequencyHz": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "nullable": true,
+            "description": "Optional center frequency override in Hz; defaults to the recording tuner preset"
           }
         },
         "required": [
-          "centerFrequencyHz",
           "recordingPath"
         ]
       },

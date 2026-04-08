@@ -139,23 +139,8 @@ public class WebMapBridgeService implements IPlottableUpdateListener
     {
         try
         {
-            Object entities = mMapEntityService.getEntities();
-            Object payload;
-            if(entities instanceof java.util.Collection<?>)
-            {
-                payload = entities;
-            }
-            else if(entities != null)
-            {
-                LOGGER.warn("publishSnapshotTask: unexpected type from getEntities(): {}; sending empty list",
-                        entities.getClass().getName());
-                payload = List.of();
-            }
-            else
-            {
-                payload = List.of();
-            }
-            mMessaging.convertAndSend(TOPIC_MAP_ENTITIES, payload);
+            List<?> entities = mMapEntityService.getEntities();
+            mMessaging.convertAndSend(TOPIC_MAP_ENTITIES, entities);
         }
         catch(Exception e)
         {

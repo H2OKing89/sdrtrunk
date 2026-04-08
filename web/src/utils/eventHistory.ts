@@ -15,11 +15,7 @@ export function mergeDecodeEventBatch(
   maxEvents: number,
 ): DecodeEventDTO[] {
   const retained = existing ? [...existing] : []
-  if (incoming.length === 0) {
-    return retained
-  }
-
-  const next = [...incoming, ...retained]
+  const next = incoming.length === 0 ? retained : [...incoming, ...retained]
   return next.length > maxEvents ? next.slice(0, maxEvents) : next
 }
 

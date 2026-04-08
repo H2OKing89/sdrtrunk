@@ -331,10 +331,6 @@ export function MapView() {
   })
 
   useEffect(() => {
-    if (hasReceivedStompRef.current) {
-      return
-    }
-
     setEntities(initialEntities)
   }, [initialEntities])
 

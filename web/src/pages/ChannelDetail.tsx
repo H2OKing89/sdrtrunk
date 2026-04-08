@@ -261,6 +261,9 @@ export function ChannelDetail() {
     : '—'
   const uuid = channel.uuid ?? ''
   const supportsUuidActions = uuid.length > 0
+  const auxiliaryDecoders = channel.auxiliaryDecoders ?? []
+  const recordingTypes = channel.recordingTypes ?? []
+  const eventLogTypes = channel.eventLogTypes ?? []
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -376,14 +379,14 @@ export function ChannelDetail() {
         <Row label="Frequency">{freqMhz}</Row>
         <Row label="Alias List">{channel.aliasListName ?? '—'}</Row>
         <Row label="Auto Start">{channel.autoStart ? 'Yes' : 'No'}</Row>
-        {channel.auxiliaryDecoders.length > 0 && (
-          <Row label="Aux Decoders">{channel.auxiliaryDecoders.join(', ')}</Row>
+        {auxiliaryDecoders.length > 0 && (
+          <Row label="Aux Decoders">{auxiliaryDecoders.join(', ')}</Row>
         )}
-        {channel.recordingTypes.length > 0 && (
-          <Row label="Recording">{channel.recordingTypes.join(', ')}</Row>
+        {recordingTypes.length > 0 && (
+          <Row label="Recording">{recordingTypes.join(', ')}</Row>
         )}
-        {channel.eventLogTypes.length > 0 && (
-          <Row label="Event Logs">{channel.eventLogTypes.join(', ')}</Row>
+        {eventLogTypes.length > 0 && (
+          <Row label="Event Logs">{eventLogTypes.join(', ')}</Row>
         )}
         {channel.decoderConfig && Object.keys(channel.decoderConfig).length > 0 && (
           <Row label="Decoder Config">

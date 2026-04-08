@@ -212,10 +212,6 @@ export function SpectrumCanvas({
 
     return () => {
       runningRef.current = false
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current)
-        rafRef.current = null
-      }
     }
   }, [spectrumStatus])
 

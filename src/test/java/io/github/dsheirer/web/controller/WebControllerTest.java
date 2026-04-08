@@ -313,6 +313,8 @@ class WebControllerTest
 
         mSystemMvc.perform(post("/api/v1/system/playlist/save"))
                 .andExpect(status().isInternalServerError());
+
+                verify(mMockSystemService, times(1)).savePlaylist();
     }
 
     @Test

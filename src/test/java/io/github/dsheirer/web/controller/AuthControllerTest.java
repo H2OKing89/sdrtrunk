@@ -28,20 +28,25 @@ import io.github.dsheirer.web.security.MutationRateLimiter;
 import jakarta.servlet.http.Cookie;
 import java.security.SecureRandom;
 import java.util.Base64;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -105,6 +110,11 @@ class AuthControllerTest
                         (int)(JwtService.REFRESH_TOKEN_EXPIRY_MS / 1_000)))
                 .andExpect(cookie().path(AuthController.REFRESH_COOKIE_NAME,
                         AuthController.REFRESH_COOKIE_PATH));
+
+        ArgumentCaptor<Authentication> authenticationCaptor = ArgumentCaptor.forClass(Authentication.class);
+        verify(mMockAuthenticationManager, times(1)).authenticate(authenticationCaptor.capture());
+        assertEquals("admin", authenticationCaptor.getValue().getPrincipal());
+        assertEquals("secret", authenticationCaptor.getValue().getCredentials());
     }
 
     @Test

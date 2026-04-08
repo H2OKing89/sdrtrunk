@@ -310,13 +310,18 @@ export function RadioReference() {
       return
     }
 
+    const nextAliasListName = importState.aliasListName || aliasListNames[0] || ''
+
     setImportState(current => ({
       ...current,
-      aliasListName: current.aliasListName || aliasListNames[0] || '',
+      aliasListName: current.aliasListName || nextAliasListName,
       markEncryptedTalkgroupsDoNotMonitor: browser.status.encryptedTalkgroupsDoNotMonitor,
     }))
-    setImportDefaultsHydrated(true)
-  }, [aliasListNames, browser, importDefaultsHydrated])
+
+    if (nextAliasListName) {
+      setImportDefaultsHydrated(true)
+    }
+  }, [aliasListNames, browser, importDefaultsHydrated, importState.aliasListName])
 
   useEffect(() => {
     if (!selectedSystem) {
@@ -1131,7 +1136,7 @@ function getImportBlockedReason(
     return 'The selected system is not supported by sdrtrunk.'
   }
 
-  if (!importState.aliasListName.trim()) {
+  if (importState.importTalkgroups && !importState.aliasListName.trim()) {
     return 'Enter or select an alias list name.'
   }
 

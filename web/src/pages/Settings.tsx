@@ -361,8 +361,14 @@ function WebSection({ onDirtyChange }: DirtyAwareSectionProps) {
       <Card>
         <p className="text-xs text-gray-500 uppercase tracking-wide">Authentication</p>
         <CheckboxField label="Require Authentication" checked={form.authEnabled} onChange={bool('authEnabled')} />
-        <Field label="Username">
-          <input type="text" value={form.username} onChange={str('username')} className={inputClass} />
+        <Field label="Username" hint="Read from SDRTRUNK_WEB_USERNAME. Set SDRTRUNK_WEB_USERNAME and SDRTRUNK_WEB_PASSWORD before starting the app.">
+          <input
+            type="text"
+            value={form.username}
+            readOnly
+            placeholder="Configured from SDRTRUNK_WEB_USERNAME"
+            className={`${inputClass} read-only:cursor-not-allowed read-only:opacity-70`}
+          />
         </Field>
       </Card>
       <Card>
@@ -390,8 +396,9 @@ function WebSection({ onDirtyChange }: DirtyAwareSectionProps) {
             mutationRateLimitRps: form.mutationRateLimitRps === '' ? 10 : form.mutationRateLimitRps,
             eventBatchMs: form.eventBatchMs === '' ? 1000 : form.eventBatchMs,
           }
+          const { username: _username, ...payload } = nextForm
           reset()
-          mutation.mutate(nextForm as unknown as Record<string, unknown>, {
+          mutation.mutate(payload as Record<string, unknown>, {
             onSuccess: () => {
               syncSaved(nextForm)
               onSuccess()

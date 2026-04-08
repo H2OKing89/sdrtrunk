@@ -17,8 +17,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Markdown link targets that reference a .java path, e.g. [label](src/main/java/...java)
 _LINK_PATTERN = re.compile(r"\[(?:[^\]]*)\]\(([^)]+\.java)\)")
-# Bare inline references, e.g. `src/main/java/...java` in backticks
-_BACKTICK_PATTERN = re.compile(r"`(src/main/java/[^`]+\.java)`")
+# Bare inline references, e.g. `src/main/java/...java` or `src/test/java/...java` in backticks
+_BACKTICK_PATTERN = re.compile(r"`(src/(?:main|test)/java/[^`]+\.java)`")
 
 
 def collect_doc_paths(doc_path: Path) -> list[str]:

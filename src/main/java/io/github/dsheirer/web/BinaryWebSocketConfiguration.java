@@ -19,11 +19,10 @@
 
 package io.github.dsheirer.web;
 
+import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.web.bridge.WebSpectralService;
 import java.util.Objects;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.lang.NonNull;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
@@ -40,26 +39,27 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 @EnableWebSocket
 public class BinaryWebSocketConfiguration implements WebSocketConfigurer
 {
-    @Value("${web.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
-    private String mCorsAllowedOrigins;
+    private final WebSpectralService mWebSpectralService;
+    private final UserPreferences mUserPreferences;
 
-    private final @NonNull WebSpectralService mWebSpectralService;
-
-    public BinaryWebSocketConfiguration(WebSpectralService webSpectralService)
+    public BinaryWebSocketConfiguration(WebSpectralService webSpectralService,
+                                        UserPreferences userPreferences)
     {
         mWebSpectralService = Objects.requireNonNull(webSpectralService, "webSpectralService must not be null");
+        mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");
     }
 
     @Override
-    public void registerWebSocketHandlers(@NonNull WebSocketHandlerRegistry registry)
+    public void registerWebSocketHandlers(WebSocketHandlerRegistry registry)
     {
-        String[] origins = CorsOriginParser.parseAllowedOrigins(mCorsAllowedOrigins);
+        String rawOrigins = mUserPreferences.getWebServerPreference().getCorsAllowedOrigins();
+        String[] origins = CorsOriginParser.parseAllowedOrigins(rawOrigins);
 
         if(origins.length == 0)
         {
             throw new IllegalStateException(
-                    "BinaryWebSocketConfiguration: web.cors.allowed-origins resolved to no usable values for /ws/spectrum;"
-                    + " set the web.cors.allowed-origins property before starting the web server");
+                    "BinaryWebSocketConfiguration: web.server.cors.allowed.origins='" + rawOrigins
+                    + "' produced no usable values for /ws/spectrum; update the saved web server preference");
         }
 
         registry.addHandler(mWebSpectralService, "/ws/spectrum")

@@ -5,7 +5,10 @@
  */
 declare global {
   interface Uint8Array {
-    toBase64?: () => string
+    toBase64?: (options?: {
+      alphabet?: 'base64' | 'base64url'
+      omitPadding?: boolean
+    }) => string
   }
 }
 

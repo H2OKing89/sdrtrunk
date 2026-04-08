@@ -79,6 +79,7 @@ export function EventTable() {
   const { data: retainedEvents = [], isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['events', 'history'],
     queryFn: () => eventsApi.getAll(),
+    staleTime: 30_000,
   })
 
   useStompSubscription('/topic/events', msg => {

@@ -38,4 +38,20 @@ describe('settingsDirty', () => {
       formats: ['mp3'],
     })
   })
+
+  it('rejects circular references instead of recursing forever', () => {
+    const source: Record<string, unknown> = { name: 'settings' }
+    source.self = source
+
+    expect(() => serializeDirtyValue(source)).toThrow('circular references')
+  })
+
+  it('rejects pathologically deep objects before overflowing the stack', () => {
+    let source: Record<string, unknown> = { value: 'leaf' }
+    for (let depth = 0; depth < 1_100; depth += 1) {
+      source = { nested: source }
+    }
+
+    expect(() => serializeDirtyValue(source)).toThrow('max depth')
+  })
 })

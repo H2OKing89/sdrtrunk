@@ -24,6 +24,7 @@ import io.github.dsheirer.web.dto.TunerDTO;
 import io.github.dsheirer.web.security.MutationRateLimiter;
 import io.github.dsheirer.web.service.TunerService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -73,10 +74,15 @@ public class TunerController
     private record EnabledRequest(@NotNull(message = "enabled field is required") Boolean enabled) {}
 
     /** Typed request body for creating a recording tuner. */
-    private record AddRecordingRequest(@NotBlank(message = "recordingPath is required") String recordingPath,
-                                       @NotNull(message = "centerFrequencyHz is required")
-                                       @Positive(message = "centerFrequencyHz must be a positive integer")
-                                       Long centerFrequencyHz) {}
+    private record AddRecordingRequest(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "Path to the WAV recording that backs the virtual tuner")
+            @NotBlank(message = "recordingPath is required")
+            String recordingPath,
+            @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true,
+                    description = "Optional center frequency override in Hz; defaults to the recording tuner preset")
+            @Positive(message = "centerFrequencyHz must be a positive integer")
+            Long centerFrequencyHz) {}
 
     public TunerController(TunerService tunerService, MutationRateLimiter mutationRateLimiter)
     {

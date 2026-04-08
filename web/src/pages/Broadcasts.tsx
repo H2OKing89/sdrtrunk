@@ -7,6 +7,26 @@ import { useStompSubscription } from '../hooks/useStompSubscription'
 
 const NEW_BROADCAST_KEY = '__new_broadcast__'
 
+function isBroadcastStateDTO(value: unknown): value is BroadcastStateDTO {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const candidate = value as Record<string, unknown>
+  return (
+    typeof candidate['id'] === 'string' &&
+    typeof candidate['name'] === 'string' &&
+    typeof candidate['type'] === 'string' &&
+    typeof candidate['enabled'] === 'boolean' &&
+    typeof candidate['state'] === 'string' &&
+    (candidate['lastBadState'] === null || typeof candidate['lastBadState'] === 'string') &&
+    typeof candidate['queueSize'] === 'number' &&
+    typeof candidate['streamedCount'] === 'number' &&
+    typeof candidate['agedOffCount'] === 'number' &&
+    typeof candidate['errorCount'] === 'number'
+  )
+}
+
 interface DeleteConfirmState {
   id: string
   name: string
@@ -517,11 +537,29 @@ export function Broadcasts() {
   // Live broadcast state pushed every ~5 s
   useStompSubscription('/topic/streams', msg => {
     try {
-      const snapshot = JSON.parse(msg.body) as BroadcastStateDTO[]
+      const parsed: unknown = JSON.parse(msg.body)
+      if (!Array.isArray(parsed)) {
+        console.warn('Broadcasts: expected array payload on /topic/streams', parsed)
+        return
+      }
+
       const map: Record<string, BroadcastStateDTO> = {}
-      for (const s of snapshot) {
+      let droppedCount = 0
+
+      for (const item of parsed) {
+        if (!isBroadcastStateDTO(item)) {
+          droppedCount += 1
+          continue
+        }
+
+        const s = item
         map[s.id] = s
       }
+
+      if (droppedCount > 0) {
+        console.warn(`Broadcasts: dropped ${droppedCount} invalid item(s) from /topic/streams`, parsed)
+      }
+
       setStreamStates(map)
     } catch (error) {
       console.warn('Broadcasts: malformed STOMP message on /topic/streams', msg.body, error)

@@ -48,15 +48,28 @@ public class ChannelMapService
 
     public List<ChannelMapDTO> getAllChannelMaps()
     {
-        return List.copyOf(mPlaylistManager.getChannelMapModel().getChannelMaps())
+        AtomicReference<List<ChannelMapDTO>> channelMaps = new AtomicReference<>(List.of());
+        FxThreadHelper.runAndWait(() -> channelMaps.set(List.copyOf(mPlaylistManager.getChannelMapModel().getChannelMaps())
                 .stream()
                 .map(this::toDTO)
-                .collect(Collectors.toList());
+                .collect(Collectors.toList())));
+        return channelMaps.get();
     }
 
     public Optional<ChannelMapDTO> getChannelMap(String uuid)
     {
-        return findByUuid(uuid).map(this::toDTO);
+        if(uuid == null)
+        {
+            return Optional.empty();
+        }
+
+        AtomicReference<Optional<ChannelMapDTO>> channelMap = new AtomicReference<>(Optional.empty());
+        FxThreadHelper.runAndWait(() -> channelMap.set(List.copyOf(mPlaylistManager.getChannelMapModel().getChannelMaps())
+                .stream()
+                .filter(map -> uuid.equals(map.getUuid()))
+                .findFirst()
+                .map(this::toDTO)));
+        return channelMap.get();
     }
 
     // ── Writes ────────────────────────────────────────────────────────────────
@@ -67,13 +80,15 @@ public class ChannelMapService
         String name = trimmed.isEmpty() ? "New Channel Map" : trimmed;
         ChannelMap map = new ChannelMap(name);
         map.setUuid(UUID.randomUUID().toString());
-        applyRanges(map, req.getRanges());
+        AtomicReference<ChannelMapDTO> created = new AtomicReference<>();
         FxThreadHelper.runAndWait(() ->
         {
+            applyRanges(map, req.getRanges());
             mPlaylistManager.getChannelMapModel().addChannelMap(map);
             mPlaylistManager.schedulePlaylistSave();
+            created.set(toDTO(map));
         });
-        return toDTO(map);
+        return created.get();
     }
 
     public Optional<ChannelMapDTO> updateChannelMap(String uuid, ChannelMapDTO req)
@@ -135,10 +150,12 @@ public class ChannelMapService
             return Optional.empty();
         }
 
-        return List.copyOf(mPlaylistManager.getChannelMapModel().getChannelMaps())
+        AtomicReference<Optional<ChannelMap>> match = new AtomicReference<>(Optional.empty());
+        FxThreadHelper.runAndWait(() -> match.set(List.copyOf(mPlaylistManager.getChannelMapModel().getChannelMaps())
                 .stream()
                 .filter(m -> uuid.equals(m.getUuid()))
-                .findFirst();
+                .findFirst()));
+        return match.get();
     }
 
     private void applyRanges(ChannelMap map, List<ChannelMapDTO.RangeDTO> rangeDTOs)

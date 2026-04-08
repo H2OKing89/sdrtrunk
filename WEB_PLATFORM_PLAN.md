@@ -87,7 +87,7 @@ No static fields — integration tests can construct a fresh `ServiceBeanInitial
 - Configures CORS: dev origin `localhost:5173`, production same-origin
 - SPA fallback: non-API, non-WS, non-asset requests served `index.html`
 - Server port from `WebServerPreference` (default `8080`)
-- Binds to `0.0.0.0` by default (LAN-accessible); configurable
+- Binds to `127.0.0.1` by default; `0.0.0.0` remains available as an explicit opt-in for LAN access
 
 ### `WebSocketConfiguration.java`
 - Enables STOMP over SockJS at `/ws/stomp`
@@ -97,7 +97,7 @@ No static fields — integration tests can construct a fresh `ServiceBeanInitial
 ```
 enabled: boolean          (default: false in GUI mode, true in headless)
 port: int                 (default: 8080)
-bindAddress: String       (default: "0.0.0.0")
+bindAddress: String       (default: "127.0.0.1")
 authEnabled: boolean      (default: true)
 username: String          (default: "admin")
 passwordHash: String      (bcrypt)
@@ -229,7 +229,7 @@ All endpoints return `application/json`. `401` if auth is enabled and token is m
 
 **Error envelope**: all error responses use Spring Boot's `ProblemDetail` (RFC 9457). A single `@ControllerAdvice` maps known exceptions: `FxThreadTimeoutException → 503`, `EntityNotFoundException → 404`, validation failures → `422`. Since `ProblemDetail` is declared in the OpenAPI spec, the generated TypeScript client gets fully typed error shapes for free.
 
-**Rate limiting**: mutation endpoints (`POST`, `PUT`, `DELETE`, tuner retune/gain) plus expensive on-demand auth and report-generation paths (`/auth/token`, `/auth/refresh`, `/auth/query-token`, `/auth/logout`, `/diagnostics/reports/*`, `POST /recordings/decode`) are protected by an in-process token bucket — configurable requests/second per IP address in `WebServerPreference.mutationRateLimitRps` (default: 10 req/s). Guards against accidental hammering on the `0.0.0.0` bind even with auth enabled. Most read-only `GET` endpoints remain unthrottled.
+**Rate limiting**: mutation endpoints (`POST`, `PUT`, `DELETE`, tuner retune/gain) plus expensive on-demand auth and report-generation paths (`/auth/token`, `/auth/refresh`, `/auth/query-token`, `/auth/logout`, `/diagnostics/reports/*`, `POST /recordings/decode`) are protected by an in-process token bucket — configurable requests/second per IP address in `WebServerPreference.mutationRateLimitRps` (default: 10 req/s). Guards against accidental hammering when operators explicitly widen the bind address to `0.0.0.0`, even with auth enabled. Most read-only `GET` endpoints remain unthrottled.
 
 ### Auth — `AuthController`
 | Method | Path | Description |

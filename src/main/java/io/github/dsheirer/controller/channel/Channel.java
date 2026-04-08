@@ -93,7 +93,7 @@ public class Channel extends Configuration implements Listener<SourceEvent>
 
     private int mChannelID;
     private int mChannelFrequencyCorrection = 0;
-    private String mUuid;
+    private volatile String mUuid;
 
     /**
      * Channel represents a complete set of configurations needed to setup and
@@ -435,8 +435,14 @@ public class Channel extends Configuration implements Listener<SourceEvent>
     {
         if(mUuid == null || mUuid.isBlank())
         {
-            mUuid = UUID.randomUUID().toString();
-            mLog.debug("Channel: auto-generated UUID '{}'", mUuid);
+            synchronized(this)
+            {
+                if(mUuid == null || mUuid.isBlank())
+                {
+                    mUuid = UUID.randomUUID().toString();
+                    mLog.debug("Channel: auto-generated UUID '{}'", mUuid);
+                }
+            }
         }
 
         return mUuid;

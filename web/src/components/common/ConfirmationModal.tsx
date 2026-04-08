@@ -56,25 +56,23 @@ export function ConfirmationModal({
     }
 
     const activeElement = document.activeElement
-    if (!event.shiftKey && activeElement === confirmButtonRef.current) {
-      event.preventDefault()
-      cancelButtonRef.current.focus()
-    } else if (event.shiftKey && activeElement === cancelButtonRef.current) {
-      event.preventDefault()
+    event.preventDefault()
+
+    if (activeElement !== confirmButtonRef.current && activeElement !== cancelButtonRef.current) {
       confirmButtonRef.current.focus()
-    } else if (event.shiftKey && activeElement === confirmButtonRef.current) {
-      event.preventDefault()
-      cancelButtonRef.current.focus()
-    } else if (!event.shiftKey && activeElement === cancelButtonRef.current) {
-      event.preventDefault()
-      confirmButtonRef.current.focus()
-    } else if (activeElement !== confirmButtonRef.current && activeElement !== cancelButtonRef.current) {
-      event.preventDefault()
-      if (event.shiftKey) {
+      return
+    }
+
+    if (event.shiftKey) {
+      if (activeElement === confirmButtonRef.current) {
         cancelButtonRef.current.focus()
       } else {
         confirmButtonRef.current.focus()
       }
+    } else if (activeElement === confirmButtonRef.current) {
+      cancelButtonRef.current.focus()
+    } else {
+      confirmButtonRef.current.focus()
     }
   }
 

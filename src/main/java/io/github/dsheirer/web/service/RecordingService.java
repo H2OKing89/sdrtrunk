@@ -103,7 +103,14 @@ public class RecordingService
         validateFileName(fileName);
         try
         {
-            Path recordingDir = getRecordingDirectory().toAbsolutePath().normalize().toRealPath();
+            Path configuredRecordingDir = getRecordingDirectory().toAbsolutePath().normalize();
+            if(!Files.exists(configuredRecordingDir))
+            {
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                        "Recording directory does not exist: " + configuredRecordingDir);
+            }
+
+            Path recordingDir = configuredRecordingDir.toRealPath();
             Path candidate = recordingDir.resolve(fileName);
             if(!candidate.normalize().startsWith(recordingDir))
             {

@@ -126,12 +126,19 @@ public class JwtSecurityConfig
         WebServerPreference prefs = mUserPreferences.getWebServerPreference();
         String username = prefs.getUsername();
         boolean authEnabled = prefs.isAuthEnabled();
+        String configuredPassword = getPasswordOverride();
 
         if(authEnabled)
         {
             if(username == null || username.isBlank())
             {
-                throw new IllegalStateException("Missing WebServerPreference username for userDetailsService");
+                throw new IllegalStateException("Missing web auth username for userDetailsService. Set SDRTRUNK_WEB_USERNAME.");
+            }
+
+            if(configuredPassword == null || configuredPassword.isBlank())
+            {
+                throw new IllegalStateException("Missing web auth password for userDetailsService. Set SDRTRUNK_WEB_PASSWORD for username '"
+                        + username + "'.");
             }
         }
         else if(username == null || username.isBlank())
@@ -140,23 +147,15 @@ public class JwtSecurityConfig
             mLog.debug("Using default in-memory username '{}' because web auth is disabled", username);
         }
 
-        String storedPasswordHash = prefs.getPasswordHash();
-        String passwordOverride = getPasswordOverride();
         String password;
 
-        if(passwordOverride != null && !passwordOverride.isBlank())
+        if(configuredPassword != null && !configuredPassword.isBlank())
         {
-            password = encoder.encode(passwordOverride);
-        }
-        else if(storedPasswordHash != null && !storedPasswordHash.isBlank())
-        {
-            password = storedPasswordHash;
+            password = encoder.encode(configuredPassword);
         }
         else if(authEnabled)
         {
-            throw new IllegalStateException("Missing WebServerPreference credentials for userDetailsService: " +
-                    "no password hash configured for username '" + username + "'. Set SDRTRUNK_WEB_PASSWORD " +
-                    "or configure Web Server credentials before creating the InMemoryUserDetailsManager.");
+            throw new IllegalStateException("Missing web auth credentials for userDetailsService. Set SDRTRUNK_WEB_USERNAME and SDRTRUNK_WEB_PASSWORD.");
         }
         else
         {
@@ -316,6 +315,6 @@ public class JwtSecurityConfig
 
     String getPasswordOverride()
     {
-        return System.getenv("SDRTRUNK_WEB_PASSWORD");
+        return mUserPreferences.getWebServerPreference().getPassword();
     }
 }

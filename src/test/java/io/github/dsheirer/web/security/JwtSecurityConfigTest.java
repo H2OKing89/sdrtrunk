@@ -25,10 +25,9 @@ import io.github.dsheirer.preference.UserPreferences;
 import io.github.dsheirer.preference.web.WebServerPreference;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockFilterChain;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockFilterChain;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -46,13 +45,12 @@ import static org.mockito.Mockito.when;
 class JwtSecurityConfigTest
 {
     @Test
-    void userDetailsService_throwsClearExceptionWhenAuthEnabledAndHashMissing()
+    void userDetailsService_throwsClearExceptionWhenAuthEnabledAndEnvPasswordMissing()
     {
         UserPreferences userPreferences = mock(UserPreferences.class);
         WebServerPreference prefs = mock(WebServerPreference.class);
         when(userPreferences.getWebServerPreference()).thenReturn(prefs);
         when(prefs.getUsername()).thenReturn("admin");
-        when(prefs.getPasswordHash()).thenReturn("");
         when(prefs.isAuthEnabled()).thenReturn(true);
 
         JwtSecurityConfig config = newConfig(userPreferences, null);
@@ -60,7 +58,7 @@ class JwtSecurityConfigTest
         IllegalStateException exception = assertThrows(IllegalStateException.class,
                 () -> config.userDetailsService(config.passwordEncoder()));
 
-        assertTrue(exception.getMessage().contains("WebServerPreference"));
+        assertTrue(exception.getMessage().contains("SDRTRUNK_WEB_PASSWORD"));
         assertTrue(exception.getMessage().contains("admin"));
     }
 
@@ -71,7 +69,6 @@ class JwtSecurityConfigTest
         WebServerPreference prefs = mock(WebServerPreference.class);
         when(userPreferences.getWebServerPreference()).thenReturn(prefs);
         when(prefs.getUsername()).thenReturn("admin");
-        when(prefs.getPasswordHash()).thenReturn("");
 
         JwtSecurityConfig config = newConfig(userPreferences, "ci-password");
         PasswordEncoder encoder = config.passwordEncoder();
@@ -83,13 +80,12 @@ class JwtSecurityConfigTest
     }
 
     @Test
-    void userDetailsService_generatesTemporaryPasswordWhenAuthDisabledAndHashMissing()
+    void userDetailsService_generatesTemporaryPasswordWhenAuthDisabledAndEnvPasswordMissing()
     {
         UserPreferences userPreferences = mock(UserPreferences.class);
         WebServerPreference prefs = mock(WebServerPreference.class);
         when(userPreferences.getWebServerPreference()).thenReturn(prefs);
         when(prefs.getUsername()).thenReturn("admin");
-        when(prefs.getPasswordHash()).thenReturn("");
         when(prefs.isAuthEnabled()).thenReturn(false);
 
         JwtSecurityConfig config = newConfig(userPreferences, null);
@@ -109,7 +105,6 @@ class JwtSecurityConfigTest
         WebServerPreference prefs = mock(WebServerPreference.class);
         when(userPreferences.getWebServerPreference()).thenReturn(prefs);
         when(prefs.getUsername()).thenReturn("   ");
-        when(prefs.getPasswordHash()).thenReturn("");
         when(prefs.isAuthEnabled()).thenReturn(false);
 
         JwtSecurityConfig config = newConfig(userPreferences, null);
@@ -193,6 +188,6 @@ class JwtSecurityConfigTest
 
     private static ObjectMapper newObjectMapper()
     {
-        return Jackson2ObjectMapperBuilder.json().build();
+        return new ObjectMapper();
     }
 }

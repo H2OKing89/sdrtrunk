@@ -201,7 +201,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={logout}
             disabled={!username}
             aria-label="Sign out"
-            aria-disabled={!username}
             title="Sign out"
             className={`transition-colors ${
               username

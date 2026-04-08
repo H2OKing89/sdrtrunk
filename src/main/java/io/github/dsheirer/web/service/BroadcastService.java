@@ -252,10 +252,11 @@ public class BroadcastService
         String broadcastName = config.getName();
 
         Set<String> desired = aliasListNames == null ? Set.of() : Set.copyOf(aliasListNames);
-        List<Alias> allAliases = List.copyOf(mPlaylistManager.getAliasModel().getAliases());
 
         FxThreadHelper.runAndWait(() ->
         {
+            List<Alias> allAliases = List.copyOf(mPlaylistManager.getAliasModel().getAliases());
+
             for(Alias alias : allAliases)
             {
                 String listName = alias.getAliasListName();
@@ -306,14 +307,16 @@ public class BroadcastService
             return List.of();
         }
 
-        return List.copyOf(mPlaylistManager.getAliasModel().getAliases())
+        AtomicReference<List<String>> aliasListNames = new AtomicReference<>(List.of());
+        FxThreadHelper.runAndWait(() -> aliasListNames.set(List.copyOf(mPlaylistManager.getAliasModel().getAliases())
                 .stream()
                 .filter(alias -> hasBroadcastChannelId(alias, broadcastName))
                 .map(Alias::getAliasListName)
                 .filter(Objects::nonNull)
                 .distinct()
                 .sorted()
-                .collect(Collectors.toList());
+                .collect(Collectors.toList())));
+        return aliasListNames.get();
     }
 
     /**

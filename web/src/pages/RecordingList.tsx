@@ -62,6 +62,7 @@ export function RecordingList() {
       .get<Blob>(`/recordings/${encodeURIComponent(playingFile)}`, { responseType: 'blob' })
       .then(response => {
         if (!cancelled) {
+          setAudioError(null)
           objectUrl = URL.createObjectURL(response.data)
           setAudioSrc(objectUrl)
         }

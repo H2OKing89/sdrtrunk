@@ -73,10 +73,10 @@ public class CalibrationService
         CalibrationProgressSnapshot snapshot;
         int pendingCount;
         int totalCount;
+        CalibrationManager manager = CalibrationManager.getInstance(mUserPreferences);
 
         synchronized(mStateLock)
         {
-            CalibrationManager manager = CalibrationManager.getInstance(mUserPreferences);
             pendingCount = manager.getUncalibrated().size();
             totalCount = manager.getCalibrationTypes().size();
             snapshot = new CalibrationProgressSnapshot(mRunning, mCurrentCalibration,
@@ -232,9 +232,9 @@ public class CalibrationService
             {
                 throw new IllegalStateException("A calibration run is already in progress");
             }
-        }
 
-        CalibrationManager.getInstance(mUserPreferences).reset();
+            CalibrationManager.getInstance(mUserPreferences).reset();
+        }
 
         return getStatus();
     }
