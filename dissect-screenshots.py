@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-_DEFAULT_OLLAMA_BASE_URL = "http://localht:11434"
+_DEFAULT_OLLAMA_BASE_URL = "http://10.1.60.2:11434"
 # Resolved after CLI args are parsed; default may be overridden by env or --ollama-base-url.
 OLLAMA_BASE_URL: str = os.environ.get("OLLAMA_BASE_URL", _DEFAULT_OLLAMA_BASE_URL)
 MODEL = "qwen3.5:9b"

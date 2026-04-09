@@ -227,6 +227,7 @@ export function ChannelList() {
               <th className="px-4 py-3 text-left">Decoder</th>
               <th className="px-4 py-3 text-left">Frequency</th>
               <th className="px-4 py-3 text-left">State</th>
+              <th className="px-4 py-3 text-center">Auto-Start</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-800">
@@ -247,7 +248,7 @@ export function ChannelList() {
             })}
             {filteredChannels.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
+                <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
                   {channels.length === 0 ? 'No channels configured' : 'No channels match filter'}
                 </td>
               </tr>
@@ -285,6 +286,13 @@ function ChannelRow({ channel: ch, onClick }: { channel: ChannelDTO; onClick: ()
           </span>
         ) : (
           <span className="text-gray-500">Idle</span>
+        )}
+      </td>
+      <td className="px-4 py-3 text-center">
+        {ch.autoStart ? (
+          <span className="text-green-400" title="Auto-Start enabled">✓</span>
+        ) : (
+          <span className="text-gray-600">—</span>
         )}
       </td>
     </tr>

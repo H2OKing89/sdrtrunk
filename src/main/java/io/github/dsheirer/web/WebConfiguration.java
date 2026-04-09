@@ -561,28 +561,19 @@ public class WebConfiguration implements WebMvcConfigurer
      * SPA fallback: forward non-API, non-asset GET requests to index.html so React Router
      * deep-links work when the browser loads a URL directly.
      *
-     * <p>The regex excludes:
-     * <ul>
-     *   <li>The {@code api}, {@code assets}, {@code ws} and {@code swagger-ui} top-level prefixes</li>
-     *   <li>Paths whose last segment contains a file extension (so static assets fall through
-     *       to the resource handler)</li>
-     * </ul>
-     *
      * <p>@RequestMapping handlers are evaluated before view controllers in Spring MVC
      * (order 0 vs order 1), so /api/** routes are always handled by their @RestController.
+     * The fallback only matches extensionless path segments, letting static assets continue
+     * to resolve through the resource handler.
      */
     @Override
     public void addViewControllers(ViewControllerRegistry registry)
     {
         registry.addViewController("/").setViewName("forward:/index.html");
-        // Regex: not any path starting with api/assets/ws/swagger-ui AND no file extension
-        // Uses prefix-based negative lookaheads so routes like "api-docs" or "api/v1/..." are
-        // also excluded, not just the exact segment "api".
-        final String noApiNoFile =
-            "^(?!api(/|$)|assets(/|$)|ws(/|$)|swagger-ui(/|$))(?!.*\\.[^/]+$).+";
-        registry.addViewController("/{path:" + noApiNoFile + "}")
+        final String extensionlessSegment = "[^.]+";
+        registry.addViewController("/{path:" + extensionlessSegment + "}")
                 .setViewName("forward:/index.html");
-        registry.addViewController("/{path:" + noApiNoFile + "}/**")
+        registry.addViewController("/**/{path:" + extensionlessSegment + "}")
                 .setViewName("forward:/index.html");
     }
 }

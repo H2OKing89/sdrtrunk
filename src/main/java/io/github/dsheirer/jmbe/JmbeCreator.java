@@ -140,6 +140,7 @@ public class JmbeCreator
                         Path unzipped = creator.getParent();
                         Archiver archiver = ArchiverFactory.createArchiver(ArchiveFormat.ZIP);
                         archiver.extract(creator.toFile(), unzipped.toFile());
+                        JmbeFilePermissionHelper.restoreExecutablePermissions(unzipped, OSType.getCurrentOSType());
                         printToConsole("Unzipped: [" + unzipped.toString() + "]");
 
                         Path script = null;

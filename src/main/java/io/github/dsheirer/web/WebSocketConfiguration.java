@@ -22,6 +22,7 @@ package io.github.dsheirer.web;
 import io.github.dsheirer.preference.UserPreferences;
 import java.util.Objects;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
@@ -46,6 +47,7 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer
     private final ObjectProvider<ThreadPoolTaskScheduler> mStompHeartbeatSchedulerProvider;
 
     public WebSocketConfiguration(UserPreferences userPreferences,
+                                  @Qualifier("stompHeartbeatScheduler")
                                   ObjectProvider<ThreadPoolTaskScheduler> stompHeartbeatSchedulerProvider)
     {
         mUserPreferences = Objects.requireNonNull(userPreferences, "userPreferences must not be null");

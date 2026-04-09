@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom'
 
 const TABS = [
-  { to: '/playlists',     label: 'Playlists',     end: true  },
-  { to: '/channels',      label: 'Channels',      end: false },
-  { to: '/aliases',       label: 'Aliases',       end: false },
-  { to: '/channel-maps',  label: 'Channel Maps',  end: true  },
-  { to: '/broadcasts',    label: 'Streaming',     end: true  },
+  { to: '/playlists',                    label: 'Playlists',        end: true  },
+  { to: '/channels',                     label: 'Channels',         end: false },
+  { to: '/aliases',                      label: 'Aliases',          end: false },
+  { to: '/channel-maps',                 label: 'Channel Maps',     end: true  },
+  { to: '/broadcasts',                   label: 'Streaming',        end: true  },
+  { to: '/integrations/radioreference',  label: 'Radio Reference',  end: true  },
 ]
 
 export function PlaylistEditorTabs() {

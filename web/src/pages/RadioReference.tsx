@@ -8,6 +8,7 @@ import {
   type RadioReferenceLoginStatusDTO,
   type RadioReferenceSystemDetailsDTO,
 } from '../api/client'
+import { PlaylistEditorTabs } from '../components/PlaylistEditorTabs'
 
 const inputClass =
   'w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none'
@@ -371,11 +372,12 @@ export function RadioReference() {
   }
 
   return (
+    <>
+    <PlaylistEditorTabs />
     <div className="space-y-6">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-orange-300/80">Integrations</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">RadioReference</h1>
+          <h1 className="text-xl font-bold text-white">Radio Reference</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-400">
             Sign in with a premium RadioReference account, browse statewide or county systems, and import selected
             sites and talkgroups into the active playlist.
@@ -1029,6 +1031,7 @@ export function RadioReference() {
         </div>
       </div>
     </div>
+    </>
   )
 }
 

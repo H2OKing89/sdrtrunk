@@ -639,6 +639,38 @@ export function AliasList() {
     setMutationError(null)
   }
 
+  function cloneAlias() {
+    if (!draft) return
+    const cloned: AliasDraft = {
+      ...draft,
+      uuid: null,
+      name: draft.name ? `${draft.name} (Copy)` : '',
+      identifiers: draft.identifiers.map(id => ({
+        ...id,
+        id: createEditableIdentifierId(editableIdentifierSequenceRef),
+      })),
+    }
+    savedDraftRef.current = cloned
+    setSelectedAliasKey(NEW_ALIAS_KEY)
+    setDraft(cloned)
+    setMutationError(null)
+  }
+
+  function moveToList(targetList: string) {
+    if (!draft || !draft.uuid || draft.aliasListName === targetList) return
+    const moved = { ...draft, aliasListName: targetList }
+    setDraft(moved)
+
+    const existingAlias = selectedAlias
+    const result = buildAliasRequest(moved, existingAlias ?? null)
+    if (result.error) {
+      setMutationError(result.error)
+      return
+    }
+
+    updateMutation.mutate({ uuid: draft.uuid, request: result.request as AliasRequest })
+  }
+
   function resetDraft() {
     if (selectedAliasKey === NEW_ALIAS_KEY) {
       const d = createAliasDraft(editableIdentifierSequenceRef, null, selectedList, listNames)
@@ -966,41 +998,60 @@ export function AliasList() {
 
         {viewMode === 'record' && (
           <div className="grid grid-cols-2 gap-4">
-            {([false, true] as const).map(isRecord => (
+            {([false, true] as const).map(isRecord => {
+              const items = isRecord ? recordableAliases.yes : recordableAliases.no
+              return (
               <div key={String(isRecord)} className="rounded-lg border border-gray-800 overflow-hidden">
                 <div className="bg-gray-900 border-b border-gray-800 px-4 py-3 flex items-center justify-between">
                   <span className="text-sm font-medium text-white">
-                    {isRecord ? 'Record Audio' : "Don't Record"}
+                    {isRecord ? 'Record Audio' : "Don't Record Audio"}
                   </span>
                   <span className="text-xs text-gray-400">
-                    {(isRecord ? recordableAliases.yes : recordableAliases.no).length}
+                    {items.length}
                   </span>
                 </div>
-                <div className="divide-y divide-gray-800 bg-gray-950">
-                  {(isRecord ? recordableAliases.yes : recordableAliases.no).map(alias => (
-                    <div
-                      key={getAliasRowKey(alias)}
-                      className="flex items-center justify-between px-4 py-2 hover:bg-gray-900 transition-colors group"
-                    >
-                      <span className="text-sm text-gray-200 truncate">{alias.name || '—'}</span>
-                      <button
-                        title="Open in Alias editor"
-                        onClick={() => {
-                          selectAlias(alias)
-                          setSearchParams({})
-                        }}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 shrink-0"
-                      >
-                        Edit →
-                      </button>
-                    </div>
-                  ))}
-                  {(isRecord ? recordableAliases.yes : recordableAliases.no).length === 0 && (
-                    <p className="px-4 py-6 text-sm text-gray-500 text-center">None</p>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-900 text-gray-400 uppercase text-xs tracking-wide">
+                      <tr>
+                        <th className="px-4 py-2 text-left">Alias</th>
+                        <th className="px-4 py-2 text-left">Group</th>
+                        <th className="w-16"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800 bg-gray-950">
+                      {items.map(alias => (
+                        <tr
+                          key={getAliasRowKey(alias)}
+                          className="hover:bg-gray-900 transition-colors group"
+                        >
+                          <td className="px-4 py-2 text-gray-200 truncate">{alias.name || '—'}</td>
+                          <td className="px-4 py-2 text-gray-400 truncate">{alias.group || '—'}</td>
+                          <td className="px-4 py-2 text-right">
+                            <button
+                              title="Open in Alias editor"
+                              onClick={() => {
+                                selectAlias(alias)
+                                setSearchParams({})
+                              }}
+                              className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 shrink-0"
+                            >
+                              Edit →
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {items.length === 0 && (
+                    <p className="px-4 py-6 text-sm text-gray-500 text-center">
+                      {isRecord ? 'No recordable aliases available' : 'None'}
+                    </p>
                   )}
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
 
@@ -1018,6 +1069,7 @@ export function AliasList() {
                 <table className="w-full text-sm">
                   <thead className="bg-gray-900 text-gray-400 uppercase text-xs tracking-wide">
                     <tr>
+                      <th className="w-8 px-2 py-3"></th>
                       <th className="px-4 py-3 text-left">Name</th>
                       <th className="px-4 py-3 text-left">Group</th>
                       <th className="px-4 py-3 text-left">List</th>
@@ -1043,7 +1095,7 @@ export function AliasList() {
                     ))}
                     {filteredAliases.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
+                        <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
                           No aliases match the current filter.
                         </td>
                       </tr>
@@ -1243,6 +1295,15 @@ export function AliasList() {
                     Reset
                   </button>
                   {selectedAliasKey !== NEW_ALIAS_KEY && (
+                    <>
+                    <button
+                      onClick={cloneAlias}
+                      disabled={mutationPending}
+                      className="rounded bg-gray-800 px-4 py-2 text-sm text-white hover:bg-gray-700 disabled:opacity-50 transition-colors"
+                      title="Create a copy of this alias as a new alias"
+                    >
+                      Clone
+                    </button>
                     <button
                       onClick={(event) => openDeleteModal(event.currentTarget)}
                       disabled={deleteMutation.isPending || !draft.uuid}
@@ -1250,8 +1311,26 @@ export function AliasList() {
                     >
                       {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
                     </button>
+                    </>
                   )}
                 </div>
+
+                {selectedAliasKey !== NEW_ALIAS_KEY && draft.uuid && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-500">Move to:</span>
+                    <select
+                      value=""
+                      onChange={(e) => { if (e.target.value) moveToList(e.target.value) }}
+                      disabled={mutationPending}
+                      className="rounded border border-gray-700 bg-gray-950 px-2 py-1 text-sm text-white disabled:opacity-50"
+                    >
+                      <option value="">Select list…</option>
+                      {listNames.filter(n => n !== draft.aliasListName).map(name => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </>
             )}
           </section>
@@ -1311,9 +1390,7 @@ function AliasRow({
   onClick: () => void
   onDelete: (trigger: HTMLButtonElement | null) => void
 }) {
-  const colorStyle = alias.colorHex && COLOR_HEX_RE.test(alias.colorHex)
-    ? { borderLeft: `4px solid ${alias.colorHex}` }
-    : {}
+  const hasColor = alias.colorHex && COLOR_HEX_RE.test(alias.colorHex)
   const identifiers = alias.identifiers ?? []
   const visibleIdentifiers = identifiers.slice(0, 5)
   const identifierBadges = (() => {
@@ -1333,9 +1410,19 @@ function AliasRow({
   return (
     <tr
       className={`cursor-pointer transition-colors ${selected ? 'bg-blue-950/40' : 'bg-gray-950 hover:bg-gray-900'}`}
-      style={colorStyle}
       onClick={onClick}
     >
+      <td className="px-2 py-2 text-center">
+        {hasColor ? (
+          <span
+            className="inline-block h-3 w-3 rounded-full border border-gray-600"
+            style={{ backgroundColor: alias.colorHex! }}
+            title={alias.colorHex!}
+          />
+        ) : (
+          <span className="inline-block h-3 w-3 rounded-full border border-gray-700 bg-gray-800" title="No color" />
+        )}
+      </td>
       <td className="px-4 py-2 text-white font-medium">{alias.name || '—'}</td>
       <td className="px-4 py-2 text-gray-400">{alias.group || '—'}</td>
       <td className="px-4 py-2 text-gray-400">{alias.aliasListName || '—'}</td>

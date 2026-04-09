@@ -38,6 +38,7 @@ const navSections: NavSection[] = [
       { to: '/aliases',      label: 'Aliases' },
       { to: '/channel-maps', label: 'Channel Maps' },
       { to: '/broadcasts',   label: 'Streaming' },
+      { to: '/integrations/radioreference', label: 'Radio Reference' },
     ],
   },
   {
@@ -45,12 +46,6 @@ const navSections: NavSection[] = [
     items: [
       { to: '/recordings', label: 'Recordings' },
       { to: '/icons', label: 'Icons' },
-    ],
-  },
-  {
-    title: 'Integrations',
-    items: [
-      { to: '/integrations/radioreference', label: 'RadioReference' },
     ],
   },
   {

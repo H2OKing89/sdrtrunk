@@ -31,9 +31,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
-import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
@@ -117,9 +114,10 @@ public class JmbeDownloadTask implements Runnable
             progress(STATUS_DOWNLOADED + " " + creator);
             Path unzipped = creator.getParent();
             extractZipSafely(creator, unzipped);
+            OSType osType = OSType.getCurrentOSType();
+            JmbeFilePermissionHelper.restoreExecutablePermissions(unzipped, osType);
             progress(STATUS_EXTRACTED + " " + unzipped);
 
-            OSType osType = OSType.getCurrentOSType();
             Path script = null;
             if(osType.isLinux() || osType.isOsx())
             {
@@ -139,19 +137,6 @@ public class JmbeDownloadTask implements Runnable
             {
                 progress("Failed: Unable to find JMBE creator launch script for OS: " + osType.name());
                 return;
-            }
-
-            if(osType.isLinux() || osType.isOsx())
-            {
-                try
-                {
-                    Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rwx------");
-                    Files.setPosixFilePermissions(script, perms);
-                }
-                catch(UnsupportedOperationException ignored)
-                {
-                    // Not a POSIX filesystem — proceed without setting permissions.
-                }
             }
 
             ProcessBuilder pb = new ProcessBuilder(script.toString(), mLibraryPath.toString());
