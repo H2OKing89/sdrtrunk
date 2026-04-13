@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { channelsApi, getApiErrorMessage, type ChannelDTO, type ChannelRequest } from '../api/client'
+import { channelsApi, getApiErrorMessage, tunersApi, type ChannelDTO, type ChannelRequest } from '../api/client'
 import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
 import { PlaylistEditorTabs } from '../components/PlaylistEditorTabs'
 
@@ -79,6 +79,134 @@ function deriveGeneratedRouteIds(channels: ChannelDTO[]) {
   }
 
   return { routeIds, usedRouteIds, warnings }
+}
+
+interface CreateChannelDraft {
+  name: string
+  system: string
+  site: string
+  aliasListName: string
+  decoderType: string
+  frequencyListText: string
+  preferredTuner: string
+  preferredFrequencyHz: string
+  frequencyRotationDelayMs: string
+  autoStart: boolean
+  autoStartOrder: string
+}
+
+function parseFrequencyListInput(value: string): { values?: number[]; error?: string } {
+  const tokens = value
+    .split(/[\s,]+/)
+    .map(token => token.trim())
+    .filter(Boolean)
+
+  if (tokens.length === 0) {
+    return { error: 'At least one frequency is required.' }
+  }
+
+  const values: number[] = []
+  for (const token of tokens) {
+    if (!/^\d+$/.test(token)) {
+      return { error: `Frequency "${token}" must be a positive integer in Hz.` }
+    }
+
+    const parsed = Number.parseInt(token, 10)
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return { error: `Frequency "${token}" must be a positive integer in Hz.` }
+    }
+
+    values.push(parsed)
+  }
+
+  return { values }
+}
+
+function parseOptionalPositiveInteger(value: string, label: string): { value?: number; error?: string } {
+  const trimmed = value.trim()
+
+  if (!trimmed) {
+    return {}
+  }
+
+  if (!/^\d+$/.test(trimmed)) {
+    return { error: `${label} must be a positive integer.` }
+  }
+
+  const parsed = Number.parseInt(trimmed, 10)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return { error: `${label} must be a positive integer.` }
+  }
+
+  return { value: parsed }
+}
+
+function parseAutoStartOrderInput(value: string): { value?: number; clear: boolean; error?: string } {
+  const trimmed = value.trim()
+
+  if (!trimmed) {
+    return { clear: true }
+  }
+
+  if (!/^\d+$/.test(trimmed)) {
+    return { clear: false, error: 'Auto-start order must be a positive integer.' }
+  }
+
+  const parsed = Number.parseInt(trimmed, 10)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return { clear: false, error: 'Auto-start order must be a positive integer.' }
+  }
+
+  return { value: parsed, clear: false }
+}
+
+function buildChannelCreateRequest(draft: CreateChannelDraft): { request?: ChannelRequest; error?: string } {
+  const name = draft.name.trim()
+  if (!name) {
+    return { error: 'Name is required.' }
+  }
+
+  const decoderType = draft.decoderType.trim()
+  if (!decoderType) {
+    return { error: 'Decoder Type is required.' }
+  }
+
+  const frequencies = parseFrequencyListInput(draft.frequencyListText)
+  if (frequencies.error || !frequencies.values || frequencies.values.length === 0) {
+    return { error: frequencies.error ?? 'At least one frequency is required.' }
+  }
+
+  const preferredFrequency = parseOptionalPositiveInteger(draft.preferredFrequencyHz, 'Preferred frequency')
+  if (preferredFrequency.error) {
+    return { error: preferredFrequency.error }
+  }
+
+  const rotationDelay = parseOptionalPositiveInteger(draft.frequencyRotationDelayMs, 'Rotation delay')
+  if (rotationDelay.error) {
+    return { error: rotationDelay.error }
+  }
+
+  const autoStartOrder = parseAutoStartOrderInput(draft.autoStartOrder)
+  if (autoStartOrder.error) {
+    return { error: autoStartOrder.error }
+  }
+
+  return {
+    request: {
+      name,
+      system: draft.system.trim(),
+      site: draft.site.trim(),
+      aliasListName: draft.aliasListName.trim(),
+      decoderType,
+      frequencyHz: frequencies.values[0],
+      frequencyList: frequencies.values,
+      preferredTuner: draft.preferredTuner.trim(),
+      preferredFrequencyHz: preferredFrequency.value,
+      frequencyRotationDelayMs: rotationDelay.value,
+      autoStart: draft.autoStart,
+      autoStartOrder: autoStartOrder.clear ? 0 : autoStartOrder.value,
+    },
+  }
 }
 
 export function ChannelList() {
@@ -310,38 +438,42 @@ function CreateChannelForm({
   isPending: boolean
   error: string | null
 }) {
-  const [form, setForm] = useState<ChannelRequest>({
+  const { data: tuners = [] } = useQuery({
+    queryKey: ['tuners'],
+    queryFn: tunersApi.getAll,
+    staleTime: 10_000,
+  })
+  const [form, setForm] = useState<CreateChannelDraft>({
     name: '',
     system: '',
     site: '',
     aliasListName: '',
-    frequencyHz: undefined,
-    decoderType: undefined,
+    decoderType: '',
+    frequencyListText: '',
+    preferredTuner: '',
+    preferredFrequencyHz: '',
+    frequencyRotationDelayMs: '',
+    autoStart: false,
+    autoStartOrder: '',
   })
   const [formError, setFormError] = useState<string | null>(null)
+  const preferredTunerListId = 'create-channel-preferred-tuner'
+  const tunerNames = useMemo(
+    () => Array.from(new Set(tuners.map(tuner => tuner.name).filter(name => name.trim().length > 0))).sort((left, right) => left.localeCompare(right)),
+    [tuners],
+  )
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const trimmedName = form.name?.trim() ?? ''
-    const trimmedDecoderType = form.decoderType?.trim() ?? ''
+    const result = buildChannelCreateRequest(form)
 
-    if (!trimmedName) {
-      setFormError('Name is required.')
-      return
-    }
-
-    if (!trimmedDecoderType) {
-      setFormError('Decoder Type is required.')
-      return
-    }
-
-    if (form.frequencyHz != null && (!Number.isFinite(form.frequencyHz) || form.frequencyHz <= 0)) {
-      setFormError('Frequency must be a positive number.')
+    if (!result.request || result.error) {
+      setFormError(result.error ?? 'Failed to build create request.')
       return
     }
 
     setFormError(null)
-    onCreate({ ...form, name: trimmedName, decoderType: trimmedDecoderType })
+    onCreate(result.request)
   }
 
   return (
@@ -358,7 +490,7 @@ function CreateChannelForm({
             id="channel-name"
             required
             aria-required="true"
-            value={form.name ?? ''}
+            value={form.name}
             onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
@@ -369,8 +501,8 @@ function CreateChannelForm({
             id="decoder-type"
             required
             aria-required="true"
-            value={form.decoderType ?? ''}
-            onChange={e => { setForm(f => ({ ...f, decoderType: e.target.value || undefined })); setFormError(null) }}
+            value={form.decoderType}
+            onChange={e => { setForm(f => ({ ...f, decoderType: e.target.value })); setFormError(null) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           >
             <option value="">— None —</option>
@@ -379,23 +511,25 @@ function CreateChannelForm({
             ))}
           </select>
         </div>
-        <div>
-          <label htmlFor="channel-frequency-hz" className="block text-xs text-gray-400 mb-1">Frequency (Hz)</label>
-          <input
-            id="channel-frequency-hz"
-            type="number"
-            step="1000"
-            min="1"
-            value={form.frequencyHz ?? ''}
-            onChange={e => { setForm(f => ({ ...f, frequencyHz: e.target.value === '' ? undefined : Number(e.target.value) })); setFormError(null) }}
+        <div className="col-span-2">
+          <label htmlFor="channel-frequency-list" className="block text-xs text-gray-400 mb-1">Frequencies (Hz) *</label>
+          <textarea
+            id="channel-frequency-list"
+            required
+            aria-required="true"
+            value={form.frequencyListText}
+            onChange={e => { setForm(f => ({ ...f, frequencyListText: e.target.value })); setFormError(null) }}
+            rows={3}
+            placeholder="851012500\n851262500"
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
+          <p className="mt-1 text-xs text-gray-500">Enter one frequency per line, or separate frequencies with commas.</p>
         </div>
         <div>
           <label htmlFor="channel-system" className="block text-xs text-gray-400 mb-1">System</label>
           <input
             id="channel-system"
-            value={form.system ?? ''}
+            value={form.system}
             onChange={e => setForm(f => ({ ...f, system: e.target.value }))}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
@@ -404,7 +538,7 @@ function CreateChannelForm({
           <label htmlFor="channel-site" className="block text-xs text-gray-400 mb-1">Site</label>
           <input
             id="channel-site"
-            value={form.site ?? ''}
+            value={form.site}
             onChange={e => setForm(f => ({ ...f, site: e.target.value }))}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
@@ -413,10 +547,73 @@ function CreateChannelForm({
           <label htmlFor="channel-alias-list" className="block text-xs text-gray-400 mb-1">Alias List</label>
           <input
             id="channel-alias-list"
-            value={form.aliasListName ?? ''}
+            value={form.aliasListName}
             onChange={e => setForm(f => ({ ...f, aliasListName: e.target.value }))}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
+        </div>
+        <div>
+          <label htmlFor="channel-preferred-tuner" className="block text-xs text-gray-400 mb-1">Preferred Tuner</label>
+          <input
+            id="channel-preferred-tuner"
+            list={preferredTunerListId}
+            value={form.preferredTuner}
+            onChange={e => { setForm(f => ({ ...f, preferredTuner: e.target.value })); setFormError(null) }}
+            placeholder="Any eligible tuner"
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+          {tunerNames.length > 0 && (
+            <datalist id={preferredTunerListId}>
+              {tunerNames.map(tunerName => <option key={tunerName} value={tunerName} />)}
+            </datalist>
+          )}
+        </div>
+        <div>
+          <label htmlFor="channel-preferred-frequency" className="block text-xs text-gray-400 mb-1">Preferred Frequency (Hz)</label>
+          <input
+            id="channel-preferred-frequency"
+            type="number"
+            min="1"
+            value={form.preferredFrequencyHz}
+            onChange={e => { setForm(f => ({ ...f, preferredFrequencyHz: e.target.value })); setFormError(null) }}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+        </div>
+        <div>
+          <label htmlFor="channel-rotation-delay" className="block text-xs text-gray-400 mb-1">Rotation Delay (ms)</label>
+          <input
+            id="channel-rotation-delay"
+            type="number"
+            min="1"
+            value={form.frequencyRotationDelayMs}
+            onChange={e => { setForm(f => ({ ...f, frequencyRotationDelayMs: e.target.value })); setFormError(null) }}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+        </div>
+        <div>
+          <label htmlFor="channel-autostart-order" className="block text-xs text-gray-400 mb-1">Auto-Start Order</label>
+          <input
+            id="channel-autostart-order"
+            type="number"
+            min="1"
+            value={form.autoStartOrder}
+            onChange={e => { setForm(f => ({ ...f, autoStartOrder: e.target.value })); setFormError(null) }}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+        </div>
+        <div className="col-span-2 rounded-lg border border-gray-800 bg-gray-950 px-3 py-3">
+          <label className="flex items-start gap-3 text-sm text-white">
+            <input
+              type="checkbox"
+              checked={form.autoStart}
+              onChange={e => { setForm(f => ({ ...f, autoStart: e.target.checked })); setFormError(null) }}
+              className="mt-0.5 h-4 w-4 rounded border-gray-600 bg-gray-900 text-blue-500"
+            />
+            <span>
+              <span className="block font-medium">Auto-start channel</span>
+              <span className="mt-1 block text-xs text-gray-500">Enable this if the channel should start automatically when the application comes up.</span>
+            </span>
+          </label>
         </div>
       </div>
       <button

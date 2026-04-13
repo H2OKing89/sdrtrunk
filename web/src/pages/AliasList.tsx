@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   aliasesApi,
   getApiErrorMessage,
+  iconsApi,
   type AliasActionDTO,
   type AliasDTO,
   type AliasIdentifierDTO,
@@ -44,8 +45,18 @@ const WRITABLE_IDENTIFIER_TYPES = [
 ] as const
 const TALKGROUP_PROTOCOL_OPTIONS = ['AM', 'APCO25', 'DMR', 'FLEETSYNC', 'LTR', 'LTR_NET', 'MDC1200', 'MPT1327', 'NBFM', 'PASSPORT'] as const
 const RADIO_ID_PROTOCOL_OPTIONS = ['APCO25', 'DMR', 'PASSPORT'] as const
+const WRITABLE_ACTION_TYPES = ['BEEP', 'CLIP', 'SCRIPT'] as const
+const PRIORITY_OPTIONS: Array<{ value: number; label: string }> = [
+  { value: 100, label: 'Default (100)' },
+  { value: -1, label: 'Do Not Monitor (-1)' },
+  ...Array.from({ length: 99 }, (_, index) => {
+    const value = index + 1
+    return { value, label: `Priority ${value}` }
+  }),
+]
 
 type WritableIdentifierType = (typeof WRITABLE_IDENTIFIER_TYPES)[number]
+type WritableActionType = (typeof WRITABLE_ACTION_TYPES)[number]
 
 interface EditableAliasIdentifier {
   id: string
@@ -66,11 +77,11 @@ interface AliasDraft {
   aliasListName: string
   group: string
   colorHex: string
+  iconName: string
   identifiers: EditableAliasIdentifier[]
   unsupportedIdentifiers: AliasIdentifierDTO[]
   priority: number
   recordable: boolean
-  streamable: boolean
   actions: AliasActionDTO[]
 }
 
@@ -134,6 +145,46 @@ function isWritableIdentifierType(type: string | null | undefined): type is Writ
 
 function isWritableIdentifier(identifier: AliasIdentifierDTO): boolean {
   return isWritableIdentifierType(identifier.type)
+}
+
+function isWritableActionType(type: string | null | undefined): type is WritableActionType {
+  return typeof type === 'string' && (WRITABLE_ACTION_TYPES as readonly string[]).includes(type)
+}
+
+function createEditableAction(type: WritableActionType = 'BEEP'): AliasActionDTO {
+  return {
+    type,
+    path: type === 'CLIP' ? '' : null,
+    script: type === 'SCRIPT' ? '' : null,
+  }
+}
+
+function toEditableAction(action: AliasActionDTO): AliasActionDTO {
+  const type = isWritableActionType(action.type) ? action.type : 'BEEP'
+
+  return {
+    type,
+    path: type === 'CLIP' ? action.path ?? '' : null,
+    script: type === 'SCRIPT' ? action.script ?? '' : null,
+  }
+}
+
+function formatPriorityLabel(priority: number): string {
+  if (priority === 100) {
+    return 'Default'
+  }
+
+  if (priority === -1) {
+    return 'Do Not Monitor'
+  }
+
+  return `P${priority}`
+}
+
+function isDraftStreamable(draft: AliasDraft): boolean {
+  return draft.identifiers.some((identifier) => (
+    identifier.type === 'BROADCAST_CHANNEL' && identifier.channelName.trim().length > 0
+  ))
 }
 
 function getProtocolOptions(type: WritableIdentifierType): readonly string[] {
@@ -220,12 +271,12 @@ function createAliasDraft(
       aliasListName: alias.aliasListName ?? selectedList ?? listNames[0] ?? '',
       group: alias.group ?? '',
       colorHex: alias.colorHex ?? '',
+      iconName: alias.iconName ?? '',
       identifiers: editableIdentifiers,
       unsupportedIdentifiers,
       priority: alias.priority,
       recordable: alias.recordable,
-      streamable: alias.streamable,
-      actions: alias.actions ?? [],
+      actions: (alias.actions ?? []).map((action) => toEditableAction(action)),
     }
   }
 
@@ -235,11 +286,11 @@ function createAliasDraft(
     aliasListName: selectedList ?? listNames[0] ?? '',
     group: '',
     colorHex: '',
+    iconName: '',
     identifiers: [],
     unsupportedIdentifiers: [],
-    priority: 0,
+    priority: 100,
     recordable: true,
-    streamable: true,
     actions: [],
   }
 }
@@ -415,11 +466,18 @@ function buildAliasRequest(draft: AliasDraft, existingAlias: AliasDTO | null): {
     return { error: 'Clearing an alias color is not supported by the current API yet.' }
   }
 
+  if (draft.priority !== -1 && (draft.priority < 1 || draft.priority > 100)) {
+    return { error: 'Priority must be Default (100), Do Not Monitor (-1), or a value from 1 to 99.' }
+  }
+
   const request: AliasRequest = {
     name,
     aliasListName,
-    group: draft.group.trim() || undefined,
+    group: draft.group.trim(),
     colorHex: colorHex ? normalizeColorHex(colorHex) : undefined,
+    iconName: draft.iconName.trim(),
+    recordable: draft.recordable,
+    priority: draft.priority,
   }
 
   const identifiers: AliasIdentifierDTO[] = []
@@ -431,6 +489,36 @@ function buildAliasRequest(draft: AliasDraft, existingAlias: AliasDTO | null): {
     identifiers.push(result.dto as AliasIdentifierDTO)
   }
   request.identifiers = identifiers
+
+  const actions: AliasActionDTO[] = []
+  for (const [index, action] of draft.actions.entries()) {
+    const label = `Action ${index + 1}`
+
+    if (!isWritableActionType(action.type)) {
+      return { error: `${label} has an unsupported type.` }
+    }
+
+    if (action.type === 'BEEP') {
+      actions.push({ type: action.type, path: null, script: null })
+      continue
+    }
+
+    if (action.type === 'CLIP') {
+      const path = action.path?.trim() ?? ''
+      if (!path) {
+        return { error: `${label} clip path is required.` }
+      }
+      actions.push({ type: action.type, path, script: null })
+      continue
+    }
+
+    const script = action.script?.trim() ?? ''
+    if (!script) {
+      return { error: `${label} script path is required.` }
+    }
+    actions.push({ type: action.type, path: null, script })
+  }
+  request.actions = actions
 
   return { request }
 }
@@ -472,6 +560,13 @@ export function AliasList() {
     refetchInterval: 30_000,
   })
 
+  const { data: icons = [], isLoading: iconsLoading } = useQuery({
+    queryKey: ['icons'],
+    queryFn: iconsApi.getAll,
+    staleTime: 300_000,
+    refetchInterval: 300_000,
+  })
+
   const filteredAliases = useMemo(
     () => aliases.filter((alias) => matchesSearch(alias, searchTerm)),
     [aliases, searchTerm],
@@ -499,6 +594,19 @@ export function AliasList() {
     () => ({ yes: filteredAliases.filter(a => a.recordable === true), no: filteredAliases.filter(a => !a.recordable) }),
     [filteredAliases],
   )
+
+  const iconNames = useMemo(() => {
+    const names = new Set(icons.map((icon) => icon.name))
+    const selectedIconName = draft?.iconName.trim()
+
+    if (selectedIconName) {
+      names.add(selectedIconName)
+    }
+
+    return Array.from(names).sort((left, right) => left.localeCompare(right))
+  }, [draft?.iconName, icons])
+
+  const draftStreamable = draft ? isDraftStreamable(draft) : false
 
   const selectedAlias = useMemo(() => {
     if (!selectedAliasKey || selectedAliasKey === NEW_ALIAS_KEY) {
@@ -1176,27 +1284,116 @@ export function AliasList() {
                       />
                     </div>
                   </Field>
+
+                  <Field label="Icon">
+                    <div className="space-y-2">
+                      <select
+                        value={draft.iconName}
+                        onChange={(event) => setDraft((current) => current ? { ...current, iconName: event.target.value } : current)}
+                        className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+                      >
+                        <option value="">No icon</option>
+                        {iconNames.map((iconName) => (
+                          <option key={iconName} value={iconName}>{iconName}</option>
+                        ))}
+                      </select>
+                      {iconsLoading && (
+                        <p className="text-xs text-gray-500">Loading icon catalog…</p>
+                      )}
+                    </div>
+                  </Field>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  <SummaryCard label="Priority" value={String(draft.priority)} />
-                  <SummaryCard label="Recordable" value={draft.recordable ? 'Yes' : 'No'} />
-                  <SummaryCard label="Streamable" value={draft.streamable ? 'Yes' : 'No'} />
-                  <SummaryCard label="Actions" value={draft.actions.length > 0 ? `${draft.actions.length}` : 'None'} />
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <Field label="Playback Priority">
+                    <select
+                      value={draft.priority}
+                      onChange={(event) => setDraft((current) => current ? { ...current, priority: Number.parseInt(event.target.value, 10) } : current)}
+                      className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+                    >
+                      {PRIORITY_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </Field>
+
+                  <div className="rounded-lg border border-gray-800 bg-gray-950 px-3 py-3">
+                    <label className="flex items-start gap-3 text-sm text-white">
+                      <input
+                        type="checkbox"
+                        checked={draft.recordable}
+                        onChange={(event) => setDraft((current) => current ? { ...current, recordable: event.target.checked } : current)}
+                        className="mt-0.5 h-4 w-4 rounded border-gray-600 bg-gray-900 text-blue-500"
+                      />
+                      <span>
+                        <span className="block font-medium">Record audio</span>
+                        <span className="mt-1 block text-xs text-gray-500">Adds or removes the Record identifier for this alias.</span>
+                      </span>
+                    </label>
+                  </div>
+
+                  <SummaryCard label="Streamable" value={draftStreamable ? 'Yes' : 'No'} description="Derived from Broadcast Channel identifiers." />
+                  <SummaryCard label="Actions" value={draft.actions.length > 0 ? `${draft.actions.length}` : 'None'} description="Server-side actions that run when this alias matches." />
                 </div>
 
-                {draft.actions.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-xs uppercase tracking-wide text-gray-500">Configured Actions</p>
-                    <div className="flex flex-wrap gap-1.5">
+                <div className="space-y-3 rounded-lg border border-gray-800 bg-gray-950 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">Actions</h3>
+                      <p className="text-xs text-gray-500">
+                        Configure local server actions triggered when this alias matches.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setDraft((current) => current
+                        ? {
+                            ...current,
+                            actions: [...current.actions, createEditableAction()],
+                          }
+                        : current)}
+                      className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white hover:bg-gray-700 transition-colors"
+                    >
+                      + Add Action
+                    </button>
+                  </div>
+
+                  {draft.actions.length === 0 ? (
+                    <p className="text-sm text-gray-500">No actions configured.</p>
+                  ) : (
+                    <div className="space-y-3">
                       {draft.actions.map((action, index) => (
-                        <span key={`${action.type}-${index}`} className="rounded-full border border-gray-700 px-2 py-1 text-xs text-gray-300">
-                          {formatAction(action)}
-                        </span>
+                        <EditableActionCard
+                          key={`${action.type}-${index}`}
+                          action={action}
+                          index={index}
+                          disabled={false}
+                          onChange={(nextAction) => setDraft((current) => {
+                            if (!current) {
+                              return current
+                            }
+
+                            return {
+                              ...current,
+                              actions: current.actions.map((existingAction, existingIndex) => (
+                                existingIndex === index ? nextAction : existingAction
+                              )),
+                            }
+                          })}
+                          onRemove={() => setDraft((current) => {
+                            if (!current) {
+                              return current
+                            }
+
+                            return {
+                              ...current,
+                              actions: current.actions.filter((_, existingIndex) => existingIndex !== index),
+                            }
+                          })}
+                        />
                       ))}
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
 
                 <div className="space-y-3 rounded-lg border border-gray-800 bg-gray-950 p-4">
                   <div className="flex items-center justify-between gap-3">
@@ -1442,7 +1639,7 @@ function AliasRow({
       </td>
       <td className="px-4 py-2">
         <div className="flex flex-wrap gap-1.5">
-          <span className="rounded-full bg-gray-800 px-2 py-1 text-xs text-gray-300">P{alias.priority}</span>
+          <span className="rounded-full bg-gray-800 px-2 py-1 text-xs text-gray-300">{formatPriorityLabel(alias.priority)}</span>
           <span className={`rounded-full px-2 py-1 text-xs ${alias.recordable ? 'bg-emerald-950 text-emerald-300' : 'bg-gray-800 text-gray-500'}`}>
             Rec {alias.recordable ? 'On' : 'Off'}
           </span>
@@ -1630,6 +1827,80 @@ function EditableIdentifierCard({
   )
 }
 
+function EditableActionCard({
+  action,
+  index,
+  disabled,
+  onChange,
+  onRemove,
+}: {
+  action: AliasActionDTO
+  index: number
+  disabled: boolean
+  onChange: (action: AliasActionDTO) => void
+  onRemove: () => void
+}) {
+  function update<K extends keyof AliasActionDTO>(key: K, value: AliasActionDTO[K]) {
+    onChange({ ...action, [key]: value })
+  }
+
+  return (
+    <div className="rounded-lg border border-gray-800 bg-gray-900 p-3 space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium text-white">Action {index + 1}</span>
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Action type"
+            value={action.type}
+            onChange={(event) => onChange(createEditableAction(event.target.value as WritableActionType))}
+            disabled={disabled}
+            className="rounded border border-gray-700 bg-gray-950 px-2 py-1 text-sm text-white"
+          >
+            {WRITABLE_ACTION_TYPES.map((type) => (
+              <option key={type} value={type}>{type}</option>
+            ))}
+          </select>
+          <button
+            onClick={onRemove}
+            disabled={disabled}
+            className="rounded bg-red-950 px-2 py-1 text-xs text-red-200 hover:bg-red-900 disabled:opacity-50 transition-colors"
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+
+      {action.type === 'BEEP' && (
+        <p className="text-xs text-gray-500">Plays a tone on the server host when this alias matches.</p>
+      )}
+
+      {action.type === 'CLIP' && (
+        <Field label="Clip Path">
+          <input
+            value={action.path ?? ''}
+            onChange={(event) => update('path', event.target.value)}
+            disabled={disabled}
+            placeholder="/opt/sounds/dispatch.wav"
+            className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+          />
+        </Field>
+      )}
+
+      {action.type === 'SCRIPT' && (
+        <Field label="Script Path">
+          <input
+            value={action.script ?? ''}
+            onChange={(event) => update('script', event.target.value)}
+            disabled={disabled}
+            placeholder="/opt/scripts/notify.sh"
+            className="w-full rounded border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white"
+          />
+        </Field>
+      )}
+    </div>
+  )
+}
+
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
@@ -1639,11 +1910,12 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function SummaryCard({ label, value }: { label: string; value: string }) {
+function SummaryCard({ label, value, description }: { label: string; value: string; description?: string }) {
   return (
     <div className="rounded-lg border border-gray-800 bg-gray-950 px-3 py-2">
       <div className="text-[11px] uppercase tracking-wide text-gray-500">{label}</div>
       <div className="mt-1 text-sm text-white">{value}</div>
+      {description && <div className="mt-1 text-xs text-gray-500">{description}</div>}
     </div>
   )
 }

@@ -4,8 +4,8 @@ import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOption
 import type { AxiosError } from 'axios';
 
 import { client } from '../client.gen';
-import { addRecordingTuner, clonePlaylist, createAlias, createAliasList, createBroadcastConfig, createChannel, createChannelMap, createIcon, createPlaylist, decode, deleteAlias, deleteAliasList, deleteAllEntities, deleteBroadcastConfig, deleteChannel, deleteChannelMap, deleteEntity, deleteIcon, deletePlaylist, deleteRecording, downloadProcessingReport, downloadRecording, downloadThreadDumpReport, generateProcessingReport, generateThreadDumpReport, getActiveChannels, getActiveDevice, getActivePlaylist, getAliasesByList, getAliasListNames, getAliasLists, getAllAliases, getAllBroadcastConfigs, getAllChannelMaps, getAllChannels, getAllIcons, getAllTuners, getBroadcastConfig, getBroadcastTypes, getCategories, getChannel, getChannelByUuid, getChannelMap, getChannelTypeOptions, getDecodeEventHistory, getDecoderDefaults, getDefaultIcon, getDevices, getEntities, getEvents, getIconImage, getInfo, getLatestRelease, getLogs, getMessageHistory, getPaths, getPlaylists, getPreferences, getResources, getStatus, getStatus1, getStatus2, getSystems, getTuner, getTunerInfo, getView, importSystem, listRecordings, listTuners, login, login1, logout, type Options, queryToken, refresh, reloadPlaylist, removeRecordingTuner, renameAliasList, reset, run, savePlaylist, setActiveDevice, setAliasLists, setDefaultIcon, setEnabled, setFrequency, setFrequencyByName, setPath, startChannel, startDownload, stopChannel, streamAll, streamChannel, switchActivePlaylist, updateAlias, updateBroadcastConfig, updateCalibrationPreferences, updateChannel, updateChannelMap, updateIcon, updatePreferences, updateTuner, updateView } from '../sdk.gen';
-import type { AddRecordingTunerData, AddRecordingTunerResponse, ClonePlaylistData, ClonePlaylistResponse, CreateAliasData, CreateAliasListData, CreateAliasResponse, CreateBroadcastConfigData, CreateBroadcastConfigResponse, CreateChannelData, CreateChannelMapData, CreateChannelMapResponse, CreateChannelResponse, CreateIconData, CreateIconResponse, CreatePlaylistData, CreatePlaylistResponse, DecodeData, DecodeResponse, DeleteAliasData, DeleteAliasListData, DeleteAllEntitiesData, DeleteBroadcastConfigData, DeleteChannelData, DeleteChannelMapData, DeleteChannelResponse, DeleteEntityData, DeleteIconData, DeleteIconResponse, DeletePlaylistData, DeleteRecordingData, DownloadProcessingReportData, DownloadProcessingReportResponse, DownloadRecordingData, DownloadRecordingResponse, DownloadThreadDumpReportData, DownloadThreadDumpReportResponse, GenerateProcessingReportData, GenerateProcessingReportResponse, GenerateThreadDumpReportData, GenerateThreadDumpReportResponse, GetActiveChannelsData, GetActiveChannelsResponse, GetActiveDeviceData, GetActiveDeviceResponse, GetActivePlaylistData, GetActivePlaylistResponse, GetAliasesByListData, GetAliasesByListResponse, GetAliasListNamesData, GetAliasListNamesResponse, GetAliasListsData, GetAliasListsResponse, GetAllAliasesData, GetAllAliasesResponse, GetAllBroadcastConfigsData, GetAllBroadcastConfigsResponse, GetAllChannelMapsData, GetAllChannelMapsResponse, GetAllChannelsData, GetAllChannelsResponse, GetAllIconsData, GetAllIconsResponse, GetAllTunersData, GetAllTunersResponse, GetBroadcastConfigData, GetBroadcastConfigResponse, GetBroadcastTypesData, GetBroadcastTypesResponse, GetCategoriesData, GetCategoriesResponse, GetChannelByUuidData, GetChannelByUuidResponse, GetChannelData, GetChannelMapData, GetChannelMapResponse, GetChannelResponse, GetChannelTypeOptionsData, GetChannelTypeOptionsResponse, GetDecodeEventHistoryData, GetDecodeEventHistoryResponse, GetDecoderDefaultsData, GetDecoderDefaultsResponse, GetDefaultIconData, GetDefaultIconResponse, GetDevicesData, GetDevicesResponse, GetEntitiesData, GetEntitiesResponse, GetEventsData, GetEventsResponse, GetIconImageData, GetIconImageResponse, GetInfoData, GetInfoError, GetInfoResponse, GetLatestReleaseData, GetLatestReleaseResponse, GetLogsData, GetLogsResponse, GetMessageHistoryData, GetMessageHistoryResponse, GetPathsData, GetPathsError, GetPathsResponse, GetPlaylistsData, GetPlaylistsResponse, GetPreferencesData, GetPreferencesError, GetPreferencesResponse, GetResourcesData, GetResourcesError, GetResourcesResponse, GetStatus1Data, GetStatus1Response, GetStatus2Data, GetStatus2Response, GetStatusData, GetStatusError, GetStatusResponse, GetSystemsData, GetSystemsResponse, GetTunerData, GetTunerInfoData, GetTunerInfoResponse, GetTunerResponse, GetViewData, GetViewResponse, ImportSystemData, ImportSystemResponse, ListRecordingsData, ListRecordingsResponse, ListTunersData, ListTunersResponse, Login1Data, Login1Error, Login1Response, LoginData, LoginResponse, LogoutData, LogoutError, LogoutResponse, QueryTokenData, QueryTokenError, QueryTokenResponse, RefreshData, RefreshError, RefreshResponse, ReloadPlaylistData, ReloadPlaylistResponse, RemoveRecordingTunerData, RenameAliasListData, ResetData, ResetResponse, RunData, RunResponse, SavePlaylistData, SavePlaylistResponse, SetActiveDeviceData, SetActiveDeviceResponse, SetAliasListsData, SetAliasListsResponse, SetDefaultIconData, SetDefaultIconError, SetDefaultIconResponse, SetEnabledData, SetEnabledResponse, SetFrequencyByNameData, SetFrequencyByNameResponse, SetFrequencyData, SetFrequencyResponse, SetPathData, SetPathResponse, StartChannelData, StartChannelResponse, StartDownloadData, StartDownloadResponse, StopChannelData, StopChannelResponse, StreamAllData, StreamAllResponse, StreamChannelData, StreamChannelResponse, SwitchActivePlaylistData, SwitchActivePlaylistResponse, UpdateAliasData, UpdateAliasResponse, UpdateBroadcastConfigData, UpdateBroadcastConfigResponse, UpdateCalibrationPreferencesData, UpdateCalibrationPreferencesResponse, UpdateChannelData, UpdateChannelMapData, UpdateChannelMapResponse, UpdateChannelResponse, UpdateIconData, UpdateIconResponse, UpdatePreferencesData, UpdatePreferencesError, UpdatePreferencesResponse, UpdateTunerData, UpdateTunerResponse, UpdateViewData, UpdateViewResponse } from '../types.gen';
+import { addRecordingTuner, cloneChannel, clonePlaylist, createAlias, createAliasList, createBroadcastConfig, createChannel, createChannelMap, createIcon, createPlaylist, decode, deleteAlias, deleteAliasList, deleteAllEntities, deleteBroadcastConfig, deleteChannel, deleteChannelMap, deleteEntity, deleteIcon, deletePlaylist, deleteRecording, downloadProcessingReport, downloadRecording, downloadThreadDumpReport, generateProcessingReport, generateThreadDumpReport, getActiveChannels, getActiveDevice, getActivePlaylist, getAliasesByList, getAliasListNames, getAliasLists, getAllAliases, getAllBroadcastConfigs, getAllChannelMaps, getAllChannels, getAllIcons, getAllTuners, getBroadcastConfig, getBroadcastTypes, getCategories, getChannel, getChannelByUuid, getChannelMap, getChannelTypeOptions, getDecodeEventHistory, getDecoderDefaults, getDefaultIcon, getDevices, getEntities, getEvents, getIconImage, getInfo, getLatestRelease, getLogs, getMessageHistory, getPaths, getPlaylists, getPreferences, getResources, getStatus, getStatus1, getStatus2, getSystems, getTuner, getTunerInfo, getView, importSystem, listRecordings, listTuners, login, login1, logout, type Options, queryToken, refresh, registerPlaylist, reloadPlaylist, removeKnownPlaylist, removeRecordingTuner, renameAliasList, reset, run, savePlaylist, setActiveDevice, setAliasLists, setDefaultIcon, setEnabled, setFrequency, setFrequencyByName, setPath, startChannel, startDownload, stopChannel, streamAll, streamChannel, switchActivePlaylist, updateAlias, updateBroadcastConfig, updateCalibrationPreferences, updateChannel, updateChannelMap, updateIcon, updatePreferences, updateTuner, updateView } from '../sdk.gen';
+import type { AddRecordingTunerData, AddRecordingTunerResponse, CloneChannelData, CloneChannelResponse, ClonePlaylistData, ClonePlaylistResponse, CreateAliasData, CreateAliasListData, CreateAliasResponse, CreateBroadcastConfigData, CreateBroadcastConfigResponse, CreateChannelData, CreateChannelMapData, CreateChannelMapResponse, CreateChannelResponse, CreateIconData, CreateIconResponse, CreatePlaylistData, CreatePlaylistResponse, DecodeData, DecodeResponse, DeleteAliasData, DeleteAliasListData, DeleteAllEntitiesData, DeleteBroadcastConfigData, DeleteChannelData, DeleteChannelMapData, DeleteChannelResponse, DeleteEntityData, DeleteIconData, DeleteIconResponse, DeletePlaylistData, DeleteRecordingData, DownloadProcessingReportData, DownloadProcessingReportResponse, DownloadRecordingData, DownloadRecordingResponse, DownloadThreadDumpReportData, DownloadThreadDumpReportResponse, GenerateProcessingReportData, GenerateProcessingReportResponse, GenerateThreadDumpReportData, GenerateThreadDumpReportResponse, GetActiveChannelsData, GetActiveChannelsResponse, GetActiveDeviceData, GetActiveDeviceResponse, GetActivePlaylistData, GetActivePlaylistResponse, GetAliasesByListData, GetAliasesByListResponse, GetAliasListNamesData, GetAliasListNamesResponse, GetAliasListsData, GetAliasListsResponse, GetAllAliasesData, GetAllAliasesResponse, GetAllBroadcastConfigsData, GetAllBroadcastConfigsResponse, GetAllChannelMapsData, GetAllChannelMapsResponse, GetAllChannelsData, GetAllChannelsResponse, GetAllIconsData, GetAllIconsResponse, GetAllTunersData, GetAllTunersResponse, GetBroadcastConfigData, GetBroadcastConfigResponse, GetBroadcastTypesData, GetBroadcastTypesResponse, GetCategoriesData, GetCategoriesResponse, GetChannelByUuidData, GetChannelByUuidResponse, GetChannelData, GetChannelMapData, GetChannelMapResponse, GetChannelResponse, GetChannelTypeOptionsData, GetChannelTypeOptionsResponse, GetDecodeEventHistoryData, GetDecodeEventHistoryResponse, GetDecoderDefaultsData, GetDecoderDefaultsResponse, GetDefaultIconData, GetDefaultIconResponse, GetDevicesData, GetDevicesResponse, GetEntitiesData, GetEntitiesResponse, GetEventsData, GetEventsResponse, GetIconImageData, GetIconImageResponse, GetInfoData, GetInfoError, GetInfoResponse, GetLatestReleaseData, GetLatestReleaseResponse, GetLogsData, GetLogsResponse, GetMessageHistoryData, GetMessageHistoryResponse, GetPathsData, GetPathsError, GetPathsResponse, GetPlaylistsData, GetPlaylistsResponse, GetPreferencesData, GetPreferencesError, GetPreferencesResponse, GetResourcesData, GetResourcesError, GetResourcesResponse, GetStatus1Data, GetStatus1Response, GetStatus2Data, GetStatus2Response, GetStatusData, GetStatusError, GetStatusResponse, GetSystemsData, GetSystemsResponse, GetTunerData, GetTunerInfoData, GetTunerInfoResponse, GetTunerResponse, GetViewData, GetViewResponse, ImportSystemData, ImportSystemResponse, ListRecordingsData, ListRecordingsResponse, ListTunersData, ListTunersResponse, Login1Data, Login1Error, Login1Response, LoginData, LoginResponse, LogoutData, LogoutError, LogoutResponse, QueryTokenData, QueryTokenError, QueryTokenResponse, RefreshData, RefreshError, RefreshResponse, RegisterPlaylistData, RegisterPlaylistResponse, ReloadPlaylistData, ReloadPlaylistResponse, RemoveKnownPlaylistData, RemoveRecordingTunerData, RenameAliasListData, ResetData, ResetResponse, RunData, RunResponse, SavePlaylistData, SavePlaylistResponse, SetActiveDeviceData, SetActiveDeviceResponse, SetAliasListsData, SetAliasListsResponse, SetDefaultIconData, SetDefaultIconError, SetDefaultIconResponse, SetEnabledData, SetEnabledResponse, SetFrequencyByNameData, SetFrequencyByNameResponse, SetFrequencyData, SetFrequencyResponse, SetPathData, SetPathResponse, StartChannelData, StartChannelResponse, StartDownloadData, StartDownloadResponse, StopChannelData, StopChannelResponse, StreamAllData, StreamAllResponse, StreamChannelData, StreamChannelResponse, SwitchActivePlaylistData, SwitchActivePlaylistResponse, UpdateAliasData, UpdateAliasResponse, UpdateBroadcastConfigData, UpdateBroadcastConfigResponse, UpdateCalibrationPreferencesData, UpdateCalibrationPreferencesResponse, UpdateChannelData, UpdateChannelMapData, UpdateChannelMapResponse, UpdateChannelResponse, UpdateIconData, UpdateIconResponse, UpdatePreferencesData, UpdatePreferencesError, UpdatePreferencesResponse, UpdateTunerData, UpdateTunerResponse, UpdateViewData, UpdateViewResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseURL' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -629,6 +629,23 @@ export const createPlaylistMutation = (options?: Partial<Options<CreatePlaylistD
 };
 
 /**
+ * Add an existing playlist file to the known playlist list
+ */
+export const registerPlaylistMutation = (options?: Partial<Options<RegisterPlaylistData>>): UseMutationOptions<RegisterPlaylistResponse, AxiosError<DefaultError>, Options<RegisterPlaylistData>> => {
+    const mutationOptions: UseMutationOptions<RegisterPlaylistResponse, AxiosError<DefaultError>, Options<RegisterPlaylistData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await registerPlaylist({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
  * Clone a playlist to a new file
  */
 export const clonePlaylistMutation = (options?: Partial<Options<ClonePlaylistData>>): UseMutationOptions<ClonePlaylistResponse, AxiosError<DefaultError>, Options<ClonePlaylistData>> => {
@@ -899,6 +916,23 @@ export const startChannelMutation = (options?: Partial<Options<StartChannelData>
     return mutationOptions;
 };
 
+/**
+ * Clone an existing channel by UUID
+ */
+export const cloneChannelMutation = (options?: Partial<Options<CloneChannelData>>): UseMutationOptions<CloneChannelResponse, AxiosError<DefaultError>, Options<CloneChannelData>> => {
+    const mutationOptions: UseMutationOptions<CloneChannelResponse, AxiosError<DefaultError>, Options<CloneChannelData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await cloneChannel({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const getAllChannelMapsQueryKey = (options?: Options<GetAllChannelMapsData>) => createQueryKey('getAllChannelMaps', options);
 
 /**
@@ -1140,6 +1174,41 @@ export const createAliasListMutation = (options?: Partial<Options<CreateAliasLis
     };
     return mutationOptions;
 };
+
+/**
+ * Delete an alias list and all aliases in it
+ */
+export const deleteAliasListMutation = (options?: Partial<Options<DeleteAliasListData>>): UseMutationOptions<unknown, AxiosError<DefaultError>, Options<DeleteAliasListData>> => {
+    const mutationOptions: UseMutationOptions<unknown, AxiosError<DefaultError>, Options<DeleteAliasListData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteAliasList({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getAliasesByListQueryKey = (options: Options<GetAliasesByListData>) => createQueryKey('getAliasesByList', options);
+
+/**
+ * Get aliases in a specific alias list
+ */
+export const getAliasesByListOptions = (options: Options<GetAliasesByListData>) => queryOptions<GetAliasesByListResponse, AxiosError<DefaultError>, GetAliasesByListResponse, ReturnType<typeof getAliasesByListQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getAliasesByList({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAliasesByListQueryKey(options)
+});
 
 /**
  * Rename an alias list (also re-assigns all aliases in it)
@@ -1782,41 +1851,6 @@ export const getDevicesOptions = (options?: Options<GetDevicesData>) => queryOpt
 });
 
 /**
- * Delete an alias list and all aliases in it
- */
-export const deleteAliasListMutation = (options?: Partial<Options<DeleteAliasListData>>): UseMutationOptions<unknown, AxiosError<DefaultError>, Options<DeleteAliasListData>> => {
-    const mutationOptions: UseMutationOptions<unknown, AxiosError<DefaultError>, Options<DeleteAliasListData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await deleteAliasList({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
-export const getAliasesByListQueryKey = (options: Options<GetAliasesByListData>) => createQueryKey('getAliasesByList', options);
-
-/**
- * Get aliases in a specific alias list
- */
-export const getAliasesByListOptions = (options: Options<GetAliasesByListData>) => queryOptions<GetAliasesByListResponse, AxiosError<DefaultError>, GetAliasesByListResponse, ReturnType<typeof getAliasesByListQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await getAliasesByList({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: getAliasesByListQueryKey(options)
-});
-
-/**
  * Remove a recording tuner by its configuration unique ID
  */
 export const removeRecordingTunerMutation = (options?: Partial<Options<RemoveRecordingTunerData>>): UseMutationOptions<unknown, AxiosError<DefaultError>, Options<RemoveRecordingTunerData>> => {
@@ -1840,6 +1874,23 @@ export const deletePlaylistMutation = (options?: Partial<Options<DeletePlaylistD
     const mutationOptions: UseMutationOptions<unknown, AxiosError<DefaultError>, Options<DeletePlaylistData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await deletePlaylist({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Remove a playlist from the known playlist list without deleting the file
+ */
+export const removeKnownPlaylistMutation = (options?: Partial<Options<RemoveKnownPlaylistData>>): UseMutationOptions<unknown, AxiosError<DefaultError>, Options<RemoveKnownPlaylistData>> => {
+    const mutationOptions: UseMutationOptions<unknown, AxiosError<DefaultError>, Options<RemoveKnownPlaylistData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await removeKnownPlaylist({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

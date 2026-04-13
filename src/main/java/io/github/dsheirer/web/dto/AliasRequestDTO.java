@@ -19,6 +19,8 @@
 package io.github.dsheirer.web.dto;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import java.util.ArrayList;
@@ -37,9 +39,17 @@ public class AliasRequestDTO
     @Pattern(regexp = "^#?[A-Fa-f0-9]{6}([A-Fa-f0-9]{2})?$",
              message = "colorHex must be a 6- or 8-digit hex string, optionally prefixed with '#'")
     private String colorHex;
+    private String iconName;
+    private Boolean recordable;
+    @Min(value = -1, message = "priority must be between -1 and 100")
+    @Max(value = 100, message = "priority must be between -1 and 100")
+    private Integer priority;
     /** Identifiers to associate with this alias (TALKGROUP, RADIO_ID, etc.). When non-null, replaces all existing user identifiers. */
     @Valid
     private List<AliasIdentifierDTO> identifiers;
+    /** Actions to associate with this alias. When non-null, replaces all existing actions. */
+    @Valid
+    private List<AliasActionDTO> actions;
 
     // ── Getters / Setters ─────────────────────────────────────────────────────
 
@@ -55,6 +65,18 @@ public class AliasRequestDTO
     public String getColorHex() { return colorHex; }
     public void setColorHex(String colorHex) { this.colorHex = colorHex; }
 
+    public String getIconName() { return iconName; }
+    public void setIconName(String iconName) { this.iconName = iconName; }
+
+    public Boolean getRecordable() { return recordable; }
+    public void setRecordable(Boolean recordable) { this.recordable = recordable; }
+
+    public Integer getPriority() { return priority; }
+    public void setPriority(Integer priority) { this.priority = priority; }
+
     public List<AliasIdentifierDTO> getIdentifiers() { return identifiers == null ? null : new ArrayList<>(identifiers); }
     public void setIdentifiers(List<AliasIdentifierDTO> identifiers) { this.identifiers = identifiers == null ? null : new ArrayList<>(identifiers); }
+
+    public List<AliasActionDTO> getActions() { return actions == null ? null : new ArrayList<>(actions); }
+    public void setActions(List<AliasActionDTO> actions) { this.actions = actions == null ? null : new ArrayList<>(actions); }
 }

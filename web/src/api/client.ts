@@ -11,6 +11,7 @@ import {
   createBroadcastConfig as generatedCreateBroadcastConfig,
   createChannel as generatedCreateChannel,
   createPlaylist as generatedCreatePlaylist,
+  cloneChannel as generatedCloneChannel,
   clonePlaylist as generatedClonePlaylist,
   decode as generatedDecode,
   deleteAlias as generatedDeleteAlias,
@@ -52,6 +53,8 @@ import {
   logout as generatedLogout,
   queryToken as generatedQueryToken,
   refresh as generatedRefresh,
+  registerPlaylist as generatedRegisterPlaylist,
+  removeKnownPlaylist as generatedRemoveKnownPlaylist,
   removeRecordingTuner as generatedRemoveRecordingTuner,
   renameAliasList as generatedRenameAliasList,
   reset as generatedCalibrationReset,
@@ -128,6 +131,11 @@ function mapChannelRequestToDto(req: ChannelRequest): ChannelRequestDto {
     ...(req.aliasListName !== undefined ? { aliasListName: req.aliasListName } : {}),
     ...(req.frequencyHz !== undefined ? { frequencyHz: req.frequencyHz } : {}),
     ...(req.autoStart !== undefined ? { autoStart: req.autoStart } : {}),
+    ...(req.frequencyList !== undefined ? { frequencyList: req.frequencyList } : {}),
+    ...(req.preferredTuner !== undefined ? { preferredTuner: req.preferredTuner } : {}),
+    ...(req.preferredFrequencyHz !== undefined ? { preferredFrequencyHz: req.preferredFrequencyHz } : {}),
+    ...(req.frequencyRotationDelayMs !== undefined ? { frequencyRotationDelayMs: req.frequencyRotationDelayMs } : {}),
+    ...(req.autoStartOrder !== undefined ? { autoStartOrder: req.autoStartOrder } : {}),
   }
 
   if (decoderType) {
@@ -322,6 +330,10 @@ export interface ChannelDTO {
   auxiliaryDecoders: string[]
   recordingTypes: string[]
   eventLogTypes: string[]
+  autoStartOrder: number | null
+  preferredTuner: string | null
+  preferredFrequencyHz: number | null
+  frequencyRotationDelayMs: number | null
 }
 
 export interface ChannelRequest {
@@ -330,12 +342,17 @@ export interface ChannelRequest {
   site?: string
   aliasListName?: string
   frequencyHz?: number
+  frequencyList?: number[]
   decoderType?: string
   decoderConfig?: Record<string, unknown>
   auxiliaryDecoders?: string[]
   recordingTypes?: string[]
   eventLogTypes?: string[]
   autoStart?: boolean
+  preferredTuner?: string
+  preferredFrequencyHz?: number
+  frequencyRotationDelayMs?: number
+  autoStartOrder?: number
 }
 
 export interface ChannelTypeOptionsDTO {
@@ -439,6 +456,10 @@ export const channelsApi = {
       path: { uuid },
       body: mapChannelRequestToDto(req),
     })
+    return response.data as unknown as ChannelDTO
+  },
+  clone: async (uuid: string) => {
+    const response = await generatedCloneChannel({ ...generatedApiOptions, path: { uuid } })
     return response.data as unknown as ChannelDTO
   },
   delete: async (uuid: string) => {
@@ -659,6 +680,13 @@ export const playlistsApi = {
     const response = await generatedClonePlaylist({ ...generatedApiOptions, body: sourceName ? { name, sourceName } : { name } })
     return response.data as PlaylistFileDTO
   },
+  register: async (path: string) => {
+    const response = await generatedRegisterPlaylist({ ...generatedApiOptions, body: { path } })
+    return response.data as PlaylistFileDTO
+  },
+  removeKnown: async (name: string) => {
+    await generatedRemoveKnownPlaylist({ ...generatedApiOptions, path: { name } })
+  },
   delete: async (name: string) => {
     await generatedDeletePlaylist({ ...generatedApiOptions, path: { name } })
   },
@@ -748,6 +776,7 @@ export interface AliasDTO {
   aliasListName: string | null
   group: string | null
   colorHex: string | null
+  iconName: string | null
   recordable: boolean
   streamable: boolean
   priority: number
@@ -760,7 +789,11 @@ export interface AliasRequest {
   aliasListName?: string
   group?: string
   colorHex?: string
+  iconName?: string
+  recordable?: boolean
+  priority?: number
   identifiers?: AliasIdentifierDTO[]
+  actions?: AliasActionDTO[]
 }
 
 export const aliasesApi = {

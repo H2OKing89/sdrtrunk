@@ -930,6 +930,9 @@ Current runtime evidence: Playwright validates login redirect, dashboard load, d
 - [x] Replace HTTP Basic auth with JWT access-token plus `httpOnly` refresh-cookie auth
 - [x] Add baseline Playwright E2E coverage for login redirect, dashboard load, diagnostics rendering, and report download
 - [x] Add browser notifications (opt-in via Settings → Notifications), keyboard shortcuts (`k` audio toggle, `m` mute), collapsible sidebar (responsive layout), and expanded E2E coverage (`e2e/ui-features.spec.ts`)
+- [x] Close remaining playlist file-management parity gaps: add-existing registration plus remove-from-known workflow without deleting files
+- [x] Close remaining channel-editor parity gaps: channel clone plus multi-frequency, preferred-tuner/frequency, rotation-delay, and auto-start-order editing
+- [x] Polish broadcast configuration workflows with refresh, duplicate-as-new, and split configuration versus alias-routing editing
 - [ ] Add reverse-proxy base-path support and theme toggle
 - [ ] Verify every operator-facing Swing workflow has a web-accessible equivalent
 

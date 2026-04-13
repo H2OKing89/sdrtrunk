@@ -162,6 +162,22 @@ class PlaylistControllerTest
         verifyNoInteractions(mMockPlaylistService);
     }
 
+        @Test
+        void registerPlaylist_returns429_whenRateLimited() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mMvc.perform(post("/api/v1/playlists/register")
+                                                .accept(MediaType.APPLICATION_JSON)
+                                                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                                                .content("""
+                                                                {"path":"/tmp/existing.xml"}
+                                                                """))
+                                .andExpect(status().isTooManyRequests());
+
+                verifyNoInteractions(mMockPlaylistService);
+        }
+
     @Test
     void clonePlaylist_returns429_whenRateLimited() throws Exception
     {
@@ -189,6 +205,18 @@ class PlaylistControllerTest
 
         verifyNoInteractions(mMockPlaylistService);
     }
+
+        @Test
+        void removeKnownPlaylist_returns429_whenRateLimited() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mMvc.perform(delete("/api/v1/playlists/{name}/known", "default.xml")
+                                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isTooManyRequests());
+
+                verifyNoInteractions(mMockPlaylistService);
+        }
 
     @Test
     void switchActivePlaylist_ioFailure_returns500ProblemDetail() throws Exception
@@ -234,4 +262,32 @@ class PlaylistControllerTest
 
         verify(mMockPlaylistService).createPlaylist("new-playlist");
     }
+
+        @Test
+        void registerPlaylist_success_returns201() throws Exception
+        {
+                when(mMockPlaylistService.registerPlaylist("/tmp/existing.xml"))
+                                .thenReturn(new PlaylistFileDTO("existing.xml", "/tmp/existing.xml", false));
+
+                mMvc.perform(post("/api/v1/playlists/register")
+                                                .accept(MediaType.APPLICATION_JSON)
+                                                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                                                .content("""
+                                                                {"path":"/tmp/existing.xml"}
+                                                                """))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.name").value("existing.xml"));
+
+                verify(mMockPlaylistService).registerPlaylist("/tmp/existing.xml");
+        }
+
+        @Test
+        void removeKnownPlaylist_success_returns204() throws Exception
+        {
+                mMvc.perform(delete("/api/v1/playlists/{name}/known", "default.xml")
+                                                .accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isNoContent());
+
+                verify(mMockPlaylistService).removeKnownPlaylist("default.xml");
+        }
 }

@@ -45,6 +45,10 @@ public class ChannelDTO
     private List<String> auxiliaryDecoders;
     private List<String> recordingTypes;
     private List<String> eventLogTypes;
+    private Integer autoStartOrder;
+    private String preferredTuner;
+    private Long preferredFrequencyHz;
+    private Integer frequencyRotationDelayMs;
 
     public ChannelDTO() {}
 
@@ -64,6 +68,20 @@ public class ChannelDTO
                        List<String> auxiliaryDecoders, List<String> recordingTypes,
                        List<String> eventLogTypes)
     {
+        this(id, uuid, name, system, site, aliasListName, decoderType,
+                frequencyList, enabled, processing, autoStart, decoderConfig,
+                auxiliaryDecoders, recordingTypes, eventLogTypes, null, null, null, null);
+    }
+
+    public ChannelDTO(int id, String uuid, String name, String system, String site,
+                       String aliasListName, String decoderType,
+                       List<Long> frequencyList, boolean enabled, boolean processing,
+                       boolean autoStart, Map<String, Object> decoderConfig,
+                       List<String> auxiliaryDecoders, List<String> recordingTypes,
+                       List<String> eventLogTypes, Integer autoStartOrder,
+                       String preferredTuner, Long preferredFrequencyHz,
+                       Integer frequencyRotationDelayMs)
+    {
         this.id = id;
         this.uuid = uuid;
         this.name = name;
@@ -79,6 +97,10 @@ public class ChannelDTO
         this.auxiliaryDecoders = auxiliaryDecoders != null ? Collections.unmodifiableList(new ArrayList<>(auxiliaryDecoders)) : null;
         this.recordingTypes = recordingTypes != null ? Collections.unmodifiableList(new ArrayList<>(recordingTypes)) : null;
         this.eventLogTypes = eventLogTypes != null ? Collections.unmodifiableList(new ArrayList<>(eventLogTypes)) : null;
+        this.autoStartOrder = autoStartOrder;
+        this.preferredTuner = preferredTuner;
+        this.preferredFrequencyHz = preferredFrequencyHz;
+        this.frequencyRotationDelayMs = frequencyRotationDelayMs;
     }
 
     private static Map<String, Object> deepCopyConfig(Map<String, Object> decoderConfig)
@@ -133,4 +155,8 @@ public class ChannelDTO
     public List<String> getAuxiliaryDecoders() { return auxiliaryDecoders != null ? auxiliaryDecoders : Collections.emptyList(); }
     public List<String> getRecordingTypes() { return recordingTypes != null ? recordingTypes : Collections.emptyList(); }
     public List<String> getEventLogTypes() { return eventLogTypes != null ? eventLogTypes : Collections.emptyList(); }
+    public Integer getAutoStartOrder() { return autoStartOrder; }
+    public String getPreferredTuner() { return preferredTuner; }
+    public Long getPreferredFrequencyHz() { return preferredFrequencyHz; }
+    public Integer getFrequencyRotationDelayMs() { return frequencyRotationDelayMs; }
 }

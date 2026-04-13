@@ -4,25 +4,33 @@ import { getApiErrorMessage, playlistsApi, systemApi, type PlaylistFileDTO } fro
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
 import { PlaylistEditorTabs } from '../components/PlaylistEditorTabs'
 
-type PlaylistErrorKey = 'create' | 'clone' | 'query' | 'save' | 'reload'
+type PlaylistErrorKey = 'create' | 'clone' | 'register' | 'query' | 'save' | 'reload'
 
 export function PlaylistManager() {
   const queryClient = useQueryClient()
   const [newName, setNewName] = useState('')
   const [showCreate, setShowCreate] = useState(false)
+  const [registerPath, setRegisterPath] = useState('')
+  const [showRegister, setShowRegister] = useState(false)
   const [cloneTarget, setCloneTarget] = useState<PlaylistFileDTO | null>(null)
   const [cloneName, setCloneName] = useState('')
   const [reloadConfirmTrigger, setReloadConfirmTrigger] = useState<HTMLButtonElement | null>(null)
   const [errors, setErrors] = useState<Record<PlaylistErrorKey, string | null>>({
     create: null,
     clone: null,
+    register: null,
     query: null,
     save: null,
     reload: null,
   })
   const [switchErrors, setSwitchErrors] = useState<Record<string, string>>({})
+  const [removeErrors, setRemoveErrors] = useState<Record<string, string>>({})
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({})
   const [pendingSwitchName, setPendingSwitchName] = useState<string | null>(null)
+  const [removeConfirm, setRemoveConfirm] = useState<{
+    name: string
+    trigger: HTMLButtonElement | null
+  } | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<{
     name: string
     trigger: HTMLButtonElement | null
@@ -82,6 +90,33 @@ export function PlaylistManager() {
     },
   })
 
+  const registerMutation = useMutation({
+    mutationFn: (path: string) => playlistsApi.register(path),
+    onMutate: () => setErrors((current) => ({ ...current, register: null })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      setRegisterPath('')
+      setShowRegister(false)
+    },
+    onError: (err: unknown) => {
+      setErrors((current) => ({ ...current, register: getApiErrorMessage(err, 'Add existing failed.') }))
+    },
+  })
+
+  const removeMutation = useMutation({
+    mutationFn: (name: string) => playlistsApi.removeKnown(name),
+    onMutate: (name: string) => {
+      setRemoveErrors(current => { const next = { ...current }; delete next[name]; return next })
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      setRemoveConfirm(null)
+    },
+    onError: (err: unknown, name: string) => {
+      setRemoveErrors(current => ({ ...current, [name]: getApiErrorMessage(err, 'Failed to remove playlist from the known list.') }))
+    },
+  })
+
   const deleteMutation = useMutation({
     mutationFn: (name: string) => playlistsApi.delete(name),
     onMutate: (name: string) => {
@@ -118,6 +153,15 @@ export function PlaylistManager() {
   })
 
   const pendingDeleteName = deleteMutation.isPending ? deleteMutation.variables : null
+  const pendingRemoveName = removeMutation.isPending ? removeMutation.variables : null
+
+  function closeRemoveModal() {
+    if (removeConfirm) {
+      setRemoveErrors(current => { const next = { ...current }; delete next[removeConfirm.name]; return next })
+    }
+    removeMutation.reset()
+    setRemoveConfirm(null)
+  }
 
   function closeDeleteModal() {
     if (deleteConfirm) {
@@ -161,7 +205,18 @@ export function PlaylistManager() {
           </button>
           <button
             onClick={() => {
+              setShowRegister(v => !v)
+              setShowCreate(false)
+              setErrors((current) => ({ ...current, register: null }))
+            }}
+            className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 text-white text-sm rounded"
+          >
+            {showRegister ? 'Cancel' : '+ Add Existing'}
+          </button>
+          <button
+            onClick={() => {
               setShowCreate(v => !v)
+              setShowRegister(false)
               setErrors((current) => ({ ...current, create: null }))
             }}
             className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded"
@@ -174,6 +229,51 @@ export function PlaylistManager() {
       {errors.save && <p className="text-red-400 text-sm">{errors.save}</p>}
       {errors.reload && <p className="text-red-400 text-sm">{errors.reload}</p>}
       {saveMutation.isSuccess && <p className="text-green-400 text-sm">Playlist saved to disk.</p>}
+
+      {showRegister && (
+        <div className="rounded-lg border border-indigo-700 bg-gray-900 p-4 space-y-3">
+          <h2 className="text-white font-semibold text-sm">Add Existing Playlist</h2>
+          <p className="text-xs text-gray-400">
+            Register a playlist file that already exists on disk. You can enter an absolute path or a filename from the playlist directory.
+          </p>
+          {errors.register && <p className="text-red-400 text-sm">{errors.register}</p>}
+          <div>
+            <label className="block text-xs text-gray-400 mb-1">Path or filename *</label>
+            <input
+              value={registerPath}
+              onChange={e => setRegisterPath(e.target.value)}
+              placeholder="/path/to/playlist.xml"
+              className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                const trimmed = registerPath.trim()
+                if (!trimmed) {
+                  setErrors((current) => ({ ...current, register: 'Path or filename is required.' }))
+                  return
+                }
+                registerMutation.mutate(trimmed)
+              }}
+              disabled={registerMutation.isPending}
+              className="px-4 py-1.5 bg-indigo-700 hover:bg-indigo-600 text-white text-sm rounded disabled:opacity-50"
+            >
+              {registerMutation.isPending ? 'Adding…' : 'Add Existing'}
+            </button>
+            <button
+              onClick={() => {
+                setShowRegister(false)
+                setRegisterPath('')
+                setErrors((current) => ({ ...current, register: null }))
+              }}
+              className="px-4 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {showCreate && (
         <div className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-3">
@@ -309,14 +409,23 @@ export function PlaylistManager() {
                         Clone
                       </button>
                       <button
+                        onClick={(event) => setRemoveConfirm({ name: p.name, trigger: event.currentTarget })}
+                        disabled={p.active || pendingRemoveName === p.name || pendingSwitchName === p.name || pendingDeleteName === p.name}
+                        className="px-2 py-1 bg-orange-900 hover:bg-orange-800 text-white text-xs rounded disabled:opacity-40"
+                        title="Remove this playlist from the known list without deleting the file from disk"
+                      >
+                        {pendingRemoveName === p.name ? 'Removing…' : 'Remove'}
+                      </button>
+                      <button
                         onClick={(event) => setDeleteConfirm({ name: p.name, trigger: event.currentTarget })}
-                        disabled={p.active || pendingDeleteName === p.name || pendingSwitchName === p.name}
+                        disabled={p.active || pendingDeleteName === p.name || pendingSwitchName === p.name || pendingRemoveName === p.name}
                         className="px-2 py-1 bg-red-900 hover:bg-red-800 text-white text-xs rounded disabled:opacity-40"
                       >
                         {pendingDeleteName === p.name ? 'Deleting…' : 'Delete'}
                       </button>
                     </div>
                     {switchErrors[p.name] && <p className="text-red-400 text-xs">{switchErrors[p.name]}</p>}
+                    {removeErrors[p.name] && <p className="text-red-400 text-xs">{removeErrors[p.name]}</p>}
                     {deleteErrors[p.name] && <p className="text-red-400 text-xs">{deleteErrors[p.name]}</p>}
                   </div>
                 </td>
@@ -326,6 +435,19 @@ export function PlaylistManager() {
         </table>
       )}
 
+
+      {removeConfirm && (
+        <ConfirmationModal
+          title="Remove playlist from known list?"
+          description={`Remove "${removeConfirm.name}" from the playlist manager list? The file will remain on disk.`}
+          confirmLabel="Remove"
+          confirmBusy={removeMutation.isPending}
+          errorMessage={removeErrors[removeConfirm.name] ?? null}
+          restoreFocusTo={removeConfirm.trigger}
+          onConfirm={() => removeMutation.mutate(removeConfirm.name)}
+          onCancel={closeRemoveModal}
+        />
+      )}
       {deleteConfirm && (
         <ConfirmationModal
           title="Delete playlist?"

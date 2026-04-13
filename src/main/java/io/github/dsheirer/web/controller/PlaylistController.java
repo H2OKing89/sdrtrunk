@@ -21,6 +21,7 @@ package io.github.dsheirer.web.controller;
 
 import io.github.dsheirer.web.dto.NameRequest;
 import io.github.dsheirer.web.dto.PlaylistFileDTO;
+import io.github.dsheirer.web.dto.PlaylistPathRequestDTO;
 import io.github.dsheirer.web.exception.BadRequestException;
 import io.github.dsheirer.web.exception.InternalServerException;
 import io.github.dsheirer.web.security.MutationRateLimiter;
@@ -160,6 +161,27 @@ public class PlaylistController
         }
     }
 
+    @PostMapping("/register")
+    @Operation(summary = "Add an existing playlist file to the known playlist list")
+    public ResponseEntity<PlaylistFileDTO> registerPlaylist(@Valid @RequestBody PlaylistPathRequestDTO req,
+                                                            HttpServletRequest request)
+    {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        try
+        {
+            PlaylistFileDTO registered = mPlaylistService.registerPlaylist(req.getPath().trim());
+            return ResponseEntity.status(HttpStatus.CREATED).body(registered);
+        }
+        catch(IOException e)
+        {
+            throw playlistOperationFailed("register playlist", e);
+        }
+    }
+
     @PostMapping("/clone")
     @Operation(summary = "Clone a playlist to a new file")
     public ResponseEntity<PlaylistFileDTO> clonePlaylist(@Valid @RequestBody NameRequest req,
@@ -202,6 +224,20 @@ public class PlaylistController
         {
             throw playlistOperationFailed("delete playlist", e);
         }
+    }
+
+    @DeleteMapping("/{name}/known")
+    @Operation(summary = "Remove a playlist from the known playlist list without deleting the file")
+    public ResponseEntity<Void> removeKnownPlaylist(@PathVariable String name,
+                                                    HttpServletRequest request)
+    {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        mPlaylistService.removeKnownPlaylist(normalizeRequiredName(UriUtils.decode(name, StandardCharsets.UTF_8)));
+        return ResponseEntity.noContent().build();
     }
 
 }

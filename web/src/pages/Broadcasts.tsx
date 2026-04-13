@@ -8,6 +8,8 @@ import { useStompSubscription } from '../hooks/useStompSubscription'
 
 const NEW_BROADCAST_KEY = '__new_broadcast__'
 
+type BroadcastEditorTab = 'configuration' | 'routing'
+
 function isBroadcastStateDTO(value: unknown): value is BroadcastStateDTO {
   if (typeof value !== 'object' || value === null) {
     return false
@@ -529,6 +531,7 @@ export function Broadcasts() {
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedConfigKey, setSelectedConfigKey] = useState<string | null>(null)
   const [draft, setDraft] = useState<BroadcastDraft | null>(null)
+  const [editorTab, setEditorTab] = useState<BroadcastEditorTab>('configuration')
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
   const [streamStates, setStreamStates] = useState<Record<string, BroadcastStateDTO>>({})
@@ -567,19 +570,19 @@ export function Broadcasts() {
     }
   })
 
-  const { data: configs = [], isLoading, error } = useQuery({
+  const { data: configs = [], isLoading, error, isFetching: configsFetching, refetch: refetchConfigs } = useQuery({
     queryKey: ['broadcasts'],
     queryFn: broadcastsApi.getAll,
     refetchInterval: 30_000,
   })
 
-  const { data: types = [], error: typesError } = useQuery({
+  const { data: types = [], error: typesError, isFetching: typesFetching, refetch: refetchTypes } = useQuery({
     queryKey: ['broadcast-types'],
     queryFn: broadcastsApi.getTypes,
     staleTime: Infinity,
   })
 
-  const { data: aliasLists = [] } = useQuery({
+  const { data: aliasLists = [], isFetching: aliasListsFetching, refetch: refetchAliasLists } = useQuery({
     queryKey: ['aliases', 'lists'],
     queryFn: aliasesApi.getLists,
     staleTime: Infinity,
@@ -692,6 +695,7 @@ export function Broadcasts() {
     savedDraftRef.current = serializeBroadcastDraft(d)
     setSelectedConfigKey(config.id)
     setDraft(d)
+    setEditorTab('configuration')
     setMutationError(null)
   }
 
@@ -701,7 +705,32 @@ export function Broadcasts() {
     savedDraftRef.current = serializeBroadcastDraft(d)
     setSelectedConfigKey(NEW_BROADCAST_KEY)
     setDraft(d)
+    setEditorTab('configuration')
     setMutationError(null)
+  }
+
+  function startDuplicateConfig() {
+    if (!selectedConfig) {
+      return
+    }
+
+    const duplicatedDraft = createBroadcastDraft(selectedConfig, selectedConfig.type)
+    duplicatedDraft.id = null
+    duplicatedDraft.name = selectedConfig.name ? `${selectedConfig.name} Copy` : ''
+    savedDraftRef.current = serializeBroadcastDraft(duplicatedDraft)
+    setSelectedConfigKey(NEW_BROADCAST_KEY)
+    setDraft(duplicatedDraft)
+    setEditorTab('configuration')
+    setMutationError(null)
+  }
+
+  async function handleRefresh() {
+    setMutationError(null)
+    await Promise.all([
+      refetchConfigs(),
+      refetchTypes(),
+      refetchAliasLists(),
+    ])
   }
 
   function resetDraft() {
@@ -709,6 +738,7 @@ export function Broadcasts() {
       const d = createBroadcastDraft(null, draft?.type ?? types[0] ?? '')
       savedDraftRef.current = serializeBroadcastDraft(d)
       setDraft(d)
+      setEditorTab('configuration')
       setMutationError(null)
       return
     }
@@ -717,6 +747,7 @@ export function Broadcasts() {
       const d = createBroadcastDraft(selectedConfig, selectedConfig.type)
       savedDraftRef.current = serializeBroadcastDraft(d)
       setDraft(d)
+      setEditorTab('configuration')
       setMutationError(null)
     }
   }
@@ -764,6 +795,7 @@ export function Broadcasts() {
   }
 
   const mutationPending = saveMutation.isPending || deleteMutation.isPending
+  const refreshPending = configsFetching || typesFetching || aliasListsFetching
   const activeTypeConfig = getBroadcastTypeConfig(draft?.type)
 
   // Dirty detection for unsaved broadcast configuration changes.
@@ -797,6 +829,13 @@ export function Broadcasts() {
             placeholder="Search configs, endpoints, routing…"
             className="min-w-72 rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white"
           />
+          <button
+            onClick={() => { void handleRefresh() }}
+            disabled={refreshPending}
+            className="rounded border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white transition-colors hover:bg-gray-800 disabled:opacity-50"
+          >
+            {refreshPending ? 'Refreshing…' : 'Refresh'}
+          </button>
           <button
             onClick={startCreateConfig}
             disabled={types.length === 0 || Boolean(typesError)}
@@ -931,60 +970,79 @@ export function Broadcasts() {
                 <SummaryCard label="Enabled" value={draft.enabled ? 'Yes' : 'No'} />
               </div>
 
-              <ToggleField
-                label="Enabled on startup"
-                description="Disabled broadcast targets stay configured but do not auto-connect or auto-upload until re-enabled."
-                checked={draft.enabled}
-                onChange={(checked) => setDraft((current) => current ? { ...current, enabled: checked } : current)}
-              />
+              <div className="inline-flex rounded-lg border border-gray-800 bg-gray-950 p-1">
+                <button
+                  onClick={() => setEditorTab('configuration')}
+                  className={`rounded-md px-3 py-1.5 text-sm transition-colors ${editorTab === 'configuration' ? 'bg-blue-700 text-white' : 'text-gray-400 hover:text-white'}`}
+                >
+                  Configuration
+                </button>
+                <button
+                  onClick={() => setEditorTab('routing')}
+                  className={`rounded-md px-3 py-1.5 text-sm transition-colors ${editorTab === 'routing' ? 'bg-blue-700 text-white' : 'text-gray-400 hover:text-white'}`}
+                >
+                  Alias Routing
+                </button>
+              </div>
 
-              {activeTypeConfig.fields.length > 0 && (
+              {editorTab === 'configuration' ? (
+                <>
+                  <ToggleField
+                    label="Enabled on startup"
+                    description="Disabled broadcast targets stay configured but do not auto-connect or auto-upload until re-enabled."
+                    checked={draft.enabled}
+                    onChange={(checked) => setDraft((current) => current ? { ...current, enabled: checked } : current)}
+                  />
+
+                  {activeTypeConfig.fields.length > 0 && (
+                    <div className="space-y-3 rounded-lg border border-gray-800 bg-gray-950 p-4">
+                      <div>
+                        <h3 className="text-sm font-semibold text-white">Type-Specific Settings</h3>
+                        <p className="text-xs text-gray-500">
+                          These fields change with the target type so the editor behaves like the desktop streaming configuration instead of a one-size-fits-all socket form.
+                        </p>
+                      </div>
+
+                      <TypeSpecificFields draft={draft} setDraft={setDraft} />
+                    </div>
+                  )}
+                </>
+              ) : (
                 <div className="space-y-3 rounded-lg border border-gray-800 bg-gray-950 p-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-white">Type-Specific Settings</h3>
+                    <h3 className="text-sm font-semibold text-white">Alias-List Routing</h3>
                     <p className="text-xs text-gray-500">
-                      These fields change with the target type so the editor behaves like the desktop streaming configuration instead of a one-size-fits-all socket form.
+                      Saving this section updates the alias lists that contain a BROADCAST_CHANNEL identifier for this broadcast target.
                     </p>
                   </div>
 
-                  <TypeSpecificFields draft={draft} setDraft={setDraft} />
+                  {aliasLists.length === 0 ? (
+                    <p className="text-sm text-gray-500">No alias lists are defined yet.</p>
+                  ) : (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {aliasLists.map((aliasListName) => (
+                        <label key={aliasListName} className="flex items-center gap-3 rounded border border-gray-800 bg-gray-900 px-3 py-2 text-sm text-gray-200">
+                          <input
+                            type="checkbox"
+                            checked={draft.aliasListNames.includes(aliasListName)}
+                            onChange={() => setDraft((current) => {
+                              if (!current) {
+                                return current
+                              }
+
+                              return current.aliasListNames.includes(aliasListName)
+                                ? { ...current, aliasListNames: current.aliasListNames.filter((value) => value !== aliasListName) }
+                                : { ...current, aliasListNames: [...current.aliasListNames, aliasListName] }
+                            })}
+                            className="h-4 w-4 rounded"
+                          />
+                          <span className="truncate">{aliasListName}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
-
-              <div className="space-y-3 rounded-lg border border-gray-800 bg-gray-950 p-4">
-                <div>
-                  <h3 className="text-sm font-semibold text-white">Alias-List Routing</h3>
-                  <p className="text-xs text-gray-500">
-                    Saving this section updates the alias lists that contain a BROADCAST_CHANNEL identifier for this broadcast target.
-                  </p>
-                </div>
-
-                {aliasLists.length === 0 ? (
-                  <p className="text-sm text-gray-500">No alias lists are defined yet.</p>
-                ) : (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {aliasLists.map((aliasListName) => (
-                      <label key={aliasListName} className="flex items-center gap-3 rounded border border-gray-800 bg-gray-900 px-3 py-2 text-sm text-gray-200">
-                        <input
-                          type="checkbox"
-                          checked={draft.aliasListNames.includes(aliasListName)}
-                          onChange={() => setDraft((current) => {
-                            if (!current) {
-                              return current
-                            }
-
-                            return current.aliasListNames.includes(aliasListName)
-                              ? { ...current, aliasListNames: current.aliasListNames.filter((value) => value !== aliasListName) }
-                              : { ...current, aliasListNames: [...current.aliasListNames, aliasListName] }
-                          })}
-                          className="h-4 w-4 rounded"
-                        />
-                        <span className="truncate">{aliasListName}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </div>
 
               <div className="flex flex-wrap gap-2">
                 <button
@@ -1001,6 +1059,15 @@ export function Broadcasts() {
                 >
                   Reset
                 </button>
+                {selectedConfigKey !== NEW_BROADCAST_KEY && selectedConfig && (
+                  <button
+                    onClick={startDuplicateConfig}
+                    disabled={mutationPending}
+                    className="rounded bg-slate-700 px-4 py-2 text-sm text-white transition-colors hover:bg-slate-600 disabled:opacity-50"
+                  >
+                    Duplicate as New
+                  </button>
+                )}
                 {selectedConfigKey !== NEW_BROADCAST_KEY && draft.id && (
                   <button
                     onClick={(event) => handleDelete(event.currentTarget)}

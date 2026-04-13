@@ -22,6 +22,7 @@ package io.github.dsheirer.web.service;
 import io.github.dsheirer.alias.Alias;
 import io.github.dsheirer.alias.action.AliasAction;
 import io.github.dsheirer.alias.action.AliasActionType;
+import io.github.dsheirer.alias.action.beep.BeepAction;
 import io.github.dsheirer.alias.action.clip.ClipAction;
 import io.github.dsheirer.alias.action.script.ScriptAction;
 import io.github.dsheirer.alias.id.AliasID;
@@ -367,7 +368,7 @@ public class AliasService
         }
         if(req.getGroup() != null)
         {
-            alias.setGroup(req.getGroup());
+            alias.setGroup(req.getGroup().isBlank() ? null : req.getGroup());
         }
         if(req.getColorHex() != null)
         {
@@ -383,6 +384,20 @@ public class AliasService
                 throw new IllegalArgumentException("Invalid colorHex: '" + req.getColorHex() +
                         "' — expected 6 or 8 hex digits, optionally prefixed with '#'");
             }
+        }
+        if(req.getIconName() != null)
+        {
+            String iconName = req.getIconName().trim();
+            alias.setIconName(iconName.isEmpty() ? null : iconName);
+        }
+        if(req.getPriority() != null)
+        {
+            int priority = req.getPriority();
+            alias.setCallPriority(priority == Priority.SELECTED_PRIORITY ? Priority.DEFAULT_PRIORITY : priority);
+        }
+        if(req.getRecordable() != null)
+        {
+            alias.setRecordable(req.getRecordable());
         }
         if(req.getIdentifiers() != null)
         {
@@ -407,6 +422,14 @@ public class AliasService
                 }
             }
         }
+        if(req.getActions() != null)
+        {
+            List<AliasAction> actions = req.getActions().stream()
+                    .map(this::fromActionDTO)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            alias.setAliasActions(actions);
+        }
     }
 
     // ── Mapping ───────────────────────────────────────────────────────────────
@@ -429,12 +452,61 @@ public class AliasService
                 alias.getAliasListName(),
                 alias.getGroup(),
                 alias.getColorHex(),
+                alias.getIconName(),
                 alias.isRecordable(),
                 alias.isStreamable(),
                 alias.getPlaybackPriority(),
                 identifiers,
                 actions
         );
+    }
+
+    private AliasAction fromActionDTO(AliasActionDTO dto)
+    {
+        if(dto == null || dto.getType() == null)
+        {
+            return null;
+        }
+
+        AliasActionType type;
+        try
+        {
+            type = AliasActionType.valueOf(dto.getType().trim().toUpperCase());
+        }
+        catch(IllegalArgumentException e)
+        {
+            mLog.warn("Unknown AliasActionType '{}' — skipping action", dto.getType());
+            return null;
+        }
+
+        return switch(type)
+        {
+            case BEEP -> new BeepAction();
+            case CLIP ->
+            {
+                if(dto.getPath() == null || dto.getPath().isBlank())
+                {
+                    mLog.warn("CLIP action missing path — skipping action");
+                    yield null;
+                }
+
+                ClipAction clipAction = new ClipAction();
+                clipAction.setPath(dto.getPath().trim());
+                yield clipAction;
+            }
+            case SCRIPT ->
+            {
+                if(dto.getScript() == null || dto.getScript().isBlank())
+                {
+                    mLog.warn("SCRIPT action missing script — skipping action");
+                    yield null;
+                }
+
+                ScriptAction scriptAction = new ScriptAction();
+                scriptAction.setScript(dto.getScript().trim());
+                yield scriptAction;
+            }
+        };
     }
 
     private AliasID fromIdentifierDTO(AliasIdentifierDTO dto)
@@ -516,13 +588,13 @@ public class AliasService
             {
                 if(dto.getEsn() == null) yield null;
                 Esn esn = new Esn();
-                esn.setEsn(dto.getEsn());
+                esn.setEsn(dto.getEsn().trim());
                 yield esn;
             }
             case BROADCAST_CHANNEL ->
             {
                 if(dto.getChannelName() == null) yield null;
-                yield new BroadcastChannel(dto.getChannelName());
+                yield new BroadcastChannel(dto.getChannelName().trim());
             }
             default ->
             {

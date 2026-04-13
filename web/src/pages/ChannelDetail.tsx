@@ -1,7 +1,7 @@
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { channelsApi, type CallDTO, type ChannelDTO, type ChannelRequest, type ChannelStateDTO, type DecodeEventDTO, type MessageHistoryDTO, type SignalQualityDTO } from '../api/client'
+import { channelsApi, getApiErrorMessage, tunersApi, type CallDTO, type ChannelDTO, type ChannelRequest, type ChannelStateDTO, type DecodeEventDTO, type MessageHistoryDTO, type SignalQualityDTO } from '../api/client'
 import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
 import { useStompSubscription } from '../hooks/useStompSubscription'
 import { deepEqual } from '../utils/deepEqual'
@@ -52,8 +52,10 @@ function arraysEqual(a: string[] | undefined, b: string[] | undefined): boolean 
   const aa = a ?? []
   const bb = b ?? []
   if (aa.length !== bb.length) return false
-  for (let i = 0; i < aa.length; i++) {
-    if (aa[i] !== bb[i]) return false
+  const sortedA = [...aa].sort()
+  const sortedB = [...bb].sort()
+  for (let i = 0; i < sortedA.length; i++) {
+    if (sortedA[i] !== sortedB[i]) return false
   }
   return true
 }
@@ -63,19 +65,196 @@ function configsEqual(a: Record<string, unknown> | undefined, b: Record<string, 
   return deepEqual(a, b)
 }
 
-function compareFormToChannel(form: ChannelRequest, channel: ChannelDTO): boolean {
+interface ChannelEditorDraft {
+  name: string
+  system: string
+  site: string
+  aliasListName: string
+  frequencyListText: string
+  decoderType: string
+  decoderConfig: Record<string, unknown>
+  auxiliaryDecoders: string[]
+  recordingTypes: string[]
+  eventLogTypes: string[]
+  autoStart: boolean
+  preferredTuner: string
+  preferredFrequencyHz: string
+  frequencyRotationDelayMs: string
+  autoStartOrder: string
+}
+
+function formatFrequencyListInput(frequencies: number[] | undefined): string {
+  return (frequencies ?? []).join('\n')
+}
+
+function normalizeFrequencyListDraftText(value: string): string {
+  return value
+    .split(/[\s,]+/)
+    .map(token => token.trim())
+    .filter(Boolean)
+    .join(',')
+}
+
+function formatOptionalNumberInput(value: number | null | undefined): string {
+  return value == null ? '' : String(value)
+}
+
+function createChannelEditorDraft(channel: ChannelDTO): ChannelEditorDraft {
+  return {
+    name: channel.name ?? '',
+    system: channel.system ?? '',
+    site: channel.site ?? '',
+    aliasListName: channel.aliasListName ?? '',
+    frequencyListText: formatFrequencyListInput(channel.frequencyList),
+    decoderType: channel.decoderType ?? '',
+    decoderConfig: { ...(channel.decoderConfig ?? {}) },
+    auxiliaryDecoders: [...(channel.auxiliaryDecoders ?? [])],
+    recordingTypes: [...(channel.recordingTypes ?? [])],
+    eventLogTypes: [...(channel.eventLogTypes ?? [])],
+    autoStart: channel.autoStart ?? false,
+    preferredTuner: channel.preferredTuner ?? '',
+    preferredFrequencyHz: formatOptionalNumberInput(channel.preferredFrequencyHz),
+    frequencyRotationDelayMs: formatOptionalNumberInput(channel.frequencyRotationDelayMs),
+    autoStartOrder: formatOptionalNumberInput(channel.autoStartOrder),
+  }
+}
+
+function parseFrequencyListInput(value: string): { values?: number[]; error?: string } {
+  const tokens = value
+    .split(/[\s,]+/)
+    .map(token => token.trim())
+    .filter(Boolean)
+
+  if (tokens.length === 0) {
+    return { error: 'At least one frequency is required.' }
+  }
+
+  const values: number[] = []
+
+  for (const token of tokens) {
+    if (!/^\d+$/.test(token)) {
+      return { error: `Frequency "${token}" must be a positive integer in Hz.` }
+    }
+
+    const parsed = Number.parseInt(token, 10)
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return { error: `Frequency "${token}" must be a positive integer in Hz.` }
+    }
+
+    values.push(parsed)
+  }
+
+  return { values }
+}
+
+function parseOptionalPositiveInteger(value: string, label: string): { value?: number; error?: string } {
+  const trimmed = value.trim()
+
+  if (!trimmed) {
+    return {}
+  }
+
+  if (!/^\d+$/.test(trimmed)) {
+    return { error: `${label} must be a positive integer.` }
+  }
+
+  const parsed = Number.parseInt(trimmed, 10)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return { error: `${label} must be a positive integer.` }
+  }
+
+  return { value: parsed }
+}
+
+function parseAutoStartOrderInput(value: string): { value?: number; clear: boolean; error?: string } {
+  const trimmed = value.trim()
+
+  if (!trimmed) {
+    return { clear: true }
+  }
+
+  if (!/^\d+$/.test(trimmed)) {
+    return { clear: false, error: 'Auto-start order must be a positive integer.' }
+  }
+
+  const parsed = Number.parseInt(trimmed, 10)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return { clear: false, error: 'Auto-start order must be a positive integer.' }
+  }
+
+  return { value: parsed, clear: false }
+}
+
+function buildChannelRequestFromDraft(draft: ChannelEditorDraft): { request?: ChannelRequest; error?: string } {
+  const name = draft.name.trim()
+  if (!name) {
+    return { error: 'Channel name is required.' }
+  }
+
+  const decoderType = draft.decoderType.trim()
+  if (!decoderType) {
+    return { error: 'Decoder type is required.' }
+  }
+
+  const frequencyList = parseFrequencyListInput(draft.frequencyListText)
+  if (frequencyList.error || !frequencyList.values || frequencyList.values.length === 0) {
+    return { error: frequencyList.error ?? 'At least one frequency is required.' }
+  }
+
+  const preferredFrequencyHz = parseOptionalPositiveInteger(draft.preferredFrequencyHz, 'Preferred frequency')
+  if (preferredFrequencyHz.error) {
+    return { error: preferredFrequencyHz.error }
+  }
+
+  const frequencyRotationDelayMs = parseOptionalPositiveInteger(draft.frequencyRotationDelayMs, 'Frequency rotation delay')
+  if (frequencyRotationDelayMs.error) {
+    return { error: frequencyRotationDelayMs.error }
+  }
+
+  const autoStartOrder = parseAutoStartOrderInput(draft.autoStartOrder)
+  if (autoStartOrder.error) {
+    return { error: autoStartOrder.error }
+  }
+
+  return {
+    request: {
+      name,
+      system: draft.system.trim(),
+      site: draft.site.trim(),
+      aliasListName: draft.aliasListName.trim(),
+      frequencyHz: frequencyList.values[0],
+      frequencyList: frequencyList.values,
+      decoderType,
+      decoderConfig: draft.decoderConfig,
+      auxiliaryDecoders: draft.auxiliaryDecoders,
+      recordingTypes: draft.recordingTypes,
+      eventLogTypes: draft.eventLogTypes,
+      autoStart: draft.autoStart,
+      preferredTuner: draft.preferredTuner.trim(),
+      preferredFrequencyHz: preferredFrequencyHz.value,
+      frequencyRotationDelayMs: frequencyRotationDelayMs.value,
+      autoStartOrder: autoStartOrder.clear ? 0 : autoStartOrder.value,
+    },
+  }
+}
+
+function compareDraftToChannel(draft: ChannelEditorDraft, channel: ChannelDTO): boolean {
   return (
-    (form.name ?? '') === (channel.name ?? '')
-    && (form.system ?? '') === (channel.system ?? '')
-    && (form.site ?? '') === (channel.site ?? '')
-    && (form.aliasListName ?? '') === (channel.aliasListName ?? '')
-    && (form.frequencyHz ?? 0) === (channel.frequencyList[0] ?? 0)
-    && (form.decoderType ?? undefined) === (channel.decoderType ?? undefined)
-    && configsEqual(form.decoderConfig ?? undefined, channel.decoderConfig ?? undefined)
-    && arraysEqual(form.auxiliaryDecoders, channel.auxiliaryDecoders)
-    && arraysEqual(form.recordingTypes, channel.recordingTypes)
-    && arraysEqual(form.eventLogTypes, channel.eventLogTypes)
-    && (form.autoStart ?? false) === (channel.autoStart ?? false)
+    draft.name === (channel.name ?? '')
+    && draft.system === (channel.system ?? '')
+    && draft.site === (channel.site ?? '')
+    && draft.aliasListName === (channel.aliasListName ?? '')
+    && normalizeFrequencyListDraftText(draft.frequencyListText) === normalizeFrequencyListDraftText(formatFrequencyListInput(channel.frequencyList))
+    && draft.decoderType === (channel.decoderType ?? '')
+    && configsEqual(draft.decoderConfig, channel.decoderConfig ?? undefined)
+    && arraysEqual(draft.auxiliaryDecoders, channel.auxiliaryDecoders)
+    && arraysEqual(draft.recordingTypes, channel.recordingTypes)
+    && arraysEqual(draft.eventLogTypes, channel.eventLogTypes)
+    && draft.autoStart === (channel.autoStart ?? false)
+    && draft.preferredTuner.trim() === (channel.preferredTuner ?? '')
+    && draft.preferredFrequencyHz.trim() === formatOptionalNumberInput(channel.preferredFrequencyHz)
+    && draft.frequencyRotationDelayMs.trim() === formatOptionalNumberInput(channel.frequencyRotationDelayMs)
+    && draft.autoStartOrder.trim() === formatOptionalNumberInput(channel.autoStartOrder)
   )
 }
 
@@ -217,14 +396,33 @@ export function ChannelDetail() {
     mutationFn: (uuid: string) => channelsApi.start(uuid),
     onMutate: () => { setMutationError(null) },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['channels'] }) },
-    onError: (e) => setMutationError(e instanceof Error ? e.message : 'Start failed'),
+    onError: (e) => setMutationError(getApiErrorMessage(e, 'Start failed.')),
   })
 
   const stopMutation = useMutation({
     mutationFn: (uuid: string) => channelsApi.stop(uuid),
     onMutate: () => { setMutationError(null) },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['channels'] }) },
-    onError: (e) => setMutationError(e instanceof Error ? e.message : 'Stop failed'),
+    onError: (e) => setMutationError(getApiErrorMessage(e, 'Stop failed.')),
+  })
+
+  const cloneMutation = useMutation({
+    mutationFn: (uuid: string) => channelsApi.clone(uuid),
+    onMutate: () => { setMutationError(null) },
+    onSuccess: (clonedChannel) => {
+      setMutationError(null)
+      void queryClient.invalidateQueries({ queryKey: ['channels'] })
+
+      const clonedRouteId = clonedChannel.uuid ?? (clonedChannel.id != null ? String(clonedChannel.id) : null)
+      if (!clonedRouteId) {
+        setMutationError('Channel cloned, but the copy returned no identifier. Refresh and open it from the list.')
+        return
+      }
+
+      editorIsDirtyRef.current = false
+      void navigate(`/channels/${clonedRouteId}`, { state: { openEditor: true } })
+    },
+    onError: (e) => setMutationError(getApiErrorMessage(e, 'Clone failed.')),
   })
 
   const deleteMutation = useMutation({
@@ -237,7 +435,7 @@ export function ChannelDetail() {
       editorIsDirtyRef.current = false
       navigate('/channels')
     },
-    onError: (e) => setMutationError(e instanceof Error ? e.message : 'Delete failed'),
+    onError: (e) => setMutationError(getApiErrorMessage(e, 'Delete failed.')),
   })
 
   const keyedMessages = useMemo(() => {
@@ -257,8 +455,11 @@ export function ChannelDetail() {
   if (error || !channel) return <p className="text-red-400">Channel not found</p>
 
   const freqMhz = channel.frequencyList.length > 0
-    ? (channel.frequencyList[0] / 1_000_000).toFixed(4) + ' MHz'
+    ? `${(channel.frequencyList[0] / 1_000_000).toFixed(4)} MHz${channel.frequencyList.length > 1 ? ` (+${channel.frequencyList.length - 1})` : ''}`
     : '—'
+  const frequencyListSummary = channel.frequencyList
+    .map(frequency => `${(frequency / 1_000_000).toFixed(4)} MHz`)
+    .join(', ')
   const uuid = channel.uuid ?? ''
   const supportsUuidActions = uuid.length > 0
   const auxiliaryDecoders = channel.auxiliaryDecoders ?? []
@@ -303,6 +504,17 @@ export function ChannelDetail() {
               Start
             </button>
           )}
+          <button
+            onClick={() => {
+              if (supportsUuidActions) {
+                cloneMutation.mutate(uuid)
+              }
+            }}
+            disabled={!supportsUuidActions || cloneMutation.isPending}
+            className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-sm rounded disabled:opacity-50"
+          >
+            {cloneMutation.isPending ? 'Cloning…' : 'Clone'}
+          </button>
           <button
             onClick={() => {
               if (supportsUuidActions) {
@@ -377,8 +589,19 @@ export function ChannelDetail() {
         </Row>
         <Row label="Decoder">{channel.decoderType ?? '—'}</Row>
         <Row label="Frequency">{freqMhz}</Row>
+        {channel.frequencyList.length > 1 && (
+          <Row label="Frequencies">{frequencyListSummary}</Row>
+        )}
         <Row label="Alias List">{channel.aliasListName ?? '—'}</Row>
         <Row label="Auto Start">{channel.autoStart ? 'Yes' : 'No'}</Row>
+        <Row label="Auto Start Order">{channel.autoStartOrder ?? '—'}</Row>
+        <Row label="Preferred Tuner">{channel.preferredTuner ?? '—'}</Row>
+        <Row label="Preferred Frequency">
+          {channel.preferredFrequencyHz != null ? `${(channel.preferredFrequencyHz / 1_000_000).toFixed(4)} MHz` : '—'}
+        </Row>
+        <Row label="Rotation Delay">
+          {channel.frequencyRotationDelayMs != null ? `${channel.frequencyRotationDelayMs} ms` : '—'}
+        </Row>
         {auxiliaryDecoders.length > 0 && (
           <Row label="Aux Decoders">{auxiliaryDecoders.join(', ')}</Row>
         )}
@@ -745,40 +968,31 @@ function ChannelEditor({
 }) {
   const queryClient = useQueryClient()
   const { options: channelTypeOptions } = useChannelTypeOptions()
+  const { data: tuners = [] } = useQuery({
+    queryKey: ['tuners'],
+    queryFn: tunersApi.getAll,
+    staleTime: 10_000,
+  })
   const [open, setOpen] = useState(initiallyOpen ?? false)
   const [loadingDecoderDefaults, setLoadingDecoderDefaults] = useState(false)
   const [editorNavConfirmOpen, setEditorNavConfirmOpen] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
   const decoderDefaultsRequestRef = useRef(0)
   const canEdit = !!channel.uuid
-  const [form, setForm] = useState<ChannelRequest>({
-    name: channel.name,
-    system: channel.system ?? '',
-    site: channel.site ?? '',
-    aliasListName: channel.aliasListName ?? '',
-    frequencyHz: channel.frequencyList[0] ?? 0,
-    decoderType: channel.decoderType ?? undefined,
-    decoderConfig: channel.decoderConfig ?? undefined,
-    auxiliaryDecoders: channel.auxiliaryDecoders ?? [],
-    recordingTypes: channel.recordingTypes ?? [],
-    eventLogTypes: channel.eventLogTypes ?? [],
-    autoStart: channel.autoStart,
-  })
+  const preferredTunerListId = useMemo(
+    () => `channel-preferred-tuner-${channel.uuid ?? 'draft'}`,
+    [channel.uuid],
+  )
+  const tunerNames = useMemo(
+    () => Array.from(new Set(tuners.map(tuner => tuner.name).filter(name => name.trim().length > 0))).sort((left, right) => left.localeCompare(right)),
+    [tuners],
+  )
+  const [draft, setDraft] = useState<ChannelEditorDraft>(() => createChannelEditorDraft(channel))
 
   useEffect(() => {
     if (!open) {
-      setForm({
-        name: channel.name,
-        system: channel.system ?? '',
-        site: channel.site ?? '',
-        aliasListName: channel.aliasListName ?? '',
-        frequencyHz: channel.frequencyList[0] ?? 0,
-        decoderType: channel.decoderType ?? undefined,
-        decoderConfig: channel.decoderConfig ?? undefined,
-        auxiliaryDecoders: channel.auxiliaryDecoders ?? [],
-        recordingTypes: channel.recordingTypes ?? [],
-        eventLogTypes: channel.eventLogTypes ?? [],
-        autoStart: channel.autoStart,
-      })
+      setDraft(createChannelEditorDraft(channel))
+      setFormError(null)
     }
   }, [channel, open])
 
@@ -787,20 +1001,25 @@ function ChannelEditor({
       if (!channel.uuid) throw new Error('Channel has no UUID — save not possible')
       return channelsApi.update(channel.uuid, req)
     },
+    onMutate: () => setFormError(null),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['channels'] })
+      void queryClient.invalidateQueries({ queryKey: ['channels'] })
       setOpen(false)
+    },
+    onError: (error) => {
+      setFormError(getApiErrorMessage(error, 'Failed to save channel.'))
     },
   })
 
   const handleDecoderTypeChange = async (newType: string) => {
-    const decoderType = newType || undefined
+    const decoderType = newType.trim()
 
-    setForm(f => ({
-      ...f,
+    setDraft(current => ({
+      ...current,
       decoderType,
-      decoderConfig: decoderType ? {} : undefined,
+      decoderConfig: decoderType ? {} : {},
     }))
+    setFormError(null)
 
     if (!decoderType) {
       setLoadingDecoderDefaults(false)
@@ -814,10 +1033,10 @@ function ChannelEditor({
     try {
       const defaults = await channelsApi.getDecoderDefaults(decoderType)
       if (decoderDefaultsRequestRef.current === requestId) {
-        setForm(f => (
-          f.decoderType === decoderType
-            ? { ...f, decoderConfig: defaults }
-            : f
+        setDraft(current => (
+          current.decoderType === decoderType
+            ? { ...current, decoderConfig: defaults }
+            : current
         ))
       }
     } catch (error) {
@@ -826,10 +1045,10 @@ function ChannelEditor({
         error,
       )
       if (decoderDefaultsRequestRef.current === requestId) {
-        setForm(f => (
-          f.decoderType === decoderType
-            ? { ...f, decoderConfig: {} }
-            : f
+        setDraft(current => (
+          current.decoderType === decoderType
+            ? { ...current, decoderConfig: {} }
+            : current
         ))
       }
     } finally {
@@ -840,11 +1059,12 @@ function ChannelEditor({
   }
 
   const handleConfigChange = (key: string, value: unknown) => {
-    setForm(f => ({ ...f, decoderConfig: { ...(f.decoderConfig ?? {}), [key]: value } }))
+    setDraft(current => ({ ...current, decoderConfig: { ...current.decoderConfig, [key]: value } }))
+    setFormError(null)
   }
 
   // Dirty detection: compare current form against channel's persisted values.
-  const isDirty = open && !compareFormToChannel(form, channel)
+  const isDirty = open && !compareDraftToChannel(draft, channel)
 
   useEffect(() => {
     // Keep a ref so the blocker function reads the current value at navigation time,
@@ -895,21 +1115,22 @@ function ChannelEditor({
     <>
       <div className="rounded-lg border border-blue-700 bg-gray-900 p-4 space-y-4">
       <h2 className="text-white font-semibold">Edit Channel</h2>
-      {updateMutation.isError && (
-        <p className="text-red-400 text-sm">Save failed — check values and try again.</p>
-      )}
+      {formError && <p className="text-red-400 text-sm">{formError}</p>}
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Name">
           <input
-            value={form.name ?? ''}
-            onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+            value={draft.name}
+            onChange={e => {
+              setDraft(current => ({ ...current, name: e.target.value }))
+              setFormError(null)
+            }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
         </Field>
         <Field label="Decoder Type">
           <select
-            value={form.decoderType ?? ''}
+            value={draft.decoderType}
             onChange={e => { void handleDecoderTypeChange(e.target.value) }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           >
@@ -918,48 +1139,126 @@ function ChannelEditor({
           </select>
           {loadingDecoderDefaults && <p className="mt-1 text-xs text-gray-500">Loading decoder defaults…</p>}
         </Field>
-        <Field label="Frequency (Hz)">
-          <input
-            type="number"
-            value={form.frequencyHz ?? 0}
-            onChange={e => setForm(f => ({ ...f, frequencyHz: Number(e.target.value) }))}
-            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
-          />
+        <Field label="Frequencies (Hz)">
+          <div>
+            <textarea
+              value={draft.frequencyListText}
+              onChange={e => {
+                setDraft(current => ({ ...current, frequencyListText: e.target.value }))
+                setFormError(null)
+              }}
+              rows={Math.min(6, Math.max(3, draft.frequencyListText.split('\n').length || 3))}
+              placeholder="851012500\n851262500"
+              className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+            />
+            <p className="mt-1 text-xs text-gray-500">Enter one frequency per line, or separate frequencies with commas.</p>
+          </div>
         </Field>
         <Field label="System">
           <input
-            value={form.system ?? ''}
-            onChange={e => setForm(f => ({ ...f, system: e.target.value }))}
+            value={draft.system}
+            onChange={e => {
+              setDraft(current => ({ ...current, system: e.target.value }))
+              setFormError(null)
+            }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
         </Field>
         <Field label="Site">
           <input
-            value={form.site ?? ''}
-            onChange={e => setForm(f => ({ ...f, site: e.target.value }))}
+            value={draft.site}
+            onChange={e => {
+              setDraft(current => ({ ...current, site: e.target.value }))
+              setFormError(null)
+            }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
         </Field>
         <Field label="Alias List">
           <input
-            value={form.aliasListName ?? ''}
-            onChange={e => setForm(f => ({ ...f, aliasListName: e.target.value }))}
+            value={draft.aliasListName}
+            onChange={e => {
+              setDraft(current => ({ ...current, aliasListName: e.target.value }))
+              setFormError(null)
+            }}
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+        </Field>
+        <Field label="Preferred Tuner">
+          <div>
+            <input
+              list={preferredTunerListId}
+              value={draft.preferredTuner}
+              onChange={e => {
+                setDraft(current => ({ ...current, preferredTuner: e.target.value }))
+                setFormError(null)
+              }}
+              placeholder="Any eligible tuner"
+              className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+            />
+            {tunerNames.length > 0 && (
+              <datalist id={preferredTunerListId}>
+                {tunerNames.map(tunerName => <option key={tunerName} value={tunerName} />)}
+              </datalist>
+            )}
+            <p className="mt-1 text-xs text-gray-500">Optional. Leave blank to let the scheduler choose any eligible tuner.</p>
+          </div>
+        </Field>
+        <Field label="Preferred Frequency (Hz)">
+          <input
+            type="number"
+            value={draft.preferredFrequencyHz}
+            onChange={e => {
+              setDraft(current => ({ ...current, preferredFrequencyHz: e.target.value }))
+              setFormError(null)
+            }}
+            placeholder="Optional for multi-frequency channels"
+            className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+          />
+        </Field>
+        <Field label="Rotation Delay (ms)">
+          <input
+            type="number"
+            value={draft.frequencyRotationDelayMs}
+            onChange={e => {
+              setDraft(current => ({ ...current, frequencyRotationDelayMs: e.target.value }))
+              setFormError(null)
+            }}
+            placeholder="Optional for multi-frequency channels"
             className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
           />
         </Field>
         <Field label="Auto Start">
           <input
             type="checkbox"
-            checked={!!form.autoStart}
-            onChange={e => setForm(f => ({ ...f, autoStart: e.target.checked }))}
+            checked={draft.autoStart}
+            onChange={e => {
+              setDraft(current => ({ ...current, autoStart: e.target.checked }))
+              setFormError(null)
+            }}
             className="w-4 h-4 mt-1"
           />
         </Field>
+        <Field label="Auto Start Order">
+          <div>
+            <input
+              type="number"
+              value={draft.autoStartOrder}
+              onChange={e => {
+                setDraft(current => ({ ...current, autoStartOrder: e.target.value }))
+                setFormError(null)
+              }}
+              placeholder="Leave blank for default order"
+              className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+            />
+            <p className="mt-1 text-xs text-gray-500">Leave blank to use the default startup order. Lower values start earlier.</p>
+          </div>
+        </Field>
 
-        {form.decoderType && form.decoderConfig && (
+        {draft.decoderType && (
           <DecoderConfigFields
-            decoderType={form.decoderType}
-            config={form.decoderConfig}
+            decoderType={draft.decoderType}
+            config={draft.decoderConfig}
             onChange={handleConfigChange}
           />
         )}
@@ -967,26 +1266,43 @@ function ChannelEditor({
         <CheckboxGroup
           label="Auxiliary Decoders"
           options={channelTypeOptions.auxiliaryDecoders}
-          selected={form.auxiliaryDecoders ?? []}
-          onChange={v => setForm(f => ({ ...f, auxiliaryDecoders: v }))}
+          selected={draft.auxiliaryDecoders}
+          onChange={v => {
+            setDraft(current => ({ ...current, auxiliaryDecoders: v }))
+            setFormError(null)
+          }}
         />
         <CheckboxGroup
           label="Recording Types"
           options={channelTypeOptions.recordingTypes}
-          selected={form.recordingTypes ?? []}
-          onChange={v => setForm(f => ({ ...f, recordingTypes: v }))}
+          selected={draft.recordingTypes}
+          onChange={v => {
+            setDraft(current => ({ ...current, recordingTypes: v }))
+            setFormError(null)
+          }}
         />
         <CheckboxGroup
           label="Event Log Types"
           options={channelTypeOptions.eventLogTypes}
-          selected={form.eventLogTypes ?? []}
-          onChange={v => setForm(f => ({ ...f, eventLogTypes: v }))}
+          selected={draft.eventLogTypes}
+          onChange={v => {
+            setDraft(current => ({ ...current, eventLogTypes: v }))
+            setFormError(null)
+          }}
         />
       </div>
 
       <div className="flex gap-2 pt-1">
         <button
-          onClick={() => updateMutation.mutate(form)}
+          onClick={() => {
+            const result = buildChannelRequestFromDraft(draft)
+            if (!result.request || result.error) {
+              setFormError(result.error ?? 'Failed to build channel request.')
+              return
+            }
+
+            updateMutation.mutate(result.request)
+          }}
           disabled={updateMutation.isPending}
           className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded disabled:opacity-50"
         >

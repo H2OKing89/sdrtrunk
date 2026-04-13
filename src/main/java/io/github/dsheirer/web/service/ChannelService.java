@@ -46,6 +46,7 @@ import io.github.dsheirer.playlist.PlaylistManager;
 import io.github.dsheirer.record.RecorderType;
 import io.github.dsheirer.record.config.RecordConfiguration;
 import io.github.dsheirer.source.config.SourceConfigTuner;
+import io.github.dsheirer.source.config.SourceConfigTunerMultipleFrequency;
 import io.github.dsheirer.web.FxThreadHelper;
 import io.github.dsheirer.web.WebDtoMapper;
 import io.github.dsheirer.web.dto.ChannelDTO;
@@ -215,6 +216,26 @@ public class ChannelService
     }
 
     /**
+     * Creates a deep copy of an existing channel with a new UUID and a copy-oriented display name.
+     */
+    public Optional<ChannelDTO> cloneChannel(String uuid)
+    {
+        Optional<Channel> match = findByUuid(uuid);
+        if(match.isEmpty())
+        {
+            return Optional.empty();
+        }
+
+        Channel cloned = match.get().copyOf();
+        cloned.setUuid(UUID.randomUUID().toString());
+        String originalName = match.get().getName() != null ? match.get().getName().trim() : "Channel";
+        cloned.setName(originalName.isEmpty() ? "Channel Copy" : originalName + " Copy");
+
+        FxThreadHelper.runAndWait(() -> mPlaylistManager.getChannelModel().addChannel(cloned));
+        return Optional.of(toDTO(cloned));
+    }
+
+    /**
      * Deletes the channel identified by UUID, stopping it first if it is processing.
      *
      * @param uuid UUID of the channel to delete
@@ -351,27 +372,68 @@ public class ChannelService
         {
             channel.setAliasListName(req.getAliasListName());
         }
-        if(req.getFrequencyHz() != null)
+        if(req.getFrequencyList() != null && !req.getFrequencyList().isEmpty())
+        {
+            applyFrequencyList(channel, req.getFrequencyList(), req.getPreferredTuner(), req.getPreferredFrequencyHz(),
+                    req.getFrequencyRotationDelayMs());
+        }
+        else if(req.getFrequencyHz() != null)
         {
             if(channel.getSourceConfiguration() instanceof SourceConfigTuner existing)
             {
                 existing.setFrequency(req.getFrequencyHz());
+                if(req.getPreferredTuner() != null)
+                {
+                    existing.setPreferredTuner(blankToNull(req.getPreferredTuner()));
+                }
             }
             else if(channel.getSourceConfiguration() != null)
             {
-                throw new IllegalArgumentException("Cannot set frequencyHz when channel source is not a tuner: " +
-                        channel.getSourceConfiguration().getClass().getSimpleName());
+                SourceConfigTuner src = new SourceConfigTuner();
+                src.setFrequency(req.getFrequencyHz());
+                if(req.getPreferredTuner() != null)
+                {
+                    src.setPreferredTuner(blankToNull(req.getPreferredTuner()));
+                }
+                channel.setSourceConfiguration(src);
             }
             else
             {
                 SourceConfigTuner src = new SourceConfigTuner();
                 src.setFrequency(req.getFrequencyHz());
+                if(req.getPreferredTuner() != null)
+                {
+                    src.setPreferredTuner(blankToNull(req.getPreferredTuner()));
+                }
                 channel.setSourceConfiguration(src);
             }
+        }
+        else if(req.getPreferredTuner() != null)
+        {
+            if(channel.getSourceConfiguration() instanceof SourceConfigTuner existing)
+            {
+                existing.setPreferredTuner(blankToNull(req.getPreferredTuner()));
+            }
+            else if(channel.getSourceConfiguration() instanceof SourceConfigTunerMultipleFrequency existing)
+            {
+                existing.setPreferredTuner(blankToNull(req.getPreferredTuner()));
+            }
+        }
+        if(req.getPreferredFrequencyHz() != null && channel.getSourceConfiguration() instanceof SourceConfigTunerMultipleFrequency multi)
+        {
+            multi.setPreferredFrequency(req.getPreferredFrequencyHz());
+        }
+        if(req.getFrequencyRotationDelayMs() != null && channel.getSourceConfiguration() instanceof SourceConfigTunerMultipleFrequency multi)
+        {
+            multi.setFrequencyRotationDelay(req.getFrequencyRotationDelayMs());
         }
         if(req.getAutoStart() != null)
         {
             channel.setAutoStart(req.getAutoStart());
+        }
+        if(req.getAutoStartOrder() != null)
+        {
+            channel.setAutoStartOrder(req.getAutoStartOrder() > 0 ? req.getAutoStartOrder() : null);
         }
         if(req.getDecoderType() != null)
         {
@@ -431,6 +493,58 @@ public class ChannelService
                 throw new IllegalArgumentException("Unknown event log type(s): " + badEvl);
             }
         }
+    }
+
+    private void applyFrequencyList(Channel channel, List<Long> requestedFrequencies, String preferredTuner,
+                                    Long preferredFrequencyHz, Integer frequencyRotationDelayMs)
+    {
+        List<Long> frequencies = requestedFrequencies.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(Long::longValue)
+                .toList();
+
+        if(frequencies.isEmpty())
+        {
+            throw new IllegalArgumentException("frequencyList must contain at least one frequency");
+        }
+
+        if(frequencies.stream().anyMatch(frequency -> frequency <= 0L))
+        {
+            throw new IllegalArgumentException("frequencyList must contain only positive frequencies");
+        }
+
+        if(frequencies.size() == 1)
+        {
+            SourceConfigTuner sourceConfig = new SourceConfigTuner();
+            sourceConfig.setFrequency(frequencies.get(0));
+            sourceConfig.setPreferredTuner(blankToNull(preferredTuner));
+            channel.setSourceConfiguration(sourceConfig);
+            return;
+        }
+
+        SourceConfigTunerMultipleFrequency sourceConfig = new SourceConfigTunerMultipleFrequency();
+        sourceConfig.setFrequencies(new ArrayList<>(frequencies));
+        sourceConfig.setPreferredTuner(blankToNull(preferredTuner));
+        if(preferredFrequencyHz != null)
+        {
+            sourceConfig.setPreferredFrequency(preferredFrequencyHz);
+        }
+        if(frequencyRotationDelayMs != null)
+        {
+            sourceConfig.setFrequencyRotationDelay(frequencyRotationDelayMs);
+        }
+        channel.setSourceConfiguration(sourceConfig);
+    }
+
+    private static String blankToNull(String value)
+    {
+        if(value == null)
+        {
+            return null;
+        }
+
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private void applyDecoderConfig(Channel channel, ChannelRequestDTO req)
@@ -691,6 +805,22 @@ public class ChannelService
         List<String> eventLogTypes = channel.getEventLogConfiguration().getLoggers()
                 .stream().map(Enum::name).collect(Collectors.toList());
 
+        Integer autoStartOrder = channel.hasAutoStartOrder() ? channel.getAutoStartOrder() : null;
+        String preferredTuner = null;
+        Long preferredFrequencyHz = null;
+        Integer frequencyRotationDelayMs = null;
+
+        if(channel.getSourceConfiguration() instanceof SourceConfigTuner sourceConfig)
+        {
+            preferredTuner = sourceConfig.getPreferredTuner();
+        }
+        else if(channel.getSourceConfiguration() instanceof SourceConfigTunerMultipleFrequency sourceConfig)
+        {
+            preferredTuner = sourceConfig.getPreferredTuner();
+            preferredFrequencyHz = sourceConfig.getPreferredFrequency();
+            frequencyRotationDelayMs = sourceConfig.getFrequencyRotationDelay();
+        }
+
         return new ChannelDTO(
                 channel.getChannelID(),
                 channel.getUuid(),
@@ -707,7 +837,11 @@ public class ChannelService
                 decoderConfig,
                 auxDecoders,
                 recordingTypes,
-                eventLogTypes
+                eventLogTypes,
+                autoStartOrder,
+                preferredTuner,
+                preferredFrequencyHz,
+                frequencyRotationDelayMs
         );
     }
 

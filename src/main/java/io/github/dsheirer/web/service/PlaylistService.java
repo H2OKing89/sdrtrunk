@@ -245,6 +245,69 @@ public class PlaylistService
     }
 
     /**
+     * Adds an existing playlist file to the known playlist list.
+     *
+     * @param pathOrName absolute path or filename in the configured playlist directory
+     * @return playlist DTO for the registered file
+     * @throws IOException if path resolution against the playlist directory fails
+     */
+    public PlaylistFileDTO registerPlaylist(String pathOrName) throws IOException
+    {
+        Path candidate = resolveRegisterCandidate(pathOrName);
+
+        if(Files.notExists(candidate))
+        {
+            throw new NoSuchElementException("Playlist file not found: " + candidate);
+        }
+
+        if(Files.isDirectory(candidate))
+        {
+            throw new IllegalArgumentException("Playlist path must reference a file: " + candidate);
+        }
+
+        String filename = candidate.getFileName().toString();
+        if(!filename.endsWith(PLAYLIST_EXTENSION))
+        {
+            throw new IllegalArgumentException("Playlist files must end with .xml: " + filename);
+        }
+
+        Path normalizedCandidate = candidate.toAbsolutePath().normalize();
+        List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
+
+        if(list.stream().noneMatch(path -> path.toAbsolutePath().normalize().equals(normalizedCandidate)))
+        {
+            list.add(normalizedCandidate);
+            mUserPreferences.getPlaylistPreference().setPlaylistList(list);
+        }
+
+        Path activePath = mUserPreferences.getPlaylistPreference().getPlaylist();
+        boolean active = activePath != null && activePath.toAbsolutePath().normalize().equals(normalizedCandidate);
+
+        return new PlaylistFileDTO(filename, normalizedCandidate.toString(), active);
+    }
+
+    /**
+     * Removes a playlist from the known playlist list without deleting the underlying file.
+     *
+     * @param name filename or absolute path
+     */
+    public void removeKnownPlaylist(String name)
+    {
+        Path target = resolvePlaylist(name);
+        Path active = mUserPreferences.getPlaylistPreference().getPlaylist();
+
+        if(active != null && target.toAbsolutePath().normalize().equals(active.toAbsolutePath().normalize()))
+        {
+            throw new IllegalArgumentException("Cannot remove the currently active playlist from the known playlist list");
+        }
+
+        List<Path> list = new ArrayList<>(mUserPreferences.getPlaylistPreference().getPlaylistList());
+        Path normalizedTarget = target.toAbsolutePath().normalize();
+        list.removeIf(path -> path.toAbsolutePath().normalize().equals(normalizedTarget));
+        mUserPreferences.getPlaylistPreference().setPlaylistList(list);
+    }
+
+    /**
      * Deletes a named playlist file.  Rejected if it is the currently active playlist.
      *
      * @param name filename or absolute path to delete
@@ -316,6 +379,37 @@ public class PlaylistService
         }
 
         throw new NoSuchElementException("Playlist not found: " + nameOrPath);
+    }
+
+    private Path resolveRegisterCandidate(String pathOrName) throws IOException
+    {
+        if(pathOrName == null || pathOrName.isBlank())
+        {
+            throw new IllegalArgumentException("path must not be blank");
+        }
+
+        String trimmed = pathOrName.trim();
+        Path candidate = Path.of(trimmed);
+
+        if(candidate.isAbsolute())
+        {
+            return candidate.toAbsolutePath().normalize();
+        }
+
+        if(candidate.getNameCount() != 1 || trimmed.contains("..") || trimmed.contains("/") || trimmed.contains("\\"))
+        {
+            throw new IllegalArgumentException("Playlist path must be an absolute path or a single filename: " + trimmed);
+        }
+
+        Path currentPlaylist = mUserPreferences.getPlaylistPreference().getPlaylist();
+        Path dir = currentPlaylist != null ? currentPlaylist.toAbsolutePath().getParent() : null;
+        if(dir == null)
+        {
+            dir = mUserPreferences.getDirectoryPreference().getDirectoryPlaylist();
+        }
+
+        String filename = trimmed.endsWith(PLAYLIST_EXTENSION) ? trimmed : trimmed + PLAYLIST_EXTENSION;
+        return resolveContainedPath(dir, filename);
     }
 
     private static String normalizeNewPlaylistFilename(String name)

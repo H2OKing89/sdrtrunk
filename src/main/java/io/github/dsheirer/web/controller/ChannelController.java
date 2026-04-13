@@ -191,6 +191,20 @@ public class ChannelController
                 .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
     }
 
+    @PostMapping("/{uuid}/clone")
+    @Operation(summary = "Clone an existing channel by UUID")
+    public ResponseEntity<?> cloneChannel(@PathVariable String uuid, HttpServletRequest request)
+    {
+        if(!mMutationRateLimiter.tryAcquire(request))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        return mChannelService.cloneChannel(uuid)
+                .map(dto -> (ResponseEntity<?>) ResponseEntity.status(HttpStatus.CREATED).body(dto))
+                .orElseThrow(() -> new NoSuchElementException("Channel not found: " + uuid));
+    }
+
     @DeleteMapping("/{uuid}")
     @Operation(summary = "Delete a channel by UUID")
     public ResponseEntity<?> deleteChannel(@PathVariable String uuid, HttpServletRequest request)

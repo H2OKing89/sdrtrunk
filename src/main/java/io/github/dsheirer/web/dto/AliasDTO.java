@@ -33,6 +33,7 @@ public class AliasDTO
     private String aliasListName;
     private String group;
     private String colorHex;
+    private String iconName;
     private boolean recordable;
     private boolean streamable;
     private int priority;
@@ -43,7 +44,7 @@ public class AliasDTO
     {
     }
 
-    public AliasDTO(String uuid, String name, String aliasListName, String group, String colorHex,
+    public AliasDTO(String uuid, String name, String aliasListName, String group, String colorHex, String iconName,
                     boolean recordable, boolean streamable, int priority,
                     List<AliasIdentifierDTO> identifiers, List<AliasActionDTO> actions)
     {
@@ -52,6 +53,7 @@ public class AliasDTO
         this.aliasListName = aliasListName;
         this.group = group;
         this.colorHex = colorHex;
+        this.iconName = iconName;
         this.recordable = recordable;
         this.streamable = streamable;
         this.priority = priority;
@@ -64,6 +66,7 @@ public class AliasDTO
     public String getAliasListName() { return aliasListName; }
     public String getGroup() { return group; }
     public String getColorHex() { return colorHex; }
+    public String getIconName() { return iconName; }
     public boolean isRecordable() { return recordable; }
     public boolean isStreamable() { return streamable; }
     public int getPriority() { return priority; }

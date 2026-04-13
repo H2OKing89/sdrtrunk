@@ -79,6 +79,11 @@ export type ChannelRequestDto = {
     site?: string;
     aliasListName?: string;
     frequencyHz?: number;
+    frequencyList?: Array<number>;
+    preferredTuner?: string;
+    preferredFrequencyHz?: number;
+    frequencyRotationDelayMs?: number;
+    autoStartOrder?: number;
     decoderType: string;
     decoderConfig: {
         [key: string]: unknown;
@@ -151,6 +156,13 @@ export type AudioDeviceDto = {
     active?: boolean;
 };
 
+export type AliasActionDto = {
+    type: string;
+    path?: string;
+    script?: string;
+    validForType?: boolean;
+};
+
 export type AliasIdentifierDto = {
     type: string;
     protocol?: string;
@@ -174,14 +186,11 @@ export type AliasRequestDto = {
     aliasListName?: string;
     group?: string;
     colorHex?: string;
+    iconName?: string;
+    recordable?: boolean;
+    priority?: number;
     identifiers?: Array<AliasIdentifierDto>;
-};
-
-export type AliasActionDto = {
-    type: string;
-    path?: string;
-    script?: string;
-    validForType?: boolean;
+    actions?: Array<AliasActionDto>;
 };
 
 export type AliasDto = {
@@ -190,6 +199,7 @@ export type AliasDto = {
     aliasListName?: string;
     group?: string;
     colorHex?: string;
+    iconName?: string;
     recordable?: boolean;
     streamable?: boolean;
     priority?: number;
@@ -198,6 +208,9 @@ export type AliasDto = {
 };
 
 export type AddRecordingRequest = {
+    /**
+     * Path to the WAV recording that backs the virtual tuner
+     */
     recordingPath: string;
     /**
      * Optional center frequency override in Hz; defaults to the recording tuner preset
@@ -221,6 +234,10 @@ export type PlaylistFileDto = {
     name?: string;
     path?: string;
     active?: boolean;
+};
+
+export type PlaylistPathRequestDto = {
+    path: string;
 };
 
 export type RadioReferenceLoginRequestDto = {
@@ -328,10 +345,10 @@ export type SystemPathsDto = {
 };
 
 export type SystemInfoDto = {
-    version: string;
-    os: string;
-    jvm: string;
-    jvmVendor: string;
+    version?: string;
+    os?: string;
+    jvm?: string;
+    jvmVendor?: string;
     startTimeEpochMs?: number;
 };
 
@@ -368,6 +385,11 @@ export type MapTrackPointDto = {
     latitude?: number;
     longitude?: number;
     timestampMs?: number;
+};
+
+export type JmbeReleaseDto = {
+    version?: string;
+    htmlUrl?: string;
 };
 
 export type RadioReferenceBrowserDto = {
@@ -484,6 +506,10 @@ export type ChannelDto = {
     auxiliaryDecoders?: Array<string>;
     recordingTypes?: Array<string>;
     eventLogTypes?: Array<string>;
+    autoStartOrder?: number;
+    preferredTuner?: string;
+    preferredFrequencyHz?: number;
+    frequencyRotationDelayMs?: number;
 };
 
 export type MessageHistoryDto = {
@@ -529,8 +555,8 @@ export type BroadcastConfigDtoWritable = {
 
 export type RadioReferenceLoginRequestDtoWritable = {
     storeCredentials?: boolean;
-    password: string;
     username: string;
+    password: string;
 };
 
 export type GetTunerData = {
@@ -1207,6 +1233,22 @@ export type CreatePlaylistResponses = {
 
 export type CreatePlaylistResponse = CreatePlaylistResponses[keyof CreatePlaylistResponses];
 
+export type RegisterPlaylistData = {
+    body: PlaylistPathRequestDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/playlists/register';
+};
+
+export type RegisterPlaylistResponses = {
+    /**
+     * OK
+     */
+    200: PlaylistFileDto;
+};
+
+export type RegisterPlaylistResponse = RegisterPlaylistResponses[keyof RegisterPlaylistResponses];
+
 export type ClonePlaylistData = {
     body: NameRequest;
     path?: never;
@@ -1477,6 +1519,26 @@ export type StartChannelResponses = {
 };
 
 export type StartChannelResponse = StartChannelResponses[keyof StartChannelResponses];
+
+export type CloneChannelData = {
+    body?: never;
+    path: {
+        uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/channels/{uuid}/clone';
+};
+
+export type CloneChannelResponses = {
+    /**
+     * OK
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type CloneChannelResponse = CloneChannelResponses[keyof CloneChannelResponses];
 
 export type GetAllChannelMapsData = {
     body?: never;
@@ -1752,13 +1814,47 @@ export type CreateAliasListResponses = {
     200: unknown;
 };
 
+export type DeleteAliasListData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/api/v1/aliases/lists/{name}';
+};
+
+export type DeleteAliasListResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type GetAliasesByListData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/api/v1/aliases/lists/{name}';
+};
+
+export type GetAliasesByListResponses = {
+    /**
+     * OK
+     */
+    200: Array<AliasDto>;
+};
+
+export type GetAliasesByListResponse = GetAliasesByListResponses[keyof GetAliasesByListResponses];
+
 export type RenameAliasListData = {
     body: NameRequest;
     path: {
         name: string;
     };
     query?: never;
-    url: '/api/v1/aliases/lists/{name}/rename';
+    url: '/api/v1/aliases/lists/{name}';
 };
 
 export type RenameAliasListResponses = {
@@ -2041,9 +2137,7 @@ export type GetLatestReleaseResponses = {
     /**
      * OK
      */
-    200: {
-        [key: string]: string;
-    };
+    200: JmbeReleaseDto;
 };
 
 export type GetLatestReleaseResponse = GetLatestReleaseResponses[keyof GetLatestReleaseResponses];
@@ -2351,40 +2445,6 @@ export type GetDevicesResponses = {
 
 export type GetDevicesResponse = GetDevicesResponses[keyof GetDevicesResponses];
 
-export type DeleteAliasListData = {
-    body?: never;
-    path: {
-        name: string;
-    };
-    query?: never;
-    url: '/api/v1/aliases/lists/{name}';
-};
-
-export type DeleteAliasListResponses = {
-    /**
-     * OK
-     */
-    200: unknown;
-};
-
-export type GetAliasesByListData = {
-    body?: never;
-    path: {
-        name: string;
-    };
-    query?: never;
-    url: '/api/v1/aliases/lists/{name}';
-};
-
-export type GetAliasesByListResponses = {
-    /**
-     * OK
-     */
-    200: Array<AliasDto>;
-};
-
-export type GetAliasesByListResponse = GetAliasesByListResponses[keyof GetAliasesByListResponses];
-
 export type RemoveRecordingTunerData = {
     body?: never;
     path: {
@@ -2411,6 +2471,22 @@ export type DeletePlaylistData = {
 };
 
 export type DeletePlaylistResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type RemoveKnownPlaylistData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: never;
+    url: '/api/v1/playlists/{name}/known';
+};
+
+export type RemoveKnownPlaylistResponses = {
     /**
      * OK
      */

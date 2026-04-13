@@ -43,6 +43,12 @@ public class ChannelRequestDTO
      */
     @Positive(message = "frequencyHz must be > 0 when specified")
     private Long frequencyHz;
+    private List<Long> frequencyList = new ArrayList<>();
+    private String preferredTuner;
+    @Positive(message = "preferredFrequencyHz must be > 0 when specified")
+    private Long preferredFrequencyHz;
+    private Integer frequencyRotationDelayMs;
+    private Integer autoStartOrder;
     @NotBlank(message = "decoderType must not be blank")
     private String decoderType;
     @NotNull
@@ -72,6 +78,26 @@ public class ChannelRequestDTO
     /** Frequency in Hz. May be null for channels without a tuner source configured. */
     public Long getFrequencyHz() { return frequencyHz; }
     public void setFrequencyHz(Long frequencyHz) { this.frequencyHz = frequencyHz; }
+
+    /** Ordered tuner frequencies in Hz for single- or multi-frequency tuner sources. */
+    public List<Long> getFrequencyList() { return Collections.unmodifiableList(frequencyList); }
+    public void setFrequencyList(List<Long> frequencyList) { this.frequencyList = frequencyList != null ? new ArrayList<>(frequencyList) : new ArrayList<>(); }
+
+    /** Preferred tuner name for single- and multi-frequency tuner sources. */
+    public String getPreferredTuner() { return preferredTuner; }
+    public void setPreferredTuner(String preferredTuner) { this.preferredTuner = preferredTuner; }
+
+    /** Preferred starting frequency in Hz when a multi-frequency source is configured. */
+    public Long getPreferredFrequencyHz() { return preferredFrequencyHz; }
+    public void setPreferredFrequencyHz(Long preferredFrequencyHz) { this.preferredFrequencyHz = preferredFrequencyHz; }
+
+    /** Frequency rotation delay in milliseconds for multi-frequency tuner sources. */
+    public Integer getFrequencyRotationDelayMs() { return frequencyRotationDelayMs; }
+    public void setFrequencyRotationDelayMs(Integer frequencyRotationDelayMs) { this.frequencyRotationDelayMs = frequencyRotationDelayMs; }
+
+    /** Auto-start ordering. Values less than or equal to zero clear the explicit order. */
+    public Integer getAutoStartOrder() { return autoStartOrder; }
+    public void setAutoStartOrder(Integer autoStartOrder) { this.autoStartOrder = autoStartOrder; }
 
     /** Decoder type enum name (e.g. "P25_PHASE1", "DMR"). See {@code ChannelService.applyRequest()} for supported values. */
     public String getDecoderType() { return decoderType; }

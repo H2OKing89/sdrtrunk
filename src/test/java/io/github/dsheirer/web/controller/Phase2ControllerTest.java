@@ -23,6 +23,7 @@ import io.github.dsheirer.source.SourceException;
 import io.github.dsheirer.web.dto.AliasActionDTO;
 import io.github.dsheirer.web.dto.AliasDTO;
 import io.github.dsheirer.web.dto.AliasIdentifierDTO;
+import io.github.dsheirer.web.dto.AliasRequestDTO;
 import io.github.dsheirer.web.dto.BroadcastConfigDTO;
 import io.github.dsheirer.web.dto.TunerDTO;
 import io.github.dsheirer.web.exception.GlobalExceptionHandler;
@@ -120,7 +121,7 @@ class Phase2ControllerTest
         id.setValue(12345);
 
         AliasDTO alias = new AliasDTO("uuid-1", "Fire Dispatch", "Public Safety", "Fire",
-                "#FF0000", true, false, 100, List.of(id), Collections.emptyList());
+                "#FF0000", null, true, false, 100, List.of(id), Collections.emptyList());
 
         when(mMockAliasService.getAllAliases()).thenReturn(List.of(alias));
 
@@ -149,7 +150,7 @@ class Phase2ControllerTest
         id.setMaxValue(1999);
 
         AliasDTO alias = new AliasDTO("uuid-2", "Dispatch Group", "Public Safety", "",
-                "#00FF00", false, true, 50, List.of(id), Collections.emptyList());
+                "#00FF00", null, false, true, 50, List.of(id), Collections.emptyList());
 
         when(mMockAliasService.getAllAliases()).thenReturn(List.of(alias));
 
@@ -170,7 +171,7 @@ class Phase2ControllerTest
         action.setPath("/sounds/alert.wav");
 
         AliasDTO alias = new AliasDTO("uuid-3", "Fire Alert", "Public Safety", "",
-                "#FF0000", false, false, 100, Collections.emptyList(), List.of(action));
+                "#FF0000", null, false, false, 100, Collections.emptyList(), List.of(action));
 
         when(mMockAliasService.getAllAliases()).thenReturn(List.of(alias));
 
@@ -189,7 +190,7 @@ class Phase2ControllerTest
         action.setScript("/scripts/notify.sh");
 
         AliasDTO alias = new AliasDTO("uuid-4", "EMS Unit", "EMS", "",
-                "#0000FF", false, false, 100, Collections.emptyList(), List.of(action));
+                "#0000FF", null, false, false, 100, Collections.emptyList(), List.of(action));
 
         when(mMockAliasService.getAllAliases()).thenReturn(List.of(alias));
 
@@ -218,7 +219,7 @@ class Phase2ControllerTest
     void getAliasesByList_returnsFilteredList() throws Exception
     {
         AliasDTO alias = new AliasDTO("uuid-5", "Unit 1", "EMS", "",
-                "#FFFFFF", false, false, 100, Collections.emptyList(), Collections.emptyList());
+                "#FFFFFF", null, false, false, 100, Collections.emptyList(), Collections.emptyList());
 
         when(mMockAliasService.getAliasesByList("EMS")).thenReturn(Optional.of(List.of(alias)));
 
@@ -247,6 +248,114 @@ class Phase2ControllerTest
                                                         {"name":"Ops"}
                                                         """))
                         .andExpect(status().isTooManyRequests());
+
+        verifyNoInteractions(mMockAliasService);
+    }
+
+    @Test
+    void createAlias_bindsExtendedFields() throws Exception
+    {
+        AliasIdentifierDTO identifier = new AliasIdentifierDTO();
+        identifier.setType("BROADCAST_CHANNEL");
+        identifier.setChannelName("Metro Ops");
+
+        AliasActionDTO action = new AliasActionDTO();
+        action.setType("CLIP");
+        action.setPath("/opt/sounds/dispatch.wav");
+
+        AliasDTO created = new AliasDTO("uuid-6", "Dispatch", "Metro", "Ops",
+                "#FFAA00", "DispatchIcon", true, true, 5, List.of(identifier), List.of(action));
+        when(mMockAliasService.createAlias(any())).thenReturn(created);
+
+        mAliasMvc.perform(post("/api/v1/aliases")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Dispatch",
+                                  "aliasListName": "Metro",
+                                  "group": "Ops",
+                                  "colorHex": "#FFAA00",
+                                  "iconName": "DispatchIcon",
+                                  "recordable": true,
+                                  "priority": 5,
+                                  "identifiers": [
+                                    {
+                                      "type": "BROADCAST_CHANNEL",
+                                      "channelName": "Metro Ops"
+                                    }
+                                  ],
+                                  "actions": [
+                                    {
+                                      "type": "CLIP",
+                                      "path": "/opt/sounds/dispatch.wav"
+                                    }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.iconName").value("DispatchIcon"))
+                .andExpect(jsonPath("$.priority").value(5))
+                .andExpect(jsonPath("$.recordable").value(true));
+
+        ArgumentCaptor<AliasRequestDTO> requestCaptor = ArgumentCaptor.forClass(AliasRequestDTO.class);
+        verify(mMockAliasService).createAlias(requestCaptor.capture());
+        Assertions.assertEquals("DispatchIcon", requestCaptor.getValue().getIconName());
+        Assertions.assertEquals(5, requestCaptor.getValue().getPriority());
+        Assertions.assertTrue(Boolean.TRUE.equals(requestCaptor.getValue().getRecordable()));
+        Assertions.assertEquals(1, requestCaptor.getValue().getActions().size());
+        Assertions.assertEquals("CLIP", requestCaptor.getValue().getActions().get(0).getType());
+    }
+
+    @Test
+    void updateAlias_bindsExtendedFields() throws Exception
+    {
+        AliasDTO updated = new AliasDTO("uuid-7", "Dispatch", "Metro", "Ops",
+                "#FFAA00", "DispatchIcon", false, false, -1, Collections.emptyList(), Collections.emptyList());
+        when(mMockAliasService.updateAlias(eq("uuid-7"), any())).thenReturn(Optional.of(updated));
+
+        mAliasMvc.perform(put("/api/v1/aliases/uuid-7")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Dispatch",
+                                  "aliasListName": "Metro",
+                                  "group": "Ops",
+                                  "colorHex": "#FFAA00",
+                                  "iconName": "DispatchIcon",
+                                  "recordable": false,
+                                  "priority": -1,
+                                  "identifiers": [],
+                                  "actions": []
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priority").value(-1))
+                .andExpect(jsonPath("$.recordable").value(false));
+
+        ArgumentCaptor<AliasRequestDTO> requestCaptor = ArgumentCaptor.forClass(AliasRequestDTO.class);
+        verify(mMockAliasService).updateAlias(eq("uuid-7"), requestCaptor.capture());
+        Assertions.assertEquals("DispatchIcon", requestCaptor.getValue().getIconName());
+        Assertions.assertEquals(-1, requestCaptor.getValue().getPriority());
+        Assertions.assertTrue(Boolean.FALSE.equals(requestCaptor.getValue().getRecordable()));
+        Assertions.assertEquals(Collections.emptyList(), requestCaptor.getValue().getActions());
+    }
+
+    @Test
+    void createAlias_returns422_whenActionPayloadIsInvalid() throws Exception
+    {
+        mAliasMvc.perform(post("/api/v1/aliases")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Dispatch",
+                                  "actions": [
+                                    {
+                                      "type": "CLIP"
+                                    }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().is(422));
 
         verifyNoInteractions(mMockAliasService);
     }

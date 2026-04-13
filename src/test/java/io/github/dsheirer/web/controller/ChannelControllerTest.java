@@ -148,6 +148,17 @@ class ChannelControllerTest
         verifyNoInteractions(mMockChannelService);
     }
 
+        @Test
+        void cloneChannel_returns429_whenRateLimited() throws Exception
+        {
+                when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+                mMvc.perform(post("/api/v1/channels/channel-1/clone"))
+                                .andExpect(status().isTooManyRequests());
+
+                verifyNoInteractions(mMockChannelService);
+        }
+
     @Test
     void createChannel_returns201_whenAllowed() throws Exception
     {
@@ -264,4 +275,28 @@ class ChannelControllerTest
 
         verify(mMockChannelService, times(1)).startChannel(eq("channel-1"));
     }
+
+        @Test
+        void cloneChannel_returns201_whenAllowed() throws Exception
+        {
+                ChannelDTO channel = new ChannelDTO(2, "channel-2", "Dispatch Copy",
+                                "Test System", "Test Site", "Aliases", "P25 Phase 1", List.of(851_012_500L), false, false);
+                when(mMockChannelService.cloneChannel("channel-1")).thenReturn(Optional.of(channel));
+
+                mMvc.perform(post("/api/v1/channels/channel-1/clone"))
+                                .andExpect(status().isCreated());
+
+                verify(mMockChannelService, times(1)).cloneChannel(eq("channel-1"));
+        }
+
+        @Test
+        void cloneChannel_returns404_whenNotFound() throws Exception
+        {
+                when(mMockChannelService.cloneChannel("channel-1")).thenReturn(Optional.empty());
+
+                mMvc.perform(post("/api/v1/channels/channel-1/clone"))
+                                .andExpect(status().isNotFound());
+
+                verify(mMockChannelService, times(1)).cloneChannel(eq("channel-1"));
+        }
 }
