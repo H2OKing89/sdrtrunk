@@ -10,67 +10,186 @@ import { useNotificationsStore } from '../store/notificationsStore'
 
 // ── Section registry ──────────────────────────────────────────────────────────
 
-const SECTIONS = [
-  { key: 'application',   label: 'Application' },
-  { key: 'web',           label: 'Web Server' },
-  { key: 'directories',   label: 'Directories' },
-  { key: 'display',       label: 'Display' },
-  { key: 'calls',         label: 'Calls' },
-  { key: 'recording',     label: 'Recording' },
-  { key: 'mp3',           label: 'MP3' },
-  { key: 'tuners',        label: 'Tuners' },
-  { key: 'notifications', label: 'Notifications' },
-  { key: 'audio',       label: 'Audio' },
-  { key: 'talkgroups',  label: 'Talkgroups' },
-  { key: 'jmbe',        label: 'JMBE' },
-  { key: 'calibration', label: 'Calibration' },
+interface SettingsNavItem {
+  key: string
+  label: string
+}
+
+interface SettingsNavGroup {
+  label: string
+  items: SettingsNavItem[]
+}
+
+interface SelectOption {
+  value: string
+  label: string
+}
+
+interface Mp3SettingOption extends SelectOption {
+  supportedAudioSampleRates: string[]
+}
+
+const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
+  {
+    label: 'Application',
+    items: [{ key: 'application', label: 'Application' }],
+  },
+  {
+    label: 'Audio',
+    items: [
+      { key: 'calls', label: 'Call Management' },
+      { key: 'mp3', label: 'MP3' },
+      { key: 'audio', label: 'Output/Tones' },
+      { key: 'recording', label: 'Record' },
+    ],
+  },
+  {
+    label: 'CPU',
+    items: [{ key: 'calibration', label: 'Vector Calibration' }],
+  },
+  {
+    label: 'Decoder',
+    items: [{ key: 'jmbe', label: 'JMBE Audio Library' }],
+  },
+  {
+    label: 'Display',
+    items: [
+      { key: 'display', label: 'Channel Events' },
+      { key: 'talkgroups', label: 'Talkgroup & Radio ID' },
+    ],
+  },
+  {
+    label: 'File Storage',
+    items: [{ key: 'directories', label: 'Directories' }],
+  },
+  {
+    label: 'Source',
+    items: [{ key: 'tuners', label: 'Tuners' }],
+  },
+  {
+    label: 'Web Console',
+    items: [
+      { key: 'web', label: 'Web Server' },
+      { key: 'notifications', label: 'Notifications' },
+    ],
+  },
 ]
+
+const SETTINGS_ITEMS = SETTINGS_NAV_GROUPS.flatMap(group => group.items)
+
+const PATCH_GROUP_STREAMING_OPTIONS = [
+  { value: 'PATCH_GROUP', label: 'Patch Group' },
+  { value: 'TALKGROUPS', label: 'Individual Talkgroups' },
+] as const
+
+const TONE_FREQUENCY_OPTIONS = [
+  'F300', 'F400', 'F500', 'F600', 'F700', 'F800', 'F900', 'F1000', 'F1100', 'F1200', 'F1300',
+  'F1400', 'F1500', 'F1600', 'F1700', 'F1800', 'F1900', 'F2000', 'F2100', 'F2200', 'F2300', 'F2400', 'F2500',
+] as const
+
+const TONE_VOLUME_OPTIONS = ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10'] as const
+
+const DEFAULT_MP3_SETTING_OPTIONS: Mp3SettingOption[] = [
+  { value: 'CBR_16', label: 'CBR - Constant Bit Rate 16 kbps (default)', supportedAudioSampleRates: ['SR_8000', 'SR_32_8000', 'SR_16000', 'SR_32_16000'] },
+  { value: 'CBR_32', label: 'CBR - Constant Bit Rate 32 kbps', supportedAudioSampleRates: ['SR_8000', 'SR_32_8000', 'SR_16000', 'SR_32_16000', 'SR_22050', 'SR_32_22050'] },
+  { value: 'ABR_56', label: 'ABR - Average Bit Rate 56 kbps', supportedAudioSampleRates: ['SR_8000', 'SR_16000', 'SR_22050', 'SR_44100', 'SR_32_8000', 'SR_32_16000', 'SR_32_22050', 'SR_32_44100'] },
+  { value: 'VBR_5', label: 'VBR - Variable Bit Rate - Better Quality', supportedAudioSampleRates: ['SR_8000', 'SR_16000', 'SR_22050', 'SR_44100', 'SR_32_8000', 'SR_32_16000', 'SR_32_22050', 'SR_32_44100'] },
+  { value: 'VBR_7', label: 'VBR - Variable Bit Rate - Good Quality', supportedAudioSampleRates: ['SR_8000', 'SR_32_8000', 'SR_16000', 'SR_32_16000', 'SR_22050', 'SR_32_22050'] },
+]
+
+const DEFAULT_AUDIO_SAMPLE_RATE_OPTIONS: SelectOption[] = [
+  { value: 'SR_8000', label: '16-Bit 8000 Hz (no resample)' },
+  { value: 'SR_16000', label: '16-Bit 16000 Hz (default)' },
+  { value: 'SR_22050', label: '16-Bit 22050 Hz' },
+  { value: 'SR_44100', label: '16-Bit 44100 Hz' },
+  { value: 'SR_32_8000', label: '32-Bit 8000 Hz (no resample)' },
+  { value: 'SR_32_16000', label: '32-Bit 16000 Hz' },
+  { value: 'SR_32_22050', label: '32-Bit 22050 Hz' },
+  { value: 'SR_32_44100', label: '32-Bit 44100 Hz' },
+]
+
+const CHANNELIZER_OPTIONS: SelectOption[] = [
+  { value: 'POLYPHASE', label: 'Polyphase' },
+  { value: 'HETERODYNE', label: 'Heterodyne' },
+]
+
+const RSP_DUO_SELECTION_OPTIONS: SelectOption[] = [
+  { value: 'DUAL', label: 'Dual Tuner' },
+  { value: 'SINGLE_1', label: 'Single Tuner 1' },
+  { value: 'SINGLE_2', label: 'Single Tuner 2' },
+]
+
+function formatToneFrequencyLabel(value: string) {
+  return value.replace(/^F/, '')
+}
+
+function formatToneVolumeLabel(value: string) {
+  return value.replace(/^V/, '')
+}
 
 // ── Layout ────────────────────────────────────────────────────────────────────
 
 export function Settings() {
   const { section } = useParams<{ section?: string }>()
-  const active = SECTIONS.some(s => s.key === section) ? section! : 'application'
+  const active = SETTINGS_ITEMS.some(item => item.key === section) ? section! : null
   const [sectionDirty, setSectionDirty] = useState(false)
   const { navigationConfirmOpen, confirmNavigation, cancelNavigation } = useDirtyGuard(sectionDirty)
 
   return (
-    <div className="flex gap-6">
-      <aside className="w-44 shrink-0">
-        <p className="text-xs text-gray-500 uppercase tracking-wide mb-2 px-3">Settings</p>
-        <nav className="space-y-0.5">
-          {SECTIONS.map(s => (
-            <NavLink
-              key={s.key}
-              to={`/settings/${s.key}`}
-              className={({ isActive }) =>
-                `block px-3 py-2 rounded text-sm font-medium transition-colors ` +
-                (isActive || active === s.key
-                  ? 'bg-blue-600 text-white'
-                  : 'text-gray-400 hover:text-white hover:bg-gray-800')
-              }
-            >
-              {s.label}
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
+    <div className="rounded-xl border border-gray-800 bg-gray-900 overflow-hidden">
+      <div className="border-b border-gray-800 px-5 py-4">
+        <h1 className="text-lg font-semibold text-white">User Preferences</h1>
+        <p className="mt-1 text-sm text-gray-400">
+          Desktop-aligned preference groups for application, audio, display, storage, source, and web-console behavior.
+        </p>
+      </div>
 
-      <div className="flex-1 min-w-0">
-        {active === 'application' && <ApplicationSection onDirtyChange={setSectionDirty} />}
-        {active === 'web'         && <WebSection onDirtyChange={setSectionDirty} />}
-        {active === 'directories' && <DirectoriesSection onDirtyChange={setSectionDirty} />}
-        {active === 'display'     && <DisplaySection onDirtyChange={setSectionDirty} />}
-        {active === 'calls'       && <CallsSection onDirtyChange={setSectionDirty} />}
-        {active === 'recording'   && <RecordingSection onDirtyChange={setSectionDirty} />}
-        {active === 'mp3'         && <Mp3Section onDirtyChange={setSectionDirty} />}
-        {active === 'tuners'      && <TunersSection onDirtyChange={setSectionDirty} />}
-        {active === 'audio'       && <AudioSection onDirtyChange={setSectionDirty} />}
-        {active === 'talkgroups'  && <TalkgroupsSection onDirtyChange={setSectionDirty} />}
-        {active === 'jmbe'        && <JmbeSection onDirtyChange={setSectionDirty} />}
-        {/* These sections persist changes immediately and intentionally bypass form-style dirty tracking. */}
-        {active === 'calibration'   && <CalibrationSection />}
-        {active === 'notifications' && <NotificationsSection />}
+      <div className="grid min-h-190 lg:grid-cols-[248px_minmax(0,1fr)]">
+        <aside className="border-r border-gray-800 bg-gray-950/70 p-3">
+          <nav className="space-y-2">
+            {SETTINGS_NAV_GROUPS.map(group => (
+              <div key={group.label} className="space-y-1">
+                <div className="flex items-center gap-2 px-2 py-1 text-sm font-medium text-gray-300">
+                  <span className="text-xs text-gray-500">▾</span>
+                  <span>{group.label}</span>
+                </div>
+                <div className="ml-6 space-y-0.5 border-l border-gray-800 pl-3">
+                  {group.items.map(item => (
+                    <NavLink
+                      key={item.key}
+                      to={`/settings/${item.key}`}
+                      className={({ isActive }) =>
+                        `block rounded px-3 py-1.5 text-sm transition-colors ` +
+                        (isActive || active === item.key
+                          ? 'bg-blue-600 text-white'
+                          : 'text-gray-400 hover:bg-gray-800 hover:text-white')
+                      }
+                    >
+                      {item.label}
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </nav>
+        </aside>
+
+        <div className="min-w-0 bg-gray-950/20 px-6 py-6">
+          {active === null && <SettingsPlaceholder />}
+          {active === 'application' && <ApplicationSection onDirtyChange={setSectionDirty} />}
+          {active === 'web'         && <WebSection onDirtyChange={setSectionDirty} />}
+          {active === 'directories' && <DirectoriesSection onDirtyChange={setSectionDirty} />}
+          {active === 'display'     && <DisplaySection onDirtyChange={setSectionDirty} />}
+          {active === 'calls'       && <CallsSection onDirtyChange={setSectionDirty} />}
+          {active === 'recording'   && <RecordingSection onDirtyChange={setSectionDirty} />}
+          {active === 'mp3'         && <Mp3Section onDirtyChange={setSectionDirty} />}
+          {active === 'tuners'      && <TunersSection onDirtyChange={setSectionDirty} />}
+          {active === 'audio'       && <AudioSection onDirtyChange={setSectionDirty} />}
+          {active === 'talkgroups'  && <TalkgroupsSection onDirtyChange={setSectionDirty} />}
+          {active === 'jmbe'        && <JmbeSection onDirtyChange={setSectionDirty} />}
+          {active === 'calibration'   && <CalibrationSection />}
+          {active === 'notifications' && <NotificationsSection />}
+        </div>
       </div>
 
       {navigationConfirmOpen && (
@@ -82,6 +201,14 @@ export function Settings() {
           onCancel={cancelNavigation}
         />
       )}
+    </div>
+  )
+}
+
+function SettingsPlaceholder() {
+  return (
+    <div className="flex min-h-135 items-start rounded-lg border border-dashed border-gray-800 bg-gray-950/40 px-6 py-6">
+      <p className="text-sm text-gray-400">Please select a preference ...</p>
     </div>
   )
 }
@@ -168,6 +295,8 @@ const inputClass =
   'w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-white text-sm focus:outline-none focus:border-blue-500'
 const selectClass =
   'w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-white text-sm focus:outline-none focus:border-blue-500'
+const secondaryButtonClass =
+  'px-3 py-1.5 text-sm bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md transition-colors'
 
 function Card({ children }: { children: ReactNode }) {
   return (
@@ -188,13 +317,14 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
 }
 
 function CheckboxField({
-  label, checked, onChange, hint,
-}: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+  label, checked, onChange, hint, disabled = false,
+}: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean }) {
   return (
-    <label className="flex items-start gap-3 cursor-pointer">
+    <label className={`flex items-start gap-3 ${disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}>
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={e => onChange(e.target.checked)}
         className="mt-0.5 w-4 h-4 rounded border-gray-600 bg-gray-800 text-blue-500 focus:ring-0"
       />
@@ -257,19 +387,25 @@ function ApplicationSection({ onDirtyChange }: DirtyAwareSectionProps) {
       <h1 className="text-xl font-bold text-white">Application</h1>
       <FeedbackRow error={saveError} saved={saved} />
       <Card>
-        <Field label="Channel Auto-Start Timeout (seconds)" hint="Set to 0 to disable.">
-          <input
-            type="number" min={0} value={form.channelAutoStartTimeout}
-            onChange={e => setForm(f => f && { ...f, channelAutoStartTimeout: parseInt(e.target.value, 10) || 0 })}
-            className={inputClass}
-          />
-        </Field>
+        <p className="text-sm text-gray-200">Application Health and Diagnostic Monitoring.</p>
         <CheckboxField
-          label="Automatic Diagnostic Monitoring"
+          label="Enable Diagnostic Monitoring"
           hint="Periodically collect CPU, memory, and thread diagnostics."
           checked={form.automaticDiagnosticMonitoring}
           onChange={v => setForm(f => f && { ...f, automaticDiagnosticMonitoring: v })}
         />
+      </Card>
+      <Card>
+        <Field label="Channel Auto-Start Timeout" hint="Set to 0 to disable.">
+          <div className="flex items-center gap-3">
+            <input
+              type="number" min={0} value={form.channelAutoStartTimeout}
+              onChange={e => setForm(f => f && { ...f, channelAutoStartTimeout: parseInt(e.target.value, 10) || 0 })}
+              className={`${inputClass} max-w-32`}
+            />
+            <span className="text-sm text-gray-400">seconds</span>
+          </div>
+        </Field>
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
@@ -414,18 +550,28 @@ function WebSection({ onDirtyChange }: DirtyAwareSectionProps) {
 // ── Directories section ───────────────────────────────────────────────────────
 
 interface DirsForm {
+  applicationRoot: string
   applicationLogs: string
+  configuration: string
   recordings: string
   eventLogs: string
+  jmbeLibraries: string
   screenCaptures: string
   playlists: string
   streaming: string
+  maxUsageEventLogsMb: number
+  maxUsageRecordingsMb: number
 }
 
-const DIR_FIELDS: { key: keyof DirsForm; label: string }[] = [
+type DirsPathFieldKey = Exclude<keyof DirsForm, 'maxUsageEventLogsMb' | 'maxUsageRecordingsMb'>
+
+const DIR_FIELDS: { key: DirsPathFieldKey; label: string }[] = [
+  { key: 'applicationRoot', label: 'Application Root' },
   { key: 'applicationLogs', label: 'Application Logs' },
+  { key: 'configuration',   label: 'Configuration' },
   { key: 'recordings',      label: 'Recordings' },
   { key: 'eventLogs',       label: 'Event Logs' },
+  { key: 'jmbeLibraries',   label: 'JMBE Libraries' },
   { key: 'screenCaptures',  label: 'Screen Captures' },
   { key: 'playlists',       label: 'Playlists' },
   { key: 'streaming',       label: 'Streaming' },
@@ -445,12 +591,17 @@ function DirectoriesSection({ onDirtyChange }: DirtyAwareSectionProps) {
   useEffect(() => {
     if (data) {
       const initialForm: DirsForm = {
+        applicationRoot: (data.applicationRoot as string) ?? '',
         applicationLogs: (data.applicationLogs as string) ?? '',
+        configuration:   (data.configuration as string)   ?? '',
         recordings:      (data.recordings as string)      ?? '',
         eventLogs:       (data.eventLogs as string)       ?? '',
+        jmbeLibraries:   (data.jmbeLibraries as string)   ?? '',
         screenCaptures:  (data.screenCaptures as string)  ?? '',
         playlists:       (data.playlists as string)       ?? '',
         streaming:       (data.streaming as string)       ?? '',
+        maxUsageEventLogsMb:  (data.maxUsageEventLogsMb as number)  ?? 200,
+        maxUsageRecordingsMb: (data.maxUsageRecordingsMb as number) ?? 2000,
       }
       setForm(initialForm)
       syncSaved(initialForm)
@@ -463,17 +614,35 @@ function DirectoriesSection({ onDirtyChange }: DirtyAwareSectionProps) {
 
   const str = (key: keyof DirsForm) => (e: ChangeEvent<HTMLInputElement>) =>
     setForm(f => f && { ...f, [key]: e.target.value })
+  const num = (key: 'maxUsageEventLogsMb' | 'maxUsageRecordingsMb') => (e: ChangeEvent<HTMLInputElement>) =>
+    setForm(f => f && { ...f, [key]: parseInt(e.target.value, 10) || 0 })
 
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-bold text-white">Directories</h1>
       <FeedbackRow error={saveError} saved={saved} />
       <Card>
-        {DIR_FIELDS.map(({ key, label }) => (
-          <Field key={key} label={label}>
-            <input type="text" value={form[key]} onChange={str(key)} className={inputClass} />
+        <div className="grid grid-cols-[180px_minmax(0,1fr)] gap-x-4 gap-y-3">
+          <div className="text-xs uppercase tracking-wide text-gray-500">Item</div>
+          <div className="text-xs uppercase tracking-wide text-gray-500">Directory</div>
+          {DIR_FIELDS.map(({ key, label }) => (
+            <Fragment key={key}>
+              <div className="text-sm text-gray-300">{label}</div>
+              <input type="text" value={form[key]} onChange={str(key)} className={inputClass} />
+            </Fragment>
+          ))}
+        </div>
+      </Card>
+      <Card>
+        <h2 className="text-sm font-semibold text-gray-200">File storage usage monitoring - maximum size thresholds (MB)</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Event Logs">
+            <input type="number" min={0} value={form.maxUsageEventLogsMb} onChange={num('maxUsageEventLogsMb')} className={inputClass} />
           </Field>
-        ))}
+          <Field label="Recordings">
+            <input type="number" min={0} value={form.maxUsageRecordingsMb} onChange={num('maxUsageRecordingsMb')} className={inputClass} />
+          </Field>
+        </div>
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
@@ -535,7 +704,7 @@ function DisplaySection({ onDirtyChange }: DirtyAwareSectionProps) {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-bold text-white">Display</h1>
+      <h1 className="text-xl font-bold text-white">Channel Events</h1>
       <FeedbackRow error={saveError} saved={saved} />
       <Card>
         <Field label="Timestamp Format">
@@ -574,6 +743,7 @@ interface CallsForm {
   duplicatePlaybackSuppressionEnabled: boolean
   duplicateRecordingSuppressionEnabled: boolean
   duplicateStreamingSuppressionEnabled: boolean
+  patchGroupStreamingOption: string
 }
 
 function CallsSection({ onDirtyChange }: DirtyAwareSectionProps) {
@@ -590,6 +760,7 @@ function CallsSection({ onDirtyChange }: DirtyAwareSectionProps) {
         duplicatePlaybackSuppressionEnabled:      (data.duplicatePlaybackSuppressionEnabled as boolean)      ?? false,
         duplicateRecordingSuppressionEnabled:     (data.duplicateRecordingSuppressionEnabled as boolean)     ?? false,
         duplicateStreamingSuppressionEnabled:     (data.duplicateStreamingSuppressionEnabled as boolean)     ?? false,
+        patchGroupStreamingOption:                (data.patchGroupStreamingOption as string)                ?? 'PATCH_GROUP',
       }
       setForm(initialForm)
       syncSaved(initialForm)
@@ -604,38 +775,63 @@ function CallsSection({ onDirtyChange }: DirtyAwareSectionProps) {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-bold text-white">Calls</h1>
+      <h1 className="text-xl font-bold text-white">Call Management</h1>
       <FeedbackRow error={saveError} saved={saved} />
       <Card>
-        <p className="text-xs text-gray-500 uppercase tracking-wide">Duplicate Detection</p>
+        <div className="space-y-2">
+          <p className="text-sm text-gray-200">Duplicate Call Detection</p>
+          <p className="text-xs text-gray-500">
+            Detect duplicate calls across channels that share a common System name in each channel configuration.
+          </p>
+        </div>
         <CheckboxField
-          label="Detect duplicate calls by talkgroup"
+          label="Talkgroup. Detect duplicate calls by matching talkgroup or patchgroup values"
           checked={form.duplicateCallDetectionByTalkgroupEnabled}
           onChange={tog('duplicateCallDetectionByTalkgroupEnabled')}
         />
         <CheckboxField
-          label="Detect duplicate calls by radio ID"
+          label="Radio ID. Detect duplicate calls by matching radio identifiers."
           checked={form.duplicateCallDetectionByRadioEnabled}
           onChange={tog('duplicateCallDetectionByRadioEnabled')}
         />
+        <p className="text-xs text-gray-500">
+          Note: be careful when enabling duplicate call detection by Radio ID because this can produce unintended
+          side-effects when the same radio appears across simultaneous talkgroup activity.
+        </p>
       </Card>
       <Card>
-        <p className="text-xs text-gray-500 uppercase tracking-wide">Duplicate Suppression</p>
+        <div className="space-y-2">
+          <p className="text-sm text-gray-200">Duplicate Call Suppression</p>
+          <p className="text-xs text-gray-500">When duplicate call audio is detected, suppress the audio during:</p>
+        </div>
         <CheckboxField
-          label="Suppress duplicate audio playback"
+          label="Listening"
           checked={form.duplicatePlaybackSuppressionEnabled}
           onChange={tog('duplicatePlaybackSuppressionEnabled')}
         />
         <CheckboxField
-          label="Suppress duplicate recording"
+          label="Recording"
           checked={form.duplicateRecordingSuppressionEnabled}
           onChange={tog('duplicateRecordingSuppressionEnabled')}
         />
         <CheckboxField
-          label="Suppress duplicate streaming"
+          label="Streaming"
           checked={form.duplicateStreamingSuppressionEnabled}
           onChange={tog('duplicateStreamingSuppressionEnabled')}
         />
+      </Card>
+      <Card>
+        <Field label="Patch Group Streaming">
+          <select
+            value={form.patchGroupStreamingOption}
+            onChange={e => setForm(f => f && { ...f, patchGroupStreamingOption: e.target.value })}
+            className={selectClass}
+          >
+            {PATCH_GROUP_STREAMING_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </Field>
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
@@ -676,7 +872,7 @@ function RecordingSection({ onDirtyChange }: DirtyAwareSectionProps) {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-bold text-white">Recording</h1>
+      <h1 className="text-xl font-bold text-white">Record</h1>
       <FeedbackRow error={saveError} saved={saved} />
       <Card>
         <Field label="Audio Record Format">
@@ -710,23 +906,21 @@ function RecordingSection({ onDirtyChange }: DirtyAwareSectionProps) {
 
 // ── MP3 section ───────────────────────────────────────────────────────────────
 
-const MP3_SETTINGS = ['CBR_16', 'CBR_32', 'ABR_56', 'VBR_5', 'VBR_7']
-const SAMPLE_RATES = [
-  'SR_8000', 'SR_16000', 'SR_22050', 'SR_44100',
-  'SR_32_8000', 'SR_32_16000', 'SR_32_22050', 'SR_32_44100',
-]
-
 function Mp3Section({ onDirtyChange }: DirtyAwareSectionProps) {
   const { data, isLoading, error, mutation } = usePrefSection('mp3')
-  const [form, setForm] = useState<{ mp3Setting: string; audioSampleRate: string } | null>(null)
+  const [form, setForm] = useState<{ mp3Setting: string; audioSampleRate: string; normalizeAudioBeforeEncode: boolean } | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
   const { syncSaved } = useSectionDirtyState(form, onDirtyChange)
+
+  const settingOptions = (data?.availableMp3Settings as Mp3SettingOption[] | undefined) ?? DEFAULT_MP3_SETTING_OPTIONS
+  const sampleRateOptions = (data?.availableAudioSampleRates as SelectOption[] | undefined) ?? DEFAULT_AUDIO_SAMPLE_RATE_OPTIONS
 
   useEffect(() => {
     if (data) {
       const initialForm = {
-        mp3Setting:      (data.mp3Setting as string)      ?? 'CBR_32',
-        audioSampleRate: (data.audioSampleRate as string) ?? 'SR_8000',
+        mp3Setting:                 (data.mp3Setting as string)                 ?? 'CBR_16',
+        audioSampleRate:            (data.audioSampleRate as string)            ?? 'SR_16000',
+        normalizeAudioBeforeEncode: (data.normalizeAudioBeforeEncode as boolean) ?? false,
       }
       setForm(initialForm)
       syncSaved(initialForm)
@@ -737,6 +931,10 @@ function Mp3Section({ onDirtyChange }: DirtyAwareSectionProps) {
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
   if (!form)     return null
 
+  const selectedSetting = settingOptions.find(option => option.value === form.mp3Setting) ?? settingOptions[0]
+  const supportedSampleRates = new Set(selectedSetting?.supportedAudioSampleRates ?? sampleRateOptions.map(option => option.value))
+  const visibleSampleRateOptions = sampleRateOptions.filter(option => supportedSampleRates.has(option.value))
+
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-bold text-white">MP3</h1>
@@ -745,10 +943,25 @@ function Mp3Section({ onDirtyChange }: DirtyAwareSectionProps) {
         <Field label="MP3 Quality Setting">
           <select
             value={form.mp3Setting}
-            onChange={e => setForm(f => f && { ...f, mp3Setting: e.target.value })}
+            onChange={e => {
+              const nextSetting = settingOptions.find(option => option.value === e.target.value)
+              const supportedRates = nextSetting?.supportedAudioSampleRates ?? []
+
+              setForm(current => {
+                if (!current) return current
+
+                return {
+                  ...current,
+                  mp3Setting: e.target.value,
+                  audioSampleRate: supportedRates.includes(current.audioSampleRate)
+                    ? current.audioSampleRate
+                    : (supportedRates[0] ?? current.audioSampleRate),
+                }
+              })
+            }}
             className={selectClass}
           >
-            {MP3_SETTINGS.map(v => <option key={v} value={v}>{v}</option>)}
+            {settingOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </Field>
         <Field label="Audio Sample Rate">
@@ -757,9 +970,14 @@ function Mp3Section({ onDirtyChange }: DirtyAwareSectionProps) {
             onChange={e => setForm(f => f && { ...f, audioSampleRate: e.target.value })}
             className={selectClass}
           >
-            {SAMPLE_RATES.map(v => <option key={v} value={v}>{v}</option>)}
+            {visibleSampleRateOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </Field>
+        <CheckboxField
+          label="Normalize Audio Before Encoding"
+          checked={form.normalizeAudioBeforeEncode}
+          onChange={value => setForm(current => current && { ...current, normalizeAudioBeforeEncode: value })}
+        />
       </Card>
       <SaveBtn
         isPending={mutation.isPending}
@@ -813,8 +1031,9 @@ function TunersSection({ onDirtyChange }: DirtyAwareSectionProps) {
             onChange={e => setForm(f => f && { ...f, channelizerType: e.target.value })}
             className={selectClass}
           >
-            <option value="POLYPHASE">POLYPHASE</option>
-            <option value="HETERODYNE">HETERODYNE</option>
+            {CHANNELIZER_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
           </select>
         </Field>
         <Field label="RSPduo Selection Mode" hint="Applies only when an RSPduo tuner is connected.">
@@ -823,9 +1042,9 @@ function TunersSection({ onDirtyChange }: DirtyAwareSectionProps) {
             onChange={e => setForm(f => f && { ...f, rspDuoSelectionMode: e.target.value })}
             className={selectClass}
           >
-            <option value="DUAL">DUAL</option>
-            <option value="SINGLE_1">SINGLE_1</option>
-            <option value="SINGLE_2">SINGLE_2</option>
+            {RSP_DUO_SELECTION_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
           </select>
         </Field>
       </Card>
@@ -852,6 +1071,10 @@ function TunersSection({ onDirtyChange }: DirtyAwareSectionProps) {
 interface AudioForm {
   useAudioSegmentStartTone: boolean
   useAudioSegmentDropTone:  boolean
+  startToneFrequency: string
+  startToneVolume: string
+  dropToneFrequency: string
+  dropToneVolume: string
 }
 
 function AudioSection({ onDirtyChange }: DirtyAwareSectionProps) {
@@ -860,6 +1083,8 @@ function AudioSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const [form, setForm] = useState<AudioForm | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
   const [deviceError, setDeviceError] = useState<string | null>(null)
+  const [testToneError, setTestToneError] = useState<string | null>(null)
+  const [testToneRequested, setTestToneRequested] = useState<string | null>(null)
   const { syncSaved } = useSectionDirtyState(form, onDirtyChange)
 
   // Device management
@@ -879,12 +1104,35 @@ function AudioSection({ onDirtyChange }: DirtyAwareSectionProps) {
       queryClient.invalidateQueries({ queryKey: ['audio', 'devices'] })
     },
   })
+  const testToneMutation = useMutation({
+    mutationFn: audioApi.playTestTone,
+    onMutate: () => {
+      setTestToneError(null)
+      setTestToneRequested(null)
+    },
+    onSuccess: (_, request) => {
+      setTestToneRequested(
+        request.tone === 'PLAYBACK'
+          ? 'Output device test tone requested.'
+          : request.tone === 'START'
+            ? 'Start tone test requested.'
+            : 'Drop tone test requested.',
+      )
+    },
+    onError: (e: unknown) => {
+      setTestToneError(extractErrorMessage(e, 'Failed to play test tone.'))
+    },
+  })
 
   useEffect(() => {
     if (data) {
       const initialForm: AudioForm = {
         useAudioSegmentStartTone: (data.useAudioSegmentStartTone as boolean) ?? false,
         useAudioSegmentDropTone:  (data.useAudioSegmentDropTone as boolean)  ?? false,
+        startToneFrequency:       (data.startToneFrequency as string)       ?? 'F700',
+        startToneVolume:          (data.startToneVolume as string)          ?? 'V3',
+        dropToneFrequency:        (data.dropToneFrequency as string)        ?? 'F500',
+        dropToneVolume:           (data.dropToneVolume as string)           ?? 'V3',
       }
       setForm(initialForm)
       syncSaved(initialForm)
@@ -895,23 +1143,147 @@ function AudioSection({ onDirtyChange }: DirtyAwareSectionProps) {
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
   if (!form)     return null
 
+  const activeDeviceId = devices?.find(device => device.active)?.id ?? ''
+  const activeDevice = devices?.find(device => device.id === activeDeviceId) ?? null
+
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-bold text-white">Audio</h1>
+      <h1 className="text-xl font-bold text-white">Output/Tones</h1>
       <FeedbackRow error={saveError} saved={saved} />
+      {testToneError && <p className="text-sm text-red-400">{testToneError}</p>}
+      {!testToneError && testToneRequested && <p className="text-sm text-green-400">{testToneRequested}</p>}
 
       <Card>
-        <CheckboxField
-          label="Play tone at audio segment start"
-          checked={form.useAudioSegmentStartTone}
-          onChange={v => setForm(f => f && { ...f, useAudioSegmentStartTone: v })}
-        />
-        <CheckboxField
-          label="Play tone on audio segment drop"
-          checked={form.useAudioSegmentDropTone}
-          onChange={v => setForm(f => f && { ...f, useAudioSegmentDropTone: v })}
-        />
+        <Field label="Audio Output Device">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0 flex-1">
+              {devices && devices.length > 0 ? (
+                <select
+                  value={activeDeviceId}
+                  onChange={e => deviceMutation.mutate(e.target.value)}
+                  className={selectClass}
+                >
+                  {devices.map(device => (
+                    <option key={device.id} value={device.id}>{device.name}</option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-sm text-gray-500">No audio output devices found.</p>
+              )}
+            </div>
+            <button
+              onClick={() => testToneMutation.mutate({ tone: 'PLAYBACK' })}
+              disabled={!activeDeviceId || testToneMutation.isPending}
+              className={secondaryButtonClass}
+            >
+              {testToneMutation.isPending ? 'Testing…' : 'Test'}
+            </button>
+          </div>
+        </Field>
+        {deviceError && <p className="text-sm text-red-400" role="alert">{deviceError}</p>}
+        {activeDevice && (
+          <p className="text-xs text-gray-500">{activeDevice.description}</p>
+        )}
       </Card>
+
+      <Card>
+        <h2 className="text-sm font-semibold text-gray-200">Audio Playback Insert Tones</h2>
+
+        <div className="space-y-4 rounded-lg border border-gray-800 bg-gray-950/70 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <CheckboxField
+                label="Start Tone"
+                checked={form.useAudioSegmentStartTone}
+                onChange={v => setForm(f => f && { ...f, useAudioSegmentStartTone: v })}
+              />
+            </div>
+            <button
+              onClick={() => testToneMutation.mutate({
+                tone: 'START',
+                frequency: form.startToneFrequency,
+                volume: form.startToneVolume,
+              })}
+              disabled={!form.useAudioSegmentStartTone || testToneMutation.isPending}
+              className={secondaryButtonClass}
+            >
+              {testToneMutation.isPending ? 'Testing…' : 'Test'}
+            </button>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Frequency">
+              <select
+                value={form.startToneFrequency}
+                onChange={e => setForm(f => f && { ...f, startToneFrequency: e.target.value })}
+                className={selectClass}
+              >
+                {TONE_FREQUENCY_OPTIONS.map(option => (
+                  <option key={option} value={option}>{formatToneFrequencyLabel(option)}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Volume">
+              <select
+                value={form.startToneVolume}
+                onChange={e => setForm(f => f && { ...f, startToneVolume: e.target.value })}
+                className={selectClass}
+              >
+                {TONE_VOLUME_OPTIONS.map(option => (
+                  <option key={option} value={option}>{formatToneVolumeLabel(option)}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </div>
+
+        <div className="space-y-4 rounded-lg border border-gray-800 bg-gray-950/70 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <CheckboxField
+                label="Drop Tone - Do Not Monitor"
+                checked={form.useAudioSegmentDropTone}
+                onChange={v => setForm(f => f && { ...f, useAudioSegmentDropTone: v })}
+              />
+            </div>
+            <button
+              onClick={() => testToneMutation.mutate({
+                tone: 'DROP',
+                frequency: form.dropToneFrequency,
+                volume: form.dropToneVolume,
+              })}
+              disabled={!form.useAudioSegmentDropTone || testToneMutation.isPending}
+              className={secondaryButtonClass}
+            >
+              {testToneMutation.isPending ? 'Testing…' : 'Test'}
+            </button>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Frequency">
+              <select
+                value={form.dropToneFrequency}
+                onChange={e => setForm(f => f && { ...f, dropToneFrequency: e.target.value })}
+                className={selectClass}
+              >
+                {TONE_FREQUENCY_OPTIONS.map(option => (
+                  <option key={option} value={option}>{formatToneFrequencyLabel(option)}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Volume">
+              <select
+                value={form.dropToneVolume}
+                onChange={e => setForm(f => f && { ...f, dropToneVolume: e.target.value })}
+                className={selectClass}
+              >
+                {TONE_VOLUME_OPTIONS.map(option => (
+                  <option key={option} value={option}>{formatToneVolumeLabel(option)}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </div>
+      </Card>
+
       <SaveBtn
         isPending={mutation.isPending}
         onClick={() => {
@@ -926,43 +1298,6 @@ function AudioSection({ onDirtyChange }: DirtyAwareSectionProps) {
           })
         }}
       />
-
-      {/* Output device picker */}
-      <h2 className="text-base font-semibold text-white mt-6">Output Device</h2>
-      <p className="text-sm text-gray-400">
-        Select the Java Sound output device used for local audio playback.
-      </p>
-      {deviceError && (
-        <p className="text-sm text-red-400" role="alert">{deviceError}</p>
-      )}
-      <Card>
-        {devices && devices.length > 0 ? (
-          <div className="space-y-2">
-            {devices.map(d => (
-              <label key={d.id} className="flex items-start gap-3 cursor-pointer group">
-                <input
-                  type="radio"
-                  name="audioDevice"
-                  checked={d.active}
-                  onChange={() => deviceMutation.mutate(d.id)}
-                  className="mt-0.5 w-4 h-4 accent-blue-500 cursor-pointer"
-                />
-                <div>
-                  <span className="text-sm text-white group-hover:text-blue-300 transition-colors">
-                    {d.name}
-                    {d.active && (
-                      <span className="ml-2 text-xs text-emerald-400">(active)</span>
-                    )}
-                  </span>
-                  <p className="text-xs text-gray-500 mt-0.5">{d.description}</p>
-                </div>
-              </label>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-gray-500">No audio output devices found.</p>
-        )}
-      </Card>
     </div>
   )
 }
@@ -1009,7 +1344,7 @@ function TalkgroupsSection({ onDirtyChange }: DirtyAwareSectionProps) {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-bold text-white">Talkgroups</h1>
+      <h1 className="text-xl font-bold text-white">Talkgroup &amp; Radio ID</h1>
       <p className="text-sm text-gray-400">Configure how talkgroup and radio ID values are displayed for each protocol.</p>
       <FeedbackRow error={saveError} saved={saved} />
       <Card>
@@ -1070,12 +1405,21 @@ function JmbeSection({ onDirtyChange }: DirtyAwareSectionProps) {
     queryKey: ['jmbe'],
     queryFn:  jmbeApi.getStatus,
   })
+  const { data: jmbePreferenceData, mutation: jmbePreferenceMutation } = usePrefSection('jmbe')
   const [libraryPath, setLibraryPath] = useState('')
+  const [alertIfMissingLibraryRequired, setAlertIfMissingLibraryRequired] = useState(true)
   const [latestRelease, setLatestRelease] = useState<{ version: string; htmlUrl: string } | null>(null)
   const [latestReleaseError, setLatestReleaseError] = useState<string | null>(null)
   const [releaseChecking, setReleaseChecking] = useState(false)
   const [buildStatus, setBuildStatus] = useState<JmbeStatusDTO | null>(null)
   const { saveError, saved, onSuccess, onError, reset } = useSaveState()
+  const {
+    saveError: alertSaveError,
+    saved: alertSaved,
+    onSuccess: onAlertSaved,
+    onError: onAlertSaveError,
+    reset: resetAlertFeedback,
+  } = useSaveState()
   const { syncSaved } = useSectionDirtyState(libraryPath, onDirtyChange)
 
   useEffect(() => {
@@ -1085,6 +1429,12 @@ function JmbeSection({ onDirtyChange }: DirtyAwareSectionProps) {
       syncSaved(initialPath)
     }
   }, [data, syncSaved])
+
+  useEffect(() => {
+    if (typeof jmbePreferenceData?.alertIfMissingLibraryRequired === 'boolean') {
+      setAlertIfMissingLibraryRequired(jmbePreferenceData.alertIfMissingLibraryRequired as boolean)
+    }
+  }, [jmbePreferenceData])
 
   // Sync build status from initial query data
   useEffect(() => {
@@ -1134,13 +1484,15 @@ function JmbeSection({ onDirtyChange }: DirtyAwareSectionProps) {
   const isBuilding = buildStatus?.building ?? data?.building ?? false
   const buildOutput = buildStatus?.buildError ?? buildStatus?.buildLog ?? (isBuilding ? 'Starting…' : 'Build complete.')
   const hasBuildLog = (buildStatus?.buildLog?.length ?? 0) > 0
+  const currentVersion = data?.version ?? '(empty)'
+  const alertPreferenceLoaded = typeof jmbePreferenceData?.alertIfMissingLibraryRequired === 'boolean'
 
   if (isLoading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (error)     return <p className="text-red-400 text-sm">Failed to load.</p>
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-bold text-white">JMBE</h1>
+      <h1 className="text-xl font-bold text-white">JMBE Audio Library</h1>
       <FeedbackRow error={saveError} saved={saved} />
       <Card>
         <div className="flex items-center gap-3">
@@ -1150,30 +1502,79 @@ function JmbeSection({ onDirtyChange }: DirtyAwareSectionProps) {
             : <span className="px-2 py-0.5 bg-yellow-900 text-yellow-300 text-xs rounded-full font-medium">Not Installed</span>
           }
         </div>
-        <Field label="Library Path" hint="Absolute path to the JMBE .jar file.">
-          <input
-            type="text"
-            value={libraryPath}
-            onChange={e => setLibraryPath(e.target.value)}
-            placeholder="/path/to/jmbe.jar"
-            className={inputClass}
-          />
-        </Field>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Current Version">
+            <div className="rounded border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-200">{currentVersion}</div>
+          </Field>
+          <Field label="Library Path" hint="Absolute path to the JMBE .jar file.">
+            <input
+              type="text"
+              value={libraryPath}
+              onChange={e => setLibraryPath(e.target.value)}
+              placeholder="/path/to/jmbe.jar"
+              className={inputClass}
+            />
+          </Field>
+        </div>
+        <CheckboxField
+          label="Alert when decoder requires missing JMBE library"
+          checked={alertIfMissingLibraryRequired}
+          disabled={!alertPreferenceLoaded || jmbePreferenceMutation.isPending}
+          onChange={(value) => {
+            const previousValue = alertIfMissingLibraryRequired
+            setAlertIfMissingLibraryRequired(value)
+            resetAlertFeedback()
+            jmbePreferenceMutation.mutate({ alertIfMissingLibraryRequired: value }, {
+              onSuccess: () => {
+                onAlertSaved()
+              },
+              onError: (mutationError) => {
+                setAlertIfMissingLibraryRequired(previousValue)
+                onAlertSaveError(mutationError)
+              },
+            })
+          }}
+        />
+        <FeedbackRow error={alertSaveError} saved={alertSaved} />
       </Card>
-      <SaveBtn
-        isPending={saveMutation.isPending}
-        onClick={() => {
-          const nextPath = cloneDirtyValue(libraryPath)
-          reset()
-          saveMutation.mutate(nextPath, {
-            onSuccess: () => {
-              syncSaved(nextPath)
-              onSuccess()
-            },
-            onError,
-          })
-        }}
-      />
+      <div className="flex flex-wrap gap-3">
+        <SaveBtn
+          isPending={saveMutation.isPending}
+          onClick={() => {
+            const nextPath = cloneDirtyValue(libraryPath)
+            reset()
+            saveMutation.mutate(nextPath, {
+              onSuccess: () => {
+                syncSaved(nextPath)
+                onSuccess()
+              },
+              onError,
+            })
+          }}
+        />
+        <button
+          onClick={() => {
+            const previousPath = libraryPath
+            const nextPath = ''
+            setLibraryPath(nextPath)
+            reset()
+            saveMutation.mutate(nextPath, {
+              onSuccess: () => {
+                syncSaved(nextPath)
+                onSuccess()
+              },
+              onError: (mutationError) => {
+                setLibraryPath(previousPath)
+                onError(mutationError)
+              },
+            })
+          }}
+          disabled={saveMutation.isPending || !data?.libraryPath}
+          className={secondaryButtonClass}
+        >
+          Reset
+        </button>
+      </div>
 
       {/* Download & Build */}
       <Card>
@@ -1185,9 +1586,9 @@ function JmbeSection({ onDirtyChange }: DirtyAwareSectionProps) {
           <button
             onClick={checkLatest}
             disabled={releaseChecking}
-            className="px-3 py-1.5 text-sm bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-white rounded-md transition-colors"
+            className={secondaryButtonClass}
           >
-            {releaseChecking ? 'Checking…' : 'Check Latest Version'}
+            {releaseChecking ? 'Checking…' : 'Check For Library Update'}
           </button>
           {latestRelease && (
             <span className="text-sm text-gray-300">
@@ -1303,7 +1704,7 @@ function CalibrationSection() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-bold text-white">Calibration</h1>
+      <h1 className="text-xl font-bold text-white">Vector Calibration</h1>
 
       <Card>
         <h2 className="text-sm font-semibold text-gray-200 mb-3">CPU Vector SIMD Preferences</h2>
@@ -1332,8 +1733,8 @@ function CalibrationSection() {
 
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-200">Hide Calibration Dialog</p>
-              <p className="text-xs text-gray-500">Don't show the dialog when new calibrations are available at startup.</p>
+              <p className="text-sm text-gray-200">Don't Show Calibration Dialog When New Calibrations Are Available</p>
+              <p className="text-xs text-gray-500">Hide the prompt when new calibrations are available at startup.</p>
             </div>
             <button
               role="switch"
@@ -1357,11 +1758,7 @@ function CalibrationSection() {
       <Card>
         <h2 className="text-sm font-semibold text-gray-200 mb-3">Calibration Status</h2>
         <div className="flex items-center gap-4 mb-4">
-          <span className="text-sm text-gray-400">Pending:</span>
-          <span className="text-sm text-white font-medium">{pendingCount} / {totalCount}</span>
-          {pendingCount === 0 && (
-            <span className="px-2 py-0.5 bg-green-900 text-green-300 text-xs rounded-full font-medium">All calibrated</span>
-          )}
+          <span className="text-sm text-white font-medium">{pendingCount} Calibrations To Perform</span>
         </div>
 
         <div className="flex gap-3 flex-wrap">
@@ -1370,14 +1767,14 @@ function CalibrationSection() {
             disabled={isRunning || pendingCount === 0 || runMutation.isPending}
             className="px-3 py-1.5 text-sm bg-blue-700 hover:bg-blue-600 disabled:opacity-50 text-white rounded-md transition-colors"
           >
-            {isRunning ? 'Calibrating…' : 'Run Calibration'}
+            {isRunning ? 'Calibrating…' : 'Calibrate'}
           </button>
           <button
             onClick={() => resetMutation.mutate()}
             disabled={isRunning || pendingCount === totalCount || resetMutation.isPending}
             className="px-3 py-1.5 text-sm bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-white rounded-md transition-colors"
           >
-            Reset All
+            Reset All Calibrations
           </button>
         </div>
 

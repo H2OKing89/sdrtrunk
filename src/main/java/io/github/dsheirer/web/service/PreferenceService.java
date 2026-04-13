@@ -21,8 +21,12 @@ package io.github.dsheirer.web.service;
 
 import io.github.dsheirer.audio.convert.InputAudioFormat;
 import io.github.dsheirer.audio.convert.MP3Setting;
+import io.github.dsheirer.audio.broadcast.PatchGroupStreamingOption;
+import io.github.dsheirer.gui.preference.playback.ToneFrequency;
+import io.github.dsheirer.gui.preference.playback.ToneVolume;
 import io.github.dsheirer.preference.TimestampFormat;
 import io.github.dsheirer.preference.UserPreferences;
+import io.github.dsheirer.preference.decoder.JmbeLibraryPreference;
 import io.github.dsheirer.preference.directory.DirectoryPreference;
 import io.github.dsheirer.preference.duplicate.CallManagementPreference;
 import io.github.dsheirer.preference.event.DecodeEventPreference;
@@ -71,7 +75,7 @@ public class PreferenceService
 
     private static final Set<String> SUPPORTED_CATEGORIES = Set.of(
             "directories", "web", "application",
-            "display", "calls", "recording", "mp3", "tuners", "audio", "talkgroups"
+            "display", "calls", "recording", "mp3", "tuners", "audio", "talkgroups", "jmbe"
     );
 
     private final UserPreferences mUserPreferences;
@@ -109,6 +113,7 @@ public class PreferenceService
             case "mp3"         -> getMp3Preferences();
             case "tuners"      -> getTunersPreferences();
             case "audio"       -> getAudioPreferences();
+            case "jmbe"        -> getJmbePreferences();
             case "talkgroups"  -> getTalkgroupsPreferences();
             default -> null;
         });
@@ -137,6 +142,7 @@ public class PreferenceService
             case "mp3"         -> applyMp3Updates(updates);
             case "tuners"      -> applyTunersUpdates(updates);
             case "audio"       -> applyAudioUpdates(updates);
+            case "jmbe"        -> applyJmbeUpdates(updates);
             case "talkgroups"  -> applyTalkgroupsUpdates(updates);
             default -> {
                 return Optional.empty();
@@ -151,12 +157,17 @@ public class PreferenceService
     {
         DirectoryPreference dirs = mUserPreferences.getDirectoryPreference();
         Map<String, Object> map = new LinkedHashMap<>();
+        map.put("applicationRoot", dirs.getDirectoryApplicationRoot().toAbsolutePath().toString());
         map.put("applicationLogs", dirs.getDirectoryApplicationLog().toAbsolutePath().toString());
+        map.put("configuration", dirs.getDirectoryConfiguration().toAbsolutePath().toString());
         map.put("recordings", dirs.getDirectoryRecording().toAbsolutePath().toString());
         map.put("eventLogs", dirs.getDirectoryEventLog().toAbsolutePath().toString());
+        map.put("jmbeLibraries", dirs.getDirectoryJmbe().toAbsolutePath().toString());
         map.put("screenCaptures", dirs.getDirectoryScreenCapture().toAbsolutePath().toString());
         map.put("playlists", dirs.getDirectoryPlaylist().toAbsolutePath().toString());
         map.put("streaming", dirs.getDirectoryStreaming().toAbsolutePath().toString());
+        map.put("maxUsageEventLogsMb", dirs.getDirectoryMaxUsageEventLogs());
+        map.put("maxUsageRecordingsMb", dirs.getDirectoryMaxUsageRecordings());
         return map;
     }
 
@@ -190,12 +201,29 @@ public class PreferenceService
     private void applyDirectoriesUpdates(Map<String, Object> updates)
     {
         DirectoryPreference dirs = mUserPreferences.getDirectoryPreference();
+        applyString(updates, "applicationRoot", v -> parseAndSetDirectory(v, dirs::setDirectoryApplicationRoot, "applicationRoot"));
         applyString(updates, "applicationLogs", v -> parseAndSetDirectory(v, dirs::setDirectoryApplicationLogs, "applicationLogs"));
+        applyString(updates, "configuration",   v -> parseAndSetDirectory(v, dirs::setDirectoryConfiguration,   "configuration"));
         applyString(updates, "recordings",      v -> parseAndSetDirectory(v, dirs::setDirectoryRecording,       "recordings"));
         applyString(updates, "eventLogs",       v -> parseAndSetDirectory(v, dirs::setDirectoryEventLogs,       "eventLogs"));
+        applyString(updates, "jmbeLibraries",   v -> parseAndSetDirectory(v, dirs::setDirectoryJmbe,            "jmbeLibraries"));
         applyString(updates, "screenCaptures",  v -> parseAndSetDirectory(v, dirs::setDirectoryScreenCapture,  "screenCaptures"));
         applyString(updates, "playlists",       v -> parseAndSetDirectory(v, dirs::setDirectoryPlaylist,       "playlists"));
         applyString(updates, "streaming",       v -> parseAndSetDirectory(v, dirs::setDirectoryStreaming,      "streaming"));
+        applyInt(updates, "maxUsageEventLogsMb", v -> {
+            if(v < 0)
+            {
+                throw new IllegalArgumentException("maxUsageEventLogsMb must be >= 0");
+            }
+            dirs.setDirectoryMaxUsageEventLogs(v);
+        });
+        applyInt(updates, "maxUsageRecordingsMb", v -> {
+            if(v < 0)
+            {
+                throw new IllegalArgumentException("maxUsageRecordingsMb must be >= 0");
+            }
+            dirs.setDirectoryMaxUsageRecordings(v);
+        });
     }
 
     private void parseAndSetDirectory(String value, Consumer<Path> setter, String fieldName)
@@ -284,6 +312,7 @@ public class PreferenceService
         map.put("duplicatePlaybackSuppressionEnabled",      p.isDuplicatePlaybackSuppressionEnabled());
         map.put("duplicateRecordingSuppressionEnabled",     p.isDuplicateRecordingSuppressionEnabled());
         map.put("duplicateStreamingSuppressionEnabled",     p.isDuplicateStreamingSuppressionEnabled());
+        map.put("patchGroupStreamingOption",                p.getPatchGroupStreamingOption().name());
         return map;
     }
 
@@ -301,6 +330,13 @@ public class PreferenceService
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("mp3Setting",      p.getMP3Setting().name());
         map.put("audioSampleRate", p.getAudioSampleRate().name());
+        map.put("normalizeAudioBeforeEncode", p.isNormalizeAudioBeforeEncode());
+        map.put("availableMp3Settings", java.util.Arrays.stream(MP3Setting.values())
+            .map(PreferenceService::toMp3SettingOption)
+            .toList());
+        map.put("availableAudioSampleRates", java.util.Arrays.stream(InputAudioFormat.values())
+            .map(PreferenceService::toEnumOption)
+            .toList());
         return map;
     }
 
@@ -319,6 +355,18 @@ public class PreferenceService
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("useAudioSegmentStartTone", p.getUseAudioSegmentStartTone());
         map.put("useAudioSegmentDropTone",  p.getUseAudioSegmentDropTone());
+        map.put("startToneFrequency",       p.getStartToneFrequency().name());
+        map.put("startToneVolume",          p.getStartToneVolume().name());
+        map.put("dropToneFrequency",        p.getDropToneFrequency().name());
+        map.put("dropToneVolume",           p.getDropToneVolume().name());
+        return map;
+    }
+
+    private Map<String, Object> getJmbePreferences()
+    {
+        JmbeLibraryPreference p = mUserPreferences.getJmbeLibraryPreference();
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("alertIfMissingLibraryRequired", p.getAlertIfMissingLibraryRequired());
         return map;
     }
 
@@ -354,6 +402,8 @@ public class PreferenceService
         applyBoolean(updates, "duplicatePlaybackSuppressionEnabled",      p::setDuplicatePlaybackSuppressionEnabled);
         applyBoolean(updates, "duplicateRecordingSuppressionEnabled",     p::setDuplicateRecordingSuppressionEnabled);
         applyBoolean(updates, "duplicateStreamingSuppressionEnabled",     p::setDuplicateStreamingSuppressionEnabled);
+        applyString(updates, "patchGroupStreamingOption",
+                v -> p.setPatchGroupStreamingOption(parseEnum(PatchGroupStreamingOption.class, v, "patchGroupStreamingOption")));
     }
 
     private void applyRecordingUpdates(Map<String, Object> updates)
@@ -367,6 +417,7 @@ public class PreferenceService
         MP3Preference p = mUserPreferences.getMP3Preference();
         applyString(updates, "mp3Setting",      v -> p.setMP3Setting(parseEnum(MP3Setting.class, v, "mp3Setting")));
         applyString(updates, "audioSampleRate", v -> p.setAudioSampleRate(parseEnum(InputAudioFormat.class, v, "audioSampleRate")));
+        applyBoolean(updates, "normalizeAudioBeforeEncode", p::setNormalizeAudioBeforeEncode);
     }
 
     private void applyTunersUpdates(Map<String, Object> updates)
@@ -381,6 +432,16 @@ public class PreferenceService
         PlaybackPreference p = mUserPreferences.getPlaybackPreference();
         applyBoolean(updates, "useAudioSegmentStartTone", p::setUseAudioSegmentStartTone);
         applyBoolean(updates, "useAudioSegmentDropTone",  p::setUseAudioSegmentDropTone);
+        applyString(updates, "startToneFrequency", v -> p.setStartToneFrequency(parseEnum(ToneFrequency.class, v, "startToneFrequency")));
+        applyString(updates, "startToneVolume",    v -> p.setStartToneVolume(parseEnum(ToneVolume.class, v, "startToneVolume")));
+        applyString(updates, "dropToneFrequency",  v -> p.setDropToneFrequency(parseEnum(ToneFrequency.class, v, "dropToneFrequency")));
+        applyString(updates, "dropToneVolume",     v -> p.setDropToneVolume(parseEnum(ToneVolume.class, v, "dropToneVolume")));
+    }
+
+    private void applyJmbeUpdates(Map<String, Object> updates)
+    {
+        JmbeLibraryPreference p = mUserPreferences.getJmbeLibraryPreference();
+        applyBoolean(updates, "alertIfMissingLibraryRequired", p::setAlertIfMissingLibraryRequired);
     }
 
     private void applyTalkgroupsUpdates(Map<String, Object> updates)
@@ -454,6 +515,23 @@ public class PreferenceService
     private interface BooleanConsumer
     {
         void accept(boolean b);
+    }
+
+    private static Map<String, Object> toEnumOption(Enum<?> value)
+    {
+        Map<String, Object> option = new LinkedHashMap<>();
+        option.put("value", value.name());
+        option.put("label", value.toString());
+        return option;
+    }
+
+    private static Map<String, Object> toMp3SettingOption(MP3Setting value)
+    {
+        Map<String, Object> option = toEnumOption(value);
+        option.put("supportedAudioSampleRates", value.getSupportedSampleRates().stream()
+                .map(Enum::name)
+                .toList());
+        return option;
     }
 
     private void applyString(Map<String, Object> updates, String key, Consumer<String> consumer)

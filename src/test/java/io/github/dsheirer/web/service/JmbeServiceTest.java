@@ -71,6 +71,30 @@ class JmbeServiceTest
 
     @Test
     @SuppressWarnings("null")
+    void getStatus_includesCurrentVersion()
+    {
+        when(mJmbePreference.getCurrentVersion()).thenReturn(new Version(1, 2, 3, null));
+
+        JmbeService service = new JmbeService(mUserPreferences, mMessaging);
+
+        JmbeStatusDTO status = service.getStatus();
+
+        assertEquals("1.2.3", status.getVersion());
+    }
+
+    @Test
+    @SuppressWarnings("null")
+    void setLibraryPath_blankPath_resetsConfiguredLibrary()
+    {
+        JmbeService service = new JmbeService(mUserPreferences, mMessaging);
+
+        service.setLibraryPath("   ");
+
+        verify(mJmbePreference).resetPathJmbeLibrary();
+    }
+
+    @Test
+    @SuppressWarnings("null")
     void startDownload_exposesBuildErrorFromFailedProgressAndClearsItOnSuccess()
     {
         Release release = new Release(new Version(1, 2, 3, null), new JsonObject());

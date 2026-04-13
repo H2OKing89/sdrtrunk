@@ -28,6 +28,7 @@ package io.github.dsheirer.web.dto;
 public class JmbeStatusDTO
 {
     private boolean installed;
+    private String version;
     private String libraryPath;
     private boolean building;
     private int buildProgress;
@@ -44,6 +45,7 @@ public class JmbeStatusDTO
     }
 
     public boolean isInstalled() { return installed; }
+    public String getVersion() { return version; }
     public String getLibraryPath() { return libraryPath; }
     public boolean isBuilding() { return building; }
     public int getBuildProgress() { return buildProgress; }
@@ -52,6 +54,7 @@ public class JmbeStatusDTO
     public String getLatestVersion() { return latestVersion; }
 
     public void setInstalled(boolean installed) { this.installed = installed; }
+    public void setVersion(String version) { this.version = version; }
     public void setLibraryPath(String libraryPath) { this.libraryPath = libraryPath; }
     public void setBuilding(boolean building) { this.building = building; }
     public void setBuildProgress(int buildProgress) { this.buildProgress = buildProgress; }
@@ -64,6 +67,7 @@ public class JmbeStatusDTO
     {
         return "JmbeStatusDTO{" +
                 "installed=" + installed +
+            ", version='" + version + '\'' +
                 ", libraryPath='" + libraryPath + '\'' +
                 ", building=" + building +
                 ", buildProgress=" + buildProgress +
@@ -76,6 +80,7 @@ public class JmbeStatusDTO
     {
         return "JmbeStatusDTO{" +
                 "installed=" + installed +
+            ", version='" + version + '\'' +
                 ", libraryPath='" + libraryPath + '\'' +
                 ", building=" + building +
                 ", buildProgress=" + buildProgress +

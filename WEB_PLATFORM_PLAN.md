@@ -346,6 +346,7 @@ AudioSegment (Broadcaster)
 | GET | `/audio/devices` | List all Java Sound output devices (physical + virtual) |
 | GET | `/audio/devices/active` | Currently selected output device |
 | PUT | `/audio/devices/active` | Switch active output device (dispatched on FX thread) |
+| POST | `/audio/test-tone` | Play a desktop-style output/start/drop tone through the currently selected audio device |
 
 **Virtual audio cable support**: On Linux (PulseAudio/PipeWire), Windows (VB-Cable), or macOS (BlackHole), virtual devices appear as standard Java Sound outputs. Selecting one via `PUT /audio/devices/active` lets any other program subscribed to that virtual sink receive sdrtrunk's decoded audio — no change to the web streaming path required.
 
@@ -365,7 +366,7 @@ AudioSegment (Broadcaster)
 | GET | `/preferences/{category}` | Get preference category |
 | PUT | `/preferences/{category}` | Update preference category |
 
-> **Preference categories**: categories are explicit and route-stable: `application`, `audio`, `display`, `talkgroups`, `calls`, `jmbe`, `directories`, `recording`, `mp3`, `tuners`, `calibration`, and `web`. Examples: `application` carries channel auto-start timeout and automatic diagnostic monitoring; `display` carries decode-event timestamp format; `calls` carries duplicate-call detection enablement and duplicate-call timeout; `tuners` carries channelizer type and SDRPlay RSPduo selection mode.
+> **Preference categories**: categories are explicit and route-stable: `application`, `audio`, `display`, `talkgroups`, `calls`, `jmbe`, `directories`, `recording`, `mp3`, `tuners`, `calibration`, and `web`. Examples: `application` carries channel auto-start timeout and automatic diagnostic monitoring; `display` carries decode-event timestamp format; `calls` carries duplicate-call detection enablement and duplicate-call timeout; `jmbe` carries the missing-library alert preference; `tuners` carries channelizer type and SDRPlay RSPduo selection mode.
 
 ### Diagnostics — `DiagnosticsController`
 Diagnostics page state is aggregated from `SystemController` (`/system/status`, `/system/resources`, `/system/info`) plus the log/report endpoints below.
@@ -407,7 +408,7 @@ Diagnostics page state is aggregated from `SystemController` (`/system/status`, 
 | Method | Path | Description |
 |---|---|---|
 | GET | `/jmbe` | Status: `installed`, `version`, `latestVersion`, `libraryPath` |
-| PUT | `/jmbe/path` | Set the JMBE library path (body: `{ "path": "..." }`) |
+| PUT | `/jmbe/path` | Set or reset the JMBE library path (body: `{ "path": "..." }`; blank path clears the configured library) |
 | POST | `/jmbe/download` | Trigger async download and build of the latest JMBE release; returns `202 Accepted`; progress published on `/topic/jmbe/status` |
 
 ### Calibration — `CalibrationController`
@@ -867,8 +868,8 @@ Current baseline: Playwright covers login redirect, dashboard load, diagnostics 
 - [x] Implement broadcast alias-list assignment endpoints and UI
 - [x] Implement playlist list/switch/create/clone/delete endpoints and `PlaylistManager` page
 - [x] Implement icon list/upload/delete/set-default endpoints and `IconManager` page
-- [x] Implement preferences endpoints for application, audio, display, talkgroups, calls, directories, recording, MP3, tuners, and web settings
-- [x] Implement preferences frontend pages for application, audio, display, talkgroups, calls, directories, recording, MP3, tuners, and web settings
+- [x] Implement preferences endpoints for application, audio, display, talkgroups, calls, JMBE, directories, recording, MP3, tuners, and web settings
+- [x] Implement preferences frontend pages for application, audio, display, talkgroups, calls, JMBE, directories, recording, MP3, tuners, and web settings
 - [x] Implement JMBE status/path endpoints
 - [x] Implement `JmbeSettings` frontend page
 - [x] Implement `GET /system/paths` endpoint
@@ -889,9 +890,9 @@ Current baseline: Playwright covers login redirect, dashboard load, diagnostics 
 **Implementation order:**
 
 - [x] **1. `WebAudioService.java`** (`…/web/bridge/`) — Implements `Listener<AudioSegment>`: increment/decrement `mConsumerCount` on session subscribe/unsubscribe; `afterConnectionClosed()` guarantees decrement on browser crash or network drop; 5-second silent MP3 keepalive into each active stream; `@Scheduled` 30-second audit reconciling registered consumers against live WebSocket sessions and logging any orphans as warnings
-- [x] **2. `AudioService.java`** (`…/web/service/`) — Enumerate Java Sound output devices via `AudioSystem.getMixerInfo()`; query the active device; set the active device dispatched through `FxThreadHelper`
+- [x] **2. `AudioService.java`** (`…/web/service/`) — Enumerate Java Sound output devices via `AudioSystem.getMixerInfo()`; query the active device; set the active device dispatched through `FxThreadHelper`; dispatch desktop-style test tones through the active output device
 - [x] **3. `AudioDeviceDTO.java`** (`…/web/dto/`) — `{ name, description, active }` — device-list item returned by `/audio/devices`
-- [x] **4. `AudioController.java`** (`…/web/controller/`) — `GET /audio/stream/{channelId}` and `GET /audio/stream/all` as `StreamingResponseBody` chunked HTTP MP3; `GET /audio/devices`; `GET /audio/devices/active`; `PUT /audio/devices/active`
+- [x] **4. `AudioController.java`** (`…/web/controller/`) — `GET /audio/stream/{channelId}` and `GET /audio/stream/all` as `StreamingResponseBody` chunked HTTP MP3; `GET /audio/devices`; `GET /audio/devices/active`; `PUT /audio/devices/active`; `POST /audio/test-tone`
 - [x] **5. Register `WebAudioService` in `WebConfiguration.java`** — declare as `@Bean`; wire it onto the sdrtrunk audio broadcaster in `WebServerManager.start()` (and unwire in `stop()`)
 - [x] **6. `audioStore.ts`** (`web/src/store/`) — Zustand store: active channel ID, volume (0–1), muted flag, device list cache
 - [x] **7. `useAudioStream.ts`** (`web/src/hooks/`) — Manages `<audio>` src URL lifecycle; gates playback on first user gesture to satisfy autoplay policy; reconnects with exponential backoff on connection close

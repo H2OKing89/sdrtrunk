@@ -37,6 +37,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -71,7 +72,7 @@ class AudioControllerTest
         mMvc.perform(put("/api/v1/audio/devices/active")
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("{}"))
-                .andExpect(status().isUnprocessableEntity());
+                        .andExpect(status().is(422));
 
         verify(mMockAudioService, never()).setActiveDevice(anyString());
     }
@@ -84,7 +85,7 @@ class AudioControllerTest
                         .content("""
                                 {"name":"   "}
                                 """))
-                .andExpect(status().isUnprocessableEntity());
+                    .andExpect(status().is(422));
 
         verify(mMockAudioService, never()).setActiveDevice(anyString());
     }
@@ -118,5 +119,46 @@ class AudioControllerTest
                 .andExpect(status().isTooManyRequests());
 
         verify(mMockAudioService, never()).setActiveDevice(anyString());
+    }
+
+    @Test
+    void playTestTone_blankTone_returns422() throws Exception
+    {
+        mMvc.perform(post("/api/v1/audio/test-tone")
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
+                        .content("""
+                                {"tone":"   "}
+                                """))
+                    .andExpect(status().is(422));
+
+        verify(mMockAudioService, never()).playTestTone(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void playTestTone_validRequest_returns202() throws Exception
+    {
+        mMvc.perform(post("/api/v1/audio/test-tone")
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
+                        .content("""
+                                {"tone":"START","frequency":"F900","volume":"V4"}
+                                """))
+                .andExpect(status().isAccepted());
+
+        verify(mMockAudioService).playTestTone("START", "F900", "V4");
+    }
+
+    @Test
+    void playTestTone_rateLimitExceeded_returns429() throws Exception
+    {
+        when(mMockMutationRateLimiter.tryAcquire(any())).thenReturn(false);
+
+        mMvc.perform(post("/api/v1/audio/test-tone")
+                        .contentType(MediaType.APPLICATION_JSON_VALUE)
+                        .content("""
+                                {"tone":"PLAYBACK"}
+                                """))
+                .andExpect(status().isTooManyRequests());
+
+        verify(mMockAudioService, never()).playTestTone(anyString(), anyString(), anyString());
     }
 }

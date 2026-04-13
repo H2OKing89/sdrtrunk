@@ -27,7 +27,6 @@ import io.github.dsheirer.web.service.JmbeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
@@ -50,8 +49,8 @@ public class JmbeController
     private final JmbeService mJmbeService;
     private final MutationRateLimiter mMutationRateLimiter;
 
-    /** Request body for the set-path endpoint. */
-    public record PathRequest(@NotBlank(message = "path must not be blank") String path) {}
+    /** Request body for the set-path endpoint. Blank paths reset the configured JMBE library. */
+    public record PathRequest(String path) {}
 
     public JmbeController(JmbeService jmbeService, MutationRateLimiter mutationRateLimiter)
     {
@@ -67,7 +66,7 @@ public class JmbeController
     }
 
     @PutMapping("/path")
-    @Operation(summary = "Set the JMBE library path")
+    @Operation(summary = "Set or reset the JMBE library path")
     public ResponseEntity<JmbeStatusDTO> setPath(@Valid @RequestBody PathRequest req, HttpServletRequest request)
     {
         if(!mMutationRateLimiter.tryAcquire(request))

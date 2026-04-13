@@ -47,6 +47,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -71,6 +72,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter
  *   <li>{@code GET /api/v1/audio/devices}        — list available Java Sound output devices</li>
  *   <li>{@code GET /api/v1/audio/devices/active}  — get the currently selected output device</li>
  *   <li>{@code PUT /api/v1/audio/devices/active}  — change the active output device</li>
+ *   <li>{@code POST /api/v1/audio/test-tone}      — play a desktop-style test tone via the active output device</li>
  * </ul>
  */
 @RestController
@@ -78,6 +80,14 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter
 @Tag(name = "Audio", description = "Audio streaming and device management")
 public class AudioController
 {
+    /** Request body for playing a test tone. */
+    public record TestToneRequest(
+        @jakarta.validation.constraints.NotBlank(message = "tone must not be blank") String tone,
+        String frequency,
+        String volume)
+    {
+    }
+
     private static final Logger mLog = LoggerFactory.getLogger(AudioController.class);
     private static final MediaType AUDIO_MPEG = MediaType.valueOf("audio/mpeg");
     /** Maximum number of concurrent audio stream writer threads. */
@@ -92,7 +102,7 @@ public class AudioController
             new SynchronousQueue<>(),
             r -> {
                 Thread t = new Thread(r);
-                t.setName("audio-stream-" + t.getId());
+                t.setName("audio-stream-" + Integer.toHexString(System.identityHashCode(t)));
                 t.setDaemon(true);
                 return t;
             },
@@ -285,5 +295,21 @@ public class AudioController
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
         return ResponseEntity.ok(mAudioService.setActiveDevice(request.getName()));
+    }
+
+    /**
+     * Plays a desktop-style test tone via the currently selected audio output device.
+     */
+    @PostMapping(value = "/test-tone", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> playTestTone(@Valid @RequestBody TestToneRequest request,
+                                             HttpServletRequest servletRequest)
+    {
+        if(!mMutationRateLimiter.tryAcquire(servletRequest))
+        {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        mAudioService.playTestTone(request.tone(), request.frequency(), request.volume());
+        return ResponseEntity.accepted().build();
     }
 }

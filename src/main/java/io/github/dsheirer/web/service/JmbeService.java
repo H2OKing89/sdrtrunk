@@ -70,12 +70,18 @@ public class JmbeService
         boolean installed = path != null && Files.exists(path);
         String pathStr = path != null ? path.toAbsolutePath().toString() : null;
         BuildProgressState buildState = mBuildState;
+        Release cachedRelease = mCachedRelease;
 
         JmbeStatusDTO dto = new JmbeStatusDTO(installed, pathStr);
+        dto.setVersion(prefs.getCurrentVersion() != null ? prefs.getCurrentVersion().toString() : null);
         dto.setBuilding(mBuilding.get());
         dto.setBuildProgress(buildState.buildProgress());
         dto.setBuildLog(buildState.buildLog());
         dto.setBuildError(buildState.buildError());
+        if(cachedRelease != null && cachedRelease.getVersion() != null)
+        {
+            dto.setLatestVersion(cachedRelease.getVersion().toString());
+        }
         return dto;
     }
 
@@ -89,7 +95,10 @@ public class JmbeService
     {
         if(path == null || path.isBlank())
         {
-            throw new IllegalArgumentException("path must not be blank");
+            mUserPreferences.getJmbeLibraryPreference().resetPathJmbeLibrary();
+            BuildProgressState buildState = mBuildState;
+            mBuildState = new BuildProgressState(buildState.buildLog(), buildState.buildProgress(), null);
+            return getStatus();
         }
         Path jmbePath;
         try

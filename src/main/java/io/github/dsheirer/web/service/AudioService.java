@@ -21,9 +21,16 @@ package io.github.dsheirer.web.service;
 
 import io.github.dsheirer.audio.playback.AudioPlaybackDeviceDescriptor;
 import io.github.dsheirer.audio.playback.AudioPlaybackDeviceManager;
+import io.github.dsheirer.eventbus.MyEventBus;
+import io.github.dsheirer.gui.preference.playback.ToneFrequency;
+import io.github.dsheirer.gui.preference.playback.ToneUtil;
+import io.github.dsheirer.gui.preference.playback.ToneVolume;
 import io.github.dsheirer.preference.UserPreferences;
+import io.github.dsheirer.preference.playback.PlayTestAudioRequest;
+import io.github.dsheirer.preference.playback.PlaybackPreference;
 import io.github.dsheirer.web.dto.AudioDeviceDTO;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
@@ -45,6 +52,13 @@ import javax.sound.sampled.Mixer;
  */
 public class AudioService
 {
+    private enum TestToneType
+    {
+        PLAYBACK,
+        START,
+        DROP
+    }
+
     private final UserPreferences mUserPreferences;
 
     public AudioService(UserPreferences userPreferences)
@@ -121,7 +135,66 @@ public class AudioService
         return new AudioDeviceDTO(getDescriptorId(target), getDescriptorName(target), target.toString(), true);
     }
 
+    /**
+     * Plays a desktop-style audio test tone through the currently selected output device.
+     *
+     * @param tone string name of the requested tone type: PLAYBACK, START, or DROP
+     * @param frequency optional tone frequency override for START/DROP
+     * @param volume optional tone volume override for START/DROP
+     */
+    public void playTestTone(String tone, String frequency, String volume)
+    {
+        TestToneType toneType = parseEnum(TestToneType.class, tone, "tone");
+        ToneFrequency requestedFrequency = parseOptionalEnum(ToneFrequency.class, frequency, "frequency");
+        ToneVolume requestedVolume = parseOptionalEnum(ToneVolume.class, volume, "volume");
+        PlaybackPreference playbackPreference = mUserPreferences.getPlaybackPreference();
+
+        float[] audio = switch(toneType)
+        {
+            case PLAYBACK -> playbackPreference.getAudioPlaybackTestTone();
+            case START -> ToneUtil.getTone(
+                    requestedFrequency != null ? requestedFrequency : playbackPreference.getStartToneFrequency(),
+                    requestedVolume != null ? requestedVolume : playbackPreference.getStartToneVolume(),
+                    PlaybackPreference.TONE_LENGTH_SAMPLES * 3);
+            case DROP -> ToneUtil.getTone(
+                    requestedFrequency != null ? requestedFrequency : playbackPreference.getDropToneFrequency(),
+                    requestedVolume != null ? requestedVolume : playbackPreference.getDropToneVolume(),
+                    PlaybackPreference.TONE_LENGTH_SAMPLES * 3);
+        };
+
+        MyEventBus.getGlobalEventBus().post(new PlayTestAudioRequest(audio, PlayTestAudioRequest.ALL_CHANNELS));
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, String fieldName)
+    {
+        String normalized = value == null ? null : value.trim().toUpperCase(Locale.ROOT);
+
+        if(normalized == null || normalized.isEmpty())
+        {
+            throw new IllegalArgumentException("Audio test tone " + fieldName + " is required");
+        }
+
+        try
+        {
+            return Enum.valueOf(type, normalized);
+        }
+        catch(IllegalArgumentException e)
+        {
+            throw new IllegalArgumentException("Invalid audio test tone " + fieldName + ": " + value, e);
+        }
+    }
+
+    private static <E extends Enum<E>> E parseOptionalEnum(Class<E> type, String value, String fieldName)
+    {
+        if(value == null || value.isBlank())
+        {
+            return null;
+        }
+
+        return parseEnum(type, value, fieldName);
+    }
 
     private static boolean isDescriptorActive(AudioPlaybackDeviceDescriptor candidate,
                                                AudioPlaybackDeviceDescriptor active)
