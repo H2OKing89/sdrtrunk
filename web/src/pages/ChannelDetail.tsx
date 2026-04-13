@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, getApiErrorMessage, tunersApi, type CallDTO, type ChannelDTO, type ChannelRequest, type ChannelStateDTO, type DecodeEventDTO, type MessageHistoryDTO, type SignalQualityDTO } from '../api/client'
 import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
 import { useStompSubscription } from '../hooks/useStompSubscription'
-import { deepEqual } from '../utils/deepEqual'
+import { buildChannelRequestFromDraft, compareChannelDraftToChannel, createChannelDraft, deriveTunerNames, type ChannelDraft } from '../utils/channelDraft'
 import { stampEvents, type StableEvent } from '../utils/stableEvents'
 import { ConfirmationModal } from '../components/common/ConfirmationModal'
 
@@ -46,216 +46,6 @@ function messageHistoryKey(message: MessageHistoryDTO) {
 // Matches RFC 9562 UUID versions 1–8.
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
-}
-
-function arraysEqual(a: string[] | undefined, b: string[] | undefined): boolean {
-  const aa = a ?? []
-  const bb = b ?? []
-  if (aa.length !== bb.length) return false
-  const sortedA = [...aa].sort()
-  const sortedB = [...bb].sort()
-  for (let i = 0; i < sortedA.length; i++) {
-    if (sortedA[i] !== sortedB[i]) return false
-  }
-  return true
-}
-
-/** Stable deep-equality for Record<string, unknown> that is field-order-insensitive. */
-function configsEqual(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean {
-  return deepEqual(a, b)
-}
-
-interface ChannelEditorDraft {
-  name: string
-  system: string
-  site: string
-  aliasListName: string
-  frequencyListText: string
-  decoderType: string
-  decoderConfig: Record<string, unknown>
-  auxiliaryDecoders: string[]
-  recordingTypes: string[]
-  eventLogTypes: string[]
-  autoStart: boolean
-  preferredTuner: string
-  preferredFrequencyHz: string
-  frequencyRotationDelayMs: string
-  autoStartOrder: string
-}
-
-function formatFrequencyListInput(frequencies: number[] | undefined): string {
-  return (frequencies ?? []).join('\n')
-}
-
-function normalizeFrequencyListDraftText(value: string): string {
-  return value
-    .split(/[\s,]+/)
-    .map(token => token.trim())
-    .filter(Boolean)
-    .join(',')
-}
-
-function formatOptionalNumberInput(value: number | null | undefined): string {
-  return value == null ? '' : String(value)
-}
-
-function createChannelEditorDraft(channel: ChannelDTO): ChannelEditorDraft {
-  return {
-    name: channel.name ?? '',
-    system: channel.system ?? '',
-    site: channel.site ?? '',
-    aliasListName: channel.aliasListName ?? '',
-    frequencyListText: formatFrequencyListInput(channel.frequencyList),
-    decoderType: channel.decoderType ?? '',
-    decoderConfig: { ...(channel.decoderConfig ?? {}) },
-    auxiliaryDecoders: [...(channel.auxiliaryDecoders ?? [])],
-    recordingTypes: [...(channel.recordingTypes ?? [])],
-    eventLogTypes: [...(channel.eventLogTypes ?? [])],
-    autoStart: channel.autoStart ?? false,
-    preferredTuner: channel.preferredTuner ?? '',
-    preferredFrequencyHz: formatOptionalNumberInput(channel.preferredFrequencyHz),
-    frequencyRotationDelayMs: formatOptionalNumberInput(channel.frequencyRotationDelayMs),
-    autoStartOrder: formatOptionalNumberInput(channel.autoStartOrder),
-  }
-}
-
-function parseFrequencyListInput(value: string): { values?: number[]; error?: string } {
-  const tokens = value
-    .split(/[\s,]+/)
-    .map(token => token.trim())
-    .filter(Boolean)
-
-  if (tokens.length === 0) {
-    return { error: 'At least one frequency is required.' }
-  }
-
-  const values: number[] = []
-
-  for (const token of tokens) {
-    if (!/^\d+$/.test(token)) {
-      return { error: `Frequency "${token}" must be a positive integer in Hz.` }
-    }
-
-    const parsed = Number.parseInt(token, 10)
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      return { error: `Frequency "${token}" must be a positive integer in Hz.` }
-    }
-
-    values.push(parsed)
-  }
-
-  return { values }
-}
-
-function parseOptionalPositiveInteger(value: string, label: string): { value?: number; error?: string } {
-  const trimmed = value.trim()
-
-  if (!trimmed) {
-    return {}
-  }
-
-  if (!/^\d+$/.test(trimmed)) {
-    return { error: `${label} must be a positive integer.` }
-  }
-
-  const parsed = Number.parseInt(trimmed, 10)
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return { error: `${label} must be a positive integer.` }
-  }
-
-  return { value: parsed }
-}
-
-function parseAutoStartOrderInput(value: string): { value?: number; clear: boolean; error?: string } {
-  const trimmed = value.trim()
-
-  if (!trimmed) {
-    return { clear: true }
-  }
-
-  if (!/^\d+$/.test(trimmed)) {
-    return { clear: false, error: 'Auto-start order must be a positive integer.' }
-  }
-
-  const parsed = Number.parseInt(trimmed, 10)
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return { clear: false, error: 'Auto-start order must be a positive integer.' }
-  }
-
-  return { value: parsed, clear: false }
-}
-
-function buildChannelRequestFromDraft(draft: ChannelEditorDraft): { request?: ChannelRequest; error?: string } {
-  const name = draft.name.trim()
-  if (!name) {
-    return { error: 'Channel name is required.' }
-  }
-
-  const decoderType = draft.decoderType.trim()
-  if (!decoderType) {
-    return { error: 'Decoder type is required.' }
-  }
-
-  const frequencyList = parseFrequencyListInput(draft.frequencyListText)
-  if (frequencyList.error || !frequencyList.values || frequencyList.values.length === 0) {
-    return { error: frequencyList.error ?? 'At least one frequency is required.' }
-  }
-
-  const preferredFrequencyHz = parseOptionalPositiveInteger(draft.preferredFrequencyHz, 'Preferred frequency')
-  if (preferredFrequencyHz.error) {
-    return { error: preferredFrequencyHz.error }
-  }
-
-  const frequencyRotationDelayMs = parseOptionalPositiveInteger(draft.frequencyRotationDelayMs, 'Frequency rotation delay')
-  if (frequencyRotationDelayMs.error) {
-    return { error: frequencyRotationDelayMs.error }
-  }
-
-  const autoStartOrder = parseAutoStartOrderInput(draft.autoStartOrder)
-  if (autoStartOrder.error) {
-    return { error: autoStartOrder.error }
-  }
-
-  return {
-    request: {
-      name,
-      system: draft.system.trim(),
-      site: draft.site.trim(),
-      aliasListName: draft.aliasListName.trim(),
-      frequencyHz: frequencyList.values[0],
-      frequencyList: frequencyList.values,
-      decoderType,
-      decoderConfig: draft.decoderConfig,
-      auxiliaryDecoders: draft.auxiliaryDecoders,
-      recordingTypes: draft.recordingTypes,
-      eventLogTypes: draft.eventLogTypes,
-      autoStart: draft.autoStart,
-      preferredTuner: draft.preferredTuner.trim(),
-      preferredFrequencyHz: preferredFrequencyHz.value,
-      frequencyRotationDelayMs: frequencyRotationDelayMs.value,
-      autoStartOrder: autoStartOrder.clear ? 0 : autoStartOrder.value,
-    },
-  }
-}
-
-function compareDraftToChannel(draft: ChannelEditorDraft, channel: ChannelDTO): boolean {
-  return (
-    draft.name === (channel.name ?? '')
-    && draft.system === (channel.system ?? '')
-    && draft.site === (channel.site ?? '')
-    && draft.aliasListName === (channel.aliasListName ?? '')
-    && normalizeFrequencyListDraftText(draft.frequencyListText) === normalizeFrequencyListDraftText(formatFrequencyListInput(channel.frequencyList))
-    && draft.decoderType === (channel.decoderType ?? '')
-    && configsEqual(draft.decoderConfig, channel.decoderConfig ?? undefined)
-    && arraysEqual(draft.auxiliaryDecoders, channel.auxiliaryDecoders)
-    && arraysEqual(draft.recordingTypes, channel.recordingTypes)
-    && arraysEqual(draft.eventLogTypes, channel.eventLogTypes)
-    && draft.autoStart === (channel.autoStart ?? false)
-    && draft.preferredTuner.trim() === (channel.preferredTuner ?? '')
-    && draft.preferredFrequencyHz.trim() === formatOptionalNumberInput(channel.preferredFrequencyHz)
-    && draft.frequencyRotationDelayMs.trim() === formatOptionalNumberInput(channel.frequencyRotationDelayMs)
-    && draft.autoStartOrder.trim() === formatOptionalNumberInput(channel.autoStartOrder)
-  )
 }
 
 interface ChannelDetailLocationState {
@@ -983,15 +773,12 @@ function ChannelEditor({
     () => `channel-preferred-tuner-${channel.uuid ?? 'draft'}`,
     [channel.uuid],
   )
-  const tunerNames = useMemo(
-    () => Array.from(new Set(tuners.map(tuner => tuner.name).filter(name => name.trim().length > 0))).sort((left, right) => left.localeCompare(right)),
-    [tuners],
-  )
-  const [draft, setDraft] = useState<ChannelEditorDraft>(() => createChannelEditorDraft(channel))
+  const tunerNames = useMemo(() => deriveTunerNames(tuners), [tuners])
+  const [draft, setDraft] = useState<ChannelDraft>(() => createChannelDraft(channel))
 
   useEffect(() => {
     if (!open) {
-      setDraft(createChannelEditorDraft(channel))
+      setDraft(createChannelDraft(channel))
       setFormError(null)
     }
   }, [channel, open])
@@ -1064,7 +851,7 @@ function ChannelEditor({
   }
 
   // Dirty detection: compare current form against channel's persisted values.
-  const isDirty = open && !compareDraftToChannel(draft, channel)
+  const isDirty = open && !compareChannelDraftToChannel(draft, channel)
 
   useEffect(() => {
     // Keep a ref so the blocker function reads the current value at navigation time,
@@ -1295,7 +1082,7 @@ function ChannelEditor({
       <div className="flex gap-2 pt-1">
         <button
           onClick={() => {
-            const result = buildChannelRequestFromDraft(draft)
+            const result = buildChannelRequestFromDraft(draft, { nameRequiredMessage: 'Channel name is required.' })
             if (!result.request || result.error) {
               setFormError(result.error ?? 'Failed to build channel request.')
               return
@@ -1308,6 +1095,7 @@ function ChannelEditor({
         >
           {updateMutation.isPending ? 'Saving…' : 'Save'}
         </button>
+
         <button
           onClick={() => setOpen(false)}
           className="px-4 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded"

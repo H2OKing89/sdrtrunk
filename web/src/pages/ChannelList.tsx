@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { channelsApi, getApiErrorMessage, tunersApi, type ChannelDTO, type ChannelRequest } from '../api/client'
 import { useChannelTypeOptions } from '../hooks/useChannelTypeOptions'
 import { PlaylistEditorTabs } from '../components/PlaylistEditorTabs'
+import { buildChannelRequestFromDraft, createEmptyChannelDraft, deriveTunerNames, type ChannelDraft } from '../utils/channelDraft'
 
 const DECODER_TYPE_LABELS: Record<string, string> = {
   AM: 'AM',
@@ -79,134 +80,6 @@ function deriveGeneratedRouteIds(channels: ChannelDTO[]) {
   }
 
   return { routeIds, usedRouteIds, warnings }
-}
-
-interface CreateChannelDraft {
-  name: string
-  system: string
-  site: string
-  aliasListName: string
-  decoderType: string
-  frequencyListText: string
-  preferredTuner: string
-  preferredFrequencyHz: string
-  frequencyRotationDelayMs: string
-  autoStart: boolean
-  autoStartOrder: string
-}
-
-function parseFrequencyListInput(value: string): { values?: number[]; error?: string } {
-  const tokens = value
-    .split(/[\s,]+/)
-    .map(token => token.trim())
-    .filter(Boolean)
-
-  if (tokens.length === 0) {
-    return { error: 'At least one frequency is required.' }
-  }
-
-  const values: number[] = []
-  for (const token of tokens) {
-    if (!/^\d+$/.test(token)) {
-      return { error: `Frequency "${token}" must be a positive integer in Hz.` }
-    }
-
-    const parsed = Number.parseInt(token, 10)
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      return { error: `Frequency "${token}" must be a positive integer in Hz.` }
-    }
-
-    values.push(parsed)
-  }
-
-  return { values }
-}
-
-function parseOptionalPositiveInteger(value: string, label: string): { value?: number; error?: string } {
-  const trimmed = value.trim()
-
-  if (!trimmed) {
-    return {}
-  }
-
-  if (!/^\d+$/.test(trimmed)) {
-    return { error: `${label} must be a positive integer.` }
-  }
-
-  const parsed = Number.parseInt(trimmed, 10)
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return { error: `${label} must be a positive integer.` }
-  }
-
-  return { value: parsed }
-}
-
-function parseAutoStartOrderInput(value: string): { value?: number; clear: boolean; error?: string } {
-  const trimmed = value.trim()
-
-  if (!trimmed) {
-    return { clear: true }
-  }
-
-  if (!/^\d+$/.test(trimmed)) {
-    return { clear: false, error: 'Auto-start order must be a positive integer.' }
-  }
-
-  const parsed = Number.parseInt(trimmed, 10)
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return { clear: false, error: 'Auto-start order must be a positive integer.' }
-  }
-
-  return { value: parsed, clear: false }
-}
-
-function buildChannelCreateRequest(draft: CreateChannelDraft): { request?: ChannelRequest; error?: string } {
-  const name = draft.name.trim()
-  if (!name) {
-    return { error: 'Name is required.' }
-  }
-
-  const decoderType = draft.decoderType.trim()
-  if (!decoderType) {
-    return { error: 'Decoder Type is required.' }
-  }
-
-  const frequencies = parseFrequencyListInput(draft.frequencyListText)
-  if (frequencies.error || !frequencies.values || frequencies.values.length === 0) {
-    return { error: frequencies.error ?? 'At least one frequency is required.' }
-  }
-
-  const preferredFrequency = parseOptionalPositiveInteger(draft.preferredFrequencyHz, 'Preferred frequency')
-  if (preferredFrequency.error) {
-    return { error: preferredFrequency.error }
-  }
-
-  const rotationDelay = parseOptionalPositiveInteger(draft.frequencyRotationDelayMs, 'Rotation delay')
-  if (rotationDelay.error) {
-    return { error: rotationDelay.error }
-  }
-
-  const autoStartOrder = parseAutoStartOrderInput(draft.autoStartOrder)
-  if (autoStartOrder.error) {
-    return { error: autoStartOrder.error }
-  }
-
-  return {
-    request: {
-      name,
-      system: draft.system.trim(),
-      site: draft.site.trim(),
-      aliasListName: draft.aliasListName.trim(),
-      decoderType,
-      frequencyHz: frequencies.values[0],
-      frequencyList: frequencies.values,
-      preferredTuner: draft.preferredTuner.trim(),
-      preferredFrequencyHz: preferredFrequency.value,
-      frequencyRotationDelayMs: rotationDelay.value,
-      autoStart: draft.autoStart,
-      autoStartOrder: autoStartOrder.clear ? 0 : autoStartOrder.value,
-    },
-  }
 }
 
 export function ChannelList() {
@@ -443,29 +316,14 @@ function CreateChannelForm({
     queryFn: tunersApi.getAll,
     staleTime: 10_000,
   })
-  const [form, setForm] = useState<CreateChannelDraft>({
-    name: '',
-    system: '',
-    site: '',
-    aliasListName: '',
-    decoderType: '',
-    frequencyListText: '',
-    preferredTuner: '',
-    preferredFrequencyHz: '',
-    frequencyRotationDelayMs: '',
-    autoStart: false,
-    autoStartOrder: '',
-  })
+  const [form, setForm] = useState<ChannelDraft>(() => createEmptyChannelDraft())
   const [formError, setFormError] = useState<string | null>(null)
   const preferredTunerListId = 'create-channel-preferred-tuner'
-  const tunerNames = useMemo(
-    () => Array.from(new Set(tuners.map(tuner => tuner.name).filter(name => name.trim().length > 0))).sort((left, right) => left.localeCompare(right)),
-    [tuners],
-  )
+  const tunerNames = useMemo(() => deriveTunerNames(tuners), [tuners])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const result = buildChannelCreateRequest(form)
+    const result = buildChannelRequestFromDraft(form, { nameRequiredMessage: 'Name is required.' })
 
     if (!result.request || result.error) {
       setFormError(result.error ?? 'Failed to build create request.')
